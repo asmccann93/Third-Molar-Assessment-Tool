@@ -133,6 +133,14 @@
     border:1px solid var(--line); border-radius:8px; padding:12px 16px; margin-top:18px; }
   .alertbox { display:flex; gap:10px; margin-top:18px; background:var(--alert-bg); border:1.5px solid #C43A3255;
     border-left:4px solid var(--amber); border-radius:8px; padding:13px 16px; font-size:14px; line-height:1.55; color:var(--ink); }
+  /* "the rest were unremarkable" bar. Deliberately quiet: it is a shortcut,
+     not the main way through a block, and it says what it will write. */
+  .normbar { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;
+    margin-top:14px; padding:11px 14px; background:var(--tint-soft);
+    border:1px solid var(--line); border-radius:8px; }
+  .normbar .norm { flex:0 0 auto; font-weight:600; }
+  .normbar .norm-says { flex:1 1 15em; min-width:0; margin:0; }
+  @media (max-width:520px) { .normbar { flex-direction:column; gap:7px; } }
   .resultcard { background:var(--surface); border:1.5px solid var(--line); border-radius:12px; padding:20px 22px; margin-top:22px; }
   .bignum { font-family:var(--serif); font-size:40px; color:var(--ink); font-weight:600; line-height:1; }
   .bigunit { font-family:var(--serif); font-size:22px; color:var(--soft); font-weight:500; }
@@ -388,8 +396,17 @@
         through normal flow and survive the break.
      ------------------------------------------------------------------ */
   @media print {
-    @page { size: A4; margin: 16mm 11mm 12mm; }
-    .print-head { top: -10mm !important; }
+    @page { size: A4; margin: 18mm 11mm 12mm; }
+    /* top:0, NOT a negative offset (15 November 2026). The intention of the
+       -10mm here was to lift the running identifier up into the reserved top
+       margin. What Chromium actually does with a negative top on a fixed
+       element in paged output is paint it at the BOTTOM OF THE PREVIOUS PAGE:
+       every page break had the patient's name and record number struck
+       through the clinical content above it — the airway findings on page one,
+       the declaration sentence on page two. Printing it is the only way to see
+       that, and the PDF showed it at once.
+       Verified by rendering: -10mm and -8mm both reproduce it, 0 does not. */
+    .print-head { top: 0 !important; }
     .shell { padding-top: 0 !important; min-height: 0 !important; }
 
     .panel {
@@ -560,7 +577,7 @@
    device or transmitted. Closing or reloading clears the form.
    ============================================================ */
 
-var VERSION = "0.1.0";
+var VERSION = "0.2.0";
 
 /* ---------- Icons (stroke set matching the parent app) ---------- */
 function svg(paths, size) {
@@ -586,11 +603,16 @@ var ASA = [
   { id: "I",   label: "ASA I — Healthy" },
   { id: "II",  label: "ASA II — Mild systemic disease" },
   { id: "III", label: "ASA III — Severe systemic disease" },
-  { id: "IV",  label: "ASA IV — Incapacitating disease" }
+  { id: "IV",  label: "ASA IV — Incapacitating disease" },
+  /* Added 15 Nov 2026. ASA V — moribund, not expected to survive without the
+     operation — is deliberately NOT here: it cannot arise in dental conscious
+     sedation, and offering it only invites a nonsense entry. "Unable to grade"
+     can arise, and a blank is not the same as having tried. */
+  { id: "Unable", label: "Unable to grade" }
 ];
 var MALLAMPATI = ["I", "II", "III", "IV", "Unable to assess"];
-var MOUTH_OPENING = [">3cm", "2–3cm", "<2cm"];
-var NECK = ["Normal", "Limited", "Immobile"];
+var MOUTH_OPENING = [">3cm", "2–3cm", "<2cm", "Not assessed"];
+var NECK = ["Normal", "Limited", "Immobile", "Not assessed"];
 var YESNO = ["Yes", "No"];
 var GAG = ["None", "Mild", "Moderate", "Severe"];
 var DRUGS = ["None", "Cannabis", "Cocaine", "MDMA", "Opioids", "Other"];
@@ -603,10 +625,88 @@ function pregnancyAsked() { return !!get("sex") && get("sex") !== "Male"; }
 var PREGNANCY = ["No", "Yes", "Possible / unsure", "Not applicable"];
 var TRIMESTER = ["First trimester", "Second trimester", "Third trimester"];
 var ALLERGY_STATUS = ["No known drug allergies", "Allergies recorded"];
+/* Added 15 Nov 2026, for the same reason the allergy field is a question
+   rather than a blank: a record that simply had no medications on it could not
+   be told apart from one where nobody asked. Found by printing a record for a
+   patient on nothing and reading "Medications — Not recorded". */
+var MEDS_STATUS = ["No regular medications", "Medications listed below"];
 var DENTITION = ["Loose teeth", "Crowns, veneers or bridges", "Removable denture", "Heavily restored", "Nothing of note"];
 var INDICATIONS = ["Dental phobia / anxiety", "Gag reflex", "Medical condition",
                    "Learning disability", "Extensive treatment", "Failed LA"];
 var TECHNIQUE = ["IV Midazolam", "IV Remimazolam", "Inhalation", "Other"];
+
+/* ---------- contraindications, by technique (15 November 2026) ----------
+   The form offered Inhalation as a technique and asked one inhalation-specific
+   question in the whole assessment: whether the patient has a beard. Nothing
+   asked about a blocked nose, recent ENT surgery, B12, or any of the closed
+   gas spaces nitrous oxide expands into. These are the questions; each is one
+   tap, and the block's "Asked, none present" button answers all of them at
+   once once they have been asked.
+
+   THE WORDING AND THE LIST ARE FOR THE CLINICIAN TO CONFIRM. They were drawn
+   from a mainstream sedation guideline, which is PAEDIATRIC (EAPD), and this
+   form is for adults. Check them against SDCEP's Conscious Sedation in
+   Dentistry and the IACSD standards before relying on them. Nothing here
+   decides anything: every answer raises a prompt, never a determination. */
+var CONTRA_INHALATION = [
+  { id: "ciNose", label: "Blocked nose, cold or sinus infection today",
+    flag: "Nasal obstruction or current upper respiratory infection — inhalation sedation depends on nasal breathing. Consider deferring." },
+  { id: "ciENT", label: "ENT or sinus surgery in the last 14 days",
+    flag: "Recent ENT or sinus surgery — nitrous oxide expands closed gas spaces. Seek advice before proceeding." },
+  { id: "ciB12", label: "Untreated vitamin B12 deficiency",
+    flag: "Untreated vitamin B12 deficiency — nitrous oxide interferes with B12 metabolism. Treat or seek advice first." },
+  { id: "ciBleomycin", label: "Bleomycin chemotherapy, now or previously",
+    flag: "Bleomycin exposure — raised inspired oxygen carries a pulmonary risk. Seek oncology advice." },
+  { id: "ciEye", label: "Raised intraocular pressure or recent retinal surgery",
+    flag: "Raised intraocular pressure or recent retinal surgery — nitrous oxide expands intraocular gas. Seek ophthalmology advice." },
+  { id: "ciBowel", label: "Recent surgery for intestinal obstruction",
+    flag: "Recent intestinal obstruction surgery — nitrous oxide expands bowel gas. Seek advice before proceeding." },
+  { id: "ciHood", label: "Unable or unwilling to tolerate the nasal hood",
+    flag: "Nasal hood not tolerated — inhalation sedation is unlikely to succeed. Consider another technique." }
+];
+
+var CONTRA_IV = [
+  { id: "cvMyasthenia", label: "Myasthenia gravis or other neuromuscular disease",
+    flag: "Neuromuscular disease — benzodiazepines worsen muscle weakness. Seek advice before sedating." },
+  { id: "cvBenzoReaction", label: "Benzodiazepine allergy, or a previous paradoxical reaction",
+    flag: "Previous benzodiazepine allergy or paradoxical reaction — review the agent and the technique." },
+  { id: "cvPorphyria", label: "Porphyria",
+    flag: "Porphyria — check the chosen agent against a porphyria drug database before use." },
+  { id: "cvRespDaily", label: "Respiratory disease that limits daily life",
+    flag: "Respiratory disease limiting daily life — reduced reserve under sedation. Consider anaesthetic input." }
+];
+
+function techniqueIsIV() {
+  var t = get("technique") || "";
+  return t.indexOf("IV") === 0;
+}
+function techniqueIsInhalation() { return get("technique") === "Inhalation"; }
+
+/* The list that applies to the technique chosen. Empty until one is, so the
+   questions appear when they mean something rather than always. */
+function CONTRA_FOR_TECHNIQUE() {
+  if (techniqueIsInhalation()) return CONTRA_INHALATION;
+  if (techniqueIsIV()) return CONTRA_IV;
+  return [];
+}
+function contraIds(list) { return list.map(function (c) { return c.id; }); }
+var ALL_CONTRA_IDS = contraIds(CONTRA_INHALATION).concat(contraIds(CONTRA_IV));
+
+/* Venous access, for an intravenous technique. A cannulation that fails on the
+   day is a wasted appointment and a patient who has fasted for nothing, and it
+   is knowable in advance. */
+var VENOUS = ["Straightforward", "Difficult", "Not assessed"];
+
+/* Fasting, as a preset. The instruction has to be the same one every time to
+   be worth anything, and free text was not. THE PRACTICE'S POLICY GOVERNS
+   WHICH OF THESE IS RIGHT — check them against your own sedation guidance;
+   the two differ, and conscious sedation and general anaesthesia are not
+   fasted alike. */
+var FASTING = [
+  "Light meal up to 2 hours before, as for conscious sedation",
+  "No food for 6 hours, clear fluids until 2 hours before",
+  "Other, as written below"
+];
 
 var ARRANGEMENTS = [
   "Responsible adult escort confirmed",
@@ -730,7 +830,28 @@ var DEPENDENTS = [
   { parent: "prevSedation", fields: ["prevOutcome"],
     shown: function () { return get("prevSedation") === "Yes"; } },
   { parent: "fit", fields: ["unfitReason"],
-    shown: function () { return get("fit") === "No"; } }
+    shown: function () { return get("fit") === "No"; } },
+  /* The technique-specific questions (15 November 2026). Each list is shown
+     only for its own technique, so switching from IV to inhalation must drop
+     the IV answers — otherwise an answer given about one technique prints on
+     a record about another, and drives a flag nobody can see the question for.
+     Registered one entry per field so the existing mechanism does the work. */
+  { parent: "technique", fields: contraIds(CONTRA_INHALATION),
+    shown: function () { return techniqueIsInhalation(); } },
+  { parent: "technique", fields: contraIds(CONTRA_IV),
+    shown: function () { return techniqueIsIV(); } },
+  { parent: "technique", fields: ["venousAccess", "venousNote"],
+    shown: function () { return techniqueIsIV(); } },
+  /* And the note only when the access is difficult, which is the condition
+     the step actually renders on. Without this entry the table claimed the
+     note applied to every IV: a note typed against a difficult cannulation
+     survived a change to "straightforward" and printed on the record, and the
+     record carried an empty "Venous note" row for everyone else. Found by
+     printing it. */
+  { parent: "venousAccess", fields: ["venousNote"],
+    shown: function () { return get("venousAccess") === "Difficult"; } },
+  { parent: "osa", fields: ["cpap"],
+    shown: function () { return get("osa") === "Yes"; } }
 ];
 
 /* Returns true if the change voided a signature, so a caller that does not
@@ -754,7 +875,7 @@ function set(k, v) {
    birth, so the clinical content of a draft still makes sense on its own. */
 var PRIVATE_FIELDS = [
   "name", "dob",                       // patient
-  "address", "phone",                  // patient contact
+  "phone",                             // patient contact
   "escortName", "escortPhone",         // escort / chaperone
   "patientTypedName",                  // typed attestations reproduce names, and
   "clinicianTypedName"                 // are signatures, which are never saved
@@ -1129,6 +1250,37 @@ function clinicalFlags() {
       f.push(word + " recorded — review the sedation technique and timing, and seek specialist advice.");
   }
   if (get("breastfeeding") === "Yes") f.push("Breastfeeding — advise on timing of feeds relative to sedation.");
+
+  /* Technique-specific contraindications (15 Nov 2026). Only the list for the
+     technique chosen is consulted, so an answer left over from another
+     technique cannot raise a prompt — DEPENDENTS drops those anyway, and this
+     is the belt to that brace. */
+  CONTRA_FOR_TECHNIQUE().forEach(function (c) {
+    if (get(c.id) === "Yes") f.push(c.flag);
+  });
+  if (techniqueIsIV()) {
+    if (get("venousAccess") === "Difficult")
+      f.push("Venous access recorded as difficult — plan for it, and agree a fallback before the appointment.");
+    if (get("venousAccess") === "Not assessed")
+      f.push("Venous access not assessed — check it before the sedation appointment rather than on the day.");
+  }
+  if (get("osa") === "Yes" && get("cpap") === "Yes")
+    f.push("Uses CPAP — confirm the device is brought, and plan recovery positioning.");
+
+  /* How long ago the assessment was (15 Nov 2026). A pre-assessment describes
+     the health of a patient on the day it was taken, and the form had no way
+     of saying that it had gone stale. No threshold is treated as a rule: the
+     prompt says how old it is and leaves the judgement where it belongs. */
+  var aDate = get("date"), tDate = get("treatmentDate");
+  if (aDate && tDate) {
+    var gap = Math.round((new Date(tDate) - new Date(aDate)) / 86400000);
+    if (gap < 0)
+      f.push("The planned treatment date is before the assessment date \u2014 check both.");
+    else if (gap > 90)
+      f.push("Treatment is planned " + gap + " days after this assessment \u2014 reassess rather than rely on it.");
+    else if (gap > 30)
+      f.push("Treatment is planned " + gap + " days after this assessment \u2014 confirm the history and observations still hold on the day.");
+  }
 
   /* Capacity */
   if (get("capacity") === "No")
@@ -1564,6 +1716,105 @@ function confirmView() {
 
 function subLabel(text) { return '<div class="flabel" style="margin-top:22px;">' + esc(text) + "</div>"; }
 
+/* ---------- "the rest were unremarkable" (15 November 2026) ----------
+   A straightforward ASA II patient took about seventy interactions to record,
+   and most of them were answers that are negative for most patients. These
+   buttons fill the unremarkable answer into whatever is still BLANK in a
+   block, so the record ends up holding explicit answers rather than blanks —
+   which is the form's own principle, written on its allergy field: a blank
+   field cannot be told apart from a question that was never asked.
+
+   They FILL, they never overwrite. A finding already recorded is never undone
+   by one of these, because a button that silently deleted a recorded finding
+   would be worse than any amount of tapping. Each label says what pressing it
+   attests to, and the count says how many answers it will write, so it is
+   never a blind press.
+
+   Mallampati is deliberately NOT in here. Everything else in the airway block
+   has an unambiguous normal; Mallampati's does not — I is the most favourable
+   view and II is the commonest, and choosing between them on a clinician's
+   behalf is a clinical judgement this form has no business making. It stays
+   the one airway finding that must be tapped, and it is the required one. */
+var NORMALS = [
+  {
+    block: "history", label: "Asked, nothing of note",
+    says: "Records no relevant medical history, capacity to consent, and no previous or family anaesthetic problems.",
+    set: { history: ["none"], capacity: "Yes", anaesProblem: "No", anaesFamily: "No" }
+  },
+  {
+    block: "airway", label: "Examined, otherwise unremarkable",
+    says: "Records a normal mouth opening and neck, no facial or jaw abnormality, no sleep apnoea, no gag, and nothing of note in the dentition. Mallampati is not filled in — record it yourself.",
+    set: {
+      mouthOpening: ">3cm", neck: "Normal", facialAbn: "No",
+      osa: "No", beard: "No", gag: "None", dentition: ["Nothing of note"]
+    }
+  },
+  {
+    block: "meds", label: "Asked, nothing of note",
+    says: "Records no regular medications, no known drug allergies, and no CNS depressant.",
+    set: { medsStatus: "No regular medications", allergyStatus: "No known drug allergies", cnsDepressant: "No" }
+  },
+  {
+    block: "social", label: "Asked, nothing of note",
+    says: "Records no recreational drug use and a non-smoker.",
+    set: { drugs: ["None"], smoking: "Non" }
+  },
+  {
+    block: "contra", label: "Asked, none present",
+    says: "Records none of the contraindications listed for the planned technique.",
+    set: {}            /* filled from the technique at render; see contraNormals() */
+  },
+  {
+    block: "arrangements", label: "All confirmed",
+    says: "Ticks every escort, fasting and discharge arrangement.",
+    set: { arrangements: null }   /* null means "every option"; see normalFor() */
+  }
+];
+
+function normalsFor(block) {
+  for (var i = 0; i < NORMALS.length; i++) if (NORMALS[i].block === block) return NORMALS[i];
+  return null;
+}
+
+/* What a block would write, resolved for this patient. Values given as null
+   mean "every option in that list", and the contraindication block depends on
+   the technique chosen, so neither can be a fixed table. */
+function normalValues(block) {
+  var spec = normalsFor(block);
+  if (!spec) return {};
+  var out = {};
+  Object.keys(spec.set).forEach(function (k) { out[k] = spec.set[k]; });
+  if (block === "arrangements") out.arrangements = ARRANGEMENTS.slice();
+  if (block === "contra") {
+    CONTRA_FOR_TECHNIQUE().forEach(function (c) { out[c.id] = "No"; });
+  }
+  return out;
+}
+
+function isBlank(k) {
+  var v = get(k);
+  return v == null || v === "" || (Array.isArray(v) && !v.length);
+}
+
+/* Only what is still blank. An array answer counts as answered once it holds
+   anything, so a part-ticked arrangements list is left exactly as it is. */
+function normalPending(block) {
+  var vals = normalValues(block);
+  return Object.keys(vals).filter(isBlank);
+}
+
+function normalButton(block) {
+  var spec = normalsFor(block);
+  if (!spec) return "";
+  var pending = normalPending(block);
+  if (!pending.length) return "";
+  return '<div class="normbar spa-noprint">' +
+    '<button type="button" class="btn-quiet norm" data-act="normal" data-block="' + esc(block) + '">' +
+      esc(spec.label) + ' · ' + pending.length + "</button>" +
+    '<span class="hint norm-says">' + esc(spec.says) + "</span>" +
+  "</div>";
+}
+
 /* ---------- Signatures ---------- */
 
 function fmtSigned(iso) {
@@ -1803,35 +2054,23 @@ function bmiResultHTML() {
     '<p class="lede">Calculated from ' + r.kg.toFixed(1) + " kg and " + (r.m * 100).toFixed(0) + " cm.</p></div>";
 }
 
+/* ============================================================
+   STEPS — eight, since 15 November 2026 (it was twelve)
+   ============================================================
+   Merged: patient details with physical status; medications with social
+   history; the MDAS with the IOSN it feeds; justification with technique and
+   its contraindications; the plan with escort and discharge.
+
+   Technique is chosen on the justification step and NOT earlier. Moving it
+   ahead of the medical history was considered and rejected: choosing how to
+   sedate someone before taking their history is backwards, and the only thing
+   it bought was hiding one question (the beard, which matters to a nasal mask
+   seal). The contraindication block sits directly under the technique instead,
+   which is what the branching was for.
+   ============================================================ */
 var STEPS = [
   {
-    key: "patient", label: "Patient details", tag: "Record",
-    render: function () {
-      return '<h2 class="step" tabindex="-1">Patient details</h2>' +
-        '<p class="lede">Identifying information for this assessment record.</p>' +
-        '<div class="grid2" style="margin-top:8px;">' +
-          textField("name", "Name") +
-          textField("dob", "Date of birth", { type: "date" }) +
-        "</div>" +
-        '<div class="hint">Identifying details \u2014 name, date of birth, address, phone, and escort contact \u2014 ' +
-          "are used for this session and the printed record only. None is kept on the device or included in an " +
-          "export; the age below is derived and stored in place of the date of birth.</div>" +
-        '<div data-live="age" aria-live="polite">' + ageChipHTML() + "</div>" +
-        subLabel("Sex") +
-        radioList("sex", SEX, { row: true, compact: true }) +
-        textField("address", "Address") +
-        '<div class="grid2">' +
-          textField("phone", "Phone", { type: "tel" }) +
-        "</div>" +
-        '<div class="grid2">' +
-          textField("date", "Assessment date", { type: "date" }) +
-          textField("assessedBy", "Assessed by") +
-        "</div>" +
-        '<div data-live="under18">' + under18HTML() + "</div>";
-    }
-  },
-  {
-    key: "bmi", label: "Physical status", tag: "ASA · BMI",
+    key: "patient", label: "Patient & physical", tag: "Record · ASA · BMI",
     render: function () {
       var units = get("units") || "metric";
       var fields = units === "imperial"
@@ -1850,16 +2089,39 @@ var STEPS = [
             textField("htCm", "Height (cm)", { type: "number", numeric: true, step: "0.1", min: 40, max: 250, placeholder: "e.g. 172" }) +
           "</div>";
 
-      var out = '<div data-live="bmi" aria-live="polite">' + bmiResultHTML() + "</div>";
+      return '<h2 class="step" tabindex="-1">Patient &amp; physical status</h2>' +
+        '<p class="lede">Who this record is about, and the physical findings that bear on sedation.</p>' +
+        '<div class="grid2" style="margin-top:8px;">' +
+          textField("name", "Name") +
+          textField("dob", "Date of birth", { type: "date" }) +
+        "</div>" +
+        '<div class="hint">Identifying details — name, date of birth, phone, and escort contact — ' +
+          "are used for this session and the printed record only. None is kept on the device or included in an " +
+          "export; the age below is derived and stored in place of the date of birth.</div>" +
+        '<div data-live="age" aria-live="polite">' + ageChipHTML() + "</div>" +
+        subLabel("Sex") +
+        radioList("sex", SEX, { row: true, compact: true }) +
+        '<div class="grid2">' +
+          textField("phone", "Phone", { type: "tel" }) +
+          textField("assessedBy", "Assessed by") +
+        "</div>" +
+        /* Two dates, because a pre-assessment has a shelf life. The gap
+           between them is what the summary warns about. */
+        '<div class="grid2">' +
+          textField("date", "Assessment date", { type: "date" }) +
+          textField("treatmentDate", "Planned treatment date", { type: "date" }) +
+        "</div>" +
+        '<div data-live="under18">' + under18HTML() + "</div>" +
 
-      return '<h2 class="step" tabindex="-1">Physical status</h2>' +
-        '<p class="lede">ASA grade, body mass index, and baseline observations.</p>' +
-        subLabel("ASA classification") + radioList("asa", ASA) +
+        '<h3 class="block">ASA classification</h3>' +
+        radioList("asa", ASA) +
         '<h3 class="block">Height &amp; weight</h3>' +
         '<div class="opts-row" style="margin-top:14px;">' +
           '<button type="button" class="opt opt-compact" aria-pressed="' + (units === "metric") + '" data-act="radio" data-key="units" data-val="metric">Metric</button>' +
           '<button type="button" class="opt opt-compact" aria-pressed="' + (units === "imperial") + '" data-act="radio" data-key="units" data-val="imperial">Imperial</button>' +
-        "</div>" + fields + out +
+        "</div>" + fields +
+        '<div data-live="bmi" aria-live="polite">' + bmiResultHTML() + "</div>" +
+
         '<h3 class="block">Baseline observations</h3>' +
         '<p class="lede">Recorded at assessment. Leave blank if taken on the day of treatment instead.</p>' +
         '<div class="grid2">' +
@@ -1881,6 +2143,7 @@ var STEPS = [
       var has = function (id) { return sel.indexOf(id) >= 0; };
       return '<h2 class="step" tabindex="-1">Medical history</h2>' +
         '<p class="lede">Select all that apply. Anything selected can be expanded on below.</p>' +
+        normalButton("history") +
         checkGroups("history", HISTORY_GROUPS) +
         (has("diabetes")
           ? '<div class="grid2" style="margin-top:8px;">' +
@@ -1892,6 +2155,10 @@ var STEPS = [
               textField("anticoagName", "Anticoagulant / antiplatelet", { placeholder: "Agent and dose" }) +
               textField("anticoagINR", "Last INR or dose", { placeholder: "Value and date" }) +
             "</div>" : "") +
+        /* One of the form's two free-text boxes, kept HERE rather than folded
+           into a single box further on: the moment to say "asthma, well
+           controlled, brown inhaler daily" is while ticking asthma, not three
+           steps later. */
         textArea("historyDetail", "History details", "Expand on any condition selected above: control, severity, current treatment…") +
 
         (pregnancyAsked()
@@ -1936,11 +2203,14 @@ var STEPS = [
       return '<h2 class="step" tabindex="-1">Airway assessment</h2>' +
         '<p class="lede">Findings that predict difficulty with airway management.</p>' +
         subLabel("Mallampati class") + radioList("mallampati", MALLAMPATI, { row: true, compact: true }) +
+        normalButton("airway") +
         subLabel("Mouth opening") + radioList("mouthOpening", MOUTH_OPENING, { row: true, compact: true }) +
         subLabel("Neck mobility") + radioList("neck", NECK, { row: true, compact: true }) +
         subLabel("Facial / jaw abnormality") + radioList("facialAbn", YESNO, { row: true, compact: true }) +
         subLabel("Obstructive sleep apnoea or heavy snoring") +
         radioList("osa", YESNO, { row: true, compact: true }) +
+        (get("osa") === "Yes"
+          ? subLabel("Uses CPAP?") + radioList("cpap", YESNO, { row: true, compact: true }) : "") +
         subLabel("Beard or heavy facial hair") +
         '<p class="hint" style="margin-top:0;">Affects mask seal for inhalation sedation.</p>' +
         radioList("beard", YESNO, { row: true, compact: true }) +
@@ -1957,7 +2227,7 @@ var STEPS = [
     }
   },
   {
-    key: "meds", label: "Medications", tag: "Drug history",
+    key: "meds", label: "Medications & social", tag: "Drugs · substances",
     render: function () {
       var rows = state.meds.map(function (m, i) {
         return '<div class="medrow">' +
@@ -1969,15 +2239,20 @@ var STEPS = [
         "</div>";
       }).join("");
 
-      return '<h2 class="step" tabindex="-1">Current medications</h2>' +
+      var listing = get("medsStatus") === MEDS_STATUS[1];
+      return '<h2 class="step" tabindex="-1">Medications &amp; social history</h2>' +
         '<p class="lede">Include prescribed, over-the-counter, and herbal preparations.</p>' +
-        '<div class="medhead"><span>Medication</span><span>Dose</span><span>Frequency</span><span>Reason</span><span></span></div>' +
-        rows +
-        '<button type="button" class="btn-quiet" style="margin-top:14px;display:inline-flex;align-items:center;gap:7px;" data-act="addMed">' +
-          I.plus + " Add medication</button>" +
+        radioList("medsStatus", MEDS_STATUS, { row: true, compact: true }) +
+        (listing
+          ? '<div class="medhead"><span>Medication</span><span>Dose</span><span>Frequency</span><span>Reason</span><span></span></div>' +
+            rows +
+            '<button type="button" class="btn-quiet" style="margin-top:14px;display:inline-flex;align-items:center;gap:7px;" data-act="addMed">' +
+              I.plus + " Add medication</button>"
+          : "") +
 
         '<h3 class="block">Drug allergies</h3>' +
         '<p class="lede">Record explicitly. A blank field cannot be told apart from a question that was never asked.</p>' +
+        normalButton("meds") +
         radioList("allergyStatus", ALLERGY_STATUS, { row: true, compact: true }) +
         (get("allergyStatus") === "Allergies recorded"
           ? textArea("allergies", "Allergy details", "One per line: agent and nature of reaction.")
@@ -1986,14 +2261,11 @@ var STEPS = [
         '<p class="hint" style="margin-top:0;">Benzodiazepines, opioids, gabapentinoids, or sedating antihistamines affect sedation dosing.</p>' +
         radioList("cnsDepressant", YESNO, { row: true, compact: true }) +
         (get("cnsDepressant") === "Yes"
-          ? textField("cnsDepressantDetail", "Which", { placeholder: "Agent and dose" }) : "");
-    }
-  },
-  {
-    key: "social", label: "Social history", tag: "Substances",
-    render: function () {
-      return '<h2 class="step" tabindex="-1">Recreational drugs, alcohol &amp; smoking</h2>' +
+          ? textField("cnsDepressantDetail", "Which", { placeholder: "Agent and dose" }) : "") +
+
+        '<h3 class="block">Recreational drugs, alcohol &amp; smoking</h3>' +
         '<p class="lede">Substance use affecting sedation planning and agent tolerance.</p>' +
+        normalButton("social") +
         subLabel("Recreational drug use") + checkList("drugs", DRUGS) +
         ((get("drugs") || []).filter(function (x) { return x !== "None"; }).length
           ? '<div class="grid2" style="margin-top:6px;">' +
@@ -2006,9 +2278,12 @@ var STEPS = [
     }
   },
   {
-    key: "mdas", label: "MDAS", tag: "Anxiety",
+    key: "iosn", label: "Anxiety & need", tag: "MDAS · IOSN",
     render: function () {
       var t = mdasTotal();
+      var p = iosnParts();
+      var total = iosnTotal();
+
       var items = MDAS_QUESTIONS.map(function (q, i) {
         var key = "mdas_" + q.id;
         var cur = get(key);
@@ -2027,116 +2302,119 @@ var STEPS = [
           '<div class="opts-row" role="radiogroup" data-roving="1" style="margin-top:10px;gap:8px;">' + opts + "</div></div>";
       }).join("");
 
-      var result;
-      if (t.complete) {
-        var severe = t.sum >= 19;
-        result = '<div class="resultcard" aria-live="polite" style="border-color:' + (severe ? "var(--clay)" : "var(--line)") + ';">' +
-          '<span class="eyebrow-soft">Total MDAS score</span>' +
-          '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
-            '<span class="bignum">' + t.sum + "</span><span class=\"bigunit\">/ 25</span>" +
-            (severe ? '<span class="chip" style="margin-left:auto;color:var(--clay);background:var(--alert-bg);border-color:#C43A3255;">Severe dental phobia</span>' : "") +
-          "</div>" +
-          '<p class="lede">' + (severe
-            ? "A score of 19 or above indicates severe dental phobia."
-            : "Below the threshold of 19 for severe dental phobia.") + "</p></div>";
-      } else {
-        result = '<div class="hintbox">' + t.answered + " of 5 items scored. The total is calculated once all five are complete.</div>";
-      }
+      var mdasResult = t.complete
+        ? '<div class="resultcard" aria-live="polite" style="border-color:' + (t.sum >= 19 ? "var(--clay)" : "var(--line)") + ';">' +
+            '<span class="eyebrow-soft">Total MDAS score</span>' +
+            '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
+              '<span class="bignum">' + t.sum + '</span><span class="bigunit">/ 25</span>' +
+              (t.sum >= 19 ? '<span class="chip" style="margin-left:auto;color:var(--clay);background:var(--alert-bg);border-color:#C43A3255;">Severe dental phobia</span>' : "") +
+            "</div>" +
+            '<p class="lede">' + (t.sum >= 19
+              ? "A score of 19 or above indicates severe dental phobia."
+              : "Below the threshold of 19 for severe dental phobia.") + "</p></div>"
+        : '<div class="hintbox">' + t.answered + " of 5 items scored, or score the anxiety part directly below.</div>";
 
-      return '<h2 class="step" tabindex="-1">Modified Dental Anxiety Scale</h2>' +
-        '<p class="lede">Rate each item from 1 (not anxious) to 5 (extremely anxious).</p>' +
-        '<div class="hintbox">Completed by the patient. Each item is scored 1 (not anxious) to 5 (extremely anxious), giving a total between 5 and 25.</div>' +
-        items + result;
-    }
-  },
-  {
-    key: "iosn", label: "IOSN", tag: "Sedation need",
-    render: function () {
-      var t = mdasTotal();
-      var p = iosnParts();
-      var total = iosnTotal();
+      var part1 = '<div class="panel">' +
+        '<span class="eyebrow-soft">Part 1 · Anxiety</span>' +
+        '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
+          '<span style="font-family:var(--serif);font-size:26px;font-weight:600;color:var(--ink);">' +
+            (p.p1 == null ? "—" : p.p1) + "</span>" +
+          '<span style="font-size:13px;color:var(--soft);">' +
+            (t.complete ? "derived from MDAS " + t.sum + "/25" : "not yet derived — score it directly") + "</span>" +
+          (p.overridden ? '<span class="chip" style="margin-left:auto;">Scored directly</span>' : "") +
+        "</div>" +
+        '<div class="hint">Published banding: MDAS 5–9 (minimal) → 1 · 10–12 (moderate) → 2 · 13–17 (high) → 3 · 18–25 (very high) → 4. Confirm the derived value reflects your clinical impression, and override it if not.</div>' +
+        '<div style="margin-top:10px;">' + numScale("iosn1Override", 1, 4) + "</div>" +
+        (p.overridden && p.derived != null
+          ? '<button type="button" class="btn-quiet" style="margin-top:12px;" data-act="clearOverride">Use derived value (' + p.derived + ")</button>"
+          : "") +
+        "</div>";
 
-      var part1;
-      if (t.complete) {
-        part1 = '<div class="panel">' +
-          '<span class="eyebrow-soft">Part 1 · Anxiety</span>' +
-          '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
-            '<span style="font-family:var(--serif);font-size:26px;font-weight:600;color:var(--ink);">' + p.p1 + "</span>" +
-            '<span style="font-size:13px;color:var(--soft);">derived from MDAS ' + t.sum + "/25</span>" +
-            (p.overridden ? '<span class="chip" style="margin-left:auto;">Overridden</span>' : "") +
-          "</div>" +
-          '<div class="hint">Published banding: MDAS 5–9 (minimal) → 1 · 10–12 (moderate) → 2 · 13–17 (high) → 3 · 18–25 (very high) → 4. Confirm the derived value reflects your clinical impression, and override it if not.</div>' +
-          '<div style="margin-top:10px;">' + numScale("iosn1Override", 1, 4) + "</div>" +
-          (p.overridden ? '<button type="button" class="btn-quiet" style="margin-top:12px;" data-act="clearOverride">Use derived value (' + p.derived + ")</button>" : "") +
-          "</div>";
-      } else {
-        part1 = '<div class="hintbox">Part 1 is derived from the MDAS total. Complete all five MDAS items, or score anxiety directly below.</div>' +
-          '<div style="margin-top:12px;">' + numScale("iosn1Override", 1, 4) + "</div>";
-      }
+      var result = total != null
+        ? (function () {
+            var band = iosnBand(total);
+            return '<div class="resultcard" aria-live="polite" style="border-color:' + band.color + ';">' +
+              '<span class="eyebrow-soft">Total IOSN score</span>' +
+              '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
+                '<span class="bignum">' + total + '</span><span class="bigunit">/ 12</span>' +
+                '<span class="chip" style="margin-left:auto;">' + esc(band.label) + " need</span>" +
+              "</div>" +
+              '<p class="lede">3–4 minimal · 5–6 moderate · 7–9 high · 10–12 very high need for sedation.</p></div>';
+          })()
+        : '<div class="hintbox">Score all three parts to calculate the total indicator of sedation need.</div>';
 
-      var result;
-      if (total != null) {
-        var band = iosnBand(total);
-        result = '<div class="resultcard" aria-live="polite" style="border-color:' + band.color + ';">' +
-          '<span class="eyebrow-soft">Total IOSN score</span>' +
-          '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
-            '<span class="bignum">' + total + '</span><span class="bigunit">/ 12</span>' +
-            '<span class="chip" style="margin-left:auto;">' + esc(band.label) + " need</span>" +
-          "</div>" +
-          '<p class="lede">3–4 minimal · 5–6 moderate · 7–9 high · 10–12 very high need for sedation.</p></div>';
-      } else {
-        result = '<div class="hintbox">Score all three parts to calculate the total indicator of sedation need.</div>';
-      }
-
-      return '<h2 class="step" tabindex="-1">Indicator of Sedation Need</h2>' +
-        '<p class="lede">Each part is scored 1–4. The total determines the indicated level of sedation need.</p>' +
+      return '<h2 class="step" tabindex="-1">Anxiety &amp; sedation need</h2>' +
+        '<p class="lede">The MDAS, completed by the patient, and the IOSN it feeds.</p>' +
+        '<div class="hintbox">The five MDAS items are for the patient to rate, 1 (not anxious) to 5 (extremely anxious). ' +
+          "Hand the device over, or score the anxiety part directly below if they would rather not.</div>" +
+        items + mdasResult +
+        '<h3 class="block">Indicator of Sedation Need</h3>' +
+        '<p class="lede">Each part is scored 1–4; the total indicates the level of need.</p>' +
         part1 +
         '<h3 class="block">Part 2 · Medical &amp; behavioural indicators</h3>' +
-        '<p class="lede">Rank the patient\u2019s medical and behavioural status. These indicators do not replace the full medical history recorded earlier.</p>' +
+        '<p class="lede">Rank the patient’s medical and behavioural status. These indicators do not replace the full medical history recorded earlier.</p>' +
         rankList("iosn2", IOSN_MEDICAL) +
         '<h3 class="block">Part 3 · Treatment complexity</h3>' +
-        '<p class="lede">Rank the planned treatment. The guidance is not exhaustive \u2014 if in doubt between two bands, score the higher.</p>' +
+        '<p class="lede">Rank the planned treatment. The guidance is not exhaustive — if in doubt between two bands, score the higher.</p>' +
         rankList("iosn3", IOSN_COMPLEXITY) +
         result;
     }
   },
   {
-    key: "justification", label: "Justification", tag: "Indication",
+    key: "justification", label: "Technique & justification", tag: "Indication",
     render: function () {
-      return '<h2 class="step" tabindex="-1">Justification for sedation</h2>' +
-        '<p class="lede">The clinical reasoning supporting sedation for this patient.</p>' +
+      var list = CONTRA_FOR_TECHNIQUE();
+      var contra = list.length
+        ? '<h3 class="block">Contraindications for ' + esc(get("technique")) + "</h3>" +
+          '<p class="lede">Specific to the technique chosen. Each answer is a prompt for consideration, never a determination; ' +
+            "confirm the list against your own sedation guidance.</p>" +
+          normalButton("contra") +
+          list.map(function (c) {
+            return subLabel(c.label) + radioList(c.id, YESNO, { row: true, compact: true });
+          }).join("") +
+          (techniqueIsIV()
+            ? subLabel("Venous access") + radioList("venousAccess", VENOUS, { row: true, compact: true }) +
+              (get("venousAccess") === "Difficult"
+                ? textField("venousNote", "Note", { placeholder: "Previous difficulty, usable site, who to involve" }) : "")
+            : "")
+        : '<div class="hintbox">Choose a technique above and its own contraindications will be asked here.</div>';
+
+      return '<h2 class="step" tabindex="-1">Technique &amp; justification</h2>' +
+        '<p class="lede">The technique planned, and the clinical reasoning supporting sedation.</p>' +
+        subLabel("Sedation technique") + radioList("technique", TECHNIQUE, { row: true, compact: true }) +
+        contra +
+        '<h3 class="block">Justification</h3>' +
         subLabel("Primary indication") + checkList("indications", INDICATIONS) +
         subLabel("Previous sedation") + radioList("prevSedation", YESNO, { row: true, compact: true }) +
         (get("prevSedation") === "Yes" ? textField("prevOutcome", "If yes, outcome", { placeholder: "Agent, dose, and response" }) : "") +
-        textArea("whySedation", "Alternatives considered, and why sedation is the best option",
-          "Behavioural management, local anaesthesia alone, treatment staging — and the reasoning that supports sedation over them.");
+        /* The form's second and last free-text box. It was three — this one,
+           a separate "alternatives considered", and a separate "clinical
+           summary" — all asking for overlapping prose, which is the slowest
+           thing to produce chairside. */
+        textArea("whySedation", "Clinical summary, alternatives considered, and why sedation",
+          "Planned treatment; behavioural management, local anaesthesia alone or staging and why sedation is preferred to them; anything else bearing on the plan…");
     }
   },
   {
-    key: "plan", label: "Summary & plan", tag: "Plan",
+    key: "plan", label: "Plan & discharge", tag: "Fitness · escort",
     render: function () {
-      return '<h2 class="step" tabindex="-1">Clinical summary &amp; plan</h2>' +
-        '<p class="lede">Treatment plan, technique, and fitness decision.</p>' +
-        textArea("clinicalSummary", "Clinical summary", "Planned treatment, sedation considerations, escort and discharge arrangements…") +
-        subLabel("Sedation technique") + radioList("technique", TECHNIQUE, { row: true, compact: true }) +
+      var iv = techniqueIsIV();
+      var done = get("arrangements") || [];
+      var outstanding = ARRANGEMENTS.filter(function (a) { return done.indexOf(a) < 0; });
+      return '<h2 class="step" tabindex="-1">Plan, escort &amp; discharge</h2>' +
+        '<p class="lede">The fitness decision, and the arrangements that have to be in place.</p>' +
         subLabel("Fit for sedation") + radioList("fit", YESNO, { row: true, compact: true }) +
         (get("fit") === "No" ? textField("unfitReason", "Reason not fit for sedation", { placeholder: "Reason and onward plan" }) : "") +
         '<div class="grid2" style="margin-top:6px;">' +
           textField("clinician", "Clinician") +
           textField("signDate", "Date", { type: "date" }) +
-        "</div>";
-    }
-  },
-  {
-    key: "escort", label: "Escort & discharge", tag: "Arrangements",
-    render: function () {
-      var iv = get("technique") && get("technique").indexOf("IV") === 0;
-      var done = get("arrangements") || [];
-      var outstanding = ARRANGEMENTS.filter(function (a) { return done.indexOf(a) < 0; });
-      return '<h2 class="step" tabindex="-1">Escort, fasting &amp; discharge</h2>' +
+        "</div>" +
+
+        '<h3 class="block">Escort, fasting &amp; discharge</h3>' +
         '<p class="lede">Tick each arrangement as it is confirmed. Anything left unticked is carried forward to the summary as outstanding.</p>' +
         (iv ? '<div class="hintbox">An intravenous technique is planned, so a responsible adult escort is required ' +
               "for the journey home and the rest of the day.</div>" : "") +
+        normalButton("arrangements") +
         checkList("arrangements", ARRANGEMENTS) +
         (outstanding.length
           ? '<div class="hint" style="margin-top:12px;">' + outstanding.length + " still outstanding.</div>"
@@ -2146,7 +2424,14 @@ var STEPS = [
           textField("escortName", "Escort name and relationship", { placeholder: "e.g. Jane Smith, sister" }) +
           textField("escortPhone", "Contact number", { type: "tel" }) +
         "</div>" +
-        textField("fastingInstruction", "Fasting instruction given", { placeholder: "e.g. no food 6 hours, clear fluids until 2 hours before" });
+        /* Preset rather than free text, because the instruction given has to
+           be the same one every time to be worth anything. The wording is the
+           practice's to set: these are the two in common use, and "Other"
+           keeps the free text for anything else. */
+        subLabel("Fasting instruction given") +
+        radioList("fastingPolicy", FASTING, {}) +
+        (get("fastingPolicy") === FASTING[FASTING.length - 1]
+          ? textField("fastingInstruction", "Instruction given", { placeholder: "As written, in the words given to the patient" }) : "");
     }
   },
   {
@@ -2172,7 +2457,9 @@ var STEPS = [
 
         '<div class="hintbox"><strong>This is an assessment record, not a consent form.</strong> Consent to sedation ' +
           "and to the planned treatment should be recorded separately, in line with your own consent policy. " +
-          "Review the declaration wording above against your practice&rsquo;s governance requirements before use.</div>";
+          "Review the declaration wording above against your practice&rsquo;s governance requirements before use.</div>" +
+        '<div class="hintbox">The health recorded here is the health on the assessment date. Confirm it again on the ' +
+          "day of treatment, before any drug is given.</div>";
     }
   }
 ];
@@ -2192,13 +2479,18 @@ var REQUIRED = [
   { key: "ageYears",    label: "Age (from date of birth)", step: "patient" },
   { key: "sex",         label: "Sex",                  step: "patient" },
   { key: "assessedBy",  label: "Assessed by",          step: "patient" },
-  { key: "asa",         label: "ASA classification",   step: "bmi" },
+  /* ASA moved onto the patient step and the technique onto justification when
+     the steps were merged on 15 November 2026. These `step` values are only
+     where the checklist SENDS you, so a stale one points at the wrong screen
+     rather than failing — which is why a test now checks every one of them
+     against the step keys that exist. */
+  { key: "asa",         label: "ASA classification",   step: "patient" },
   { key: "mallampati",  label: "Mallampati class",     step: "airway" },
+  { key: "medsStatus",  label: "Regular medications",  step: "meds" },
   { key: "allergyStatus", label: "Drug allergy status", step: "meds" },
   { key: "gag",         label: "Gag reflex severity",  step: "airway" },
   { key: "anaesProblem",label: "Previous anaesthetic problems", step: "history" },
-  
-  { key: "technique",   label: "Sedation technique",   step: "plan" },
+  { key: "technique",   label: "Sedation technique",   step: "justification" },
   { key: "fit",         label: "Fitness for sedation", step: "plan" }
 ];
 
@@ -2208,7 +2500,7 @@ function missingItems() {
     return v == null || v === "";
   }).map(function (r) { return { label: r.label, step: stepIndex(r.step) }; });
 
-  if (!computeBMI()) out.push({ label: "Height and weight", step: stepIndex("bmi") });
+  if (!computeBMI()) out.push({ label: "Height and weight", step: stepIndex("patient") });
   if (!(get("history") || []).length) out.push({ label: "Medical history", step: stepIndex("history") });
   if (pregnancyAsked() && !get("pregnancy"))
     out.push({ label: "Pregnancy status", step: stepIndex("history") });
@@ -2223,9 +2515,37 @@ function missingItems() {
     out.push({ label: "Allergy details", step: stepIndex("meds") });
   if (get("fit") === "No" && blank("unfitReason"))
     out.push({ label: "Reason not fit for sedation", step: stepIndex("plan") });
-  if (!mdasTotal().complete) out.push({ label: "MDAS (all five items)", step: stepIndex("mdas") });
-  if (iosnTotal() == null) out.push({ label: "IOSN (all three parts)", step: stepIndex("iosn") });
+  /* The anxiety score, asked once (15 November 2026).
+     IOSN Part 1 is normally derived from the MDAS, and can instead be scored
+     directly — that override exists for the patient who will not or cannot
+     work through the five MDAS items. iosnTotal() has always honoured it, but
+     this rule separately demanded all five MDAS items, so an overridden score
+     left "MDAS (all five items)" outstanding for ever and the form could never
+     be finished that way. Two rules about one fact, disagreeing.
+     Now there is one: the anxiety score has to come from somewhere, and either
+     source will do. */
+  if (iosnTotal() == null) {
+    var ip = iosnParts();
+    if (typeof ip.p1 !== "number") {
+      out.push({ label: "Anxiety score (the MDAS, or scored directly)", step: stepIndex("iosn") });
+    }
+    if (typeof ip.p2 !== "number" || typeof ip.p3 !== "number") {
+      out.push({ label: "IOSN medical and treatment-complexity parts", step: stepIndex("iosn") });
+    }
+  }
   if (!(get("indications") || []).length) out.push({ label: "Primary indication", step: stepIndex("justification") });
+  /* Added 15 November 2026 with the fields themselves. */
+  if (!get("treatmentDate")) out.push({ label: "Planned treatment date", step: stepIndex("patient") });
+  if (!get("fastingPolicy")) out.push({ label: "Fasting instruction", step: stepIndex("plan") });
+  if (get("fastingPolicy") === FASTING[FASTING.length - 1] && blank("fastingInstruction"))
+    out.push({ label: "Fasting instruction, as written", step: stepIndex("plan") });
+  /* The technique's own contraindications. Unanswered is not the same as
+     absent, which is the whole reason these questions exist. */
+  CONTRA_FOR_TECHNIQUE().forEach(function (c) {
+    if (!get(c.id)) out.push({ label: c.label, step: stepIndex("justification") });
+  });
+  if (techniqueIsIV() && !get("venousAccess"))
+    out.push({ label: "Venous access", step: stepIndex("justification") });
   if (!attested("patient")) out.push({ label: "Patient signature", step: stepIndex("sign") });
   if (!attested("clinician")) out.push({ label: "Clinician signature", step: stepIndex("sign") });
   return out;
@@ -2262,12 +2582,12 @@ function introView() {
   return '<div class="shell"><div class="wrap-narrow">' +
     headerHTML("Sedation Pre-Assessment") +
     '<p style="font-size:16px;line-height:1.65;color:var(--soft);margin:0;">' +
-      "This form records the pre-sedation assessment for <strong>adult patients aged 18 and over</strong>, in a " +
-      "structured order: patient details, physical status, medical history, airway, medications, and social " +
-      "history, followed by the MDAS and IOSN scores, the justification and treatment plan, escort and " +
+      "This form records the pre-sedation assessment for <strong>adult patients aged 18 and over</strong>, in " +
+      "eight steps: the patient and their physical status, medical history, airway, medications and social " +
+      "history, anxiety and sedation need, the technique with its own contraindications, the plan and " +
       "discharge arrangements, and signed declarations. BMI, MDAS and IOSN totals are calculated as you " +
-      "work, and the summary collects the findings that warrant attention before a sedation appointment " +
-      "is confirmed." +
+      "work; each block offers to fill its remaining answers with the unremarkable one; and the summary " +
+      "collects the findings that warrant attention before a sedation appointment is confirmed." +
     "</p>" +
     resume +
     '<div class="draftbar">' +
@@ -2323,7 +2643,28 @@ function formView() {
       "</div></div></div></div>";
 }
 
-function row(k, v) {
+/* A detail row whose parent answer makes it inapplicable is LEFT OFF the
+   record (15 November 2026). A finished record printed thirteen rows reading
+   "Not recorded": allergy details under "no known drug allergies", a
+   best-interests decision under "has capacity", a reason-not-fit under "fit
+   for sedation". Each of those reads as a question nobody asked, on a record
+   where the question correctly does not arise — the exact opposite of what
+   this form says about blanks, and misleading in the other direction.
+
+   DEPENDENTS already knows which fields a parent answer puts away, and set()
+   already deletes them, so the only thing missing was not printing the empty
+   shell. One source of truth, and it is the one that was already maintained. */
+function dependentHidden(k) {
+  if (!k) return false;
+  for (var i = 0; i < DEPENDENTS.length; i++) {
+    var d = DEPENDENTS[i];
+    if (d.fields.indexOf(k) >= 0 && !d.shown()) return true;
+  }
+  return false;
+}
+
+function row(k, v, key) {
+  if (dependentHidden(key)) return "";
   var empty = v == null || v === "" || (Array.isArray(v) && !v.length);
   var val = Array.isArray(v) ? v.join(", ") : v;
   return '<div class="srow"><span class="skey">' + esc(k) + "</span>" +
@@ -2418,7 +2759,8 @@ function summaryView() {
       row("Date of birth", get("dob")) +
       row("Age at assessment", computeAge() != null ? computeAge() + " years" : "") +
       row("Sex", get("sex")) + row("Phone", get("phone")) +
-      row("Address", get("address")) +
+      row("Assessment date", get("date")) +
+      row("Planned treatment date", get("treatmentDate")) +
     "</div>" +
 
     '<h3 class="block">Physical status</h3><div class="panel">' +
@@ -2433,17 +2775,23 @@ function summaryView() {
       row("Conditions", (get("history") || []).map(function (id) {
         var it = historyItem(id); return it ? it.label : id;
       })) +
-      row("Diabetes", [get("diabetesType"), get("diabetesControl")].filter(Boolean).join(" · ")) +
-      row("Anticoagulation", [get("anticoagName"), get("anticoagINR")].filter(Boolean).join(" · ")) +
+      row("Diabetes", [get("diabetesType"), get("diabetesControl")].filter(Boolean).join(" · "), "diabetesType") +
+      row("Anticoagulation", [get("anticoagName"), get("anticoagINR")].filter(Boolean).join(" · "), "anticoagName") +
       row("Details", get("historyDetail")) +
       row("Previous anaesthetic problems", get("anaesProblem")) +
-      row("Details", get("anaesProblemDetail")) +
+      row("Details", get("anaesProblemDetail"), "anaesProblemDetail") +
       row("Family history of anaesthetic problems", get("anaesFamily")) +
-      row("Details", get("anaesFamilyDetail")) +
-      row("Pregnant / possibly pregnant", [get("pregnancy"), get("trimester")].filter(Boolean).join(" · ")) +
-      row("Breastfeeding", get("breastfeeding")) +
+      row("Details", get("anaesFamilyDetail"), "anaesFamilyDetail") +
+      row("Pregnant / possibly pregnant", [get("pregnancy"), get("trimester")].filter(Boolean).join(" · "), "pregnancy") +
+      row("Breastfeeding", get("breastfeeding"), "breastfeeding") +
       row("Capacity to consent", get("capacity")) +
-      row("Best-interests decision", get("bestInterests")) +
+      row("Best-interests decision", get("bestInterests"), "bestInterests") +
+    "</div>" +
+
+    '<h3 class="block">Technique &amp; contraindications</h3><div class="panel">' +
+      row("Planned technique", get("technique")) +
+      CONTRA_FOR_TECHNIQUE().map(function (c) { return row(c.label, get(c.id)); }).join("") +
+      (techniqueIsIV() ? row("Venous access", get("venousAccess")) + row("Venous note", get("venousNote"), "venousNote") : "") +
     "</div>" +
 
     '<h3 class="block">Airway</h3><div class="panel">' +
@@ -2453,19 +2801,22 @@ function summaryView() {
       row("Beard / facial hair", get("beard")) +
       row("Dentition", get("dentition")) +
       row("Sleep apnoea / snoring", get("osa")) +
+      (get("osa") === "Yes" ? row("Uses CPAP", get("cpap")) : "") +
       row("Airway notes", get("airwayNotes")) +
     "</div>" +
 
-    '<h3 class="block">Medications &amp; allergies</h3><div class="panel">' + medHTML +
+    '<h3 class="block">Medications &amp; allergies</h3><div class="panel">' +
+      row("Regular medications", get("medsStatus")) +
+      (get("medsStatus") === MEDS_STATUS[1] ? medHTML : "") +
       row("Allergy status", get("allergyStatus")) +
-      row("Allergy details", get("allergies")) +
+      row("Allergy details", get("allergies"), "allergies") +
       row("CNS depressant", get("cnsDepressant") === "Yes"
         ? ("Yes" + (get("cnsDepressantDetail") ? " · " + get("cnsDepressantDetail") : ""))
         : get("cnsDepressant")) + "</div>" +
 
     '<h3 class="block">Gag reflex &amp; social history</h3><div class="panel">' +
-      row("Gag reflex severity", get("gag")) + row("Triggered by", get("gagTrigger")) +
-      row("Recreational drugs", get("drugs")) + row("Frequency", get("drugFreq")) + row("Last used", get("drugLast")) +
+      row("Gag reflex severity", get("gag")) + row("Triggered by", get("gagTrigger"), "gagTrigger") +
+      row("Recreational drugs", get("drugs")) + row("Frequency", get("drugFreq"), "drugFreq") + row("Last used", get("drugLast"), "drugLast") +
       row("Alcohol (units/week)", get("alcohol")) + row("Smoking", get("smoking")) +
     "</div>" +
 
@@ -2481,13 +2832,12 @@ function summaryView() {
 
     '<h3 class="block">Justification</h3><div class="panel">' +
       row("Primary indication", get("indications")) + row("Previous sedation", get("prevSedation")) +
-      row("Outcome", get("prevOutcome")) +
-      row("Alternatives considered, and why sedation", get("whySedation")) +
+      row("Outcome", get("prevOutcome"), "prevOutcome") +
+      row("Clinical summary, alternatives, and why sedation", get("whySedation")) +
     "</div>" +
 
     '<h3 class="block">Plan</h3><div class="panel">' +
-      row("Clinical summary", get("clinicalSummary")) + row("Sedation technique", get("technique")) +
-      row("Fit for sedation", get("fit")) + row("Reason", get("unfitReason")) +
+      row("Fit for sedation", get("fit")) + row("Reason", get("unfitReason"), "unfitReason") +
       row("Clinician", get("clinician")) + row("Date", get("signDate")) +
     "</div>" +
 
@@ -2495,10 +2845,16 @@ function summaryView() {
       row("Escort", get("escortName")) +
       row("Escort contact", get("escortPhone")) +
       row("Confirmed", get("arrangements")) +
-      row("Outstanding", ARRANGEMENTS.filter(function (a) {
-        return (get("arrangements") || []).indexOf(a) < 0;
-      })) +
-      row("Fasting instruction", get("fastingInstruction")) +
+      (function () {
+        var left = ARRANGEMENTS.filter(function (a) {
+          return (get("arrangements") || []).indexOf(a) < 0;
+        });
+        /* Nothing outstanding is a fact worth stating plainly; "Not recorded"
+           would read as a question nobody got to. */
+        return row("Outstanding", left.length ? left : "None \u2014 all confirmed");
+      })() +
+      row("Fasting instruction", get("fastingPolicy") === FASTING[FASTING.length - 1]
+        ? get("fastingInstruction") : get("fastingPolicy")) +
     "</div>" +
 
     '<h3 class="block">Declarations</h3>' +
@@ -2761,6 +3117,18 @@ root.addEventListener("click", function (e) {
   if (act === "dropDraft") { discardDraft(); render(false); return; }
   if (act === "clearDraft") {
     discardDraft(); state.keepDraft = false;
+    render(false); return;
+  }
+
+  /* Fill a block's remaining answers with the unremarkable one. FILL, never
+     overwrite: normalPending() has already narrowed this to what is blank, so
+     pressing it cannot undo a finding that was recorded. */
+  if (act === "normal") {
+    var nb = el.getAttribute("data-block");
+    var vals = normalValues(nb);
+    normalPending(nb).forEach(function (key) {
+      set(key, Array.isArray(vals[key]) ? vals[key].slice() : vals[key]);
+    });
     render(false); return;
   }
 

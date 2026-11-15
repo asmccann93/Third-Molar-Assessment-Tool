@@ -93,11 +93,23 @@ jobs:
       - name: Implant tool, in jsdom, and the viewer on a phantom
         run: node tests/implant.mjs
 
+      # The sedation pre-assessment form. It had no behavioural cover at all
+      # until 15 Nov 2026 — only the URL check further down — which is a poor
+      # position from which to restructure a clinical form.
+      - name: Sedation pre-assessment, in jsdom
+        run: node tests/sedation.mjs
+
       # NOT RUN HERE, and worth knowing about: tests/print-check.cjs asks the
       # question jsdom cannot — "is this element actually on the paper". It
       # needs Chromium, which this runner does not have, so it is run by hand:
       #
       #   npm install playwright --no-save && node tests/print-check.cjs
+      #   npm install playwright --no-save && node tests/sedation-print.cjs
+      #
+      # The sedation one prints a finished record to A4 and reads the text back
+      # out of the PDF. It found the running identifier being painted at the
+      # BOTTOM of the previous page, struck through the clinical content there,
+      # which no DOM-level assertion could have seen.
       #
       # The suites above check the print rules by reading the stylesheet, which
       # is a different question, and the difference has cost three defects:
