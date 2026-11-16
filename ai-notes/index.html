@@ -1339,7 +1339,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2026-11-08.1';
+  var BUILD = '2026-11-16.1';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -1394,6 +1394,22 @@ label.pmpr input { margin-top: 4px; }
     // said "no sound" through consultations that were recording perfectly.
     SOUND_FLOOR:   0.0003,           // peak amplitude, about -70 dBFS
     SILENCE_MS:    15000,            // no signal at all for this long -> warn
+    // Believing the meter over the encoder (16 November 2026). A muted
+    // microphone delivers digital silence, which still encodes to a perfectly
+    // valid file of several KB a second: it passes the empty-file check below,
+    // uploads, and comes back with no speech in it. The tool then said "no
+    // speech was recognised in the recording", which sounds like the
+    // transcriber struggling with the speech rather than what it was — a muted
+    // input, the wrong device, another application holding the microphone —
+    // and said it after the appointment, at the one moment the consultation
+    // cannot be recorded again. The meter knew all along. These decide when
+    // its silence is worth acting on: a frame credits at most METER_FRAME_MS
+    // of the recording, so a meter that slept through a backgrounded tab
+    // cannot claim to have watched it, and the verdict needs METER_COVER of
+    // the recording genuinely watched.
+    METER_FRAME_MS: 100,
+    METER_COVER:   0.8,
+    SILENT_MIN_MS: 5000,             // shorter than this is not judged at all
     VOICE_FLOOR:   0.003,            // about -50 dBFS: the mic check wants a voice, not the room
     METER_DB:      60,               // the bar spans -60 dBFS to 0, so speech shows
     POLL_MS:       5000,
@@ -2470,6 +2486,10 @@ label.pmpr input { margin-top: 4px; }
     analyser: null,
     rafId: null,
     lastSoundAt: 0,
+    heardSound: false,  // the meter saw a sample above the floor at some point in
+                        // THIS recording. False after a recording of silence.
+    meterWatchedMs: 0,  // how much of this recording the meter was awake for
+    meterAt: 0,         // when the meter last read a frame
     sizeNote: '',     // size / stall warning; the meter merges it with its own silence note
     captureNote: null,// the stopped recording's capture shortfall, until it joins the transcript with its part
     rateNote: '',     // measured size of the last recording, shown under the draft
@@ -2639,11 +2659,13 @@ label.pmpr input { margin-top: 4px; }
   // so nobody presses "Try drafting again" on a recording that never got as far
   // as a transcript.
   function retryLabels(what) {
-    $('retry').textContent = what === 'audio' ? 'Try transcribing again'
+    var heldRecording = what === 'audio' || what === 'silent';
+    $('retry').textContent = what === 'silent' ? 'Transcribe it anyway'
+      : what === 'audio' ? 'Try transcribing again'
       : what === 'more' ? 'Try again' : 'Try drafting again';
-    $('discard-transcript').textContent = (what === 'audio' && S.note) || what === 'more'
+    $('discard-transcript').textContent = (heldRecording && S.note) || what === 'more'
       ? 'Discard the extra recording'
-      : what === 'audio' ? 'Discard the recording' : 'Discard the transcript';
+      : heldRecording ? 'Discard the recording' : 'Discard the transcript';
   }
 
   var toastId = null;
@@ -3356,6 +3378,9 @@ label.pmpr input { margin-top: 4px; }
 
     S.startedAt = Date.now();
     S.lastSoundAt = Date.now();
+    S.heardSound = false;
+    S.meterWatchedMs = 0;
+    S.meterAt = Date.now();
     S.sizeNote = '';
     if (!more) {
       S.captureNote = null;
@@ -3509,6 +3534,10 @@ label.pmpr input { margin-top: 4px; }
     if (S.paused) {
       $('level').style.width = '0%';
       S.lastSoundAt = Date.now();          // silence during a pause is not a fault
+      // Nor is a pause time the meter can claim to have watched: recordedMs()
+      // excludes it, so crediting it here would let the coverage test pass on
+      // a recording that was mostly paused.
+      S.meterAt = Date.now();
       var pausedNote = $('level-note');
       var pausedText = S.micLost ? MIC_LOST : S.sizeNote;
       if (pausedNote.textContent !== pausedText) {
@@ -3522,14 +3551,29 @@ label.pmpr input { margin-top: 4px; }
     var peak = peakOf(S.analyser);
     $('level').style.width = meterWidth(peak) + '%';
 
-    if (peak > CFG.SOUND_FLOOR) S.lastSoundAt = Date.now();
-    var silentFor = Date.now() - S.lastSoundAt;
+    // How much of the recording the meter has actually watched. Each frame
+    // credits the time since the last one, capped: when the tab goes to the
+    // background requestAnimationFrame stops, and the frame that arrives on
+    // the way back must not be able to claim the minutes it slept through.
+    var now = Date.now();
+    var since = now - S.meterAt;
+    S.meterAt = now;
+    if (since > 0) S.meterWatchedMs += Math.min(since, CFG.METER_FRAME_MS);
 
-    // One status line, four claims on it. A disconnected microphone first, then
-    // silence: both are failures that lose the rest of the conversation.
+    if (peak > CFG.SOUND_FLOOR) { S.lastSoundAt = now; S.heardSound = true; }
+    var silentFor = now - S.lastSoundAt;
+
+    // One status line, five claims on it. A disconnected microphone first,
+    // then silence: both are failures that lose the rest of the conversation.
+    // Silence that has lasted since the moment Start was pressed is the worse
+    // of the two and gets said plainly, because at that point nothing of the
+    // consultation has been captured at all.
     var note = $('level-note');
     var text = S.micLost ? MIC_LOST : silentFor > CFG.SILENCE_MS
-      ? 'No signal from the microphone \u2014 check it is not muted.'
+      ? (S.heardSound
+          ? 'No signal from the microphone \u2014 check it is not muted.'
+          : 'No sound at all since this recording started \u2014 nothing is being captured. ' +
+            'Check the microphone is not muted and is the right input.')
       : S.sizeNote;
     if (note.textContent !== text) {
       note.textContent = text;
@@ -3537,6 +3581,17 @@ label.pmpr input { margin-top: 4px; }
     }
 
     S.rafId = requestAnimationFrame(meterFrame);
+  }
+
+  // Whether the meter is in a position to say the microphone was silent for a
+  // whole recording. It only is if it was awake for most of it: a meter that
+  // saw nothing because it was not running knows nothing, and refusing a
+  // recording on its word would throw away a consultation that captured
+  // perfectly well. Too short to judge is not judged.
+  function micWasSilent(wallS) {
+    var wallMs = wallS * 1000;
+    return wallMs >= CFG.SILENT_MIN_MS && !S.heardSound &&
+           S.meterWatchedMs >= wallMs * CFG.METER_COVER;
   }
 
   $('pause').addEventListener('click', function () {
@@ -3840,6 +3895,29 @@ label.pmpr input { margin-top: 4px; }
         fmtTime(CFG.MAX_BYTES / (blob.size / wallS)) + '.');
     }
 
+    // The meter watched this recording from end to end and never saw a sample
+    // above the floor. Transcribing it can only come back empty, and the
+    // message for that one names the speech rather than the microphone, so
+    // say what was actually observed instead — and say it before spending a
+    // minute on the upload.
+    // It is said as an observation and not a verdict. The meter and the
+    // encoder read the same stream but they are not the same code: a
+    // clinician who watched the bar move during the consultation should be
+    // able to overrule this, so the recording is held and the panel offers to
+    // send it regardless. Nothing is thrown away on the meter's word.
+    if (micWasSilent(wallS)) {
+      S.heldAudio = blob;
+      retryLabels('silent');
+      show(back);
+      return fail('No sound in the recording',
+        'The microphone produced no signal at all for the whole of this ' + fmtTime(wallS) +
+        ' recording, so there is nothing in it to transcribe. Check that it is not muted, ' +
+        'that the input you meant to use is the one selected, and that no other application ' +
+        'has hold of it. The recording is still held in memory, so it can be sent anyway if ' +
+        'you believe there is something in it.' +
+        (more ? ' The note below is unchanged.' : ''), true);
+    }
+
     // The encoder reports how much audio it actually encoded. If that is well
     // short of the wall clock — the tab was backgrounded, the device slept —
     // the note must say so, because a consent discussion with a hole in it is
@@ -3908,9 +3986,19 @@ label.pmpr input { margin-top: 4px; }
       S.busy = false;
       S.pendingPart = null;
       show(back);
-      return fail('Nothing to transcribe', more
-        ? 'No speech was recognised in the extra recording. The note below is unchanged.'
-        : 'No speech was recognised in the recording.');
+      // Two different faults used to wear the same sentence, and it named
+      // neither of them. If the meter heard the room throughout, the file has
+      // sound in it and the transcriber could not find speech in it; if the
+      // meter heard nothing, the microphone is the place to look. The check in
+      // stop() catches most of the second kind before the upload, but not a
+      // recording too short to judge or one the meter slept through, so the
+      // distinction has to be drawn here as well.
+      return fail('Nothing to transcribe',
+        (more ? 'Nothing could be transcribed from the extra recording. ' : '') +
+        (S.heardSound
+          ? 'There was sound in it, but no speech could be recognised — the microphone may have been too far away, or picking up the room rather than the conversation.'
+          : 'No speech was recognised, and the level meter saw no signal from the microphone either. Check that it is not muted and that the input you meant to use is the one selected.') +
+        (more ? ' The note below is unchanged.' : ''));
     }
 
     // Hold the transcript. If drafting fails, throwing it away would mean the

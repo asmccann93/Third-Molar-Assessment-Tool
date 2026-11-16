@@ -3360,17 +3360,206 @@ async function testTranscriptionCanBeRetriedFromTheHeldRecording() {
   await tick(300);
   // The recording must not outlive its transcript: the DPIA says audio is held
   // only until it is transcribed. Nothing on screen shows this, so read it.
+  // By position, not by a character window (16 November 2026). This was a
+  // regex with a {0,1600} budget between the release and the transcript, and
+  // the next comment written between those two lines broke the test without
+  // touching the guarantee. What matters is the order they happen in.
   const proc = bodyAt(html, html.indexOf('async function process('));
+  const blobGone = proc.indexOf('\n    blob = null;');
+  const released = proc.indexOf('S.heldAudio = null;', blobGone);
+  const transcriptKept = proc.indexOf('S.parts = S.parts.concat(');
+  const firstDraft = proc.indexOf('draft(gen');
   ok('the recording is let go the moment its transcript arrives, before drafting starts',
-    /\n    blob = null;[\s\S]{0,200}?S\.heldAudio = null;[\s\S]{0,1600}?S\.parts = S\.parts\.concat\(/.test(proc));
+    blobGone !== -1 && released !== -1 && transcriptKept !== -1 && firstDraft !== -1 &&
+    released > blobGone && released < transcriptKept && released < firstDraft,
+    `blob released at ${blobGone}, audio at ${released}, transcript at ${transcriptKept}, draft at ${firstDraft}`);
   ok('when the retried transcription then fails at drafting, the button says drafting',
     $(ctx.doc, 'retry').textContent === 'Try drafting again' &&
     $(ctx.doc, 'discard-transcript').textContent === 'Discard the transcript',
     `${$(ctx.doc, 'retry').textContent} / ${$(ctx.doc, 'discard-transcript').textContent}`);
 }
 
+/**
+ * 16 November 2026. A consultation came back "Nothing to transcribe — no
+ * speech was recognised in the recording", which reads as the transcriber
+ * struggling with the speech. It was a silent microphone: digital silence
+ * still encodes to a valid file of several KB a second, so it passed the
+ * empty-file check, uploaded, and came back with nothing in it. The meter had
+ * watched the whole thing and knew. It must say so, before the upload, and
+ * still let the clinician overrule it.
+ */
+async function testASilentRecordingIsNamedAsSilent() {
+  section('A recording the meter watched in silence is named as silent, not as unrecognised speech');
+  let transcribes = 0;
+  const ctx = await boot({
+    onFetch: async (entry) => {
+      if (entry.url.includes('/api/transcribe')) {
+        transcribes++;
+        return { ok: true, status: 200, json: async () => ({ status: 'done', turns: DEFAULT_TURNS }) };
+      }
+      if (entry.url.includes('/api/extract')) return { ok: true, status: 200, json: async () => ({ status: 'done', note: { reasonForAttendance: 'x', gaps: [] } }) };
+    }
+  });
+  const { doc, win } = ctx;
+
+  // A microphone delivering exact zeros, watched by a meter that is awake.
+  win.AudioContext.prototype.createAnalyser = function () {
+    return {
+      fftSize: 512, connect() {},
+      getFloatTimeDomainData(a) { a.fill(0); },
+      getByteTimeDomainData(a) { a.fill(128); }
+    };
+  };
+  win.requestAnimationFrame = (fn) => win.setTimeout(fn, 4);
+  win.cancelAnimationFrame = (id) => win.clearTimeout(id);
+  const realNow = win.Date.now.bind(win.Date);
+  let skew = 0;
+  win.Date.now = () => realNow() + skew;
+
+  $(doc, 'consent').checked = true;
+  $(doc, 'consent').dispatchEvent(new win.Event('change', { bubbles: true }));
+  click(typeButtons(doc)[0]);
+  await tick();
+  click($(doc, 'start'));
+  await tick(40);
+
+  // Eighteen seconds of recording — past SILENCE_MS, so the live warning is
+  // in play too — moved on in steps small enough that the meter can credit
+  // them: a frame may only claim METER_FRAME_MS (100) of the recording, which
+  // is the guard against a backgrounded tab, so a single 18-second jump would
+  // correctly leave the meter saying it had watched almost none of it.
+  for (let i = 0; i < 240; i += 1) { skew += 75; await tick(5); }
+
+  ok('the live meter says nothing has been captured since the recording started',
+    /No sound at all since this recording started/.test($(doc, 'level-note').textContent),
+    $(doc, 'level-note').textContent);
+
+  click($(doc, 'stop'));
+  await settle(doc, () => !$(doc, 'error').classList.contains('hidden'), 'an error');
+  win.Date.now = realNow;
+
+  ok('the recording is not uploaded at all', transcribes === 0, `${transcribes} transcribe calls`);
+  ok('and the error names the microphone, not the speech',
+    $(doc, 'error-title').textContent === 'No sound in the recording' &&
+    /produced no signal at all for the whole of this/.test($(doc, 'error-body').textContent),
+    `${$(doc, 'error-title').textContent}: ${$(doc, 'error-body').textContent}`);
+  ok('and does not claim no speech was recognised, which is not what happened',
+    !/no speech was recognised/i.test($(doc, 'error-body').textContent),
+    $(doc, 'error-body').textContent);
+  ok('and it says how to fix it: muted, wrong input, another application',
+    /not muted/.test($(doc, 'error-body').textContent) &&
+    /input you meant to use/.test($(doc, 'error-body').textContent) &&
+    /other application/.test($(doc, 'error-body').textContent),
+    $(doc, 'error-body').textContent);
+
+  // The meter and the encoder read the same stream but are not the same code.
+  // A clinician who watched the bar move overrules this; nothing is discarded
+  // on the meter's word.
+  ok('the recording is still held, and the panel offers to send it anyway',
+    !$(doc, 'error-actions').classList.contains('hidden') &&
+    $(doc, 'retry').textContent === 'Transcribe it anyway' &&
+    $(doc, 'discard-transcript').textContent === 'Discard the recording',
+    `${$(doc, 'retry').textContent} / ${$(doc, 'discard-transcript').textContent}`);
+
+  click($(doc, 'retry'));
+  await settle(doc);
+  ok('and sending it anyway transcribes it and drafts the note',
+    transcribes === 1 && !$(doc, 'draft').classList.contains('hidden'),
+    `${transcribes} transcribe calls`);
+}
+
+/**
+ * The other half of the same guarantee. The meter only gets to pronounce on a
+ * recording it actually watched: with the tab in the background
+ * requestAnimationFrame stops, so a meter that saw nothing because it was not
+ * running must not be able to refuse a recording that captured perfectly well.
+ */
+async function testAnAsleepMeterCannotCondemnARecording() {
+  section('A meter that was not running cannot call a recording silent');
+  let transcribes = 0;
+  const ctx = await boot({
+    onFetch: async (entry) => {
+      if (entry.url.includes('/api/transcribe')) {
+        transcribes++;
+        return { ok: true, status: 200, json: async () => ({ status: 'done', turns: DEFAULT_TURNS }) };
+      }
+      if (entry.url.includes('/api/extract')) return { ok: true, status: 200, json: async () => ({ status: 'done', note: { reasonForAttendance: 'x', gaps: [] } }) };
+    }
+  });
+  const { doc, win } = ctx;
+
+  // Zeros, and a meter frozen after its first frame — the default stub's
+  // requestAnimationFrame never calls back, which is what a backgrounded tab
+  // looks like from here.
+  win.AudioContext.prototype.createAnalyser = function () {
+    return { fftSize: 512, connect() {}, getFloatTimeDomainData(a) { a.fill(0); },
+             getByteTimeDomainData(a) { a.fill(128); } };
+  };
+  const realNow = win.Date.now.bind(win.Date);
+  let skew = 0;
+  win.Date.now = () => realNow() + skew;
+
+  $(doc, 'consent').checked = true;
+  $(doc, 'consent').dispatchEvent(new win.Event('change', { bubbles: true }));
+  click(typeButtons(doc)[0]);
+  await tick();
+  click($(doc, 'start'));
+  await tick(40);
+  skew += 20000;                     // twenty seconds the meter slept through
+  await tick(40);
+  click($(doc, 'stop'));
+  await settle(doc);
+  win.Date.now = realNow;
+
+  ok('the recording is sent and drafted, not refused',
+    transcribes === 1 && !$(doc, 'draft').classList.contains('hidden'),
+    `${transcribes} transcribe calls, error: ${$(doc, 'error-title').textContent}`);
+}
+
+/**
+ * And when the transcriber really does come back empty on a recording that
+ * had sound in it, that is a third thing again — the microphone was working,
+ * it was just too far from the conversation. One sentence used to cover all
+ * of this, and it named none of them.
+ */
+async function testNothingToTranscribeNamesWhichFault() {
+  section('An empty transcript says whether there was anything in the recording');
+  const ctx = await boot({
+    onFetch: async (entry) => {
+      if (entry.url.includes('/api/transcribe')) return { ok: true, status: 200, json: async () => ({ status: 'done', turns: [] }) };
+    }
+  });
+  const { doc, win } = ctx;
+  // A microphone picking up the room throughout.
+  win.AudioContext.prototype.createAnalyser = function () {
+    return { fftSize: 512, connect() {}, getByteTimeDomainData(a) { a.fill(200); } };
+  };
+  win.requestAnimationFrame = (fn) => win.setTimeout(fn, 4);
+  win.cancelAnimationFrame = (id) => win.clearTimeout(id);
+
+  $(doc, 'consent').checked = true;
+  $(doc, 'consent').dispatchEvent(new win.Event('change', { bubbles: true }));
+  click(typeButtons(doc)[0]);
+  await tick();
+  click($(doc, 'start'));
+  await tick(80);
+  click($(doc, 'stop'));
+  await settle(doc, () => !$(doc, 'error').classList.contains('hidden'), 'an error');
+
+  ok('a recording with sound in it is not blamed on the microphone',
+    /There was sound in it/.test($(doc, 'error-body').textContent) &&
+    !/level meter saw no signal/.test($(doc, 'error-body').textContent),
+    $(doc, 'error-body').textContent);
+  ok('and it suggests the thing that is actually wrong: the microphone was too far away',
+    /too far away|picking up the room/.test($(doc, 'error-body').textContent),
+    $(doc, 'error-body').textContent);
+}
+
 await testPausedMeterIsFrozen();
 await testQuietSpeechIsNotSilence();
+await testASilentRecordingIsNamedAsSilent();
+await testAnAsleepMeterCannotCondemnARecording();
+await testNothingToTranscribeNamesWhichFault();
 await testPollingRidesOutABlip();
 await testTranscriptionCanBeRetriedFromTheHeldRecording();
 await testLeavingWarnsWhileAnythingIsHeld();
