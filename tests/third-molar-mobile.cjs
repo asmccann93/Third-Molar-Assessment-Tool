@@ -41,7 +41,7 @@ srv.listen(0,'127.0.0.1',async()=>{
   await yn(0,'Yes');await go();
   await ct('51+');await go();
   await yn(0,'Yes');await ct('Haemophilia or von Willebrand disease');
-  await ct('Anticoagulant or antiplatelet therapy');await ct('Type 1 or type 2 diabetes');await go();
+  await ct('A direct oral anticoagulant');await ct('Type 1 or type 2 diabetes');await go();
   await yn(0,'Yes');await yn(1,'Yes');await yn(2,'Yes');await go();
   await yn(0,'Yes');await go();
   await ct('Curved');await go();

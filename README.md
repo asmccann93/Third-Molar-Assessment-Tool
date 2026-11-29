@@ -292,7 +292,7 @@ run by hand:
 
 ```
 npm install playwright --no-save
-node tests/third-molar.cjs                        # 39 assertions — behaviour
+node tests/third-molar.cjs                        # 66 assertions — behaviour
 TM_ARCH=lower node tests/third-molar-print.cjs    # 10 — A4 print, lower arch
 TM_ARCH=upper node tests/third-molar-print.cjs    # 13 — A4 print, upper arch
 node tests/third-molar-pdf.cjs                    # 10 — the downloaded PDF

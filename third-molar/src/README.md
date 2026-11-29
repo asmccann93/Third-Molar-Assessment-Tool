@@ -127,3 +127,71 @@ the value equal claim on the width, so a long value squeezed the label onto two
 lines and the printed table interleaved them — "Relevant medical | Haemophilia…
 | history". This predated the changes above; the new tuberosity row, whose value
 is longer still, is what made it obvious.
+
+## What changed later the same day (v1.6.0)
+
+A check of every guidance document the tool cites against its current version.
+Each item below was read at source, not from memory.
+
+**The antithrombotic item is now four, by drug class.** A surgical third molar
+removal is a **higher bleeding risk** procedure in SDCEP's classification —
+flap procedures and elective surgical extractions are named — and the tool
+never said so. Worse, it said *"Do not stop the medication without advice from
+the prescribing clinician"*, where SDCEP has the dentist advise the patient
+directly and does not require contacting the prescriber: miss the morning dose
+of apixaban or dabigatran, delay a morning dose of rivaroxaban or edoxaban until
+four hours after haemostasis. One tick could not carry advice that differs that
+much between drugs, so `anticoag` became `warfarin`, `doac`, `aspirin` and
+`antiplatelet`. Warfarin now carries the INR threshold the tool omitted
+entirely (check within 24 hours, or 72 if stable; treat below 4; delay and refer
+at 4 or above). Aspirin alone is treated through; the other antiplatelets send
+you to the prescriber. SDCEP's four absolute exceptions — mechanical valve,
+coronary stent, PE or DVT within three months, anticoagulation for cardioversion
+— are stated as their own finding, because they override the per-drug advice.
+
+**Endocarditis is now two items, high risk and moderate.** After a 2024
+surveillance review NICE's CG64 recommendation directs dental teams to SDCEP's
+implementation advice, now in its **2nd edition (March 2026)**, NICE-endorsed
+and endorsed UK-wide by the Chief Dental Officers. For the high-risk group
+prophylaxis **is** recommended before extractions and oral surgery — amoxicillin
+2 g or 3 g, or clarithromycin or azithromycin 500 mg, 30–60 minutes beforehand.
+The tool had one item whose advice was "confirm with the cardiology team", which
+is the moderate-risk pathway, given to everyone including the patients for whom
+prophylaxis is now recommended.
+
+**Coronectomy no longer recommends itself without its contraindications.** RCS
+lists patient-related contraindications including diabetes, radiotherapy and
+immunocompromise — three of which the tool already records on the medical
+history step — and tooth-related ones it does not record at all. The advice now
+names whichever of the three apply, and says plainly that the tooth-related ones
+are not asked anywhere, rather than leaving a reader to assume they were ruled
+out.
+
+**IAN escalation keys off the three signs RCS endorses.** RCS names darkening of
+the root, interruption of the canal's white lines, and diversion of the canal as
+the plain-film signs associated with nerve injury. All seven Rood and Shehab
+signs are still recorded and still reported, but two of the four RCS does not
+endorse can no longer raise the highest-level warning or prompt a coronectomy.
+
+**The indications box gained the two RCS categories it was missing** — "high
+risk of disease" (partially erupted, 30–90° mesial or horizontal) and "access"
+— and the first is now surfaced automatically for a lower tooth from the
+angulation and depth already recorded, worded to keep it apart from the
+difficulty score. Its citation named a document that does not exist, *The
+Management of Patients with Third Molar Teeth, April 2021*, apparently taken
+from the PDF's filename; it duplicated, under that invented title, the
+*Parameters of care* already in the references list.
+
+**Retired ids survive a reload.** `keepKnownIds` validates against the offered
+list, so retiring `anticoag` and `ie` would have silently dropped a recorded
+anticoagulant from a restored assessment. `RETIRED_MEDICAL_ITEMS` keeps them
+validated, labelled and reported, never offered, with advice telling the
+clinician to re-record so they get the current guidance.
+
+**Verified as current, and left alone:** NICE TA1 as the basis even in Scotland
+(SIGN 43 is from 2000, is Scotland's only third molar guideline, has no
+replacement, and the NHS Scotland dental library points to TA1 alongside it);
+SDCEP MRONJ (2017, reviewed and extant March 2024, with a March 2024
+supplement); SDCEP anticoagulants 2nd edition; and the CBCT position, which
+already matched RCS's grade A "not routinely" and grade B2 "may be useful where
+it would change management".

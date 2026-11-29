@@ -372,6 +372,170 @@ async function readSummary(page) {
       /Age group|age/i.test(backOne) && (agePressed === 'true' || /41 to 50/.test(backOne)),
       `aria-pressed=${agePressed}`);
 
+    /* ---- current UK guidance, 29 November 2026 ---- */
+
+    section('Anticoagulants: SDCEP advice per drug class, not one line for all of them');
+    await run(page, base, { ...easyLower, medical: true,
+      medicalItems: ['A direct oral anticoagulant'] });
+    s = await readSummary(page);
+    ok('a surgical third molar removal is named as a higher bleeding risk procedure',
+      /higher bleeding risk procedure/.test(s.body), '');
+    ok('and the advice is to adjust the dose, not to stop the drug',
+      /miss the morning dose of apixaban or dabigatran/.test(s.body) &&
+      /delay a morning dose of rivaroxaban or edoxaban until four hours after haemostasis/.test(s.body), '');
+    ok('the instruction that contradicted SDCEP is gone',
+      !/Do not stop the medication without advice from the prescribing clinician/.test(s.body), '');
+    ok('and the never-interrupt exceptions are stated',
+      /mechanical heart valve or a coronary stent/.test(s.body) &&
+      /within the last three months/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true,
+      medicalItems: ['Warfarin or another vitamin K antagonist'] });
+    s = await readSummary(page);
+    ok('warfarin carries the INR threshold and the timing, which were missing entirely',
+      /within 24 hours/.test(s.body) && /within 72 hours/.test(s.body) &&
+      /Below 4, treat without interrupting/.test(s.body) &&
+      /At 4 or above, delay invasive treatment/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true, medicalItems: ['Aspirin alone'] });
+    s = await readSummary(page);
+    ok('aspirin alone is treated through, not lumped in with the rest',
+      /treat without interrupting the medication/.test(s.body) &&
+      !/consult the prescribing clinician to assess/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true,
+      medicalItems: ['Clopidogrel, prasugrel, ticagrelor or dipyridamole'] });
+    s = await readSummary(page);
+    ok('the other antiplatelets send you to the prescriber',
+      /consult the prescribing clinician to assess how this particular combination/.test(s.body), '');
+
+    section('Endocarditis: high risk and moderate risk now part company');
+    await run(page, base, { ...easyLower, medical: true,
+      medicalItems: ['High risk of infective endocarditis'] });
+    s = await readSummary(page);
+    ok('prophylaxis is recommended for the high-risk group',
+      /antibiotic prophylaxis is recommended for this group/.test(s.body), '');
+    ok('with the regimen, both options and the penicillin alternative',
+      /amoxicillin 2 g or 3 g/.test(s.body) && /30 to 60 minutes beforehand/.test(s.body) &&
+      /clarithromycin or azithromycin 500 mg/.test(s.body), '');
+    ok('and the harms to discuss, because this is a shared decision',
+      /hypersensitivity and anaphylaxis/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true,
+      medicalItems: ['Moderate risk of infective endocarditis'] });
+    s = await readSummary(page);
+    ok('prophylaxis is not recommended for the moderate-risk group',
+      /prophylaxis is not recommended for this group/.test(s.body) &&
+      /only where the patient's cardiac team has specified it/.test(s.body), '');
+    ok('and no regimen is offered to a patient who should not have one',
+      !/amoxicillin/.test(s.body), '');
+
+    section('Coronectomy is no longer recommended without its contraindications');
+    const coronectomyCase = {
+      tooth: '48 (lower right)', root: 'Straight', angulation: 'Vertical',
+      depth: 'Below the cervical line',
+      space: 'adequate space between the ramus',
+      ianSigns: ['Darkening of the root'],
+    };
+    await run(page, base, coronectomyCase);
+    s = await readSummary(page);
+    ok('coronectomy is still prompted by a deep impaction with a predictive sign',
+      /Coronectomy should be considered/.test(s.body), '');
+    ok('and the tooth-related contraindications it cannot check are named as such',
+      /this tool does not ask about any of them/.test(s.body), '');
+    ok('with no patient-related contraindication claimed when none is recorded',
+      !/this record includes/.test(s.body), '');
+
+    await run(page, base, { ...coronectomyCase, medical: true,
+      medicalItems: ['Type 1 or type 2 diabetes'] });
+    s = await readSummary(page);
+    ok('a recorded contraindication is named back from the medical history',
+      /patient-related contraindications RCS lists, of which this record includes diabetes/.test(s.body), '');
+
+    section('IAN signs: escalation keys off the three RCS endorses');
+    await run(page, base, { ...easyLower,
+      ianSigns: ['Deflection of the root', 'Narrowing of the inferior alveolar canal'] });
+    s = await readSummary(page);
+    ok('two signs RCS does not endorse no longer raise the highest level',
+      /none is among the three that RCS England associates with nerve injury/.test(s.body), '');
+    ok('and no longer prompt a coronectomy on their own',
+      !/Coronectomy should be considered/.test(s.body), '');
+    ok('while still being recorded and reported',
+      /2 radiographic signs of a close relationship/.test(s.body), '');
+
+    await run(page, base, { ...easyLower,
+      ianSigns: ['Darkening of the root', 'Diversion of the inferior alveolar canal'] });
+    s = await readSummary(page);
+    ok('two endorsed signs do raise it, and prompt a coronectomy',
+      /2 of the three radiographic signs that RCS England associates with nerve injury/.test(s.body) &&
+      /Coronectomy should be considered/.test(s.body), '');
+
+    section('The RCS high-risk-of-disease indication, surfaced from answers already held');
+    await run(page, base, {
+      tooth: '48 (lower right)', root: 'Straight', angulation: 'Mesio-angular',
+      depth: 'Level with or above the occlusal surface',
+      space: 'adequate space between the ramus',
+    });
+    s = await readSummary(page);
+    ok('a partially erupted mesio-angular lower eight is flagged',
+      /high risk of disease/.test(s.body) && /sooner rather than later/.test(s.body), '');
+    ok('and it is kept apart from the difficulty question',
+      /bears on whether the tooth should be removed, not on how difficult/.test(s.body), '');
+    await run(page, base, { ...easyLower });
+    s = await readSummary(page);
+    ok('a vertical one is not', !/high risk of disease/.test(s.body), '');
+
+    section('An assessment saved by an earlier version keeps what it recorded');
+    // keepKnownIds drops ids the current build does not offer, so a recorded
+    // anticoagulant would have vanished from a restored assessment entirely.
+    // Driven to a saved mid-assessment state first, then the saved medical
+    // items are replaced with the ids an earlier version would have written.
+    await begin(page, base);
+    await clickText(page, '48 (lower right)'); await next(page);
+    await ynNth(page, 0, 'Yes'); await next(page);
+    await ynNth(page, 0, 'Yes'); await next(page);
+    await clickText(page, '41 to 50'); await next(page);
+    await ynNth(page, 0, 'Yes');
+    await clickText(page, 'Type 1 or type 2 diabetes');
+    await next(page);
+    await page.waitForTimeout(300);
+
+    const rewritten = await page.evaluate(() => {
+      const KEY = 'third-molar-assessment-state-v1';
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return 'no saved state';
+      const saved = JSON.parse(raw);
+      saved.answers.medicalItems = ['anticoag', 'ie'];
+      localStorage.setItem(KEY, JSON.stringify(saved));
+      return 'ok';
+    });
+    ok('the saved state could be rewritten to an earlier version\'s ids', rewritten === 'ok', rewritten);
+
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    const resumeBtn = page.locator('button:has-text("Resume")').first();
+    ok('a reload still offers to resume it', await resumeBtn.count() > 0, '');
+    await resumeBtn.click();
+    await page.waitForTimeout(500);
+    /* The resumed screen is the step the assessment stopped on, which does not
+       show findings, so the guarantee is read where it lives: the answers the
+       app re-saves after sanitising them on load. keepKnownIds is what would
+       have dropped these. */
+    const survived = await page.evaluate(() => {
+      const raw = localStorage.getItem('third-molar-assessment-state-v1');
+      return raw ? JSON.parse(raw).answers.medicalItems : null;
+    });
+    ok('the retired entries survived the reload rather than being dropped',
+      Array.isArray(survived) && survived.includes('anticoag') && survived.includes('ie'),
+      JSON.stringify(survived));
+    // Resume returns to the step after the medical history, so step back to it.
+    await page.locator('button:has-text("Back")').first().click();
+    await page.waitForTimeout(300);
+    const medicalStep = await page.locator('#root').innerText();
+    ok('and the retired entries are not offered as choices',
+      /Type 1 or type 2 diabetes/.test(medicalStep) &&
+      !/recorded by an earlier version/.test(medicalStep), medicalStep.slice(0, 200));
+
     section('Runtime');
     ok('no page errors or console errors through five assessments',
       errors.length === 0, errors.slice(0, 4).join(' | '));

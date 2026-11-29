@@ -162,9 +162,34 @@ const MEDICAL_ITEMS = [
   { id: "bisphosphonates", label: "Oral bisphosphonates taken for longer than five years, or IV bisphosphonates for osteoporosis" },
   { id: "cancerBisphosphonates", label: "IV bisphosphonates or antiresorptive therapy at cancer-treatment dose" },
   { id: "diabetes", label: "Type 1 or type 2 diabetes" },
-  { id: "anticoag", label: "Anticoagulant or antiplatelet therapy" },
-  { id: "ie", label: "High risk of endocarditis" },
+  /* Split by drug class on 29 November 2026. SDCEP's advice for a higher
+     bleeding risk procedure differs fundamentally between them - miss a dose,
+     delay a dose, check an INR, or consult the prescriber - and a single
+     "anticoagulant or antiplatelet therapy" tick could not carry any of it. */
+  { id: "warfarin", label: "Warfarin or another vitamin K antagonist" },
+  { id: "doac", label: "A direct oral anticoagulant (apixaban, rivaroxaban, edoxaban or dabigatran)" },
+  { id: "aspirin", label: "Aspirin alone" },
+  { id: "antiplatelet", label: "Clopidogrel, prasugrel, ticagrelor or dipyridamole, alone or with aspirin" },
+  /* Split by risk level on the same date. NICE now directs dental teams to
+     SDCEP for the high-risk group, where prophylaxis IS recommended; the
+     previous single "high risk of endocarditis" item gave the moderate-risk
+     advice to everyone. */
+  { id: "ieHigh", label: "High risk of infective endocarditis \u2013 previous IE, prosthetic valve, untreated or palliated cyanotic congenital heart disease, or a ventricular assist device" },
+  { id: "ieModerate", label: "Moderate risk of infective endocarditis \u2013 rheumatic or degenerative valve disease, bicuspid aortic valve, an implanted cardiac device, or hypertrophic cardiomyopathy" },
 ];
+
+/* Items no longer offered, kept so that an assessment saved by an earlier
+   version still shows what was recorded. Without this, keepKnownIds would
+   silently drop a recorded anticoagulant from a restored assessment. They are
+   validated and labelled, never offered. */
+const RETIRED_MEDICAL_ITEMS = [
+  { id: "anticoag", label: "Anticoagulant or antiplatelet therapy (recorded by an earlier version)" },
+  { id: "ie", label: "High risk of endocarditis (recorded by an earlier version)" },
+];
+const MEDICAL_ITEMS_ALL = [...MEDICAL_ITEMS, ...RETIRED_MEDICAL_ITEMS];
+
+/* The antithrombotic items, for the advice that applies to all of them. */
+const ANTITHROMBOTIC_IDS = ["warfarin", "doac", "aspirin", "antiplatelet", "anticoag"];
 
 /* Concise chairside considerations shown in the summary for each medical factor.
    Format: risk, then the action to take. Edit the wording here. */
@@ -194,25 +219,57 @@ const MEDICAL_CONSIDERATIONS = {
     level: "amber",
     text: "Diabetes \u2013 impaired healing and increased infection risk, particularly if poorly controlled. Check recent glycaemic control, book an early appointment, and confirm the patient can eat normally afterwards.",
   },
+  warfarin: {
+    level: "amber",
+    text: "Warfarin or another vitamin K antagonist \u2013 a surgical third molar removal is a higher bleeding risk procedure. Check the INR, ideally within 24 hours of treatment, or within 72 hours if the patient is stably anticoagulated. Below 4, treat without interrupting the medication: limit the initial treatment area, stage extensive work, and use sutures and packing. At 4 or above, delay invasive treatment, and refer if it is urgent.",
+  },
+  doac: {
+    level: "amber",
+    text: "A direct oral anticoagulant \u2013 a surgical third molar removal is a higher bleeding risk procedure, for which the dose is adjusted rather than the drug stopped. Advise the patient to miss the morning dose of apixaban or dabigatran and take the usual evening dose; to delay a morning dose of rivaroxaban or edoxaban until four hours after haemostasis; or, where rivaroxaban or edoxaban is taken in the evening, to make no change provided that dose is at least four hours after haemostasis. Treat early in the day, limit the initial treatment area, and use sutures and packing. Consult the prescribing clinician only if required.",
+  },
+  aspirin: {
+    level: "amber",
+    text: "Aspirin alone \u2013 treat without interrupting the medication. Expect prolonged bleeding: limit the initial treatment area, consider staging extensive work, and use local haemostatic measures.",
+  },
+  antiplatelet: {
+    level: "amber",
+    text: "Clopidogrel, prasugrel, ticagrelor or dipyridamole, alone or with aspirin \u2013 consult the prescribing clinician to assess how this particular combination and the patient's medical condition affect bleeding risk. Expect prolonged bleeding: limit the initial treatment area, consider staging, and use sutures and packing.",
+  },
   anticoag: {
     level: "amber",
-    text: "Anticoagulant or antiplatelet therapy \u2013 prolonged bleeding risk. Do not stop the medication without advice from the prescribing clinician. Check a recent INR if the patient takes warfarin, plan local haemostatic measures, and give clear written post-operative bleeding instructions.",
+    text: "Anticoagulant or antiplatelet therapy was recorded by an earlier version of this tool, which did not ask which drug. The advice now differs by drug class, so re-record it on the medical history step to get it.",
+  },
+  ieHigh: {
+    level: "clay",
+    text: "High risk of infective endocarditis \u2013 an extraction is an at-risk procedure and antibiotic prophylaxis is recommended for this group. Offer amoxicillin 2 g or 3 g by mouth 30 to 60 minutes beforehand, or clarithromycin or azithromycin 500 mg where the patient is allergic to penicillin. Discuss the benefits and the harms, including hypersensitivity and anaphylaxis, so the patient can decide. Check the BNF for interactions, and give advice on oral health, the symptoms of endocarditis and when to seek help.",
+  },
+  ieModerate: {
+    level: "amber",
+    text: "Moderate risk of infective endocarditis \u2013 antibiotic prophylaxis is not recommended for this group, and is needed only where the patient's cardiac team has specified it. Confirm with that team if there is any doubt, and give advice on oral health, the symptoms of endocarditis and when to seek help.",
   },
   ie: {
     level: "amber",
-    text: "High endocarditis risk \u2013 extraction causes a bacteraemia. Confirm with the patient's cardiology team whether antibiotic prophylaxis is indicated before proceeding.",
+    text: "An endocarditis risk was recorded by an earlier version of this tool, which did not distinguish high risk from moderate risk. Prophylaxis is now recommended for the high-risk group and not for the moderate-risk group, so re-record it on the medical history step to get the right advice.",
   },
 };
 
+/* All seven Rood and Shehab signs are recorded, but only three of them are
+   named by RCS England as the plain-film signs associated with nerve injury:
+   darkening of the root, interruption of the canal's white lines, and diversion
+   of the canal. Until 29 November 2026 the tool counted all seven equally, so
+   two of the four RCS does not endorse could raise the highest-level warning
+   and prompt a coronectomy. Escalation now keys off the endorsed three; the
+   other four are still recorded and still reported. */
 const IAN_SIGNS = [
-  { id: "darkRoot", label: "Darkening of the root" },
+  { id: "darkRoot", label: "Darkening of the root", rcs: true },
   { id: "deflection", label: "Deflection of the root" },
   { id: "rootNarrowing", label: "Narrowing of the root" },
-  { id: "tramline", label: 'Interruption of the radio-opaque canal lines ("tramlines")' },
-  { id: "diversion", label: "Diversion of the inferior alveolar canal" },
+  { id: "tramline", label: 'Interruption of the radio-opaque canal lines ("tramlines")', rcs: true },
+  { id: "diversion", label: "Diversion of the inferior alveolar canal", rcs: true },
   { id: "narrowing", label: "Narrowing of the inferior alveolar canal" },
   { id: "bifidApex", label: "Dark and bifid root apex" },
 ];
+const RCS_IAN_IDS = IAN_SIGNS.filter((sign) => sign.rcs).map((sign) => sign.id);
 
 /* Maxillary tuberosity fracture is the characteristic accident of upper third
    molar removal and it is not rare: 18.1% of 403 non-surgical upper third molar
@@ -274,7 +331,7 @@ const OPPOSITE_TOOTH = {
 const REFERENCES = [
   { id: "rcsfds2020", group: "Guidance",
     short: "RCS England FDS 2020",
-    text: "Renton T, Coulthard P, Chiu G, et al. Parameters of care for patients undergoing mandibular third molar surgery. Faculty of Dental Surgery, Royal College of Surgeons of England; 2020." },
+    text: "Renton T, Coulthard P, Chiu G, et al. Parameters of care for patients undergoing mandibular third molar surgery. Faculty of Dental Surgery, Royal College of Surgeons of England; 2020 (this version edited May 2021)." },
   { id: "niceta1", group: "Guidance",
     short: "NICE TA1",
     text: "National Institute for Health and Care Excellence. Guidance on the extraction of wisdom teeth. Technology appraisal guidance TA1. NICE; 27 March 2000, last reviewed 31 March 2015." },
@@ -286,10 +343,13 @@ const REFERENCES = [
     text: "Scottish Dental Clinical Effectiveness Programme. Management of dental patients taking anticoagulants or antiplatelet drugs. 2nd edition. SDCEP; March 2022." },
   { id: "sdcepmronj", group: "Guidance",
     short: "SDCEP MRONJ",
-    text: "Scottish Dental Clinical Effectiveness Programme. Oral health management of patients at risk of medication-related osteonecrosis of the jaw. SDCEP; guidance supplement March 2024." },
+    text: "Scottish Dental Clinical Effectiveness Programme. Oral health management of patients at risk of medication-related osteonecrosis of the jaw. SDCEP; 2017, reviewed and extant with a guidance supplement March 2024." },
   { id: "rcsonc2018", group: "Guidance",
     short: "RCS England oncology 2018",
     text: "Royal College of Surgeons of England. The oral management of oncology patients requiring radiotherapy, chemotherapy and/or bone marrow transplantation. Clinical guidelines. RCS England; 2018." },
+  { id: "sdcepie", group: "Guidance",
+    short: "SDCEP endocarditis 2026",
+    text: "Scottish Dental Clinical Effectiveness Programme. Antibiotic prophylaxis against infective endocarditis: implementation advice for the dentally relevant recommendations of NICE CG64. 2nd edition. SDCEP; March 2026." },
   { id: "nicecg64", group: "Guidance",
     short: "NICE CG64",
     text: "National Institute for Health and Care Excellence. Prophylaxis against infective endocarditis. Clinical guideline CG64. NICE; 2008, updated 2016." },
@@ -347,7 +407,7 @@ const REFERENCES = [
 /* What each figure or recommendation in this tool rests on. */
 const EVIDENCE_MAP = [
   { topic: "Justification for extraction",
-    claim: "The recognised indications for removal, and the halt when none is present.",
+    claim: "The recognised indications for removal, and the halt when none is present. The five categories listed are those in the RCS England parameters of care: therapeutic, high risk of disease, medical, surgical and access. NICE TA1 is from 2000 and SIGN 43, the only Scottish guideline on third molars, is also from 2000 and has no replacement; the NHS Scotland dental library points to TA1 alongside it.",
     refs: ["niceta1", "rcsfds2020"] },
   { topic: "Surgical difficulty score",
     claim: "The three-factor structure of angulation, depth, and a third factor that differs by arch: the ramus relationship in the mandible, the relationship to the second molar in the maxilla. The published indices this follows were developed and validated on mandibular third molars only.",
@@ -365,14 +425,14 @@ const EVIDENCE_MAP = [
     claim: "Unfavourable root formation as an independent predictor, and root morphology symmetrical between sides in approximately 95% of patients.",
     refs: ["renton2001", "hafezi2019"] },
   { topic: "Inferior alveolar nerve proximity",
-    claim: "The seven panoramic signs of a close relationship between the third molar and the mandibular canal, named in this tool as the Rood and Shehab criteria.",
-    refs: ["rood1990"] },
+    claim: "The seven panoramic signs of a close relationship between the third molar and the mandibular canal, named in this tool as the Rood and Shehab criteria. All seven are recorded, but the risk level and the coronectomy prompt key off the three that the RCS England parameters of care name as the plain-film signs associated with nerve injury: darkening of the root, interruption of the canal's white lines, and diversion of the canal.",
+    refs: ["rood1990", "rcsfds2020"] },
   { topic: "Imaging and CBCT",
-    claim: "CBCT has not been shown to reduce the incidence of nerve injury compared with panoramic radiography.",
-    refs: ["dellhano2020"] },
+    claim: "CBCT has not been shown to reduce the incidence of nerve injury compared with panoramic radiography. RCS England makes a strong recommendation (grade A) that CBCT should not be used routinely in the radiographic assessment of third molars, and an open recommendation (grade B2) that it may be useful where conventional imaging shows a close relationship with the inferior dental canal and the findings would change management.",
+    refs: ["dellhano2020", "rcsfds2020"] },
   { topic: "Coronectomy",
-    claim: "Approximately 89% reduction in neurosensory loss, reoperation for root retrieval in around 1% of cases, and roots migrating about 2 mm over two years before stabilising.",
-    refs: ["cervera2016", "metwaly2026"] },
+    claim: "Approximately 89% reduction in neurosensory loss, reoperation for root retrieval in around 1% of cases, and roots migrating about 2 mm over two years before stabilising. The contraindications named in the advice are those listed in the RCS England parameters of care: immunocompromise, radiotherapy, neuromuscular disorders and diabetes among patient factors, and a non-vital or carious tooth, mobility, apical disease or an associated cyst or tumour among tooth factors. This tool records three of the patient factors and none of the tooth factors, and says so.",
+    refs: ["cervera2016", "metwaly2026", "rcsfds2020"] },
   { topic: "Lingual nerve",
     claim: "Lingual retraction carries an approximately fivefold increase in temporary lingual nerve disturbance, with insufficient evidence that it reduces permanent injury.",
     refs: ["lee2023"] },
@@ -395,11 +455,11 @@ const EVIDENCE_MAP = [
     claim: "Risk stratification for antiresorptive and antiangiogenic drugs, and for oncology patients.",
     refs: ["sdcepmronj", "rcsonc2018"] },
   { topic: "Anticoagulants and antiplatelet drugs",
-    claim: "Bleeding risk assessment and peri-operative management.",
+    claim: "A surgical third molar removal is a higher bleeding risk procedure in SDCEP's classification, which is what brings the per-drug advice into play: miss the morning dose of apixaban or dabigatran, delay a morning dose of rivaroxaban or edoxaban until four hours after haemostasis, treat on warfarin where the INR is below 4 and delay or refer at 4 or above, treat through aspirin alone, and consult the prescriber for the other antiplatelets. The dose is adjusted rather than the drug stopped, and the guidance does not require contacting the prescriber to do it.",
     refs: ["sdcepanticoag"] },
   { topic: "Infective endocarditis",
-    claim: "Antibiotic prophylaxis is not recommended routinely before dental procedures.",
-    refs: ["nicecg64"] },
+    claim: "Prophylaxis is not recommended routinely, and since its 2024 surveillance review NICE directs dental teams to SDCEP's implementation advice for patients at high risk. In that advice, which NICE endorses, prophylaxis IS recommended before extractions and oral surgery for the high-risk group - previous infective endocarditis, a prosthetic valve, untreated or palliated cyanotic congenital heart disease, or a ventricular assist device - and is not recommended for the moderate-risk group unless the cardiac team has specified it. Amoxicillin 2 g or 3 g, or clarithromycin or azithromycin 500 mg where penicillin is not an option, 30 to 60 minutes beforehand.",
+    refs: ["sdcepie", "nicecg64"] },
   { topic: "Referral levels",
     claim: "The four referral levels, and the score bands that set them, are not derived from published evidence. They reflect UK service configuration and professional judgement, and should be read as a local convention rather than a validated threshold. Roots projecting into the antrum, and the medical factors listed above, each set a minimum level independently of the score.",
     refs: ["rcsfds2020", "baos"] },
@@ -484,6 +544,8 @@ const SINUS_INTO = "sinusInto";
 const POS_BUCCAL = "buccal";
 const POS_MID = "midAlveolar";
 const POS_PALATAL = "palatal";
+const ANG_MESIOANGULAR = "mesioangular";
+const ANG_HORIZONTAL = "horizontal";
 const SM_CLEAR = "smClear";
 const SM_CONTACT = "smContact";
 const SM_IMPACTED = "smImpacted";
@@ -658,7 +720,7 @@ async function buildAndDownloadPdf(score, findings, responseRows, radiographImag
   URL.revokeObjectURL(url);
 }
 
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.6.0";
 const STORAGE_KEY = "third-molar-assessment-state-v1";
 const HISTORY_KEY = "third-molar-assessment-history-v1";
 /* The clinician's own name, not patient data and not part of any one assessment,
@@ -717,8 +779,9 @@ const sanitizeAnswers = (a) => {
   out.unreadableAnswers = [...new Set([...earlier, ...unreadable])];
   return {
     ...out,
-    medicalItems: keepKnownIds(MEDICAL_ITEMS, a.medicalItems),
+    medicalItems: keepKnownIds(MEDICAL_ITEMS_ALL, a.medicalItems),
     ianSigns: keepKnownIds(IAN_SIGNS, a.ianSigns),
+    tuberosityRisk: keepKnownIds(TUBEROSITY_RISKS, a.tuberosityRisk),
   };
 };
 
@@ -1425,7 +1488,7 @@ function ThirdMolarAssessment() {
   const referralFloorContributions = () => {
     const out = [];
     if (answers.medicalHistory === "Yes") {
-      MEDICAL_ITEMS.forEach((item) => {
+      MEDICAL_ITEMS_ALL.forEach((item) => {
         if (!answers.medicalItems.includes(item.id)) return;
         const floor = MEDICAL_REFERRAL_FLOOR[item.id];
         if (floor != null) out.push({ label: item.label, floor });
@@ -1562,11 +1625,21 @@ function ThirdMolarAssessment() {
     const meds = answers.medicalHistory === "Yes" ? answers.medicalItems : [];
 
     // Ordered by MEDICAL_ITEMS so the most significant factors appear first.
-    MEDICAL_ITEMS.forEach((item) => {
+    MEDICAL_ITEMS_ALL.forEach((item) => {
       if (!meds.includes(item.id)) return;
       const consideration = MEDICAL_CONSIDERATIONS[item.id];
       if (consideration) findings.push({ level: consideration.level, text: medicalAdvice(item.id) });
     });
+
+    /* SDCEP's absolute exceptions. They sit apart from the per-drug advice
+       because they override it: in these four situations the therapy is not
+       interrupted whatever the bleeding risk of the procedure. */
+    if (meds.some((id) => ANTITHROMBOTIC_IDS.includes(id))) {
+      findings.push({
+        level: "amber",
+        text: "Whatever the bleeding risk of the procedure, do not interrupt anticoagulant or antiplatelet therapy for a patient with a mechanical heart valve or a coronary stent, a pulmonary embolism or deep vein thrombosis within the last three months, or anticoagulation for cardioversion. Where any of those applies, consult the prescribing clinician before planning the extraction.",
+      });
+    }
 
     if (answers.ageGroup === "26 to 40" || answers.ageGroup === "41 to 50") {
       findings.push({
@@ -1593,6 +1666,21 @@ function ThirdMolarAssessment() {
       findings.push({
         level: "amber",
         text: "Alcohol consumption is recorded as greater than 14 units per week, above the UK Chief Medical Officers' low-risk drinking guideline. Consider the potential impact on bleeding, healing and sedation/anaesthesia planning.",
+      });
+    }
+
+    /* One of RCS England's five categories of indication, which the tool can
+       recognise from answers it already holds. It is a reason the tooth may
+       warrant removal, which is a different question from how hard it will be,
+       so it is worded to keep the two apart. RCS's category is mandibular. */
+    if (
+      arch === "lower" &&
+      (answers.angulation === ANG_MESIOANGULAR || answers.angulation === ANG_HORIZONTAL) &&
+      (answers.depth === DEPTH_A || answers.depth === DEPTH_B)
+    ) {
+      findings.push({
+        level: "amber",
+        text: "A partially erupted mandibular third molar angulated mesially or horizontally falls within the \u201chigh risk of disease\u201d category in the RCS England parameters of care, where intervention may be needed sooner rather than later. This bears on whether the tooth should be removed, not on how difficult the removal will be.",
       });
     }
 
@@ -1671,16 +1759,25 @@ function ThirdMolarAssessment() {
     }
 
     // ---- lower arch: inferior alveolar nerve ----
-    const ianCount = arch === "lower" ? answers.ianSigns.length : 0;
-    if (ianCount >= 2) {
+    const ianSelected = arch === "lower" ? answers.ianSigns : [];
+    const ianCount = ianSelected.length;
+    const ianPredictive = ianSelected.filter((id) => RCS_IAN_IDS.includes(id)).length;
+    if (ianPredictive >= 2) {
       findings.push({
         level: "clay",
-        text: `${ianCount} radiographic signs of inferior alveolar nerve proximity are present (Rood & Shehab criteria). CBCT clarifies the root-canal relationship but has not been shown to reduce the incidence of nerve injury, so it is best reserved for cases where it would change the surgical plan or the decision on coronectomy rather than obtained routinely. Consent should include the increased risk of altered inferior alveolar or lingual nerve sensation.`,
+        text: `${ianPredictive} of the three radiographic signs that RCS England associates with nerve injury are present${
+          ianCount > ianPredictive ? `, alongside ${ianCount - ianPredictive} other sign${ianCount - ianPredictive === 1 ? "" : "s"} of a close relationship` : ""
+        } (Rood & Shehab criteria). CBCT clarifies the root-canal relationship but has not been shown to reduce the incidence of nerve injury, so it is best reserved for cases where it would change the surgical plan or the decision on coronectomy rather than obtained routinely. Consent should include the increased risk of altered inferior alveolar or lingual nerve sensation.`,
       });
-    } else if (ianCount === 1) {
+    } else if (ianPredictive === 1) {
       findings.push({
         level: "amber",
-        text: "One radiographic sign of inferior alveolar nerve proximity is present. Correlate with clinical findings and consider further imaging if the surgical plan is uncertain.",
+        text: "One of the three radiographic signs that RCS England associates with nerve injury is present. Correlate with clinical findings and consider further imaging if the surgical plan is uncertain.",
+      });
+    } else if (ianCount > 0) {
+      findings.push({
+        level: "amber",
+        text: `${ianCount} radiographic sign${ianCount === 1 ? "" : "s"} of a close relationship between the tooth and the mandibular canal ${ianCount === 1 ? "is" : "are"} recorded, though ${ianCount === 1 ? "it is" : "none is"} among the three that RCS England associates with nerve injury \u2013 darkening of the root, interruption of the canal's white lines, and diversion of the canal. Correlate with clinical findings, and consent for the risk of altered sensation.`,
       });
     }
 
@@ -1688,15 +1785,29 @@ function ThirdMolarAssessment() {
        proximity, or by multiple signs at any depth. It appears once: the wording
        names whichever of the two applies, and the multiple-signs finding above
        deliberately no longer raises coronectomy itself. */
-    const deepWithSign = ianCount >= 1 && answers.depth === DEPTH_C;
-    if (deepWithSign || ianCount >= 2) {
+    const deepWithSign = ianPredictive >= 1 && answers.depth === DEPTH_C;
+    if (deepWithSign || ianPredictive >= 2) {
+      /* RCS lists patient-related contraindications to coronectomy. Three of
+         them are already recorded on the medical history step, so the tool can
+         say which apply instead of recommending the procedure and leaving the
+         check to the reader. The tooth-related contraindications are not asked
+         anywhere, and the advice says so rather than implying they have been
+         ruled out. */
+      const coronectomyCautions = [];
+      if (meds.includes("diabetes")) coronectomyCautions.push("diabetes");
+      if (meds.includes("chemoRadio")) coronectomyCautions.push("chemotherapy or head and neck radiotherapy");
+      if (meds.includes("adrenal")) coronectomyCautions.push("long-term corticosteroid therapy");
       findings.push({
         level: "amber",
         text: `${
           deepWithSign
-            ? "Deep impaction combined with radiographic signs of IAN proximity is recorded."
-            : "Multiple radiographic signs of IAN proximity are recorded."
-        } Coronectomy should be considered and discussed with the patient as an alternative to complete extraction, where the crown can be removed without mobilising the roots. Pooled comparative data show an approximately 89% reduction in neurosensory loss relative to complete extraction, with reoperation for root retrieval required in around 1% of cases and retained roots migrating about 2 mm over two years before stabilising.`,
+            ? "Deep impaction combined with a radiographic sign that RCS England associates with nerve injury is recorded."
+            : "Two or more of the radiographic signs that RCS England associates with nerve injury are recorded."
+        } Coronectomy should be considered and discussed with the patient as an alternative to complete extraction, where the crown can be removed without mobilising the roots. Pooled comparative data show an approximately 89% reduction in neurosensory loss relative to complete extraction, with reoperation for root retrieval required in around 1% of cases and retained roots migrating about 2 mm over two years before stabilising.${
+          coronectomyCautions.length
+            ? ` Weigh that against the patient-related contraindications RCS lists, of which this record includes ${coronectomyCautions.join(" and ")}.`
+            : ""
+        } A non-vital or carious third molar, a mobile tooth, apical disease, or an associated cyst or tumour are tooth-related contraindications; this tool does not ask about any of them, so check them before offering the procedure.`,
       });
     }
 
@@ -1989,7 +2100,7 @@ function ThirdMolarAssessment() {
         "Relevant medical history",
         answers.medicalHistory === "Yes"
           ? answers.medicalItems.length
-            ? answers.medicalItems.map((id) => labelFor(MEDICAL_ITEMS, id)).join(", ")
+            ? answers.medicalItems.map((id) => labelFor(MEDICAL_ITEMS_ALL, id)).join(", ")
             : "Yes (none specified)"
           : "No",
       ],
@@ -2796,8 +2907,20 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
       return (
         <>
           <h2 style={qStyle}>Please select any of the following that are present</h2>
-          <p style={helperStyle}>Radiographic signs of inferior alveolar nerve proximity (Rood & Shehab criteria).</p>
-          <MultiSelect items={IAN_SIGNS} values={answers.ianSigns} onToggle={(id) => toggleInList("ianSigns", id)} />
+          <p style={helperStyle}>
+            Radiographic signs of inferior alveolar nerve proximity (Rood &amp; Shehab criteria). The
+            three marked <em>predictive</em> are the ones RCS England associates with nerve injury;
+            record any of the others that are present, but they do not on their own raise the risk
+            level or prompt a coronectomy.
+          </p>
+          <MultiSelect
+            items={IAN_SIGNS.map((sign) => ({
+              ...sign,
+              label: sign.rcs ? `${sign.label} \u2014 predictive` : sign.label,
+            }))}
+            values={answers.ianSigns}
+            onToggle={(id) => toggleInList("ianSigns", id)}
+          />
         </>
       );
 
@@ -3125,6 +3248,14 @@ function IndicationsReference() {
     "Orthognathic surgery",
     "Resection of disease (benign or malignant lesions)",
   ];
+  /* Two of the five categories in the RCS England parameters of care were
+     missing from this box until 29 November 2026. */
+  const diseaseRisk = [
+    "Partially erupted third molars angulated horizontally or mesially at 30 to 90 degrees, where intervention may be needed sooner rather than later",
+  ];
+  const accessFactors = [
+    "Restricted access to dental care, for example deployed service personnel or long periods overseas",
+  ];
 
   const Section = ({ title, items }) => (
     <div style={{ marginTop: 14 }}>
@@ -3179,11 +3310,36 @@ function IndicationsReference() {
             </li>
           ))}
         </ul>
+        <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: inkSoft, marginTop: 10 }}>
+          High risk of disease:
+        </div>
+        <ul style={{ margin: "6px 0 0", paddingLeft: 18, listStyleType: "disc" }}>
+          {diseaseRisk.map((item, i) => (
+            <li key={i} style={{ fontFamily: sans, fontSize: 13, color: inkSoft, lineHeight: 1.55, marginBottom: 3 }}>
+              {item}
+            </li>
+          ))}
+        </ul>
+        <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: inkSoft, marginTop: 10 }}>
+          Access to care:
+        </div>
+        <ul style={{ margin: "6px 0 0", paddingLeft: 18, listStyleType: "disc" }}>
+          {accessFactors.map((item, i) => (
+            <li key={i} style={{ fontFamily: sans, fontSize: 13, color: inkSoft, lineHeight: 1.55, marginBottom: 3 }}>
+              {item}
+            </li>
+          ))}
+        </ul>
       </div>
 
+      {/* This line named a document that does not exist - "The Management of
+          Patients with Third Molar Teeth, April 2021", which appears to have
+          come from the PDF's filename - and duplicated, under that invented
+          title, a document already in the references list. */}
       <p style={{ fontFamily: sans, fontSize: 11.5, color: inkSoft, marginTop: 14, marginBottom: 0, fontStyle: "italic" }}>
-        Source: Royal College of Surgeons of England / Faculty of Dental Surgery, The Management of
-        Patients with Third Molar Teeth, April 2021.
+        Source: Royal College of Surgeons of England, Faculty of Dental Surgery. Parameters of care
+        for patients undergoing mandibular third molar surgery, 2020 (edited May 2021), and NICE
+        technology appraisal TA1.
       </p>
     </div>
   );
