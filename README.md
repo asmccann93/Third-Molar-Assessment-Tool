@@ -285,6 +285,25 @@ node tests/page.mjs             # 88 assertions — the page (needs: npm i jsdom
 node tests/build-eval.mjs       # 13 assertions — rebuilds the prompt evaluator
 ```
 
+The third molar tool is checked separately, and by browser rather than jsdom,
+because it is the one page here that is a minified React build — there is no DOM
+for jsdom to drive that would tell you what it does. These need Chromium and are
+run by hand:
+
+```
+npm install playwright --no-save
+node tests/third-molar.cjs                        # 39 assertions — behaviour
+TM_ARCH=lower node tests/third-molar-print.cjs    # 10 — A4 print, lower arch
+TM_ARCH=upper node tests/third-molar-print.cjs    # 13 — A4 print, upper arch
+node tests/third-molar-pdf.cjs                    # 10 — the downloaded PDF
+node tests/third-molar-mobile.cjs                 #  2 — summary at 390px
+```
+
+They were written against the deployed bundle, then used to establish that a
+build of `third-molar/src/bundle_entry.jsx` behaved identically before that
+source was deployed for the first time on 29 Nov 2026. Set `TM_PAGE` to check a
+rebuild before it replaces the live page — see `third-molar/src/README.md`.
+
 No network, no credentials, safe to run anywhere. Speechmatics and Bedrock are
 stubbed.
 

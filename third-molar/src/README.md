@@ -21,11 +21,11 @@ cat ../html_head.txt bundle.js ../html_tail.txt > ../index.html
 React 19.2.5 is not a guess — it is the version embedded in the deployed bundle.
 Building against a different major will produce a different runtime.
 
-## Provenance — read before rebuilding
+## Provenance
 
 The file recovered from Aiden's machine was **v1.4.19**, six versions behind the
-deployed **v1.4.25**. The difference was one behaviour change, ported back in on
-21 Aug 2026 and verified against the live bundle:
+then-deployed **v1.4.25**. The difference was one behaviour change, ported back
+in on 21 Aug 2026 and verified against the live bundle:
 
 - **1.4.19** restored saved progress automatically on load, dropping the user
   back mid-assessment, with a banner offering "Start again instead".
@@ -36,22 +36,94 @@ deployed **v1.4.25**. The difference was one behaviour change, ported back in on
 
 Three edits carried that across: `started` now initialises to `false` rather than
 from the saved state, the cover page gained the resume prompt, and the main
-button's label and handler became conditional. `VERSION` was set to 1.4.25.
+button's label and handler became conditional.
 
-## What was verified, and what was not
+## This source was first deployed on 29 November 2026
 
-Rebuilding this source and comparing against the live bundle:
+Before that date `/third-molar/index.html` was still the original 1.4.25 build
+and this file had never been built into the live page. Equivalence was
+established before any change was made, and it is worth knowing how, because
+"zero differences in human-readable content" had been claimed once before on a
+weaker check:
 
-- **zero** differences in human-readable content, in either direction
-- referral ladder strings byte-identical
-- risk-level map identical: `chemoRadio:3, haemophilia:3, adrenal:3,
-  bisphosphonates:1, cancerBisphosphonates:1`
-- difficulty thresholds structurally identical (`<=4 → 0, <=6 → 1, <=8 → 2, else 3`)
+- **Behaviour.** `tests/third-molar.cjs` and `tests/third-molar-print.cjs` were
+  written against the **deployed** bundle first, then run against a build of the
+  unmodified source. Both gave identical results — 39 behaviour assertions,
+  including the cover page with and without saved progress, the Resume path, a
+  full assessment at each end of the score, medical escalation, A4 print and the
+  downloaded PDF.
+- **Content.** Every run of readable text of 40 characters or more and six words
+  or more was extracted from both builds and compared in both directions. The
+  only asymmetric items were minified React and pdf-lib internals with renamed
+  identifiers. No clinician-facing string differed.
+- **Size.** 1,731,384 bytes rebuilt against 1,733,184 deployed, a 1,800-byte
+  difference from esbuild's identifier naming.
 
-The rebuilt bundle is 1,728,717 bytes against the deployed 1,730,430 — a 1,713
-byte difference from esbuild's identifier naming, not from content.
+An earlier note in this file claimed the same thing on the strength of a
+tokenising string diff. That diff had a bug — it reported four content strings as
+missing from the rebuild when a direct search found all four present in both. If
+you check equivalence again, compare by substring against the whole other file,
+not by tokenising quoted literals out of a minified bundle.
 
-**This source has never been deployed.** `/third-molar/index.html` is still the
-original build. Before replacing it, click through a rebuilt copy against the live
-tool — particularly the cover page with and without saved progress, and a full
-assessment through to the PDF.
+**Before replacing `index.html` again:** run both test files against a build of
+the source, and bump `CACHE` in `../sw.js`. CI fails a page change without a
+cache bump, because the tool is installable and browsers otherwise keep serving
+the old copy indefinitely.
+
+## What changed on 29 November 2026 (v1.5.0)
+
+Prompted by a review of the upper-arch evidence. The mandibular path is
+untouched; every change below is maxillary or medical.
+
+**Referral advice and the suggested provider can no longer disagree.** Each
+medical finding used to carry its own hand-written referral sentence, separate
+from `MEDICAL_REFERRAL_FLOOR`, and two had drifted: the cancer-dose
+antiresorptive item advised a Specialist Oral Surgeon while the ladder put it at
+DWSI, and the oral bisphosphonate item escalated to DWSI while its advice never
+mentioned referral at all. The sentence is now derived from the floor map in
+`medicalAdvice()`. Haemophilia's "a hospital setting is preferred" moved to a
+separate `setting` field so it survives that change.
+
+**`cancerBisphosphonates` floor raised from 1 to 2.** At 1 it sat level with
+low-dose oral bisphosphonates while carrying the tool's highest severity
+grading. Aiden chose tier 2 over tier 3; SDCEP does not mandate specialist
+referral for higher-risk MRONJ.
+
+**The third scored factor in the maxilla is now the relationship to the second
+molar, not sinus proximity.** In Sanchez-Torres 2024 — the only prospective
+cohort of upper third molar removals — impaction against the second molar was
+the one anatomical factor that survived multivariate adjustment (operative time
++2.76 min, p=.010; surgeon-rated difficulty +0.65, p=.003). Angulation, depth,
+available distal space and sinus proximity were each significant bivariately and
+none of them held. Sinus proximity is still asked and still reported, and roots
+projecting into the antrum now set a **referral floor** of tier 2 instead of
+carrying points, so an otherwise easy tooth with roots in the antrum does not
+fall to the GDP tier.
+
+**Maxillary score bands raised one point at every break**, to 3–5 minimal, 6–7
+moderate, 8–9 DWSI-or-Specialist, 10 Specialist. The mandibular bands were being
+applied to the maxilla, where 86% of extractions in that cohort were completed
+with forceps and elevators alone at a mean of 10.4 minutes. The category bands
+and the referral bands move together, so the two scales on the summary cannot
+disagree.
+
+**New question: tuberosity fracture risk factors** (over-eruption, ankylosis or
+hypercementosis, chronic periapical infection). Tuberosity fracture complicated
+18.1% of 403 non-surgical upper third molar extractions in Shmuly 2022 — not the
+0.15% sometimes quoted, which is the rate across all routine extractions. The
+finding also reads root morphology and age, which are reported risk factors
+already recorded on their own steps, so a patient with curved roots and no box
+ticked still gets the warning. None of it carries points: these predict a
+complication, not the difficulty of the extraction.
+
+**Evidence map corrected.** The maxillary angulation order is now stated as
+clinical reasoning rather than attributed to Sanchez-Torres, which never ranked
+the categories. Baus-Dominguez 2024 is marked as not used by the tool: its
+regression takes ostectomy, odontosection and suturing as inputs, which are
+known only after the operation.
+
+**A row label can no longer wrap into its own value.** `Row` gave the label and
+the value equal claim on the width, so a long value squeezed the label onto two
+lines and the printed table interleaved them — "Relevant medical | Haemophilia…
+| history". This predated the changes above; the new tuberosity row, whose value
+is longer still, is what made it obvious.

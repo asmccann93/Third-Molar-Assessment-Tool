@@ -171,15 +171,16 @@ const MEDICAL_ITEMS = [
 const MEDICAL_CONSIDERATIONS = {
   chemoRadio: {
     level: "clay",
-    text: "Chemotherapy or head and neck radiotherapy \u2013 risk of osteoradionecrosis, impaired healing and post-operative infection. Liaise with the oncology team about timing before proceeding. Refer to a Specialist Oral Surgeon.",
+    text: "Chemotherapy or head and neck radiotherapy \u2013 risk of osteoradionecrosis, impaired healing and post-operative infection. Liaise with the oncology team about timing before proceeding.",
   },
   haemophilia: {
     level: "clay",
-    text: "Haemophilia or von Willebrand disease \u2013 significant bleeding risk. Arrange haematology input on factor replacement or desmopressin cover before the extraction date. Refer to a Specialist Oral Surgeon; a hospital setting is preferred.",
+    text: "Haemophilia or von Willebrand disease \u2013 significant bleeding risk. Arrange haematology input on factor replacement or desmopressin cover before the extraction date.",
+    setting: "A hospital setting is preferred.",
   },
   adrenal: {
     level: "clay",
-    text: "Adrenal insufficiency or long-term corticosteroids \u2013 surgery is a physiological stressor and can precipitate an adrenal crisis. Confirm with the patient's medical team whether steroid cover is needed, and be prepared to recognise and manage a crisis. Refer to a Specialist Oral Surgeon.",
+    text: "Adrenal insufficiency or long-term corticosteroids \u2013 surgery is a physiological stressor and can precipitate an adrenal crisis. Confirm with the patient's medical team whether steroid cover is needed, and be prepared to recognise and manage a crisis.",
   },
   bisphosphonates: {
     level: "amber",
@@ -187,7 +188,7 @@ const MEDICAL_CONSIDERATIONS = {
   },
   cancerBisphosphonates: {
     level: "clay",
-    text: "IV antiresorptive therapy at cancer-treatment dose \u2013 substantially higher MRONJ risk than osteoporosis dosing. Liaise with the oncology team, use an atraumatic technique, and include MRONJ in the consent discussion. Refer to a Specialist Oral Surgeon if other risk factors are present.",
+    text: "IV antiresorptive therapy at cancer-treatment dose \u2013 substantially higher MRONJ risk than osteoporosis dosing. Liaise with the oncology team, use an atraumatic technique, and include MRONJ in the consent discussion.",
   },
   diabetes: {
     level: "amber",
@@ -213,6 +214,20 @@ const IAN_SIGNS = [
   { id: "bifidApex", label: "Dark and bifid root apex" },
 ];
 
+/* Maxillary tuberosity fracture is the characteristic accident of upper third
+   molar removal and it is not rare: 18.1% of 403 non-surgical upper third molar
+   extractions in Shmuly 2022. The factors below are the ones that paper and the
+   wider literature name but which the tool does not already ask about
+   elsewhere. Age and root morphology are the other two reported risk factors
+   and are asked on their own steps, so the finding reads them from there rather
+   than asking twice. None of these carries points or sets a referral level:
+   they predict a complication, not the difficulty of the extraction. */
+const TUBEROSITY_RISKS = [
+  { id: "overErupted", label: "Over-erupted or unopposed" },
+  { id: "ankylosis", label: "Ankylosis or hypercementosis suspected" },
+  { id: "periapical", label: "Chronic periapical infection" },
+];
+
 const STEPS = [
   { key: "tooth", label: "Tooth being assessed", tag: "" },
   { key: "justification", label: "Justification for extraction", tag: "" },
@@ -223,11 +238,13 @@ const STEPS = [
   { key: "mouthOpening", label: "Mouth opening", tag: "" },
   { key: "rootMorphology", label: "Root morphology", tag: "" },
   { key: "angulation", label: "Angulation of impaction", tag: "" },
+  { key: "secondMolarRelation", label: "Relationship to the second molar", tag: "", arch: "upper" },
   { key: "buccalPalatal", label: "Buccal / palatal position", tag: "", arch: "upper" },
   { key: "sinusProximity", label: "Maxillary sinus proximity", tag: "", arch: "upper" },
   { key: "depth", label: "Depth of impaction", tag: "" },
   { key: "spaceAvailable", label: "Available space (ramus relationship)", tag: "", arch: "lower" },
   { key: "ianSigns", label: "Radiographic signs of IAN proximity", tag: "", arch: "lower" },
+  { key: "tuberosityRisk", label: "Tuberosity fracture risk factors", tag: "", arch: "upper" },
 ];
 
 /* Which arch a tooth belongs to. Drives step visibility, scoring and advisories. */
@@ -319,6 +336,12 @@ const REFERENCES = [
   { id: "metwaly2026", group: "Primary literature",
     short: "Metwaly 2026",
     text: "Metwaly AS. Coronectomy versus total extraction for third molar surgery: a systematic review and meta-analysis. Cureus. 2026;18(3):e105646." },
+  { id: "shmuly2022", group: "Primary literature",
+    short: "Shmuly 2022",
+    text: "Shmuly T, Winocur-Arias O, Kahn A, Findler M, Adam I. Maxillary tuberosity fractures following third molar extraction, prevalence, and risk factors. J Craniofac Surg. 2022;33(7):e708-e712. doi:10.1097/SCS.0000000000008654" },
+  { id: "crespo2024", group: "Primary literature",
+    short: "Crespo Reinoso 2024",
+    text: "Crespo Reinoso PA, Cardenas N, Caivinagua A. Accidental displacement of third molar: a systematic review. J Maxillofac Oral Surg. 2024;23(6):1449-1454. doi:10.1007/s12663-023-02038-8" },
 ];
 
 /* What each figure or recommendation in this tool rests on. */
@@ -327,14 +350,14 @@ const EVIDENCE_MAP = [
     claim: "The recognised indications for removal, and the halt when none is present.",
     refs: ["niceta1", "rcsfds2020"] },
   { topic: "Surgical difficulty score",
-    claim: "The three-factor structure of angulation, depth, and a third factor that differs by arch.",
-    refs: ["bhansali2020", "bali2013", "yuasa2002", "renton2001"] },
+    claim: "The three-factor structure of angulation, depth, and a third factor that differs by arch: the ramus relationship in the mandible, the relationship to the second molar in the maxilla. The published indices this follows were developed and validated on mandibular third molars only.",
+    refs: ["bhansali2020", "bali2013", "yuasa2002", "renton2001", "sanchez2024"] },
   { topic: "Depth of impaction",
     claim: "Depth as an independent predictor of surgical difficulty.",
     refs: ["renton2001", "yuasa2002", "bhansali2020"] },
   { topic: "Patient age",
-    claim: "An independent predictive effect above 35 years; demanding extractions around eight times more frequent at 50 to 59 than in the youngest group; age not a significant predictor for maxillary third molars.",
-    refs: ["renton2001", "noro2026", "sanchez2024"] },
+    claim: "An independent predictive effect above 35 years; demanding extractions around eight times more frequent at 50 to 59 than in the youngest group; age not a significant predictor of the difficulty of maxillary third molar removal, though it does predict tuberosity fracture, which rises by about 3% per year of age.",
+    refs: ["renton2001", "noro2026", "sanchez2024", "shmuly2022"] },
   { topic: "Smoking",
     claim: "More than three times the odds of dry socket, at an incidence of approximately 13% against 4%.",
     refs: ["kusnierek2022"] },
@@ -354,8 +377,20 @@ const EVIDENCE_MAP = [
     claim: "Lingual retraction carries an approximately fivefold increase in temporary lingual nerve disturbance, with insufficient evidence that it reduces permanent injury.",
     refs: ["lee2023"] },
   { topic: "Maxillary third molars",
-    claim: "The distinct predictor profile of upper third molars, and the externally validated extraction-time model.",
-    refs: ["sanchez2024", "baus2024"] },
+    claim: "Impaction against the second molar as the one anatomical factor that independently predicted a longer and harder extraction in the only prospective upper-arch cohort (operative time +2.76 minutes, p=.010; surgeon-rated difficulty +0.65, p=.003). In that cohort angulation, depth, available distal space and sinus proximity were each associated with difficulty on bivariate testing and none of them survived adjustment, which is why sinus proximity no longer carries points.",
+    refs: ["sanchez2024"] },
+  { topic: "Maxillary angulation order",
+    claim: "Not taken from published evidence. The order used here - vertical easiest, then disto-angular, then mesio-angular, then horizontal - is clinical reasoning about where the bone to be removed lies, and it is not the mandibular order. The cited upper-arch cohort did not rank the angulation categories and found angulation did not survive multivariate adjustment. One retrospective series reports a lower tuberosity fracture rate for disto-angular upper third molars, which is consistent with this order but is not a difficulty measure.",
+    refs: ["sanchez2024", "shmuly2022"] },
+  { topic: "Maxillary score bands",
+    claim: "The maxillary category and referral bands sit one point above the mandibular ones. The reasoning is that in the cited upper-arch cohort 86% of extractions were completed with forceps and elevators alone, at a mean operative time of 10.4 minutes and a mean surgeon-rated difficulty of 3.2 out of 10, so thresholds derived from mandibular third molars over-refer in the maxilla. Like the referral levels themselves, the bands are a local convention and not a validated threshold.",
+    refs: ["sanchez2024"] },
+  { topic: "Maxillary tuberosity fracture and displacement",
+    claim: "Tuberosity fracture in 18.1% of 403 non-surgical upper third molar extractions, 25.0% above the age of 30 against 12.1% at or below it, 30.7% with divergent or markedly curved roots against 13.1% with convergent roots, and a lower rate for disto-angular teeth. The infratemporal fossa is the commonest site of accidental displacement of an upper third molar.",
+    refs: ["shmuly2022", "crespo2024"] },
+  { topic: "Estimating upper third molar operating time",
+    claim: "Not used by this tool. The published regression model for upper third molar extraction time takes ostectomy, odontosection and suturing as inputs, which are known only after the operation, so it cannot inform a pre-operative assessment. It is listed because it is the other upper-arch paper a reader may expect to see.",
+    refs: ["baus2024"] },
   { topic: "Medication-related osteonecrosis of the jaw",
     claim: "Risk stratification for antiresorptive and antiangiogenic drugs, and for oncology patients.",
     refs: ["sdcepmronj", "rcsonc2018"] },
@@ -366,7 +401,7 @@ const EVIDENCE_MAP = [
     claim: "Antibiotic prophylaxis is not recommended routinely before dental procedures.",
     refs: ["nicecg64"] },
   { topic: "Referral levels",
-    claim: "The four referral levels, and the score bands that set them, are not derived from published evidence. They reflect UK service configuration and professional judgement, and should be read as a local convention rather than a validated threshold.",
+    claim: "The four referral levels, and the score bands that set them, are not derived from published evidence. They reflect UK service configuration and professional judgement, and should be read as a local convention rather than a validated threshold. Roots projecting into the antrum, and the medical factors listed above, each set a minimum level independently of the score.",
     refs: ["rcsfds2020", "baos"] },
 ];
 
@@ -401,6 +436,17 @@ const OPTION_GROUPS = {
     { id: "buccal", label: "Buccal" },
     { id: "midAlveolar", label: "Mid-alveolar" },
     { id: "palatal", label: "Palatal" },
+  ],
+  /* Added 29 November 2026. In the only prospective cohort of upper third molar
+     removals, impaction against the second molar was the one anatomical factor
+     that survived multivariate adjustment - operative time +2.76 min (p=.010),
+     surgeon-rated difficulty +0.65 (p=.003). Angulation, depth, distal space
+     and sinus proximity were all significant bivariately and none of them held.
+     It is the maxillary counterpart of the ramus relationship below. */
+  secondMolarRelation: [
+    { id: "smClear", label: "Clear of the second molar \u2013 an unobstructed path of exit" },
+    { id: "smContact", label: "Contacting the crown of the second molar" },
+    { id: "smImpacted", label: "Impacted against the distal root of the second molar" },
   ],
 };
 
@@ -438,6 +484,9 @@ const SINUS_INTO = "sinusInto";
 const POS_BUCCAL = "buccal";
 const POS_MID = "midAlveolar";
 const POS_PALATAL = "palatal";
+const SM_CLEAR = "smClear";
+const SM_CONTACT = "smContact";
+const SM_IMPACTED = "smImpacted";
 
 
 
@@ -609,14 +658,15 @@ async function buildAndDownloadPdf(score, findings, responseRows, radiographImag
   URL.revokeObjectURL(url);
 }
 
-const APP_VERSION = "1.4.25";
+const APP_VERSION = "1.5.0";
 const STORAGE_KEY = "third-molar-assessment-state-v1";
 const HISTORY_KEY = "third-molar-assessment-history-v1";
 /* The clinician's own name, not patient data and not part of any one assessment,
    so it is stored separately and survives starting a new one. */
 const ASSESSOR_KEY = "third-molar-assessment-assessor-v1";
 const RADIOGRAPHIC_KEYS = ["rootMorphology", "angulation", "depth", "spaceAvailable",
-                          "sinusProximity", "buccalPalatal", "ianSigns"];
+                          "sinusProximity", "buccalPalatal", "ianSigns",
+                          "secondMolarRelation", "tuberosityRisk"];
 
 /* The last step that is actually shown for a given set of answers: steps from the
    other arch, and radiographic steps skipped for want of a radiograph, do not count.
@@ -757,7 +807,9 @@ const INITIAL_ANSWERS = {
   spaceAvailable: null,
   sinusProximity: null,
   buccalPalatal: null,
+  secondMolarRelation: null,
   ianSigns: [],
+  tuberosityRisk: [],
   mouthOpening: null,
   assessor: "",
 };
@@ -1038,7 +1090,9 @@ function ThirdMolarAssessment() {
           spaceAvailable: null,
           sinusProximity: null,
           buccalPalatal: null,
+          secondMolarRelation: null,
           ianSigns: [],
+          tuberosityRisk: [],
         };
       }
       if (key === "alcohol" && value === "No") {
@@ -1054,6 +1108,8 @@ function ThirdMolarAssessment() {
           ianSigns: [],
           sinusProximity: null,
           buccalPalatal: null,
+          secondMolarRelation: null,
+          tuberosityRisk: [],
         };
       }
       return { ...a, [key]: value };
@@ -1272,6 +1328,10 @@ function ThirdMolarAssessment() {
         return answers.sinusProximity !== null;
       case "buccalPalatal":
         return answers.buccalPalatal !== null;
+      case "secondMolarRelation":
+        return answers.secondMolarRelation !== null;
+      case "tuberosityRisk":
+        return true;
       case "ianSigns":
         return true;
       case "mouthOpening":
@@ -1307,6 +1367,7 @@ function ThirdMolarAssessment() {
   };
   const DEPTH_POINTS = { [DEPTH_A]: 1, [DEPTH_B]: 2, [DEPTH_C]: 3 };
   const SPACE_POINTS = { [SPACE_I]: 1, [SPACE_II]: 2, [SPACE_III]: 3 };
+  const SECOND_MOLAR_POINTS = { [SM_CLEAR]: 1, [SM_CONTACT]: 2, [SM_IMPACTED]: 3 };
 
   const REFERRAL_TIERS = [
     "Suitable for removal by a general dental practitioner.",
@@ -1317,16 +1378,30 @@ function ThirdMolarAssessment() {
 
   /* Referral tiers are bounded by the same score breaks as the difficulty
      categories, so the two scales on the summary cannot disagree:
-       3-4  minimal  -> GDP
-       5-6  moderate -> DWSI
-       7-8  high     -> DWSI or Specialist
-       9-10 high     -> Specialist
+       lower  3-4 minimal -> GDP   5-6 moderate -> DWSI   7-8 -> DWSI/Specialist   9-10 -> Specialist
+       upper  3-5 minimal -> GDP   6-7 moderate -> DWSI   8-9 -> DWSI/Specialist   10   -> Specialist
      The high band is the one split across two tiers, which is where the
-     clinical spread within a band is widest. */
+     clinical spread within a band is widest.
+
+     The maxillary breaks sit one point higher at every boundary (29 November
+     2026). They were the mandibular ones until then, which over-referred: in
+     the only prospective upper-arch cohort, 86% of upper third molars came out
+     with forceps and elevators alone, at a mean of 10.4 minutes and a mean
+     surgeon-rated difficulty of 3.2 out of 10. A routine partially erupted
+     upper eight was being sent to a specialist on thresholds derived from
+     lower eights. These bands remain a local convention, not a validated
+     threshold - see the evidence map. */
+  const BANDS = {
+    lower: { minimal: 4, moderate: 6, upperOfTier2: 8 },
+    upper: { minimal: 5, moderate: 7, upperOfTier2: 9 },
+  };
+  const bands = () => BANDS[arch] || BANDS.lower;
+
   const tierFromTotal = (total) => {
-    if (total <= 4) return 0;
-    if (total <= 6) return 1;
-    if (total <= 8) return 2;
+    const b = bands();
+    if (total <= b.minimal) return 0;
+    if (total <= b.moderate) return 1;
+    if (total <= b.upperOfTier2) return 2;
     return 3;
   };
 
@@ -1336,28 +1411,49 @@ function ThirdMolarAssessment() {
     haemophilia: 3,
     adrenal: 3,
     bisphosphonates: 1,
-    cancerBisphosphonates: 1,
+    /* Raised from 1 to 2 on 29 November 2026. At 1 it sat at the same level as
+       low-dose oral bisphosphonates while carrying the tool's highest severity
+       grading, and its advice text promised a specialist referral the ladder
+       never gave. */
+    cancerBisphosphonates: 2,
+  };
+
+  /* Everything that can set a minimum referral level, each with the words that
+     explain it on the summary. One path, so a factor cannot raise the suggested
+     provider without the summary being able to say which factor did it.
+     Ordered by MEDICAL_ITEMS, then anatomy, so the listing is stable. */
+  const referralFloorContributions = () => {
+    const out = [];
+    if (answers.medicalHistory === "Yes") {
+      MEDICAL_ITEMS.forEach((item) => {
+        if (!answers.medicalItems.includes(item.id)) return;
+        const floor = MEDICAL_REFERRAL_FLOOR[item.id];
+        if (floor != null) out.push({ label: item.label, floor });
+      });
+    }
+    /* Sinus proximity stopped being a scored difficulty factor on 29 November
+       2026 - the evidence for it is bivariate only - but roots lying in the
+       antrum carry a real risk of oro-antral communication and of a root
+       displaced into the sinus, and that should not turn on the difficulty
+       score alone. It sets a floor instead of carrying points. */
+    if (arch === "upper" && answers.sinusProximity === SINUS_INTO) {
+      out.push({ label: "Roots projecting into the antrum", floor: 2 });
+    }
+    return out;
   };
 
   const getReferralRecommendation = (total) => {
     const surgicalTier = tierFromTotal(total);
     let tier = surgicalTier;
-    const medicalReasons = [];
-    if (answers.medicalHistory === "Yes") {
-      answers.medicalItems.forEach((id) => {
-        const floor = MEDICAL_REFERRAL_FLOOR[id];
-        if (floor != null && floor > tier) tier = floor;
-      });
-      // Name only the factors responsible for the tier finally arrived at, not
-      // every factor that carries a floor, and not intermediate steps on the way
-      // up. Ordered by MEDICAL_ITEMS so the listing is stable.
-      if (tier > surgicalTier) {
-        MEDICAL_ITEMS.forEach((item) => {
-          if (!answers.medicalItems.includes(item.id)) return;
-          if (MEDICAL_REFERRAL_FLOOR[item.id] === tier) medicalReasons.push(item.label);
-        });
-      }
-    }
+    referralFloorContributions().forEach((c) => {
+      if (c.floor > tier) tier = c.floor;
+    });
+    // Name only the factors responsible for the tier finally arrived at, not
+    // every factor that carries a floor, and not intermediate steps on the way up.
+    const medicalReasons =
+      tier > surgicalTier
+        ? referralFloorContributions().filter((c) => c.floor === tier).map((c) => c.label)
+        : [];
     return {
       text: REFERRAL_TIERS[tier],
       escalated: tier > surgicalTier,
@@ -1365,26 +1461,24 @@ function ThirdMolarAssessment() {
     };
   };
 
-  // With no score, the medical referral minimum still applies on its own.
+  // With no score, the referral minimum still applies on its own.
   const getMedicalReferralFloor = () => {
-    if (answers.medicalHistory !== "Yes") return null;
+    const contributions = referralFloorContributions();
     let tier = 0;
-    answers.medicalItems.forEach((id) => {
-      const floor = MEDICAL_REFERRAL_FLOOR[id];
-      if (floor != null && floor > tier) tier = floor;
+    contributions.forEach((c) => {
+      if (c.floor > tier) tier = c.floor;
     });
     if (!tier) return null;
-    const reasons = [];
-    MEDICAL_ITEMS.forEach((item) => {
-      if (answers.medicalItems.includes(item.id) && MEDICAL_REFERRAL_FLOOR[item.id] === tier) reasons.push(item.label);
-    });
-    return { text: REFERRAL_TIERS[tier], reasons };
+    return {
+      text: REFERRAL_TIERS[tier],
+      reasons: contributions.filter((c) => c.floor === tier).map((c) => c.label),
+    };
   };
 
   // A radiograph was recorded but the score inputs are missing (e.g. an answer
   // from an earlier version that could not be read).
   const incompleteScoreText = () => {
-    const keys = ["angulation", "depth", arch === "upper" ? "sinusProximity" : "spaceAvailable"];
+    const keys = ["angulation", "depth", arch === "upper" ? "secondMolarRelation" : "spaceAvailable"];
     const missing = keys
       .filter((k) => !answers[k])
       .map((k) => {
@@ -1398,15 +1492,24 @@ function ThirdMolarAssessment() {
     const upper = arch === "upper";
     const a = (upper ? ANGULATION_POINTS_UPPER : ANGULATION_POINTS_LOWER)[answers.angulation];
     const d = DEPTH_POINTS[answers.depth];
-    // Third factor differs by arch: ramus relationship below, sinus proximity above.
-    const s = upper ? SINUS_POINTS[answers.sinusProximity] : SPACE_POINTS[answers.spaceAvailable];
+    /* Third factor differs by arch: the ramus relationship below, the
+       relationship to the second molar above. Sinus proximity held that place
+       until 29 November 2026, on evidence that turned out to be bivariate only;
+       impaction against the second molar is the one anatomical factor that
+       survived adjustment in the upper arch. Sinus proximity is still asked,
+       still reported, and now sets a referral floor instead of carrying
+       points. */
+    const s = upper
+      ? SECOND_MOLAR_POINTS[answers.secondMolarRelation]
+      : SPACE_POINTS[answers.spaceAvailable];
     if (a == null || d == null || s == null) return null;
     const total = a + d + s;
+    const b = bands();
     let category, level;
-    if (total <= 4) {
+    if (total <= b.minimal) {
       category = "Minimal difficulty";
       level = "teal";
-    } else if (total <= 6) {
+    } else if (total <= b.moderate) {
       category = "Moderate difficulty";
       level = "amber";
     } else {
@@ -1418,7 +1521,7 @@ function ThirdMolarAssessment() {
       angulationPoints: a,
       depthPoints: d,
       spacePoints: s,
-      thirdFactorLabel: upper ? "Sinus proximity" : "Available space",
+      thirdFactorLabel: upper ? "Second molar" : "Available space",
       total,
       category,
       level,
@@ -1426,6 +1529,23 @@ function ThirdMolarAssessment() {
       referralEscalated: referralInfo.escalated,
       referralMedicalReasons: referralInfo.medicalReasons,
     };
+  };
+
+  /* The referral sentence on a medical finding is derived from the same floor
+     map that sets the suggested provider, so the advice a clinician reads and
+     the provider the summary names cannot disagree. Until 29 November 2026 each
+     advice text carried its own hand-written sentence and two of them were
+     wrong: the cancer-dose antiresorptive item advised a Specialist Oral
+     Surgeon while the ladder put it at DWSI, and the oral bisphosphonate item
+     escalated to DWSI while saying nothing about referral at all. */
+  const medicalAdvice = (id) => {
+    const consideration = MEDICAL_CONSIDERATIONS[id];
+    if (!consideration) return "";
+    const floor = MEDICAL_REFERRAL_FLOOR[id];
+    const parts = [consideration.text];
+    if (floor != null) parts.push(REFERRAL_TIERS[floor]);
+    if (consideration.setting) parts.push(consideration.setting);
+    return parts.join(" ");
   };
 
   const buildSummary = () => {
@@ -1445,7 +1565,7 @@ function ThirdMolarAssessment() {
     MEDICAL_ITEMS.forEach((item) => {
       if (!meds.includes(item.id)) return;
       const consideration = MEDICAL_CONSIDERATIONS[item.id];
-      if (consideration) findings.push({ level: consideration.level, text: consideration.text });
+      if (consideration) findings.push({ level: consideration.level, text: medicalAdvice(item.id) });
     });
 
     if (answers.ageGroup === "26 to 40" || answers.ageGroup === "41 to 50") {
@@ -1510,6 +1630,37 @@ function ThirdMolarAssessment() {
         level: "amber",
         text: "Deep maxillary impaction increases the risk of fracturing the maxillary tuberosity and of displacing the tooth posteriorly into the infratemporal or pterygopalatine fossa. Support the tuberosity during elevation and avoid uncontrolled distal force.",
       });
+    }
+
+    if (arch === "upper" && answers.secondMolarRelation === SM_IMPACTED) {
+      findings.push({
+        level: "amber",
+        text: "The third molar is impacted against the distal root of the second molar. In the only prospective cohort of upper third molar removals this was the one anatomical factor that independently predicted a longer and harder extraction. Expect to need a surgical approach, and protect the second molar during elevation \u2013 a point of application on its distal surface risks damaging it.",
+      });
+    }
+
+    /* Tuberosity fracture risk, gathered from every answer that bears on it
+       rather than from the dedicated question alone: age and root morphology
+       are reported risk factors and are already recorded on their own steps. */
+    if (arch === "upper") {
+      const tuberosityFactors = answers.tuberosityRisk.map((id) =>
+        labelFor(TUBEROSITY_RISKS, id).toLowerCase()
+      );
+      if (answers.rootMorphology === ROOT_CURVED) {
+        tuberosityFactors.push("divergent or markedly curved roots");
+      }
+      if (answers.ageGroup === "41 to 50" || answers.ageGroup === "51+") {
+        tuberosityFactors.push("age over 40");
+      }
+      if (tuberosityFactors.length) {
+        findings.push({
+          level: "amber",
+          text:
+            "Risk factors for maxillary tuberosity fracture are present (" +
+            tuberosityFactors.join(", ") +
+            "). Tuberosity fracture complicated 18.1% of non-surgical upper third molar extractions in the largest series to report it, rising to 25% in patients over 30 and to 30.7% where the roots were divergent or markedly curved. Support the tuberosity with firm finger pressure throughout, apply force buccally under control rather than distally, and consider raising a flap and sectioning in preference to forceps alone. If the tuberosity does fracture, involvement of the palatal wall carries a far higher chance of an oro-antral communication than a buccal or distal fracture.",
+        });
+      }
     }
 
     if (arch === "upper" && answers.buccalPalatal === POS_PALATAL) {
@@ -1859,8 +2010,17 @@ function ThirdMolarAssessment() {
         answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("depth", answers.depth)],
       ...(arch === "upper"
         ? [
+            ["Relationship to the second molar", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("secondMolarRelation", answers.secondMolarRelation)],
             ["Sinus proximity", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("sinusProximity", answers.sinusProximity)],
             ["Buccal / palatal position", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("buccalPalatal", answers.buccalPalatal)],
+            [
+              "Tuberosity risk factors",
+              answers.radiograph === "No"
+                ? "Not assessed (no radiograph)"
+                : answers.tuberosityRisk.length
+                  ? answers.tuberosityRisk.map((id) => labelFor(TUBEROSITY_RISKS, id)).join(", ")
+                  : "None recorded",
+            ],
           ]
         : [
             ["Available space (Pell & Gregory Class)", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("spaceAvailable", answers.spaceAvailable)],
@@ -1978,10 +2138,11 @@ function ThirdMolarAssessment() {
                 </span>
               </div>
               <p style={{ fontFamily: sans, fontSize: 12, color: inkSoft, lineHeight: 1.55, marginTop: 12 }}>
-                Scores of 3–4 indicate minimal difficulty, 5–6 moderate difficulty, and 7–10 high
-                difficulty. This score reflects anticipated surgical difficulty only; the
-                additional factors below (root morphology, IAN proximity, mouth opening, patient age,
-                medical history) can further modify overall risk and complexity.
+                {`Scores of 3\u2013${bands().minimal} indicate minimal difficulty, ${bands().minimal + 1}\u2013${bands().moderate} moderate difficulty, and ${bands().moderate + 1}\u201310 high difficulty.`}
+                {arch === "upper"
+                  ? " The maxillary bands sit one point above the mandibular ones, because upper third molars are in general the easier extraction."
+                  : ""}
+                {" This score reflects anticipated surgical difficulty only; the additional factors below (root morphology, IAN proximity, mouth opening, patient age, medical history) can further modify overall risk and complexity."}
               </p>
               <div
                 style={{
@@ -2405,11 +2566,16 @@ function RadiographUpload({ image, onChange }) {
   );
 }
 
+/* A recorded-response row. The label must not wrap: when it did, the printed
+   table interleaved it with the value column and the record read "Relevant
+   medical | Haemophilia... | history" down the page, or "Chronic factors
+   periapical infection" (29 November 2026). Long values wrap on their own side
+   instead. */
 function Row({ label, value }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 16, fontFamily: sans, fontSize: 13.5 }}>
-      <span style={{ color: inkSoft }}>{label}</span>
-      <span style={{ color: ink, fontWeight: 600, textAlign: "right" }}>{value || "–"}</span>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 16, fontFamily: sans, fontSize: 13.5, alignItems: "baseline" }}>
+      <span style={{ color: inkSoft, flex: "0 0 auto", whiteSpace: "nowrap" }}>{label}</span>
+      <span style={{ color: ink, fontWeight: 600, textAlign: "right", flex: "1 1 auto", minWidth: 0 }}>{value || "–"}</span>
     </div>
   );
 }
@@ -2632,6 +2798,38 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
           <h2 style={qStyle}>Please select any of the following that are present</h2>
           <p style={helperStyle}>Radiographic signs of inferior alveolar nerve proximity (Rood & Shehab criteria).</p>
           <MultiSelect items={IAN_SIGNS} values={answers.ianSigns} onToggle={(id) => toggleInList("ianSigns", id)} />
+        </>
+      );
+
+    case "secondMolarRelation":
+      return (
+        <>
+          <h2 style={qStyle}>Relationship to the second molar</h2>
+          <p style={helperStyle}>
+            Whether the third molar is impacted against the second molar, and the path of exit that leaves.
+            This is the strongest anatomical predictor of difficulty in the upper arch.
+          </p>
+          <SingleSelect
+            options={OPTION_GROUPS.secondMolarRelation}
+            value={answers.secondMolarRelation}
+            onChange={(v) => set("secondMolarRelation", v)}
+          />
+        </>
+      );
+
+    case "tuberosityRisk":
+      return (
+        <>
+          <h2 style={qStyle}>Please select any of the following that are present</h2>
+          <p style={helperStyle}>
+            Factors reported to predispose to maxillary tuberosity fracture. These are recorded as
+            warnings; they carry no points and do not change the suggested provider.
+          </p>
+          <MultiSelect
+            items={TUBEROSITY_RISKS}
+            values={answers.tuberosityRisk}
+            onToggle={(id) => toggleInList("tuberosityRisk", id)}
+          />
         </>
       );
 

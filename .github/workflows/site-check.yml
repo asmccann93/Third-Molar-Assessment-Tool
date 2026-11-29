@@ -105,6 +105,21 @@ jobs:
       #
       #   npm install playwright --no-save && node tests/print-check.cjs
       #   npm install playwright --no-save && node tests/sedation-print.cjs
+      #   npm install playwright --no-save && node tests/third-molar.cjs
+      #   npm install playwright --no-save && TM_ARCH=lower node tests/third-molar-print.cjs
+      #   npm install playwright --no-save && TM_ARCH=upper node tests/third-molar-print.cjs
+      #   npm install playwright --no-save && node tests/third-molar-pdf.cjs
+      #   npm install playwright --no-save && node tests/third-molar-mobile.cjs
+      #
+      # The four third molar files need Chromium for a different reason: that
+      # tool is a minified React build, so there is nothing for jsdom to drive
+      # that would tell you what the page does. They were written against the
+      # deployed bundle and then used to establish that a build of
+      # third-molar/src/bundle_entry.jsx behaved identically, before that source
+      # was deployed for the first time on 29 Nov 2026. Run all four against a
+      # rebuild before it replaces index.html:
+      #
+      #   TM_PAGE=/third-molar/index.rebuild.html node tests/third-molar.cjs
       #
       # The sedation one prints a finished record to A4 and reads the text back
       # out of the PDF. It found the running identifier being painted at the
