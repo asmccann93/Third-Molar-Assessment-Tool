@@ -536,6 +536,43 @@ async function readSummary(page) {
       /Type 1 or type 2 diabetes/.test(medicalStep) &&
       !/recorded by an earlier version/.test(medicalStep), medicalStep.slice(0, 200));
 
+    /* An upper assessment saved before the second-molar step existed has
+       sinusProximity but no secondMolarRelation, so no score can be
+       calculated - while roots in the antrum still set a referral floor. The
+       panel that renders a floor without a score called every reason for it
+       the medical history, so it told the clinician that roots in the antrum
+       were a medical-history finding (reproduced 29 November 2026). */
+    section('A referral floor without a score is not attributed to the medical history');
+    await run(page, base, {
+      tooth: '18 (upper right)', root: 'Straight', angulation: 'Vertical',
+      depth: 'Level with or above the occlusal surface',
+      secondMolar: 'Clear of the second molar',
+      sinus: 'projecting into or superimposed on the antrum', buccalPalatal: 'Buccal',
+    });
+    await page.waitForTimeout(200);
+    const stripped = await page.evaluate(() => {
+      const K = 'third-molar-assessment-state-v1';
+      const saved = JSON.parse(localStorage.getItem(K));
+      delete saved.answers.secondMolarRelation;      // as a pre-v1.5.0 record
+      localStorage.setItem(K, JSON.stringify(saved));
+      return 'ok';
+    });
+    ok('the saved record could be reduced to a pre-v1.5.0 shape', stripped === 'ok', stripped);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    const resumeOld = page.locator('button:has-text("Resume")').first();
+    if (await resumeOld.count()) { await resumeOld.click(); await page.waitForTimeout(500); }
+    const legacy = await page.locator('#root').innerText();
+
+    ok('no score is calculated, and a minimum provider is still named',
+      /SUGGESTED PROVIDER \(MINIMUM\)/.test(legacy) && /Special Interest/.test(legacy),
+      legacy.slice(0, 200));
+    ok('the antrum is not described as a medical-history finding',
+      !/Minimum set by the medical history/.test(legacy), '');
+    ok('and the reason is still named, just not miscategorised',
+      /Minimum set by the factors recorded/.test(legacy) &&
+      /Roots projecting into the antrum/.test(legacy), '');
+
     section('Runtime');
     ok('no page errors or console errors through five assessments',
       errors.length === 0, errors.slice(0, 4).join(' | '));

@@ -645,7 +645,7 @@ async function buildAndDownloadPdf(score, findings, responseRows, radiographImag
     drawParagraph(`Suggested provider: ${score.referral}`, { size: 11.5, bold: true, gapAfter: score.referralEscalated ? 2 : 12 });
     if (score.referralEscalated) {
       drawParagraph(
-        `Escalated above the surgical difficulty score due to: ${score.referralMedicalReasons.join("; ")}.`,
+        `Escalated above the surgical difficulty score due to: ${score.referralFloorReasons.join("; ")}.`,
         { size: 9.5, color: clayColor, gapAfter: 12 }
       );
     }
@@ -662,7 +662,7 @@ async function buildAndDownloadPdf(score, findings, responseRows, radiographImag
     if (provisional && provisional.floor) {
       drawParagraph(`Suggested provider (minimum): ${provisional.floor.text}`, { size: 11.5, bold: true, gapAfter: 2 });
       drawParagraph(
-        `Minimum set by the medical history, as no surgical difficulty score could be calculated: ${provisional.floor.reasons.join("; ")}.`,
+        `Minimum set by the factors recorded, as no surgical difficulty score could be calculated: ${provisional.floor.reasons.join("; ")}.`,
         { size: 9.5, color: clayColor, gapAfter: 12 }
       );
     }
@@ -720,7 +720,7 @@ async function buildAndDownloadPdf(score, findings, responseRows, radiographImag
   URL.revokeObjectURL(url);
 }
 
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.6.1";
 const STORAGE_KEY = "third-molar-assessment-state-v1";
 const HISTORY_KEY = "third-molar-assessment-history-v1";
 /* The clinician's own name, not patient data and not part of any one assessment,
@@ -1513,19 +1513,23 @@ function ThirdMolarAssessment() {
     });
     // Name only the factors responsible for the tier finally arrived at, not
     // every factor that carries a floor, and not intermediate steps on the way up.
-    const medicalReasons =
+    const floorReasons =
       tier > surgicalTier
         ? referralFloorContributions().filter((c) => c.floor === tier).map((c) => c.label)
         : [];
     return {
       text: REFERRAL_TIERS[tier],
       escalated: tier > surgicalTier,
-      medicalReasons,
+      floorReasons,
     };
   };
 
-  // With no score, the referral minimum still applies on its own.
-  const getMedicalReferralFloor = () => {
+  /* With no score, the referral minimum still applies on its own. Named for
+     what it returns and not for where it comes from: the contributions include
+     anatomy as well as the medical history, and while this was called
+     getMedicalReferralFloor the panel that renders it told the clinician that
+     roots in the antrum were a medical-history finding. */
+  const getReferralFloor = () => {
     const contributions = referralFloorContributions();
     let tier = 0;
     contributions.forEach((c) => {
@@ -1590,7 +1594,7 @@ function ThirdMolarAssessment() {
       level,
       referral: referralInfo.text,
       referralEscalated: referralInfo.escalated,
-      referralMedicalReasons: referralInfo.medicalReasons,
+      referralFloorReasons: referralInfo.floorReasons,
     };
   };
 
@@ -2089,7 +2093,7 @@ function ThirdMolarAssessment() {
   if (finished) {
     const findings = buildSummary();
     const score = computeSurgicalDifficultyScore();
-    const medicalFloor = score ? null : getMedicalReferralFloor();
+    const referralFloor = score ? null : getReferralFloor();
     const colorFor = { clay, amber, teal };
     const responseRows = [
       ["Tooth assessed", answers.tooth],
@@ -2189,7 +2193,7 @@ function ThirdMolarAssessment() {
                   ? "No radiograph was available, so the radiographic steps were not completed and a surgical difficulty score could not be calculated. Obtain a periapical (PA) or orthopantomogram (OPG/OPT) and repeat the assessment before surgical planning."
                   : `${incompleteScoreText()}. A surgical difficulty score could not be calculated.`}
               </p>
-              {medicalFloor && (
+              {referralFloor && (
                 <div
                   style={{
                     display: "flex",
@@ -2205,13 +2209,13 @@ function ThirdMolarAssessment() {
                     Suggested provider (minimum)
                   </span>
                   <span style={{ fontFamily: sans, fontSize: 14, fontWeight: 700, color: ink }}>
-                    {medicalFloor.text}
+                    {referralFloor.text}
                   </span>
                 </div>
               )}
-              {medicalFloor && (
+              {referralFloor && (
                 <p style={{ fontFamily: sans, fontSize: 12, color: clay, lineHeight: 1.55, marginTop: 8, marginBottom: 0 }}>
-                  Minimum set by the medical history, as no surgical difficulty score could be calculated: {medicalFloor.reasons.join("; ")}.
+                  Minimum set by the factors recorded, as no surgical difficulty score could be calculated: {referralFloor.reasons.join("; ")}.
                 </p>
               )}
             </div>
@@ -2274,7 +2278,7 @@ function ThirdMolarAssessment() {
               </div>
               {score.referralEscalated && (
                 <p style={{ fontFamily: sans, fontSize: 12, color: clay, lineHeight: 1.55, marginTop: 8 }}>
-                  Escalated above the surgical difficulty score due to: {score.referralMedicalReasons.join("; ")}.
+                  Escalated above the surgical difficulty score due to: {score.referralFloorReasons.join("; ")}.
                 </p>
               )}
             </div>
@@ -2402,7 +2406,7 @@ function ThirdMolarAssessment() {
                   await buildAndDownloadPdf(score, findings, responseRows, answers.radiographImage, answers.assessor, assessedOn || completedOn, {
                     noRadiograph: answers.radiograph === "No",
                     incomplete: incompleteScoreText(),
-                    floor: medicalFloor,
+                    floor: referralFloor,
                   });
                 } catch (e) {
                   alert("Sorry \u2013 the PDF could not be generated. Please try again, or use the Print summary option instead.");
