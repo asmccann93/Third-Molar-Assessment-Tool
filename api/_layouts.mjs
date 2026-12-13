@@ -57,7 +57,11 @@ export const MAX_HEADING = 40;
 // Sixteen consult types; nobody needs a layout for a type that does not exist.
 export const MAX_LAYOUTS = 16;
 
-const HEADING_OK = /^[A-Za-z0-9 ,.'()\/&-]{1,40}$/;
+/* {0,40} since 13 December 2026: a section may have no heading, and prints
+   none. That is how the built-in SOAP layout keeps its order without saying
+   "Subjective" and "Objective" in the record, and a clinician who rearranges
+   from it must be able to save what they started from. */
+const HEADING_OK = /^[A-Za-z0-9 ,.'()\/&-]{0,40}$/;
 
 /* One entry of a section, as a key. A plain string is the shape a layout is
    saved in; a ['key', dictated] pair is the shape layouts saved on 3 November

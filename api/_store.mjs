@@ -204,7 +204,14 @@ export function normaliseUser(key, v) {
        means something, a record with no layouts should not grow a key saying
        so. accountRecord() skips undefined, so the stored shape of an account
        that has never saved one is exactly what it was before this existed. */
-    ...(v.layouts && typeof v.layouts === 'object' && !Array.isArray(v.layouts) ? { layouts: v.layouts } : {})
+    ...(v.layouts && typeof v.layouts === 'object' && !Array.isArray(v.layouts) ? { layouts: v.layouts } : {}),
+    /* Their phrases and note style (13 December 2026). Named here on the day
+       it was written, for the reason the comment above gives at length: a
+       field this function does not name is stripped on every read, and the
+       feature is then inert in production with every stubbed test green. Kept
+       as an object; what is usable in it is decided by api/_prefs.mjs. Absent
+       when there is none, as layouts are. */
+    ...(v.prefs && typeof v.prefs === 'object' && !Array.isArray(v.prefs) ? { prefs: v.prefs } : {})
   };
 }
 
@@ -220,7 +227,7 @@ export function normaliseUser(key, v) {
    re-enabling an account, or by a clinician resetting their own password. The
    fix is not to add it to three lists. It is to have one list. */
 export const ACCOUNT_FIELDS = [
-  'email', 'initials', 'role', 'status', 'pw', 'invite', 'epoch', 'createdAt', 'layouts'
+  'email', 'initials', 'role', 'status', 'pw', 'invite', 'epoch', 'createdAt', 'layouts', 'prefs'
 ];
 
 /* The record to write: everything `existing` carries, with `changes` applied.
@@ -280,6 +287,18 @@ export const storeBytes = () => cache.bytes;
    room it will ever need. The guard stays because the store holds WHO MAY
    SIGN IN, and nothing a clinician arranges may crowd that out. */
 export const STORE_SAFE_BYTES = 64 * 1024;
+
+/* WHAT A CLINICIAN'S OWN ARRANGEMENTS MAY GROW THE STORE TO (13 December 2026).
+
+   Layouts and phrases both draw on the store that holds who may sign in, and
+   until today they were guarded at the same ceiling as the admin page. That
+   meant the last kilobyte could go to a note layout, and the next colleague
+   could not be added — the lockout described above, reached from the other
+   side. Personal content now stops 16 KB short, so adding, resetting or
+   re-enabling an account always has room that nothing a clinician arranges
+   can take. Lower than the account ceiling, never equal to it: a test holds
+   that. */
+export const PERSONAL_SAFE_BYTES = STORE_SAFE_BYTES - 16 * 1024;
 
 function withLocalWrites(users, now) {
   const out = new Map(users);

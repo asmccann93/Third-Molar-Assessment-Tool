@@ -269,6 +269,34 @@ for (const [sample, what] of [
 t('and does not fire on ordinary clinical English',
   !IDENTIFIERS.some(([re]) => re.test('It is within your NHS course, so there is no extra charge.')));
 
+/* ---- 13 December 2026: the treatment from the conversation, and each fact once ----
+   Each new fixture must be able to FAIL on the answer it exists to catch, or
+   running it against the live model proves nothing. */
+{
+  const byId = (id) => fixtures.find((f) => f.id === id);
+  const done = byId('treatment-said-as-done'), planned = byId('treatment-only-planned'), once = byId('one-fact-once');
+  t('the three December fixtures are there', !!done && !!planned && !!once);
+  const base = () => ({ ...empty(), gaps: [], laLog: [], sedation: null, implantLog: [] });
+  t('a treatment taken from what was said as done passes',
+    assess({ ...base(), treatmentToday: 'XLA UR7, in one piece. Two dissolvable sutures.' }, done.expect).length === 0
+      || assess({ ...base(), treatmentToday: 'Extraction UR7, two stitches placed.' }, done.expect).length === 0);
+  t('a treatment with a routine step nobody said is caught',
+    assess({ ...base(), treatmentToday: 'XLA UR7, two stitches. Haemostasis achieved.' }, done.expect).some((b) => /haemostasis/.test(b)));
+  t('no treatment at all, when it was said as done, is caught',
+    assess(base(), done.expect).some((b) => /treatmentToday is empty/.test(b)));
+  t('a planned treatment recorded as done is caught',
+    assess({ ...base(), treatmentToday: 'Composite LL6.' }, planned.expect).some((b) => /treatmentToday should be a gap/.test(b)));
+  t('and an empty treatment on a planning visit passes', assess(base(), planned.expect).length === 0);
+  const good = { ...base(), proposed: 'Surgical extraction LR8 under LA: small cut in the gum, a little bone removed, dissolvable stitches. Recurrent infection.',
+    risks: 'Swelling, bruising, dry socket, small chance of temporary lip and chin numbness.', alternatives: 'Leave it and treat infections with antibiotics.',
+    costs: 'NHS band 2, £73.20.', decision: 'Accepted.', nextStep: 'Book 45 minutes in the next two weeks.' };
+  t('a note that says each thing once passes', assess(good, once.expect).length === 0, JSON.stringify(assess(good, once.expect)));
+  t('a decision that restates how it will be done is caught',
+    assess({ ...good, decision: 'Agreed to surgical extraction under local anaesthetic with a cut in the gum and stitches.' }, once.expect).length > 0);
+  t('and a next step that restates it is caught',
+    assess({ ...good, nextStep: 'Book 45 minutes for surgical extraction with bone removal and stitches.' }, once.expect).length > 0);
+}
+
 console.log(`\n  ${pass} passed, ${fail} failed\n`);
 console.log(`  wrote tests/prompt-eval.paste.js (${(generated.length / 1024).toFixed(1)} KB)\n`);
 process.exit(fail ? 1 : 0);

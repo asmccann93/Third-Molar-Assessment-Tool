@@ -17,7 +17,7 @@
 // a consultation. The premise the DPIA rests on is untouched.
 
 import { resolveSession, storeState, loadUsers, userKey, storeBytes, accountRecord,
-         STORE_SAFE_BYTES } from './_store.mjs';
+         STORE_SAFE_BYTES, PERSONAL_SAFE_BYTES } from './_store.mjs';
 import { readCookie } from './_session.mjs';
 import { writeItems, writesConfigured, makeThrottle, sameOrigin, readJsonBody } from './_accounts.mjs';
 import { layoutKeys, CONSULT_TYPES } from './_prompt.mjs';
@@ -99,7 +99,8 @@ export default async function handler(req, res) {
 
   // What the store would grow to, measured as users.mjs measures it.
   const grown = bytesOf(layouts) - bytesOf(existing);
-  if (grown > 0 && storeBytes() + grown > STORE_SAFE_BYTES) {
+  // The personal margin, not the account ceiling: see PERSONAL_SAFE_BYTES.
+  if (grown > 0 && storeBytes() + grown > PERSONAL_SAFE_BYTES) {
     return res.status(409).json({ error: 'store_full' });
   }
 

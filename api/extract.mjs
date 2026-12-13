@@ -137,6 +137,10 @@ export default async function handler(req, res) {
     // How much to write. Anything unrecognised falls back to standard in the
     // prompt builder, so a bad value cannot fail a draft.
     const length = typeof body?.length === 'string' ? body.length : 'standard';
+    // How it is written: the clinician's own setting (13 December 2026). The
+    // same fallback — anything unrecognised is the default style, and the
+    // default style is the prompt exactly as it was before the setting existed.
+    const style = typeof body?.style === 'string' ? body.style : 'sentences';
 
     // One recording, sent as it always was (turns, pauses, dictationFromS), or
     // since 27 September 2026 several, as `parts`: the clinician recorded again
@@ -326,7 +330,7 @@ export default async function handler(req, res) {
       // than the tokens: they are only spent when the note is that long.
       max_tokens: 16000,
       temperature: 0,
-      system: buildSystemPrompt(consultType, length),
+      system: buildSystemPrompt(consultType, length, style),
       messages: [{ role: 'user', content: buildUserMessage(transcript, pauses, roles, { parts: partCount }) }]
     };
 
@@ -375,15 +379,18 @@ export default async function handler(req, res) {
     }
 
     // Dictation only, enforced here and not left to the prompt: with no
-    // dictation the model had nothing it was allowed to take the treatment or
-    // the LA from, so anything in them came from the conversation.
+    // dictation the model had nothing it was allowed to take the LA log from,
+    // so anything in it came from the conversation.
+    //
+    // The treatment carried out is NOT cleared any more (13 December 2026): it
+    // may come from the conversation too ("that's the tooth out"), at Aiden's
+    // word, so a treatment record with no dictation is now a legitimate one.
+    // The prompt still forbids taking it from anything proposed or planned.
     if (!dictationRequested || !dictationLocated) {
-      const had = (typeof note.treatmentToday === 'string' && note.treatmentToday.trim()) || (note.laLog && note.laLog.length);
-      note.treatmentToday = null;
+      const had = note.laLog && note.laLog.length;
       note.laLog = [];
-      if (note.sources) delete note.sources.treatmentToday;
-      if (had) note.gaps.push('Treatment or local anaesthetic came back although nothing was dictated, so it was left out: ' +
-        'they are taken from your dictation only. Press Record more and dictate them, or add them by hand.');
+      if (had) note.gaps.push('Local anaesthetic rows came back although nothing was dictated, so they were left out: ' +
+        'the LA log is taken from your dictation only. Press Record more and dictate it, or add it by hand.');
       // The radiograph report likewise (27 September 2026).
       if (note.radiographs) {
         note.radiographs = null;

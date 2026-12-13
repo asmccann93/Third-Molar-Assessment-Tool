@@ -400,8 +400,11 @@ async function testWipe() {
   // Counted by [data-key], which only the FIELD renderer sets: a structured
   // block is not a consent field, and counting every .field made this quietly
   // depend on how many blocks happen to be on screen.
-  ok('all twelve consent fields render',
-    [...$(doc, 'fields').querySelectorAll('.field[data-key]')].length === 12,
+  /* Plus the treatment carried out, which since 13 December 2026 is offered
+     on every appointment whether or not anything was dictated. */
+  ok('all twelve consent fields render, and the treatment section with them',
+    [...$(doc, 'fields').querySelectorAll('.field[data-key]')].length === 13 &&
+    !!$(doc, 'fields').querySelector('.field[data-key="treatmentToday"]'),
     String([...$(doc, 'fields').querySelectorAll('.field[data-key]')].length));
   /* Both Treatment and Findings are present with no dictation at all, each for
      the same reason: it holds a table that must always be offered somewhere.
@@ -597,8 +600,9 @@ async function testGaps() {
   ok('gaps render above the note',
     $(doc, 'gaps').compareDocumentPosition($(doc, 'fields')) & 4);
   ok('gap box is styled as needing action', !$(doc, 'gaps').classList.contains('clear'));
+  // An empty treatment section is "nothing recorded as done", not a gap.
   ok('empty fields show as not captured',
-    [...$(doc, 'fields').children].filter((f) => f.classList.contains('is-gap')).length === 2);
+    [...$(doc, 'fields').children].filter((f) => f.classList.contains('is-gap') && !f.classList.contains('is-na')).length === 2);
   // The button is present on every field now that a gap can be filled by
   // editing, but copies nothing while the field is empty.
   ok('gap fields have a copy button that does nothing while empty',
@@ -749,7 +753,7 @@ async function testDraftRetry() {
     calls.filter((c) => c.url.includes('/api/transcribe') && c.method === 'POST').length === 1);
   ok('the draft now renders', !$(doc, 'draft').classList.contains('hidden'));
   ok('and the error is cleared', $(doc, 'error').classList.contains('hidden'));
-  ok('twelve fields present', [...$(doc, 'fields').querySelectorAll('.field[data-key]')].length === 12,
+  ok('twelve fields present, and the treatment section', [...$(doc, 'fields').querySelectorAll('.field[data-key]')].length === 13,
     String([...$(doc, 'fields').querySelectorAll('.field[data-key]')].length));
 
   // The held transcript must still be destroyed by every normal route.
@@ -897,7 +901,9 @@ async function testDerivedAndDictation() {
   ok('and every dictated field carries the Dictated tag, wherever it sits',
     [...$(doc, 'fields').querySelectorAll('.field')].every((f) => {
       const label = f.querySelector('h3').textContent;
-      const isDict = ['Examination findings', 'Radiographic findings', 'Treatment carried out today', 'Treatment plan', 'Implants placed', 'Local anaesthetic given'].includes(label);
+      // Not the treatment carried out: since 13 December 2026 it may come from
+      // the conversation as well, so it is never labelled dictated.
+      const isDict = ['Examination findings', 'Radiographic findings', 'Treatment plan', 'Implants placed', 'Local anaesthetic given'].includes(label);
       return isDict === !!f.querySelector('.dictated-tag');
     }));
   ok('a consent field is never tagged as dictated',
@@ -1036,7 +1042,22 @@ async function testPolish() {
   // lead, and the discussion is usually short. (It used to open in 'clinical'
   // whatever the appointment was.) The guarantee under test here is not which
   // layout, it is that a layout is ONLY a layout.
-  ok('an exam opens in the SOAP layout', heads().join('|') === 'Subjective|Objective|Assessment|Plan', heads().join('|'));
+  /* Without "Subjective" and "Objective" since 13 December 2026, at Aiden's
+     word: the SOAP order stays, and the first two sections lead with their own
+     field headings. */
+  ok('an exam opens in the SOAP layout, without the words Subjective or Objective',
+    heads().join('|') === 'Assessment|Plan' && $(doc, 'template-picker').querySelector('.on').dataset.template === 'soap' &&
+    fields()[0] === 'Reason for attendance', heads().join('|') + ' / ' + fields()[0]);
+  {
+    const text = await (async () => { let got = ''; win.navigator.clipboard.writeText = async (t) => { got = t; };
+      click($(doc, 'copy-all')); await tick(20); return got; })();
+    ok('and the copied record says neither, and opens with the history',
+      !/SUBJECTIVE|OBJECTIVE|Subjective|Objective/.test(text) && /^Reason for attendance\n/.test(text) && /\nASSESSMENT\n|\nPLAN\n/.test(text),
+      text.slice(0, 200));
+    // An untitled section leaves no empty heading line behind either.
+    ok('and no stray blank lines where the headings were', !/\n\n\n/.test(text), JSON.stringify(text.slice(0, 300)));
+    ok('nor an empty heading on screen', ![...$(doc, 'fields').children].some((e) => e.classList.contains('section-heading') && !e.textContent.trim()));
+  }
   const before = fields().slice().sort().join('|');
   const clinical = [...doc.querySelectorAll('#template-picker button')].find((b) => b.dataset.template === 'clinical');
   click(clinical);
@@ -3628,6 +3649,11 @@ await testInjectionInEveryBlock();
 await testNoDictationStillHasSomewhereToWrite();
 await testEveryBlockCanBeFilledByHand();
 await testPrintCarriesOnlyWhatTheCopyDoes();
+await testPhrases();
+await testPrefsDialog();
+await testNoteStyle();
+await testPedal();
+await testFloatingRecorder();
 
 console.log(`\n${'='.repeat(46)}\n  ${pass} passed, ${fail} failed\n${'='.repeat(46)}\n`);
 process.exit(fail ? 1 : 0);
@@ -5986,16 +6012,24 @@ async function testTreatmentToday() {
   ok('the treatment has its own section, between the discussion and the outcome',
     /Discussion\|Treatment\|Outcome/.test(headings().join('|')), headings().join('|'));
   const tw = fieldWrap(doc, 'treatmentToday');
-  ok('and is marked as dictated', !!tw && !!tw.querySelector('.dictated-tag'));
+  // Since 13 December 2026 the treatment may come from the conversation too.
+  ok('and is not labelled dictated, since it may come from either', !!tw && !tw.querySelector('.dictated-tag'));
   tw.querySelector('.src-toggle').click();
   await waitFor(() => !!tw.querySelector('.src-list') && !!tw.querySelector('.src-list').textContent.trim(),
     'the source list opened');
   const srcText = tw.querySelector('.src-list').textContent;
   ok('a sentence found in the dictation counts', /“Surgical removal of the lower left eight”/.test(srcText));
-  ok('a sentence found only in the conversation does not, and says why',
-    /Found only in the conversation, not in your dictation\. Check this treatment was actually carried out\./.test(srcText), srcText);
-  ok('and is listed with the sentences not found',
-    [...$(doc, 'sourcecheck-list').children].some((li) => /Taken out today under local\. \(only in the conversation, not dictated\)/.test(li.textContent)));
+  /* "take the lower left eight out today" is a PLAN. The page cannot tell it
+     from "that's the lower left eight out", so a sentence resting on the
+     conversation alone counts as found but says what to check. */
+  const convo = [...tw.querySelectorAll('.src-list li')].find((li) => /Taken out today under local/.test(li.textContent));
+  ok('a sentence found only in the conversation now counts, and says to check it was done, not planned',
+    !!convo && !convo.classList.contains('none') &&
+    /From the conversation\. Check it says this was done, not that it was going to be\./.test(convo.textContent), convo && convo.textContent);
+  const dict = [...tw.querySelectorAll('.src-list li')].find((li) => /Surgical removal of 38/.test(li.textContent));
+  ok('a sentence from the dictation carries no such reminder', !!dict && !/From the conversation/.test(dict.textContent));
+  ok('and the conversation sentence is not listed as a problem',
+    ![...$(doc, 'sourcecheck-list').children].some((li) => /Taken out today under local/.test(li.textContent)));
 
   const la = $(doc, 'la-block');
   ok('the LA given is set out as a table', !!la && la.querySelectorAll('tr').length === 5 && /AB123/.test(la.textContent));
@@ -6102,14 +6136,16 @@ async function testTreatmentToday() {
     ['row 2', 'row 3', 'row 4'].every((r) => [...$(doc, 'sourcecheck-list').children].some((li) => new RegExp('^Local anaesthetic, ' + r + ':').test(li.textContent))));
   click($(doc, 'copy-all'));
   await tick(20);
+  // No "(dictated)": since 13 December 2026 it may come from either source.
   ok('the treatment is in the copied note under its own heading',
-    /TREATMENT\n\nTreatment carried out today \(dictated\)\nSurgical removal of 38\./.test(copied), copied);
+    /TREATMENT\n\nTreatment carried out today\nSurgical removal of 38\./.test(copied) &&
+    !/Treatment carried out today \(dictated\)/.test(copied), copied);
   // The LA now sits inside TREATMENT, labelled like a field, immediately after
   // the treatment it was given for — not as a trailing block of its own.
   ok('and so is the LA, exactly as dictated',
     /Local anaesthetic given \(dictated\)\nLA 1: Agent Articaine, Strength 4%, Amount Two cartridges, Technique Inferior alveolar block, Batch AB123\nLA 2: Agent Lidocaine, Amount One cartridge/.test(copied), copied);
   ok('and it reads with the treatment, inside TREATMENT, before the outcome',
-    /TREATMENT\n\nTreatment carried out today \(dictated\)[\s\S]*Local anaesthetic given \(dictated\)[\s\S]*OUTCOME/.test(copied), copied.slice(0, 600));
+    /TREATMENT\n\nTreatment carried out today\n[\s\S]*Local anaesthetic given \(dictated\)[\s\S]*OUTCOME/.test(copied), copied.slice(0, 600));
   ok('the old trailing LOCAL ANAESTHETIC heading is gone', !/LOCAL ANAESTHETIC \(DICTATED\)/.test(copied), copied.slice(-300));
   // Emptying a row: it is not copied, and the rest are numbered as copied.
   // Both kinds of cell: Agent and Strength are inputs, the rest contenteditable.
@@ -6170,7 +6206,16 @@ async function testTreatmentToday() {
   await tick(20);
   ok('a row added by hand is copied', /LA 1: Agent Lidocaine 2% with adrenaline/.test(copied2) && !/not found/.test($(doc, 'la-block').textContent), copied2.slice(-200));
   ({ doc } = await run({ dictate: false }));
-  ok('without dictation the treatment field does not appear', !fieldWrap(doc, 'treatmentToday'));
+  /* REVERSED 13 December 2026, at Aiden's word: he could not see the section
+     on any appointment where he had not pressed Dictate. It is offered empty,
+     and empty it claims nothing is missing — it is not a gap and not a stop. */
+  const tEmpty = fieldWrap(doc, 'treatmentToday');
+  ok('without dictation the treatment field is still offered, empty, to fill in',
+    !!tEmpty && fieldPre(doc, 'Treatment carried out today').textContent === '');
+  ok('and empty it reads as nothing done, not as something missing',
+    tEmpty.classList.contains('is-na') &&
+    /Nothing recorded as done today/.test(fieldPre(doc, 'Treatment carried out today').dataset.placeholder) &&
+    !/Not captured/.test(fieldPre(doc, 'Treatment carried out today').dataset.placeholder));
   ok('but the LA block is offered, empty, so one can be entered by hand',
     !!$(doc, 'la-block') && !!$(doc, 'la-block').querySelector('.add-row'));
   // Without dictation the page drops them even if a draft carries them.
@@ -6182,19 +6227,22 @@ async function testTreatmentToday() {
   click($(doc, 'copy-all'));
   await tick(20);
   // The LA block is OFFERED on an extraction from 29 October 2026, so it is on
-  // screen — but empty. The guarantee is unchanged and is the one that matters:
-  // a treatment or an LA the model returned without a dictation reaches neither
-  // the screen nor the paste.
-  ok('with no dictation, a treatment or LA that came back is neither shown nor copied',
-    !fieldWrap(doc, 'treatmentToday') &&
+  // screen — but empty. An LA the model returned without a dictation still
+  // reaches neither the screen nor the paste. The TREATMENT does, since
+  // 13 December 2026: it may be taken from what was said to the patient.
+  ok('with no dictation, an LA that came back is neither shown nor copied',
     $(doc, 'la-block').querySelectorAll('td[contenteditable]').length === 0 &&
-    !/Removed 38|Articaine/.test(copied3), copied3.slice(-200));
+    !/Articaine/.test(copied3), copied3.slice(-200));
+  ok('but a treatment taken from the conversation is shown and copied',
+    fieldPre(doc, 'Treatment carried out today').textContent === 'Removed 38.' &&
+    /Treatment carried out today\nRemoved 38\./.test(copied3), copied3.slice(-200));
   note = note27({ examination: 'Partially erupted 38.' });
   ({ doc } = await run({ type: /Exam/ }));
-  ok('nor on an exam, even with dictation', !fieldWrap(doc, 'treatmentToday'));
+  ok('an exam offers it too', !!fieldWrap(doc, 'treatmentToday'));
   note = note27({ treatmentToday: 'Scale and polish.', sources: {} });
   ({ doc } = await run({ type: /Exam/ }));
-  ok('unless something was dictated into it', !!fieldWrap(doc, 'treatmentToday'));
+  ok('and shows what was said into it', !!fieldWrap(doc, 'treatmentToday') &&
+    fieldPre(doc, 'Treatment carried out today').textContent === 'Scale and polish.');
   ok('and no LA table without an LA', !$(doc, 'la-block'));
 }
 
@@ -6447,12 +6495,13 @@ async function testBlocksFollowTheLayout() {
   const hAt = (t) => kids().findIndex((el) => el.classList.contains('section-heading') && el.textContent === t);
   const bpeAt = () => kids().findIndex((el) => el.id === 'bpe-block');
 
-  // Perio opens in SOAP, where the chart is the objective finding.
-  ok('on SOAP the BPE sits inside Objective', bpeAt() > hAt('Objective') && bpeAt() < hAt('Assessment'),
-    JSON.stringify({ objective: hAt('Objective'), bpe: bpeAt(), assessment: hAt('Assessment') }));
+  // Perio opens in SOAP, where the chart is the objective finding — with no
+  // heading saying so since 13 December 2026, but still before the assessment.
+  ok('on SOAP the BPE sits with the examination, before the Assessment', bpeAt() > -1 && bpeAt() < hAt('Assessment'),
+    JSON.stringify({ bpe: bpeAt(), assessment: hAt('Assessment') }));
   let text = await ctx.copy();
-  ok('and prints under OBJECTIVE, not after the plan',
-    /OBJECTIVE[\s\S]*\nBPE\n2 1 2 \//.test(text) && !/PLAN[\s\S]*\nBPE\n/.test(text), text.slice(0, 600));
+  ok('and prints before the ASSESSMENT, not after the plan, with no OBJECTIVE heading',
+    /\nBPE\n2 1 2 \/[\s\S]*ASSESSMENT/.test(text) && !/PLAN[\s\S]*\nBPE\n/.test(text) && !/OBJECTIVE/.test(text), text.slice(0, 600));
 
   click([...doc.querySelectorAll('#template-picker button')].find((b) => b.dataset.template === 'clinical'));
   await tick(30);
@@ -6494,7 +6543,7 @@ async function testPerTypeDefaultLayout() {
 
   pick(/^Perio/); await tick(20);
   ok('perio opens in SOAP', on().dataset.template === 'soap', on().dataset.template);
-  ok('and the hint on screen changes with it', /Subjective, objective/.test(hint()), hint());
+  ok('and the hint on screen changes with it', /SOAP order/.test(hint()) && !/Subjective|Objective/i.test(hint()), hint());
 
   pick(/^Exam/); await tick(20);
   ok('an exam or recall opens in SOAP too', on().dataset.template === 'soap');
@@ -6653,8 +6702,10 @@ async function testReviewAids() {
   ok('the next-to-check control is offered, and counts what is left',
     !$(doc, 'check-nav-row').classList.contains('hidden') &&
     /thing(s)? to check/.test($(doc, 'check-count').textContent), $(doc, 'check-count').textContent);
+  // An empty field that is not outstanding work (one that does not apply, or
+  // the treatment section with nothing done) is not a stop.
   const stops = [...$(doc, 'fields').querySelectorAll('.field')]
-    .filter((el) => el.classList.contains('is-gap') || !!el.querySelector('p.bpe-note.warn'));
+    .filter((el) => (el.classList.contains('is-gap') && !el.classList.contains('is-na')) || !!el.querySelector('p.bpe-note.warn'));
   ok('and it counts the gaps and the flagged rows, nothing else',
     $(doc, 'check-count').textContent.startsWith(String(stops.length)) ||
     (stops.length === 1 && /^1 thing/.test($(doc, 'check-count').textContent)),
@@ -7327,12 +7378,17 @@ async function testLayoutBuilder() {
     ok('a heading that is not plain text is refused on the page, not just by the server',
       /cannot be a heading/.test($(doc, 'lb-msg').textContent) && posts.length === 0,
       $(doc, 'lb-msg').textContent + ' / posts=' + posts.length);
+    /* An EMPTY heading is allowed since 13 December 2026: the section prints
+       no heading, which is how SOAP leaves out Subjective and Objective — and
+       a clinician rearranging from SOAP must be able to save what they began
+       with. It is sent empty, not as spaces. */
     h.value = '   ';
     h.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }));
     click($(doc, 'lb-save'));
     await tick(40);
-    ok('and so is an empty one', /needs a heading/.test($(doc, 'lb-msg').textContent) && posts.length === 0,
-      $(doc, 'lb-msg').textContent);
+    ok('an empty heading is accepted, and sent as no heading', posts.length === 1 &&
+      posts[0].layout.sections[0][0] === '' && !/needs a heading/.test($(doc, 'lb-msg').textContent),
+      $(doc, 'lb-msg').textContent + ' / ' + JSON.stringify(posts[0] && posts[0].layout.sections[0]));
   }
 
   /* ---- 7. WHAT IS SENT: keys and headings, and nothing else ----
@@ -8745,11 +8801,14 @@ async function testNoDictationStillHasSomewhereToWrite() {
   ok('and it says why none came from the recording, without claiming a dictation',
     /Nothing was dictated, so no local anaesthetic was taken from the recording/.test($(doc, 'la-block').textContent),
     $(doc, 'la-block').textContent.slice(0, 200));
-  // treatmentToday stays gated on a dictation on purpose: empty, it renders as
-  // a gap saying "Not captured", which would claim something is missing from
-  // every extraction where Dictate was simply not pressed.
-  ok('the treatment field is NOT forced on, so nothing falsely reads as missing',
-    !fieldWrap(doc, 'treatmentToday'), 'present');
+  /* treatmentToday was gated on a dictation until 13 December 2026, because
+     empty it rendered as a gap saying "Not captured". It is offered on every
+     appointment now, at Aiden's word — and the reason for the gate is kept:
+     empty, it says nothing was recorded as done, and is not a stop. */
+  const tt = fieldWrap(doc, 'treatmentToday');
+  ok('the treatment field is offered, and nothing falsely reads as missing',
+    !!tt && tt.classList.contains('is-na') && !checkStopsIn(doc).includes(tt) &&
+    !/Not captured/.test(tt.querySelector('pre').dataset.placeholder), tt ? tt.className : 'absent');
 
   // Nothing may claim to be dictated when nothing was.
   ok('the LA block carries no Dictated tag',
@@ -8960,10 +9019,25 @@ async function testPrintCarriesOnlyWhatTheCopyDoes() {
     return out;
   };
   const treat = headOf('Treatment');
-  ok('the Treatment section is on screen, holding only empty blocks', !!treat &&
-    kept('Treatment').length > 0 && kept('Treatment').every((e) => e.classList.contains('print-none')),
+  // Since 13 December 2026 the empty treatment field is there too, on every
+  // appointment: as an empty field with nothing done (.is-na), it does not
+  // print either.
+  const unprinted = (e) => e.classList.contains('print-none') || e.classList.contains('is-na');
+  ok('the Treatment section is on screen, holding only empty blocks and an empty treatment field', !!treat &&
+    kept('Treatment').length > 0 && kept('Treatment').every(unprinted) &&
+    kept('Treatment').some((e) => e.dataset.key === 'treatmentToday'),
     kept('Treatment').map((e) => e.id + ':' + e.className).join(' | '));
   ok('so its heading is kept off the paper too', treat.classList.contains('print-none'));
+  // Type the treatment in, and the heading comes back with it; empty it, and it goes.
+  {
+    const tp = fieldPre(ctx.doc, 'Treatment carried out today');
+    tp.textContent = 'XLA 46.';
+    tp.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+    ok('typing the treatment in brings the heading back onto the paper', !treat.classList.contains('print-none'));
+    tp.textContent = '';
+    tp.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+    ok('and emptying it takes it off again', treat.classList.contains('print-none'));
+  }
   const disc = headOf('Discussion');
   ok('while a section with content keeps its heading',
     !!disc && !disc.classList.contains('print-none'));
@@ -9006,7 +9080,11 @@ async function testPmpr() {
   ok('it follows the layout (under Plan in SOAP) and stays ticked', $(doc, 'pmpr').checked && /\nPLAN\n\nFull mouth professional mechanical plaque removal/.test(text), text);
   const planKids = [...$(doc, 'fields').children];
   const planAt = planKids.findIndex((e) => e.classList.contains('section-heading') && e.textContent === 'Plan');
-  ok('and on screen it sits where the treatment does, first under Plan', planKids[planAt + 1] && planKids[planAt + 1].id === 'pmpr-block');
+  // The treatment section leads Plan on every appointment since 13 December
+  // 2026, and the tick follows it.
+  ok('and on screen it sits where the treatment does, first under Plan, after the treatment',
+    planKids[planAt + 1] && planKids[planAt + 1].dataset.key === 'treatmentToday' &&
+    planKids[planAt + 2] && planKids[planAt + 2].id === 'pmpr-block');
   let one = '';
   win.navigator.clipboard.writeText = async (t) => { one = t; };
   click($(doc, 'pmpr-block').querySelector('.copy'));
@@ -9046,7 +9124,7 @@ async function testPmpr() {
   ctx.win.navigator.clipboard.writeText = async (t) => { tc = t; };
   click(fieldWrap(ctx.doc, 'treatmentToday').querySelector('.copy'));
   await tick(10);
-  ok('and the treatment field\'s own Copy carries it', tc === 'Treatment carried out today (dictated)\nRoot surface debridement UR and UL.\nFull mouth professional mechanical plaque removal (PMPR) carried out.', tc);
+  ok('and the treatment field\'s own Copy carries it', tc === 'Treatment carried out today\nRoot surface debridement UR and UL.\nFull mouth professional mechanical plaque removal (PMPR) carried out.', tc);
   ctx = await runType(() => note27({}), { type: /Third molar/ });
   ok('a third molar consult does not', !$(ctx.doc, 'pmpr'));
 }
@@ -9176,4 +9254,572 @@ async function testRadiographReport() {
   ctx = await runType(() => note27({ radiographs: { views: 'OPT', quality: 'A', quotes: [] } }), { type: /Third molar/ });
   text = await ctx.copy();
   ok('a report that came back with nothing dictated is dropped', !fieldWrap(ctx.doc, 'radiographicFindings') && !/OPT/.test(text));
+}
+
+/* ====================================================================
+   PHRASES, NOTE STYLE, F8 AND THE FLOATING RECORDER (13 December 2026)
+   ==================================================================== */
+
+/* A page signed in on an account, with phrases and a style on it, a draft
+   ready to come back, and (optionally) a stand-in for the browser's floating
+   window. Every save the page makes is recorded with what it sent. */
+async function bootPrefs({ prefs = {}, canSave = true, authenticated = true, save, note, pip = false, extracts } = {}) {
+  const posts = [];
+  const opened = [];
+  // As the server would: what was last saved is what the next check returns.
+  let current = prefs;
+  const ctx = await boot({
+    hook: pip ? (win) => {
+      win.focus = () => {};
+      win.documentPictureInPicture = {
+        requestWindow: async (opts) => {
+          if (pip === 'refuse') throw new Error('NotAllowedError');
+          const d = new JSDOM('<!doctype html><html><head></head><body></body></html>', { pretendToBeVisual: true });
+          const w = d.window;
+          Object.defineProperty(w, 'closed', { get: () => !!w.__closed, configurable: true });
+          w.close = () => { if (w.__closed) return; w.__closed = true; w.dispatchEvent(new w.Event('pagehide')); };
+          w.focus = () => {};
+          w.__opts = opts;
+          // Every frame the page asks this window for, to count drawing loops.
+          const raf = w.requestAnimationFrame.bind(w);
+          w.__asked = 0;
+          w.requestAnimationFrame = (fn) => { w.__asked++; return raf(fn); };
+          opened.push(w);
+          return w;
+        }
+      };
+    } : undefined,
+    onFetch: async (e, opts) => {
+      if (e.url.includes('/api/auth') && e.method === 'GET') {
+        return json200({ authenticated, who: authenticated ? 'AM' : null, admin: false, expiresIn: authenticated ? 40000 : 0,
+          canSaveLayouts: canSave, layouts: null, prefs: current });
+      }
+      if (e.url.includes('/api/transcribe') && e.method === 'POST') return json200({ status: 'done', turns: DEFAULT_TURNS });
+      if (e.url.includes('/api/extract')) {
+        if (extracts) extracts.push(JSON.parse(opts.body));
+        return json200({ status: 'done', note: note ? note() : note27() });
+      }
+      if (e.url.includes('/api/prefs') && e.method === 'POST') {
+        const body = JSON.parse(opts.body);
+        posts.push(body);
+        const res = save ? save(body) : json200({ ok: true, prefs: body.prefs });
+        if (res.ok) current = (await res.json()).prefs;
+        return res;
+      }
+      return null;
+    }
+  });
+  await tick(40);
+  return { ...ctx, posts, opened };
+}
+
+async function draftUp(ctx, type = /^Third molar/) {
+  const { doc, win } = ctx;
+  armStart(doc, win, type);
+  await tick();
+  click($(doc, 'start'));
+  await tick(60);
+  click($(doc, 'stop'));
+  await settle(doc);
+  await waitFor(() => !$(doc, 'draft').classList.contains('hidden'), 'the draft');
+}
+
+// Declarations, not consts: the runner above calls the tests before this
+// part of the module has been evaluated.
+// The page's own rule for "things to check" (checkStops), read from the DOM.
+function checkStopsIn(doc) {
+  return [...doc.querySelectorAll('#fields .field')].filter((el) =>
+    (el.classList.contains('is-gap') && !el.classList.contains('is-na')) || !!el.querySelector('p.bpe-note.warn'));
+}
+function chips(doc) { return [...$(doc, 'phrase-chips').querySelectorAll('.phrase-chip')]; }
+function toastText(doc) { return (doc.querySelector('.toast') || {}).textContent || ''; }
+function keyDown(win, target, key, extra = {}) {
+  const e = new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra });
+  target.dispatchEvent(e);
+  return e;
+}
+
+async function testPhrases() {
+  section('Your phrases: one tap puts your own wording into the note');
+  const PHRASES = [
+    { label: 'MH no change', text: 'MH reviewed, no changes.', key: 'medicalHistory' },
+    { label: 'POIG', text: 'Post-op instructions given verbally and in writing.', key: 'informationGiven' },
+    { label: 'Happy', text: 'patient happy to proceed', key: null },
+    { label: 'Exam', text: 'Soft tissues NAD.', key: 'examination' },
+    { label: '<b>bold</b>', text: '<img src=x onerror=alert(1)>', key: 'costs' }
+  ];
+  let ctx = await bootPrefs({ prefs: { phrases: PHRASES } });
+  let { doc, win } = ctx;
+  ok('the settings are offered on the way in, to a clinician on their own account',
+    !$(doc, 'prefs-row-setup').classList.contains('hidden'));
+  await draftUp(ctx);
+  const bar = $(doc, 'phrase-bar');
+  ok('the phrase bar sits over the note', !bar.classList.contains('hidden') && chips(doc).length === 5,
+    String(chips(doc).length));
+  ok('a phrase\'s name is shown as text, never as markup',
+    chips(doc)[4].textContent === '<b>bold</b>' && !chips(doc)[4].querySelector('b'));
+  ok('and the bar is never printed', bar.classList.contains('print-none'));
+
+  // Keeps the caret: pressing a phrase must not take focus out of the field.
+  const md = new win.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  chips(doc)[2].dispatchEvent(md);
+  ok('pressing a phrase does not take the cursor out of the note', md.defaultPrevented);
+
+  // A phrase set to a section goes there, on its own line.
+  let mh = fieldPre(doc, 'Relevant medical history');
+  ok('(the medical history starts empty)', mh && mh.textContent === '');
+  click(chips(doc)[0]);
+  await tick(20);
+  mh = fieldPre(doc, 'Relevant medical history');
+  ok('a phrase set to a section is added there', mh.textContent === 'MH reviewed, no changes.', mh.textContent);
+  ok('and fills the gap it was', !fieldWrap(doc, 'medicalHistory').classList.contains('is-gap') &&
+    fieldWrap(doc, 'medicalHistory').classList.contains('edited'));
+  ok('the toast says where it went', /Added to Relevant medical history/.test(toastText(doc)), toastText(doc));
+  click(chips(doc)[0]);
+  await tick(20);
+  ok('pressed again, it goes on a line of its own after what is there',
+    fieldPre(doc, 'Relevant medical history').textContent === 'MH reviewed, no changes.\nMH reviewed, no changes.',
+    JSON.stringify(fieldPre(doc, 'Relevant medical history').textContent));
+
+  // Into a field that already has words.
+  const reason = fieldPre(doc, 'Reason for attendance');
+  click(chips(doc)[1]);
+  await tick(20);
+  ok('a phrase is copied with the note, like anything typed',
+    /Post-op instructions given verbally and in writing\./.test(await (async () => {
+      let got = ''; win.navigator.clipboard.writeText = async (t) => { got = t; };
+      click($(doc, 'copy-all')); await tick(20); return got;
+    })()));
+  ok('(and the other fields are untouched)', reason.textContent === 'Lower left wisdom tooth.');
+
+  // Markup in a phrase's TEXT stays text all the way into the note.
+  click(chips(doc)[4]);
+  await tick(20);
+  const costs = fieldPre(doc, 'Costs discussed');
+  ok('a phrase\'s text goes in as text, never as markup',
+    costs.textContent === '<img src=x onerror=alert(1)>' && !costs.querySelector('img'), costs.innerHTML);
+
+  // A section this note does not show.
+  const before = fieldWrap(doc, 'examination') ? fieldPre(doc, 'Examination findings').textContent : null;
+  click(chips(doc)[3]);
+  await tick(20);
+  ok('a phrase for a section this note does not have says so, and adds nothing anywhere',
+    /goes into Examination findings, which is not in this note/.test(toastText(doc)) &&
+    (before === null ? !fieldWrap(doc, 'examination') : fieldPre(doc, 'Examination findings').textContent === before), toastText(doc));
+
+  // "Wherever my cursor is", with no cursor in the note.
+  doc.activeElement && doc.activeElement.blur && doc.activeElement.blur();
+  win.getSelection().removeAllRanges();
+  await tick(10);
+  click(chips(doc)[2]);
+  await tick(20);
+  ok('a cursor phrase with no cursor in the note asks where, and adds nothing',
+    /Click into the note where it should go/.test(toastText(doc)) && !/happy to proceed/.test(doc.getElementById('fields').textContent),
+    toastText(doc));
+
+  // ...and with one, in the middle of a field.
+  const dec = fieldPre(doc, 'Decision');
+  dec.focus();
+  win.getSelection().collapse(dec.firstChild, 'Proceed.'.length);
+  await tick(10);
+  click(chips(doc)[2]);
+  await tick(20);
+  ok('a cursor phrase goes in exactly where the cursor is, spaced from what is before it',
+    fieldPre(doc, 'Decision').textContent === 'Proceed. patient happy to proceed', JSON.stringify(fieldPre(doc, 'Decision').textContent));
+  const dec2 = fieldPre(doc, 'Decision');
+  dec2.focus();
+  win.getSelection().collapse(dec2.firstChild, 'Proceed'.length);
+  await tick(10);
+  click(chips(doc)[2]);
+  await tick(20);
+  ok('and not pushed away from punctuation that follows it',
+    fieldPre(doc, 'Decision').textContent.startsWith('Proceed patient happy to proceed. patient'), JSON.stringify(fieldPre(doc, 'Decision').textContent));
+
+  // The cursor is remembered when a press takes focus away, as some browsers do.
+  const nxt = fieldPre(doc, 'Next step');
+  nxt.focus();
+  win.getSelection().collapse(nxt.firstChild, 0);
+  await tick(10);
+  $(doc, 'copy-all').focus();          // focus has gone elsewhere
+  click(chips(doc)[2]);
+  await tick(20);
+  ok('and where it was, if the press took the focus away',
+    fieldPre(doc, 'Next step').textContent === 'patient happy to proceed Book.', JSON.stringify(fieldPre(doc, 'Next step').textContent));
+
+  // A click somewhere else on the page moves the cursor out of the note.
+  const dx = fieldPre(doc, 'Decision');
+  dx.focus();
+  win.getSelection().collapse(dx.firstChild, 0);
+  await tick(10);
+  win.getSelection().collapse($(doc, 'draft-heading').firstChild, 2);   // clicked into the heading's text
+  await tick(10);
+  const beforeAll = doc.getElementById('fields').textContent;
+  click(chips(doc)[2]);
+  await tick(20);
+  ok('once the cursor has moved out of the note, a cursor phrase asks where rather than using the old place',
+    /Click into the note where it should go/.test(toastText(doc)) && doc.getElementById('fields').textContent === beforeAll,
+    toastText(doc));
+
+  // Redrawn note: the remembered place points into an element that is gone.
+  const dr = fieldPre(doc, 'Decision');
+  dr.focus(); win.getSelection().collapse(dr.firstChild, 0); await tick(10);
+  click([...doc.querySelectorAll('#template-picker button')].find((b) => !b.classList.contains('on')));
+  await tick(30);
+  doc.activeElement && doc.activeElement.blur && doc.activeElement.blur();
+  win.getSelection().removeAllRanges();
+  await tick(10);
+  click(chips(doc)[2]);
+  await tick(20);
+  ok('after the note is redrawn, a cursor in the old one is not used',
+    /Click into the note where it should go/.test(toastText(doc)), toastText(doc));
+
+  section('Your phrases: who sees them, and when they go');
+  ctx = await bootPrefs({ prefs: { phrases: PHRASES }, canSave: false });
+  ({ doc } = ctx);
+  await draftUp(ctx);
+  ok('a session with no account to save onto is offered neither',
+    $(doc, 'phrase-bar').classList.contains('hidden') && $(doc, 'prefs-row-setup').classList.contains('hidden'));
+
+  ctx = await bootPrefs({ prefs: {} });
+  ({ doc } = ctx);
+  await draftUp(ctx);
+  ok('an account with none is invited to add some',
+    !$(doc, 'phrase-bar').classList.contains('hidden') && chips(doc).length === 0 &&
+    $(doc, 'prefs-open-draft').textContent === 'Add your own' && $(doc, 'phrase-hint').classList.contains('hidden'));
+
+  // A check that could not read the store says null: keep what is there.
+  let authAnswer = { authenticated: true, who: 'AM', admin: false, expiresIn: 40000, canSaveLayouts: true, layouts: null, prefs: { phrases: PHRASES.slice(0, 2) } };
+  ctx = await boot({ onFetch: async (e) => {
+    if (e.url.includes('/api/auth') && e.method === 'GET') return json200(authAnswer);
+    if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns: DEFAULT_TURNS });
+    if (e.url.includes('/api/extract')) return json200({ status: 'done', note: note27() });
+    return null;
+  } });
+  ({ doc, win } = ctx);
+  await tick(40);
+  authAnswer = { ...authAnswer, prefs: null };
+  await draftUp(ctx);              // Start runs the session check again
+  ok('a session check that could not read the store keeps the phrases', chips(doc).length === 2, String(chips(doc).length));
+  authAnswer = { authenticated: false, who: null, admin: false, expiresIn: 0, canSaveLayouts: false, layouts: null, prefs: null };
+  armStart(doc, win); await tick();
+  click($(doc, 'clear')); await tick(20);
+  click($(doc, 'start')); await tick(80);
+  ok('and a session that has ended drops them', chips(doc).length === 0 && $(doc, 'phrase-bar').classList.contains('hidden'),
+    String(chips(doc).length));
+}
+
+async function testPrefsDialog() {
+  section('Phrases and note style: the settings');
+  let ctx = await bootPrefs({ prefs: { style: 'shorthand', phrases: [{ label: 'MH no change', text: 'MH reviewed, no changes.', key: 'medicalHistory' }] } });
+  let { doc, win, posts } = ctx;
+  click($(doc, 'prefs-open-setup'));
+  await tick(10);
+  const dlg = $(doc, 'my-prefs');
+  ok('it opens from the way in', !dlg.classList.contains('hidden'));
+  ok('showing the saved style', $(doc, 'mp-style-shorthand').checked && !$(doc, 'mp-style-sentences').checked);
+  ok('and the saved phrase, with its section', $(doc, 'mp-label-0').value === 'MH no change' &&
+    $(doc, 'mp-text-0').value === 'MH reviewed, no changes.' && $(doc, 'mp-key-0').value === 'medicalHistory');
+  ok('the name and text are held to the server\'s limits as they are typed',
+    $(doc, 'mp-label-0').maxLength === 30 && $(doc, 'mp-text-0').maxLength === 400);
+  ok('a phrase can go into a prose or a dictated section, or wherever the cursor is — never into a table',
+    [...$(doc, 'mp-key-0').options].map((o) => o.value).join(',') ===
+    ',reasonForAttendance,medicalHistory,proposed,alternatives,risks,benefits,costs,patientQuestions,patientFactors,informationGiven,decision,nextStep,examination,radiographicFindings,treatmentToday,plan');
+  ok('the floating-recorder setting is not offered where the browser cannot float one',
+    $(doc, 'mp-float-set').classList.contains('hidden'));
+
+  // Escape is a cancel, and a cancel changes nothing.
+  $(doc, 'mp-label-0').value = 'Changed'; $(doc, 'mp-label-0').dispatchEvent(new win.Event('input', { bubbles: true }));
+  keyDown(win, doc, 'Escape');
+  await tick(10);
+  ok('Escape closes it', dlg.classList.contains('hidden'));
+  click($(doc, 'prefs-open-setup')); await tick(10);
+  ok('and what was typed before it is gone, not saved', $(doc, 'mp-label-0').value === 'MH no change' && posts.length === 0);
+
+  // Add one, leave a name out: refused here, nothing sent.
+  click($(doc, 'mp-add')); await tick(10);
+  ok('Add a phrase gives a new row with the cursor in its name', $(doc, 'mp-label-1') && doc.activeElement === $(doc, 'mp-label-1'));
+  $(doc, 'mp-text-1').value = 'Consent form signed.'; $(doc, 'mp-text-1').dispatchEvent(new win.Event('input', { bubbles: true }));
+  click($(doc, 'mp-save')); await tick(20);
+  ok('a phrase with no name is not sent', posts.length === 0 && /Phrase 2 needs a name/.test($(doc, 'mp-msg').textContent),
+    $(doc, 'mp-msg').textContent);
+  $(doc, 'mp-label-1').value = 'mh no change'; $(doc, 'mp-label-1').dispatchEvent(new win.Event('input', { bubbles: true }));
+  click($(doc, 'mp-save')); await tick(20);
+  ok('nor two with one name', posts.length === 0 && /Two phrases are called/.test($(doc, 'mp-msg').textContent), $(doc, 'mp-msg').textContent);
+  $(doc, 'mp-label-1').value = 'Consent'; $(doc, 'mp-label-1').dispatchEvent(new win.Event('input', { bubbles: true }));
+  $(doc, 'mp-key-1').value = 'decision'; $(doc, 'mp-key-1').dispatchEvent(new win.Event('change', { bubbles: true }));
+  $(doc, 'mp-style-sentences').checked = true; $(doc, 'mp-style-sentences').dispatchEvent(new win.Event('change', { bubbles: true }));
+  // A row added and left empty is not a phrase.
+  click($(doc, 'mp-add')); await tick(10);
+  click($(doc, 'mp-save')); await tick(40);
+  ok('Save sends the whole of it once, trimmed, with an empty row left out',
+    posts.length === 1 && JSON.stringify(posts[0].prefs) === JSON.stringify({ style: 'sentences', float: false, phrases: [
+      { label: 'MH no change', text: 'MH reviewed, no changes.', key: 'medicalHistory' },
+      { label: 'Consent', text: 'Consent form signed.', key: 'decision' }] }), JSON.stringify(posts[0]));
+  ok('and closes, with the new phrase on the bar', dlg.classList.contains('hidden'));
+
+  // What the bar shows is what the SERVER stored.
+  ctx = await bootPrefs({ prefs: {}, save: () => json200({ ok: true, prefs: { phrases: [{ label: 'Stored', text: 'as stored' }] } }) });
+  ({ doc, win, posts } = ctx);
+  await draftUp(ctx);
+  click($(doc, 'prefs-open-draft')); await tick(10);
+  ok('it opens from the draft too', !$(doc, 'my-prefs').classList.contains('hidden'));
+  click($(doc, 'mp-add')); await tick(10);
+  $(doc, 'mp-label-0').value = 'Typed'; $(doc, 'mp-label-0').dispatchEvent(new win.Event('input', { bubbles: true }));
+  $(doc, 'mp-text-0').value = 'as typed'; $(doc, 'mp-text-0').dispatchEvent(new win.Event('input', { bubbles: true }));
+  click($(doc, 'mp-save')); await tick(40);
+  ok('the bar shows what the server stored, not what was typed',
+    chips(doc).map((c) => c.textContent).join() === 'Stored', chips(doc).map((c) => c.textContent).join());
+
+  // A refusal names the phrase and says why.
+  ctx = await bootPrefs({ prefs: {}, save: () => ({ ok: false, status: 400, json: async () => ({ error: 'bad_prefs',
+    problems: ['phrase 1: contains a number shaped like a CHI or NHS number'] }) }) });
+  ({ doc, win, posts } = ctx);
+  click($(doc, 'prefs-open-setup')); await tick(10);
+  click($(doc, 'mp-add')); await tick(10);
+  $(doc, 'mp-label-0').value = 'Pt ID'; $(doc, 'mp-label-0').dispatchEvent(new win.Event('input', { bubbles: true }));
+  $(doc, 'mp-text-0').value = 'CHI 0101011234'; $(doc, 'mp-text-0').dispatchEvent(new win.Event('input', { bubbles: true }));
+  click($(doc, 'mp-save')); await tick(40);
+  ok('a refusal names the phrase by its name and says why it cannot be kept',
+    /“Pt ID” contains a number shaped like a CHI or NHS number/.test($(doc, 'mp-msg').textContent) &&
+    /cannot hold anything that could identify a patient/.test($(doc, 'mp-msg').textContent) &&
+    !$(doc, 'my-prefs').classList.contains('hidden') && !$(doc, 'mp-save').disabled, $(doc, 'mp-msg').textContent);
+
+  // Remove.
+  ctx = await bootPrefs({ prefs: { phrases: [{ label: 'A', text: 'a' }, { label: 'B', text: 'b' }] } });
+  ({ doc, win, posts } = ctx);
+  click($(doc, 'prefs-open-setup')); await tick(10);
+  click($(doc, 'mp-del-0')); await tick(10);
+  ok('Remove takes the phrase out and leaves the cursor on the next', $(doc, 'mp-label-0').value === 'B' &&
+    !$(doc, 'mp-label-1') && doc.activeElement === $(doc, 'mp-label-0'));
+  ok('the count follows', /^1 of 20 phrases/.test($(doc, 'mp-count').textContent), $(doc, 'mp-count').textContent);
+
+  // Tab cannot leave it for the editable note behind.
+  const stops = [...$(doc, 'my-prefs').querySelectorAll('button, input, textarea, select')].filter((el) => {
+    if (el.disabled) return false;
+    for (let n = el; n && n !== doc; n = n.parentNode) if (n.classList && n.classList.contains('hidden')) return false;
+    return true;
+  });
+  stops[stops.length - 1].focus();
+  const te = keyDown(win, stops[stops.length - 1], 'Tab');
+  ok('Tab from the last control comes back round to the first', te.defaultPrevented && doc.activeElement === stops[0]);
+
+  // A wipe closes it.
+  click($(doc, 'lock')); await tick(20);
+  ok('Lock closes it', $(doc, 'my-prefs').classList.contains('hidden'));
+}
+
+async function testNoteStyle() {
+  section('Note style: the draft is written the way you write');
+  const extracts = [];
+  let ctx = await bootPrefs({ prefs: { style: 'shorthand' }, extracts });
+  let { doc, win } = ctx;
+  await draftUp(ctx);
+  ok('a clinician who writes in shorthand asks for shorthand', extracts.length === 1 && extracts[0].style === 'shorthand',
+    JSON.stringify(extracts.map((x) => x.style)));
+  click($(doc, 'make-consent')); await tick(10);
+  ok('and the consent text warns that the patient will be signing shorthand',
+    !$(doc, 'consent-style-note').classList.contains('hidden'));
+  let got = '';
+  win.navigator.clipboard.writeText = async (t) => { got = t; };
+  click($(doc, 'copy-consent')); await tick(20);
+  ok('without the warning becoming part of what is copied', got && !/drafted in shorthand/.test(got), got.slice(0, 80));
+
+  // Changed between patients: the next note is in sentences, and says nothing.
+  click($(doc, 'prefs-open-draft')); await tick(10);
+  $(doc, 'mp-style-sentences').checked = true; $(doc, 'mp-style-sentences').dispatchEvent(new win.Event('change', { bubbles: true }));
+  click($(doc, 'mp-save')); await tick(40);
+  click($(doc, 'clear')); await tick(20);
+  await draftUp(ctx);
+  ok('changed to sentences, the next draft asks for sentences', extracts.length === 2 && extracts[1].style === 'sentences',
+    JSON.stringify(extracts.map((x) => x.style)));
+  click($(doc, 'make-consent')); await tick(10);
+  ok('and the next patient\'s consent text carries no warning', $(doc, 'consent-style-note').classList.contains('hidden'));
+
+  ctx = await bootPrefs({ prefs: {}, extracts: (extracts.length = 0, extracts) });
+  await draftUp(ctx);
+  ok('an account that never chose asks for sentences', extracts.length === 1 && extracts[0].style === 'sentences');
+}
+
+async function testPedal() {
+  section('F8 or a foot switch pauses and resumes');
+  const ctx = await bootPrefs({ prefs: {} });
+  const { doc, win } = ctx;
+  ok('the recording card says so', /F8/.test($(doc, 'pedal-note').textContent) && !$(doc, 'pedal-note').classList.contains('hidden'));
+  let e = keyDown(win, doc, 'F8');
+  ok('before recording, F8 does nothing and is left to the browser', !e.defaultPrevented);
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(80);
+  e = keyDown(win, doc.body, 'F8');
+  await tick(10);
+  ok('while recording, F8 pauses', e.defaultPrevented && $(doc, 'pause').textContent === 'Resume' &&
+    /Paused/.test($(doc, 'recbar-label').textContent));
+  ok('and says so', /Paused/.test(toastText(doc)), toastText(doc));
+  e = keyDown(win, doc.body, 'F8');
+  await tick(10);
+  ok('a second press straight after (a bouncing switch) is the same press', $(doc, 'pause').textContent === 'Resume');
+  await tick(560);
+  e = keyDown(win, doc.body, 'F8', { repeat: true });
+  await tick(10);
+  ok('a held key acts once, not over and over', $(doc, 'pause').textContent === 'Resume' && e.defaultPrevented);
+  keyDown(win, doc.body, 'F8');
+  await tick(10);
+  ok('pressed again, it resumes', $(doc, 'pause').textContent === 'Pause' && /Recording again/.test(toastText(doc)) &&
+    !/Paused/.test($(doc, 'recbar-label').textContent));
+  await tick(560);
+  keyDown(win, doc.body, 'F9');
+  keyDown(win, doc.body, ' ');
+  await tick(10);
+  ok('no other key does anything', $(doc, 'pause').textContent === 'Pause');
+  // Never Stop: the recording is still running after any number of presses.
+  for (let i = 0; i < 3; i++) { keyDown(win, doc.body, 'F8'); await tick(560); }
+  ok('and however often it is pressed, it never stops the recording',
+    !$(doc, 'recording').classList.contains('hidden') && $(doc, 'draft').classList.contains('hidden'));
+  click($(doc, 'stop'));
+  await settle(doc);
+  e = keyDown(win, doc.body, 'F8');
+  ok('after Stop, F8 is the browser\'s again', !e.defaultPrevented);
+}
+
+async function testFloatingRecorder() {
+  section('The floating recorder');
+  let ctx = await bootPrefs({ prefs: {} });
+  let { doc, win } = ctx;
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(80);
+  ok('where the browser cannot float a window, it is not offered', $(doc, 'float-row').classList.contains('hidden'));
+  click($(doc, 'stop')); await settle(doc);
+
+  ctx = await bootPrefs({ prefs: {}, pip: true });
+  ({ doc, win } = ctx);
+  ok('it is not offered before there is a recording', $(doc, 'float-row').classList.contains('hidden'));
+  // Someone talking, and a page that is NOT being drawn: after the first
+  // frame its own animation frames never come, as when EXACT is in front.
+  let amp = 0.2;
+  win.AudioContext.prototype.createAnalyser = function () {
+    return { fftSize: 512, connect() {}, getFloatTimeDomainData(a) { for (let i = 0; i < a.length; i++) a[i] = i % 2 ? amp : -amp; },
+      getByteTimeDomainData(a) { a.fill(128 + Math.round(amp * 127)); } };
+  };
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(80);
+  ok('while recording it is', !$(doc, 'float-row').classList.contains('hidden'));
+  const firstWidth = parseFloat($(doc, 'level').style.width);
+  amp = 0.01;                            // the room goes quieter
+  await tick(60);
+  ok('(the page\'s own meter has stopped: the bar does not follow the room)',
+    parseFloat($(doc, 'level').style.width) === firstWidth, $(doc, 'level').style.width);
+  click($(doc, 'float')); await tick(60);
+  const w = ctx.opened[0];
+  ok('Float on top opens one small window', ctx.opened.length === 1 && w.__opts.width <= 400 && w.__opts.height <= 240,
+    JSON.stringify(w && w.__opts));
+  ok('and the button goes, since there is one', $(doc, 'float-row').classList.contains('hidden'));
+  const fd = w.document;
+  ok('it carries the timer, the level, the state and three controls',
+    fd.getElementById('f-time') && fd.getElementById('f-level') && /Recording/.test(fd.getElementById('f-state').textContent) &&
+    fd.getElementById('f-pause') && fd.getElementById('f-dictate') && fd.getElementById('f-stop'));
+  ok('and nothing about the patient', !/wisdom|Lower left|Proceed/.test(fd.body.textContent), fd.body.textContent);
+  await tick(80);
+  const nowWidth = parseFloat($(doc, 'level').style.width);
+  ok('the floating window keeps the meter watching when the page itself is not being drawn',
+    nowWidth > 0 && nowWidth < firstWidth && parseFloat(fd.getElementById('f-level').style.width) === nowWidth,
+    firstWidth + ' -> ' + $(doc, 'level').style.width + ' / ' + fd.getElementById('f-level').style.width);
+  ok('and its timer runs', /^\d+:\d\d$/.test(fd.getElementById('f-time').textContent), fd.getElementById('f-time').textContent);
+
+  click(fd.getElementById('f-pause')); await tick(30);
+  ok('Pause in the window pauses the recording', $(doc, 'pause').textContent === 'Resume' &&
+    fd.getElementById('f-pause').textContent === 'Resume' && fd.body.classList.contains('paused'));
+  await tick(560);
+  const ke = keyDown(w, fd.body, 'F8');
+  await tick(30);
+  ok('and F8 works in the window as in the page', ke.defaultPrevented && $(doc, 'pause').textContent === 'Pause' &&
+    fd.getElementById('f-pause').textContent === 'Pause');
+  click(fd.getElementById('f-dictate')); await tick(30);
+  ok('Dictate in the window marks the dictation, and the window shows it',
+    $(doc, 'dictate').disabled && fd.getElementById('f-dictate').disabled && /Dictating/.test(fd.getElementById('f-state').textContent));
+  click(fd.getElementById('f-stop'));
+  ok('Stop in the window closes it at once, not on its next frame', w.closed);
+  await settle(doc);
+  ok('and the recording is drafted', !$(doc, 'draft').classList.contains('hidden'));
+
+  // Closed by the clinician: the button comes back.
+  ctx = await bootPrefs({ prefs: {}, pip: true });
+  ({ doc, win } = ctx);
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(80);
+  click($(doc, 'float')); await tick(40);
+  ctx.opened[0].close(); await tick(20);
+  ok('closed by hand, the button comes back', !$(doc, 'float-row').classList.contains('hidden'));
+  click($(doc, 'float')); await tick(40);
+  ok('and opens a new one', ctx.opened.length === 2 && !ctx.opened[1].closed);
+  {
+    /* One drawing loop per window. Closed and reopened in the same moment,
+       the old window's frame is still due; it must not draw into the new
+       window and start a second loop there at double the rate. */
+    const n0 = ctx.opened.length;
+    ctx.opened[n0 - 1].close();
+    click($(doc, 'float'));
+    await tick(5);
+    const fresh = ctx.opened[ctx.opened.length - 1];
+    const one = ctx.opened.length === n0 + 1 && !fresh.closed;
+    await tick(40);
+    const a0 = fresh.__asked;
+    await tick(320);
+    const perFrame = (fresh.__asked - a0) / (320 / 16);
+    ok('closed and reopened at once, it is drawn by one loop, not two', one && perFrame > 0.3 && perFrame < 1.5,
+      `${fresh.__asked - a0} frames asked for in 320ms (${perFrame.toFixed(2)} per frame)`);
+  }
+  click($(doc, 'lock'));
+  ok('Lock closes it at once', ctx.opened[ctx.opened.length - 1].closed);
+  await tick(30);
+
+  // Discard, and Clear.
+  ctx = await bootPrefs({ prefs: {}, pip: true });
+  ({ doc, win } = ctx);
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(80);
+  click($(doc, 'float')); await tick(40);
+  click($(doc, 'discard'));
+  ok('Discard closes it at once', ctx.opened[0].closed);
+  await tick(30);
+
+  // An extra recording for the same consultation, discarded.
+  ctx = await bootPrefs({ prefs: {}, pip: true });
+  ({ doc, win } = ctx);
+  await draftUp(ctx);
+  click($(doc, 'add-part')); await tick(80);
+  ok('(recording more for the same consultation)', !$(doc, 'recording').classList.contains('hidden') && !$(doc, 'float-row').classList.contains('hidden'));
+  click($(doc, 'float')); await tick(40);
+  click($(doc, 'discard'));
+  ok('discarding an extra recording closes it at once too', ctx.opened[0].closed && !$(doc, 'draft').classList.contains('hidden'));
+  await tick(20);
+
+  // Stopped from the page, with the window open.
+  ctx = await bootPrefs({ prefs: {}, pip: true });
+  ({ doc, win } = ctx);
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(80);
+  click($(doc, 'float')); await tick(40);
+  click($(doc, 'stop'));
+  ok('Stop on the page closes it at once', ctx.opened[0].closed);
+  await settle(doc);
+
+  // Set to open on Start.
+  ctx = await bootPrefs({ prefs: { float: true }, pip: true });
+  ({ doc, win } = ctx);
+  click($(doc, 'prefs-open-setup')); await tick(10);
+  ok('the setting is offered where the browser can float one', !$(doc, 'mp-float-set').classList.contains('hidden') && $(doc, 'mp-float').checked);
+  click($(doc, 'mp-cancel')); await tick(10);
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(120);
+  ok('with the setting on, Start opens it', ctx.opened.length === 1 && !ctx.opened[0].closed);
+  click($(doc, 'stop')); await settle(doc);
+  ok('and Stop closes it', ctx.opened[0].closed);
+
+  // A browser that refuses (no press to open it from): quiet, and the button stays.
+  ctx = await bootPrefs({ prefs: { float: true }, pip: 'refuse' });
+  ({ doc, win } = ctx);
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(120);
+  ok('if the browser will not open it on Start, the recording goes on and the button is there',
+    !$(doc, 'recording').classList.contains('hidden') && !$(doc, 'float-row').classList.contains('hidden') &&
+    !/could not be opened/.test(toastText(doc)), toastText(doc));
 }

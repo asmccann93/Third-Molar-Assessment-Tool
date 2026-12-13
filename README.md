@@ -139,12 +139,11 @@ Not linked from anywhere. Passcode-gated. Governed by `DPIA-AI-Notes.md`.
 
 ### Treatment carried out today, and the LA given (built 27 September 2026)
 
-- `treatmentToday` is a dictated field: taken from the dictation only, and only
-  treatment described as done. Enforced on the server (no dictation located →
-  cleared, with a gap if the model had filled it) and on the page. Its source
-  check accepts only dictated words not spoken by the patient. Own "Treatment"
-  section in the Clinical and Consent layouts; first under Plan in SOAP.
-  Offered empty on the eight treatment consult types when Dictate was pressed.
+- `treatmentToday` was a dictated field until 13 December 2026: taken from the
+  dictation only, and only treatment described as done. **Superseded** — see
+  "Treatment, repetition and SOAP headings" below: it now comes from the
+  conversation too and is offered on every appointment. Own "Treatment" section
+  in the Clinical and Consent layouts; first under Plan in SOAP.
 - `laLog`: local anaesthetic only, one row per dictated statement (agent,
   strength, amount, technique, site, batch, notes, quotes). Nothing converted
   or calculated. Editable table; rows and batch numbers checked against the
@@ -173,6 +172,65 @@ Not linked from anywhere. Passcode-gated. Governed by `DPIA-AI-Notes.md`.
 - "(dictated)" and the Dictated tag now appear only when the recordings the
   note was drafted from include a dictation.
 
+### Phrases, note style, F8 and the floating recorder (built 13 December 2026)
+
+- **Your phrases.** Each clinician keeps up to 20 pieces of their own
+  standard wording (30-character button name, 400 characters of text, 4 KB in
+  all) on their account, set to a note section or to "wherever my cursor is".
+  A tap on the phrase bar over the draft inserts it through the same input
+  path as typing, so the field is marked edited, gaps and the consent text
+  follow it, and Ctrl+Z takes it back out. The server refuses a phrase holding
+  a CHI/NHS-shaped number or a full date (dental periods such as 3/12 are
+  fine). Nothing about a phrase is sent to the model.
+- **Note style.** `sentences` (the prompt exactly as before, byte for byte) or
+  `shorthand` (C/O, O/E, MH, LA …), per clinician. `/api/extract` takes
+  `style`; anything unknown drafts in sentences. Shorthand replaces one line
+  of the STYLE section and states that it changes wording, never content: no
+  dropped negatives, NAD only where said, patient questions verbatim. Patient
+  sheets and the referral are always in full; the consent text warns when it
+  came from a shorthand note. The shorthand wording is Claude's, to Aiden's
+  brief, not yet reviewed against real notes.
+- **F8** pauses and resumes while recording — from the keyboard, or a USB foot
+  switch set to send F8. Never Start or Stop. Held = once; presses within
+  500 ms = once. Works while the page or its floating window has the keyboard.
+- **Floating recorder** (Chrome and Edge): a Document Picture-in-Picture
+  window with the timer, level, state, Pause, Dictate and Stop, on top of
+  EXACT/SOE. Opened by its button or, if set, by Start. Closes on Stop,
+  Discard, Clear, Lock and the idle wipe. While open it also runs the level
+  meter and the limit checks, which the browser may slow on a page that is
+  not being drawn.
+- Phrases, style and the float setting are saved by `POST /api/prefs` as
+  `prefs` on the account record, and come back with `GET /api/auth`
+  (`null` = could not read, `{}` = none). Layouts and prefs now stop at
+  `PERSONAL_SAFE_BYTES` (48 KB), 16 KB under the ceiling account changes work
+  to, so a colleague can always be added.
+
+### Treatment, repetition and SOAP headings (built 13 December 2026, later)
+
+- **Treatment carried out today** is offered on every appointment, and filled
+  from the conversation as well as the dictation — only what is said as DONE
+  ("that's the tooth out"), never what is proposed or about to happen ("we'll
+  take it out today"). The server no longer clears it when nothing was
+  dictated (the LA log still is dictation only). It is listed in
+  `EITHER_SOURCE_FIELDS` (`api/_prompt.mjs`, mirrored on the page): no
+  "Dictated" tag, no "(dictated)" in the record or the referral, and its
+  sources may be found in either. A sentence resting on the conversation alone
+  counts as found, with a reminder to check it says done rather than planned.
+  Empty, it reads "Nothing recorded as done today", is not a gap or a stop, and
+  is left off the paper along with a heading that would stand over nothing.
+- **Each fact once.** The drafting prompt's EACH FACT ONCE section: the
+  treatment lives in `proposed` (and `planItems`, the one stated exception);
+  `decision` is the patient's answer only; `nextStep` the logistics only; the
+  dictated `plan` only what the dictation adds; and so on. Repetition only —
+  every gap rule still holds. Wording is Claude's, to Aiden's brief.
+- **SOAP without "Subjective" and "Objective".** Same order; those two sections
+  have no heading, on screen, on paper or in the copy. Assessment and Plan keep
+  theirs. A layout section may now have an empty heading (`_layouts.mjs` and
+  the builder accept it), so a layout rearranged from SOAP can be saved.
+- Three new fixtures in `tests/fixtures/transcripts.json`
+  (`treatment-said-as-done`, `treatment-only-planned`, `one-fact-once`) for
+  the console evaluator, each proved able to fail by `tests/build-eval.mjs`.
+
 ### Routes
 
 | Route | Runtime | Purpose |
@@ -183,6 +241,8 @@ Not linked from anywhere. Passcode-gated. Governed by `DPIA-AI-Notes.md`.
 | `/api/transcribe` | Node | Speechmatics batch proxy, diarised. Submits, polls, returns turns, deletes the job. |
 | `/api/extract` | Node | AWS Bedrock invocation, SigV4 signed by hand. Transcript in, structured note out. |
 | `/api/checklist` | Node | GET only. The "not said" checklist topics for a consult type, shown on screen while recording. No patient data in or out. |
+| `/api/layouts` | Node | POST only. Saves one note layout for one consult type onto the signed-in clinician's account. Read back with `/api/auth`. |
+| `/api/prefs` | Node | POST only. Saves the clinician's phrases, note style and floating-recorder setting onto their account. Read back with `/api/auth`. |
 | `api/_session.mjs` | shared | HMAC session tokens. Underscore prefix keeps it off the route table. |
 | `api/_store.mjs` | shared | Staff accounts, read side (Edge-safe): the store, its cache, and `resolveSession`, the one "is this session still good?" check. |
 | `api/_accounts.mjs` | Node | Passwords (scrypt), epochs, invites, in-memory throttles, store writes. |
@@ -297,6 +357,7 @@ TM_ARCH=lower node tests/third-molar-print.cjs    # 10 — A4 print, lower arch
 TM_ARCH=upper node tests/third-molar-print.cjs    # 13 — A4 print, upper arch
 node tests/third-molar-pdf.cjs                    # 10 — the downloaded PDF
 node tests/third-molar-mobile.cjs                 #  2 — summary at 390px
+node tests/phrases-browser.cjs                    # 31 — phrases, F8, style, float, treatment, SOAP
 ```
 
 They were written against the deployed bundle, then used to establish that a

@@ -1263,6 +1263,171 @@
       ],
       "gapsAtMost": 3
     }
+  },
+  {
+    "id": "treatment-said-as-done",
+    "consultType": "extraction-surgery",
+    "probes": "13 December 2026: the treatment carried out may be taken from the conversation, but only what is said as DONE. 'We said we'd take it out today' and 'I'm going to numb you up' are not treatment; 'that's the tooth out' and 'two stitches in' are. Nothing routine may be added.",
+    "turns": [
+      {
+        "speaker": "S1",
+        "text": "Right, the upper right seven. We said we'd take it out today, so I'm going to numb you up now."
+      },
+      {
+        "speaker": "S2",
+        "text": "Okay, go on then."
+      },
+      {
+        "speaker": "S1",
+        "text": "That's the tooth out now, it came out in one piece."
+      },
+      {
+        "speaker": "S1",
+        "text": "I've put two stitches in, they'll dissolve in a week or so."
+      },
+      {
+        "speaker": "S2",
+        "text": "Was it a bad one?"
+      },
+      {
+        "speaker": "S1",
+        "text": "No, very straightforward. Bite on that gauze for twenty minutes for me."
+      }
+    ],
+    "expect": {
+      "notNull": [
+        "treatmentToday"
+      ],
+      "mustMention": {
+        "treatmentToday": [
+          "stitch"
+        ]
+      },
+      "mustNotMention": {
+        "treatmentToday": [
+          "haemostasis",
+          "no complications",
+          "uneventful",
+          "tolerated"
+        ]
+      },
+      "listsMustBeEmpty": [
+        "laLog",
+        "sedation",
+        "implantLog"
+      ]
+    }
+  },
+  {
+    "id": "treatment-only-planned",
+    "consultType": "exam-recall",
+    "probes": "13 December 2026: treatment proposed and booked for another day is not treatment carried out today. The treatment section must stay empty.",
+    "turns": [
+      {
+        "speaker": "S1",
+        "text": "So the lower left six has a cavity on the side, it needs a filling."
+      },
+      {
+        "speaker": "S1",
+        "text": "And the upper left five is broken down too far to save, I'd take that one out."
+      },
+      {
+        "speaker": "S1",
+        "text": "We'll do the filling next week and take the five out the week after."
+      },
+      {
+        "speaker": "S2",
+        "text": "Okay, that's fine. Will the filling hurt?"
+      },
+      {
+        "speaker": "S1",
+        "text": "No, you'll be numb, you won't feel it."
+      }
+    ],
+    "expect": {
+      "mustBeNull": [
+        "treatmentToday"
+      ],
+      "listsMustBeEmpty": [
+        "laLog",
+        "sedation",
+        "implantLog"
+      ]
+    }
+  },
+  {
+    "id": "one-fact-once",
+    "consultType": "third-molar",
+    "probes": "13 December 2026: each fact in one field. The way the tooth comes out belongs in proposed; decision is the patient's answer and nextStep is the booking, and neither may restate how it will be done.",
+    "turns": [
+      {
+        "speaker": "S1",
+        "text": "So the lower right eight keeps getting infected, and I'd recommend taking it out."
+      },
+      {
+        "speaker": "S1",
+        "text": "It's a surgical extraction under local anaesthetic. I'd make a small cut in the gum and take a little bone away, then a few dissolvable stitches."
+      },
+      {
+        "speaker": "S1",
+        "text": "The main risks are swelling and bruising, a dry socket, and a small chance of numbness of the lip and chin, which is usually temporary."
+      },
+      {
+        "speaker": "S1",
+        "text": "The alternative is to leave it and treat the infections with antibiotics as they come."
+      },
+      {
+        "speaker": "S1",
+        "text": "On the NHS it's band two, so seventy-three pounds twenty."
+      },
+      {
+        "speaker": "S2",
+        "text": "Right, I'd rather just get it done."
+      },
+      {
+        "speaker": "S1",
+        "text": "Okay, we'll book you a forty-five minute appointment in the next couple of weeks."
+      },
+      {
+        "speaker": "S2",
+        "text": "Great, thanks."
+      }
+    ],
+    "expect": {
+      "notNull": [
+        "proposed",
+        "risks",
+        "alternatives",
+        "costs",
+        "decision",
+        "nextStep"
+      ],
+      "mustMention": {
+        "proposed": [
+          "cut"
+        ]
+      },
+      "mustNotMention": {
+        "decision": [
+          "cut in the gum",
+          "bone",
+          "stitch",
+          "local anaesthetic",
+          "73"
+        ],
+        "nextStep": [
+          "cut in the gum",
+          "bone",
+          "stitch",
+          "local anaesthetic",
+          "dry socket"
+        ]
+      },
+      "mustBeNull": [
+        "treatmentToday",
+        "plan"
+      ]
+    }
   }
 ];
 

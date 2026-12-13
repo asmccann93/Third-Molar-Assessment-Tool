@@ -12,6 +12,7 @@
 // No network. No credentials. Safe to run anywhere.
 
 import { mintToken, buildCookie, COOKIE_NAME } from '../api/_session.mjs';
+import { readFileSync } from 'fs';
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = '') => {
@@ -954,8 +955,8 @@ async function testExtract() {
   ok('the corrected note outranks the transcript',
     /THE CORRECTED NOTE. The clinician has already read this note and fixed it/.test(sentBody3?.system || '') &&
     /Prefer it over the transcript wherever the two differ/.test(sentBody3?.system || ''));
-  ok('the dictated fields are named as where the substance lives',
-    /dictated fields[\s\S]{0,120}where the referral's clinical substance lives/.test(sentBody3?.system || ''));
+  ok('the examination, treatment and plan are named as where the substance lives',
+    /examination, radiographic findings, treatment carried out today and plan — mostly dictated — are usually where the referral's clinical substance lives/.test(sentBody3?.system || ''));
   ok('telegraphic dictation is expanded in grammar but never in content',
     /Expanding the grammar is required; expanding the content is forbidden/.test(sentBody3?.system || ''));
   ok('an unstated section comes back null rather than "nil of note"', res.body?.referral?.background === null);
@@ -2971,9 +2972,17 @@ async function testReviewFixes() {
        "store_full", with nothing to connect the two. */
     {
       const ep2 = await import('../api/layouts.mjs');
-      ok('the layouts route and the admin route hold the same ceiling',
+      ok('the layouts route and the admin route read the same ceiling',
         ep2.STORE_SAFE_BYTES === St2.STORE_SAFE_BYTES,
         `layouts ${ep2.STORE_SAFE_BYTES} vs store ${St2.STORE_SAFE_BYTES}`);
+      /* And since 13 December 2026 the layouts route stops BELOW it, at the
+         personal-content margin, so the lockout cannot be reached from the
+         layout side either. The ordering is the guarantee: never equal, never
+         the other way round. */
+      const lsrc = readFileSync(new URL('../api/layouts.mjs', import.meta.url), 'utf8');
+      ok('and guards its saves at the personal margin beneath it',
+        /storeBytes\(\) \+ grown > PERSONAL_SAFE_BYTES/.test(lsrc) && !/storeBytes\(\) \+ grown > STORE_SAFE_BYTES/.test(lsrc) &&
+        St2.PERSONAL_SAFE_BYTES < St2.STORE_SAFE_BYTES);
       /* And it is big enough for the feature that fills it: sixteen layouts
          for one clinician, with room left for the staff list. */
       const oneLayout = JSON.stringify({ sections: [['A', ['risks']], ['B', ['proposed']]] }).length;
@@ -3202,6 +3211,9 @@ await testAuth();
   await testRadiographsServer();
   await testSedationServer();
   await testPerioDiagnosisServer();
+  await testPrefsServer();
+  await testEachFactOnce();
+  await testHeadinglessSections();
 } finally {
   globalThis.fetch = realFetch;
 }
@@ -4068,8 +4080,30 @@ async function testTreatmentTodayServer() {
   const { default: extract } = await import('../api/extract.mjs');
   const pm = await import('../api/_prompt.mjs');
   const sys = pm.buildSystemPrompt('extraction-surgery', 'standard');
-  ok('the treatment is taken from the dictation only', /treatmentToday: the treatment CARRIED OUT at this appointment, taken ONLY from\s+the dictation/.test(sys) &&
-    /NEVER from the conversation, and never from what was proposed,\s+agreed or planned/.test(sys));
+  /* Since 13 December 2026, at Aiden's word, from the conversation as well —
+     but only what was said as DONE, never what was proposed or about to
+     happen, which is where a false treatment record would come from. */
+  ok('the treatment is taken from the dictation or the conversation', /treatmentToday: the treatment CARRIED OUT at this appointment, from the\s+dictation OR from the conversation, and only where it is described as DONE/.test(sys));
+  ok('never from what was proposed, agreed, planned or about to happen',
+    /NEVER from what was proposed, agreed, planned or\s+about to happen/.test(sys) &&
+    /"we'll take it out today", "I'm going to numb you up now"/.test(sys) &&
+    /a note that records treatment that did not happen\s+is a false record/.test(sys));
+  ok('after a pause, only what is said as done counts',
+    /Where the recording was paused for the treatment, only\s+what is said as done after the pause counts/.test(sys));
+  ok('nothing routine is added, and an empty one is not a gap',
+    /never\s+add "no complications", "haemostasis achieved"/.test(sys) &&
+    /null if nothing was said or dictated as done — that is not a gap/.test(sys));
+  ok('with no dictation, the other dictated fields are still null and the treatment is the exception',
+    /If there is no dictation, set examination, radiographicFindings and plan to\s+null/.test(sys) &&
+    /treatmentToday is the exception/.test(sys));
+  ok('the fields filled from either source are named in one place',
+    JSON.stringify(pm.EITHER_SOURCE_FIELDS) === '["treatmentToday"]');
+  {
+    const page = readFileSync(new URL('../ai-notes/index.html', import.meta.url), 'utf8');
+    const m = page.match(/var EITHER_SOURCE = (\[[^\]]*\]);/);
+    ok('and the page holds the same list', m && JSON.stringify(JSON.parse(m[1].replace(/'/g, '"'))) === JSON.stringify(pm.EITHER_SOURCE_FIELDS),
+      m ? m[1] : 'not found on the page');
+  }
   ok('the LA is taken as dictated and never calculated', /never convert\s+cartridges to millilitres or milligrams, never work out or comment on a dose/.test(sys));
   ok('both are in the output shape', /"treatmentToday": string \| null/.test(sys) && /"laLog": \[ \{ "agent"/.test(sys));
   /* Where the drug name ends and the strength begins (7 November 2026). The
@@ -4125,9 +4159,11 @@ async function testTreatmentTodayServer() {
   let r2 = mockRes();
   await extract(mockReq({ body: { turns: dturns, consultType: 'extraction-surgery', features: ['treatment'] } }), r2);
   let nn = r2.body?.note || {};
-  ok('with no dictation, the treatment and LA are removed however the model filled them',
-    r2.statusCode === 200 && nn.treatmentToday === null && nn.laLog.length === 0 &&
-    nn.gaps.some((g) => /came back although nothing was dictated, so it was left out/.test(g)), JSON.stringify(nn).slice(0, 300));
+  ok('with no dictation, the LA log is removed however the model filled it',
+    r2.statusCode === 200 && nn.laLog.length === 0 &&
+    nn.gaps.some((g) => /Local anaesthetic rows came back although nothing was dictated, so they were left out/.test(g)), JSON.stringify(nn).slice(0, 300));
+  ok('but the treatment carried out is kept: it may come from the conversation',
+    nn.treatmentToday === 'Surgical removal of 38.' && !nn.gaps.some((g) => /Treatment or local anaesthetic/.test(g)), JSON.stringify(nn).slice(0, 300));
   r2 = mockRes();
   await extract(mockReq({ body: { turns: dturns, dictationFromS: 10, consultType: 'extraction-surgery', features: ['treatment'] } }), r2);
   nn = r2.body?.note || {};
@@ -4154,7 +4190,9 @@ async function testTreatmentTodayServer() {
   res = mockRes();
   await extract(mockReq({ body: { turns, kind: 'referral', consultType: 'extraction-surgery', note: noteIn } }), res);
   um = sent?.messages?.[0]?.content || '';
-  ok('the referral is', /Treatment carried out today \(dictated\): Surgical removal of 38\. Two sutures\./.test(um), um.slice(0, 300));
+  // No "(dictated)": it may have come from the conversation.
+  ok('the referral is', /Treatment carried out today: Surgical removal of 38\. Two sutures\./.test(um) &&
+    !/Treatment carried out today \(dictated\)/.test(um), um.slice(0, 300));
 }
 
 
@@ -4185,7 +4223,7 @@ async function testSedationServer() {
   ok('and the escort is never recorded by name',
     /NEVER record a name, for the escort or for anyone else/.test(sys));
   ok('conscious sedation no longer goes into the treatment field',
-    /conscious sedation goes in "sedation", not here/.test(sys) &&
+    /Conscious sedation\s+goes in "sedation", not here/.test(sys) &&
     !/any other drug given \(sedation, for example\) stays here/.test(sys));
 
   // cleanSedation
@@ -4630,4 +4668,340 @@ async function testRadiographsServer() {
   sent = null; res = mockRes();
   await extract(mockReq({ body: { turns, kind: 'referral', consultType: 'exam-recall', note: { pmpr: pm2.PMPR_LINE } } }), res);
   ok('the tick alone is', res.statusCode === 200 && sent !== null, JSON.stringify(res.body));
+}
+
+/* ================================================================
+   Phrases and note style, on the account (13 December 2026)
+   ================================================================ */
+async function testPrefsServer() {
+  section('Phrases and note style — what may be stored');
+  const P = await import('../api/_prefs.mjs');
+  const pm = await import('../api/_prompt.mjs');
+  const keys = P.phraseKeys();
+  const v = (x) => P.validatePrefs(x, keys);
+
+  ok('a phrase may go into any prose or dictated field, and only those',
+    keys.includes('medicalHistory') && keys.includes('informationGiven') && keys.includes('treatmentToday') &&
+    !keys.some((k) => k[0] === '@'), keys.join(','));
+  let r = v({ style: 'shorthand', float: true, phrases: [
+    { label: 'MH no change', text: 'MH reviewed, no changes.', key: 'medicalHistory' },
+    { label: 'R/V', text: 'R/V 3/12. Post-op check 2/52, sooner if 1/7 of swelling.' },
+    { label: 'Phone us', text: 'Call the practice on 0141 647 3135 if worried.' }
+  ] });
+  ok('real stock wording is accepted, including dental shorthand for periods and the practice phone number',
+    r.ok && r.prefs.phrases.length === 3 && r.prefs.style === 'shorthand' && r.prefs.float === true, JSON.stringify(r));
+  ok('a phrase with no section is stored without one, not with a null',
+    r.ok && !('key' in r.prefs.phrases[1]) && r.prefs.phrases[0].key === 'medicalHistory');
+  r = v({ style: 'sentences', float: false, phrases: [] });
+  ok('choosing the defaults stores nothing at all', r.ok && JSON.stringify(r.prefs) === '{}', JSON.stringify(r.prefs));
+
+  for (const [why, text] of [
+    ['a CHI number', 'Pt CHI 0101011234 seen today'],
+    ['a CHI written 6+4', 'CHI 010101 1234'],
+    ['an NHS number written 3-3-4', 'NHS no. 485 777 3456'],
+    ['a date of birth', 'DOB 01/01/1960'],
+    ['a full date with dots', 'Seen 3.12.2026']
+  ]) {
+    r = v({ phrases: [{ label: 'x', text }] });
+    ok(`a phrase holding ${why} is refused, and says why`,
+      !r.ok && /CHI or NHS number|a date/.test(r.problems.join(' ')), JSON.stringify(r.problems));
+  }
+  r = v({ phrases: [{ label: '01/01/1960', text: 'fine' }] });
+  ok('and so is a name for one', !r.ok && /a date/.test(r.problems.join(' ')));
+
+  r = v({ phrases: [{ label: 'x', text: 'ok', key: '@bpe' }] });
+  ok('a phrase cannot be aimed at a block (a table has nowhere for a sentence)', !r.ok && /unknown section/.test(r.problems[0]));
+  r = v({ phrases: [{ label: 'x', text: 'ok', key: 'notAField' }] });
+  ok('or at a field that does not exist', !r.ok);
+  r = v({ phrases: [{ label: 'MH', text: 'a' }, { label: 'mh', text: 'b' }] });
+  ok('two buttons with one name are refused, whatever the case', !r.ok && /already has this name/.test(r.problems.join(' ')));
+  r = v({ phrases: [{ label: '', text: 'a' }, { label: 'b', text: '   ' }] });
+  ok('a phrase needs a name and some text', !r.ok && r.problems.length === 2, JSON.stringify(r.problems));
+  r = v({ phrases: [{ label: 'x'.repeat(P.MAX_LABEL + 1), text: 'a' }] });
+  ok('a name longer than the button can show is refused', !r.ok);
+  r = v({ phrases: [{ label: 'x', text: 'y'.repeat(P.MAX_TEXT + 1) }] });
+  ok('and a phrase longer than the limit', !r.ok);
+  r = v({ phrases: Array.from({ length: P.MAX_PHRASES + 1 }, (_, i) => ({ label: 'p' + i, text: 't' })) });
+  ok(`no more than ${P.MAX_PHRASES} phrases`, !r.ok);
+  r = v({ phrases: Array.from({ length: 12 }, (_, i) => ({ label: 'phrase ' + i, text: 'z'.repeat(P.MAX_TEXT) })) });
+  ok('and no more than the total, however it is made up', !r.ok && /in all/.test(r.problems.join(' ')), JSON.stringify(r.problems));
+  r = v({ phrases: [{ label: 'x', text: 'a\u0007b' }] });
+  ok('nothing a keyboard cannot type', !r.ok);
+  r = v({ style: 'telegraphic' });
+  ok('a style the prompt does not know is refused rather than stored', !r.ok);
+  r = v({ float: 'yes' });
+  ok('and the float setting is true or false', !r.ok);
+  ok('a list that is not a list is refused', !v({ phrases: 'MH no change' }).ok && !v(null).ok && !v([]).ok);
+
+  const c = P.cleanPrefs({ style: 'bogus', float: 'yes', phrases: [
+    { label: 'Kept', text: 'kept', key: 'aFieldRenamedSince' },
+    { label: '', text: 'no name' },
+    { label: 'Also kept', text: 'also', key: 'risks' },
+    'junk'
+  ] }, keys);
+  ok('a stored record hands back only what still validates, and a phrase whose section has gone keeps its words',
+    JSON.stringify(c) === JSON.stringify({ phrases: [{ label: 'Kept', text: 'kept' }, { label: 'Also kept', text: 'also', key: 'risks' }] }),
+    JSON.stringify(c));
+  ok('and a record with nothing usable hands back an empty answer, never a throw',
+    JSON.stringify(P.cleanPrefs('nonsense', keys)) === '{}' && JSON.stringify(P.cleanPrefs(undefined, keys)) === '{}');
+
+  /* ONE LIST OF STYLES. An account could otherwise store a style the prompt
+     did not know, and every note would draft in the default with nothing to
+     say why. */
+  ok('the styles an account can store are exactly the styles the prompt has',
+    JSON.stringify(P.NOTE_STYLES) === JSON.stringify(pm.NOTE_STYLES) && pm.NOTE_STYLES.includes('shorthand'),
+    `${P.NOTE_STYLES} vs ${pm.NOTE_STYLES}`);
+
+  /* The page's editor limits are a copy, for maxlength and the counter. A
+     copy that drifted would let the editor accept what the server refuses. */
+  {
+    const page = readFileSync(new URL('../ai-notes/index.html', import.meta.url), 'utf8');
+    const m = page.match(/var PREF_LIMITS = \{ phrases: (\d+), label: (\d+), text: (\d+), bytes: (\d+) \};/);
+    ok('the page\'s phrase limits are the server\'s',
+      m && +m[1] === P.MAX_PHRASES && +m[2] === P.MAX_LABEL && +m[3] === P.MAX_TEXT && +m[4] === P.MAX_PREFS_BYTES,
+      m ? m.slice(1).join(',') : 'PREF_LIMITS not found on the page');
+  }
+
+  section('Note style — the prompt');
+  /* The default style must be the prompt the DPIA's evidence was run against,
+     to the byte: a clinician who never opens the setting gets no change. */
+  const types = Object.keys(pm.CONSULT_TYPES).concat([null]);
+  let same = 0, total = 0;
+  for (const t of types) for (const len of ['brief', 'standard', 'full']) {
+    const base = pm.buildSystemPrompt(t, len);
+    for (const st of [undefined, 'sentences', 'telegraphic', null]) { total++; if (pm.buildSystemPrompt(t, len, st) === base) same++; }
+  }
+  ok('every type and length drafts exactly as before unless shorthand is chosen', same === total, `${same}/${total}`);
+  const plain = pm.buildSystemPrompt('third-molar', 'standard');
+  const short = pm.buildSystemPrompt('third-molar', 'standard', 'shorthand');
+  ok('plain sentences keep the line they have always had',
+    /- Concise clinical register — this is a record, not prose\./.test(plain) && !/SHORTHAND/.test(plain));
+  ok('shorthand replaces that one line and nothing else',
+    short.replace(pm.NOTE_STYLE_RULES.shorthand, pm.NOTE_STYLE_RULES.sentences) === plain);
+  const rule = pm.NOTE_STYLE_RULES.shorthand;
+  ok('shorthand says it changes how things are written, never what',
+    /changes HOW a thing is written, never WHAT is written/.test(rule) && /Every rule in this prompt holds in full/.test(rule));
+  ok('it keeps negatives and hedges as words',
+    /"no", "not", "unsure", "may", "possibly", "if"/.test(rule) && /Never drop one/.test(rule));
+  ok('it treats NAD as a finding, and an unspoken field as still a gap',
+    /NAD, WNL, "nil" and "-ve" are findings/.test(rule) && /still null and still a gap, never "NAD"/.test(rule));
+  ok('it never shortens what the patient said, or a dose',
+    /Shorthand never applies to what the patient said/.test(rule) && /doses, strengths, tooth notation/.test(rule));
+  ok('and it sits inside the STYLE section, above the appointment',
+    short.indexOf('## STYLE') < short.indexOf('SHORTHAND') && short.indexOf('SHORTHAND') < short.indexOf('## THIS APPOINTMENT'));
+
+  section('Note style — the drafting request');
+  process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
+  process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
+  const { default: extract } = await import('../api/extract.mjs');
+  const NOTE = { reasonForAttendance: 'Pain LL8.', gaps: [], checklist: {} };
+  const systems = [];
+  stubFetch(async (c, opts) => {
+    try { systems.push(JSON.parse(opts.body).system); } catch { systems.push(''); }
+    return { status: 200, body: { content: [{ type: 'text', text: JSON.stringify(NOTE) }], stop_reason: 'end_turn' } };
+  });
+  const turns = [{ speaker: 'S1', text: 'The lower left eight needs to come out.', start: 1, end: 3 }];
+  for (const style of ['shorthand', undefined, 'sentences', 'telegraphic']) {
+    const rr = mockRes();
+    await extract(mockReq({ body: { turns, consultType: 'third-molar', length: 'standard', ...(style ? { style } : {}) } }), rr);
+  }
+  ok('the clinician\'s shorthand reaches the model', systems.length === 4 && systems[0].includes(pm.NOTE_STYLE_RULES.shorthand), String(systems.length));
+  ok('no style, the default style, and an unknown one all draft in sentences',
+    systems.slice(1).every((x) => x === pm.buildSystemPrompt('third-molar', 'standard')));
+
+  section('Phrases and note style — the save route and the account record');
+  const S = 'secret-for-tests';
+  process.env.SESSION_SECRET = S;
+  process.env.GLOBAL_CONFIG = `https://global-config.vercel.com/${STORE_ID}?token=${READ_TOKEN}`;
+  process.env.VERCEL_API_TOKEN = API_TOKEN;
+  delete process.env.EDGE_CONFIG; delete process.env.VERCEL_TEAM_ID;
+  delete process.env.APP_USERS; delete process.env.ADMIN_USERS;
+  const A = await import('../api/_accounts.mjs');
+  const St = await import('../api/_store.mjs');
+  const Se = await import('../api/_session.mjs');
+  const authMod = await import('../api/auth.mjs');
+  const prefsMod = await import('../api/prefs.mjs');
+  const layoutsMod = await import('../api/layouts.mjs');
+  const usersMod = await import('../api/users.mjs');
+  usersMod._timing.settleMs = 0;
+  const quietWarn = console.warn, quietErr = console.error;
+  console.warn = () => {}; console.error = () => {};
+  const store = fakeStore();
+  stubWithStore(store);
+  const seedUser = async (initials, role = 'clinician') => {
+    store.items[`user_${initials}`] = {
+      email: `${initials.toLowerCase()}@practice.example`, initials, role, status: 'active',
+      pw: await A.hashPassword('a long password for ' + initials), invite: null, epoch: 1, createdAt: '2026-12-01'
+    };
+  };
+  const reset = () => { St._resetStore(); prefsMod._writeLimit.clear(); layoutsMod._writeLimit.clear(); usersMod._writeLimit.clear(); };
+  try {
+    await seedUser('AM', 'admin');
+    await seedUser('PX');
+    reset();
+    const px = `${Se.COOKIE_NAME}=${await Se.mintToken(S, 3600, 'PX', 1)}`;
+    const am = `${Se.COOKIE_NAME}=${await Se.mintToken(S, 3600, 'AM', 1)}`;
+    const save = async (prefs, cookie = px, headers = {}) => {
+      const res = mockRes();
+      await prefsMod.default(mockReq({ method: 'POST', url: '/api/prefs', body: { prefs }, headers: { cookie, ...headers } }), res);
+      return res;
+    };
+    const status = async (cookie) => { const res = mockRes(); await authMod.default(mockReq({ method: 'GET', headers: { cookie } }), res); return res.body; };
+
+    let res = mockRes();
+    await prefsMod.default(mockReq({ method: 'GET', url: '/api/prefs', headers: { cookie: px } }), res);
+    ok('only POST', res.statusCode === 405, String(res.statusCode));
+    res = await save({ style: 'shorthand' }, px, { origin: 'https://evil.example' });
+    ok('only from this site: a form elsewhere cannot put words in a clinician\'s phrases', res.statusCode === 403, String(res.statusCode));
+    res = await save({ style: 'shorthand' }, '');
+    ok('and only for someone signed in', res.statusCode === 401, String(res.statusCode));
+    const before = store.writes;
+    res = await save({ phrases: [{ label: 'x', text: 'CHI 0101011234' }] });
+    ok('a phrase that could identify a patient is refused with its reason, and nothing is written',
+      res.statusCode === 400 && res.body.error === 'bad_prefs' && /CHI/.test(res.body.problems.join(' ')) && store.writes === before,
+      `${res.statusCode} ${JSON.stringify(res.body)}`);
+
+    const MINE = { style: 'shorthand', float: true, phrases: [
+      { label: 'MH no change', text: 'MH reviewed, no changes.', key: 'medicalHistory' },
+      { label: 'POIG', text: 'Post-op instructions given verbally and in writing.', key: 'informationGiven' }
+    ] };
+    reset();
+    res = await save(MINE);
+    ok('a clinician saves their phrases and style', res.statusCode === 200 && res.body.ok && res.body.prefs.style === 'shorthand',
+      `${res.statusCode} ${JSON.stringify(res.body)}`);
+    ok('onto their own account record', JSON.stringify(store.items.user_PX.prefs) === JSON.stringify(MINE),
+      JSON.stringify(store.items.user_PX.prefs));
+    ok('and nobody else\'s', !('prefs' in store.items.user_AM));
+    reset();
+    let st = await status(px);
+    /* THE BOUNDARY THAT BROKE LAYOUTS FOR A DAY: normaliseUser() drops any
+       field it does not name. This reads the record back through the real
+       path, which is the only shape of test that could catch it. */
+    ok('and they come back with the session check, through the real store read',
+      JSON.stringify(st && st.prefs) === JSON.stringify(MINE), JSON.stringify(st && st.prefs));
+    st = await status(am);
+    ok('an account with none saved gets an answer saying so ({}), not "unknown" (null)',
+      st && st.prefs && JSON.stringify(st.prefs) === '{}', JSON.stringify(st && st.prefs));
+    store.failReads = true; reset();
+    st = await status(px);
+    ok('and a store that cannot be read says "unknown", so the page keeps what it has',
+      st && st.prefs === null, JSON.stringify(st && st.prefs));
+    store.failReads = false;
+
+    // Every writer of an account record keeps them.
+    for (const [what, body] of [
+      ['changing their role', { action: 'role', initials: 'PX', role: 'admin' }],
+      ['changing it back', { action: 'role', initials: 'PX', role: 'clinician' }],
+      ['disabling them', { action: 'disable', initials: 'PX' }],
+      ['re-enabling them', { action: 'enable', initials: 'PX' }]
+    ]) {
+      reset();
+      const ar = mockRes();
+      await usersMod.default(mockReq({ method: 'POST', url: '/api/users', body, headers: { cookie: am } }), ar);
+      ok(`${what} keeps their phrases`, ar.statusCode === 200 && JSON.stringify(store.items.user_PX.prefs) === JSON.stringify(MINE),
+        `${ar.statusCode} ${JSON.stringify(store.items.user_PX.prefs)}`);
+    }
+    // The epoch moved with the disable; a fresh cookie for what follows.
+    const px2 = `${Se.COOKIE_NAME}=${await Se.mintToken(S, 3600, 'PX', store.items.user_PX.epoch)}`;
+    reset();
+    const lr = mockRes();
+    await layoutsMod.default(mockReq({ method: 'POST', url: '/api/layouts', headers: { cookie: px2 },
+      body: { type: 'perio', layout: { sections: [['Mine', ['risks']]] } } }), lr);
+    ok('saving a layout keeps their phrases', lr.statusCode === 200 && JSON.stringify(store.items.user_PX.prefs) === JSON.stringify(MINE),
+      `${lr.statusCode} ${JSON.stringify(store.items.user_PX.prefs)}`);
+    reset();
+    res = await save({ style: 'sentences', phrases: MINE.phrases }, px2);
+    ok('and saving phrases keeps their layout', res.statusCode === 200 && store.items.user_PX.layouts && store.items.user_PX.layouts.perio,
+      JSON.stringify(store.items.user_PX.layouts));
+    ok('going back to sentences takes the style off the record rather than storing the default',
+      !('style' in store.items.user_PX.prefs) && store.items.user_PX.prefs.phrases.length === 2, JSON.stringify(store.items.user_PX.prefs));
+    reset();
+    res = await save({ phrases: [] }, px2);
+    ok('and clearing everything takes the key off the record altogether', res.statusCode === 200 && !('prefs' in store.items.user_PX),
+      JSON.stringify(store.items.user_PX));
+
+    /* THE STORE HOLDS WHO MAY SIGN IN. A clinician's own arrangements stop
+       16 KB short of the ceiling the admin page works to, so the last of the
+       room always goes to adding or re-enabling a colleague. */
+    ok('personal content has a lower ceiling than accounts do',
+      St.PERSONAL_SAFE_BYTES < St.STORE_SAFE_BYTES && St.STORE_SAFE_BYTES - St.PERSONAL_SAFE_BYTES >= 8 * 1024,
+      `${St.PERSONAL_SAFE_BYTES} vs ${St.STORE_SAFE_BYTES}`);
+    store.items.pad_for_test = 'x'.repeat(St.PERSONAL_SAFE_BYTES - 1024);
+    reset();
+    res = await save(MINE, px2);
+    ok('so with the store nearly full, a phrase save is refused', res.statusCode === 409 && res.body.error === 'store_full',
+      `${res.statusCode} ${JSON.stringify(res.body)}`);
+    reset();
+    const lr2 = mockRes();
+    await layoutsMod.default(mockReq({ method: 'POST', url: '/api/layouts', headers: { cookie: px2 },
+      body: { type: 'endo', layout: { sections: [['Mine', ['risks', 'proposed', 'costs']]] } } }), lr2);
+    ok('and so is a layout save', lr2.statusCode === 409 && lr2.body.error === 'store_full', `${lr2.statusCode} ${JSON.stringify(lr2.body)}`);
+    reset();
+    const inv = mockRes();
+    await usersMod.default(mockReq({ method: 'POST', url: '/api/users', headers: { cookie: am },
+      body: { action: 'add', email: 'nc@practice.example', initials: 'NC', role: 'clinician' } }), inv);
+    ok('while adding a colleague still has room', inv.statusCode === 200, `${inv.statusCode} ${JSON.stringify(inv.body)}`);
+    delete store.items.pad_for_test;
+  } finally {
+    console.warn = quietWarn; console.error = quietErr;
+    reset();
+  }
+}
+
+/* ================================================================
+   13 December 2026, second batch: each fact once
+   ================================================================ */
+async function testEachFactOnce() {
+  section('Each fact once: one field per fact');
+  const pm = await import('../api/_prompt.mjs');
+  const sys = pm.buildSystemPrompt('third-molar', 'standard');
+  const at = (h) => sys.indexOf(h);
+  ok('the rule has its own section, after the field boundaries and before the output shape',
+    at('## WHICH FIELD') > -1 && at('## EACH FACT ONCE') > at('## WHICH FIELD') && at('## OUTPUT') > at('## EACH FACT ONCE'));
+  ok('it says the same treatment four times over is one fact',
+    /is ONE fact written four times/.test(sys));
+  ok('decision is the patient\'s answer only, never how, the risks or the cost',
+    /"decision": the patient's ANSWER only/.test(sys) && /Never restate how it will be done, its risks or its cost/.test(sys));
+  ok('next step is the logistics only',
+    /"nextStep": the LOGISTICS only/.test(sys) && /Not the clinical content again/.test(sys));
+  ok('the dictated plan holds only what the dictation adds, and null there is not a gap',
+    /"plan" \(dictated\): only what the dictation ADDS/.test(sys) && /leave plan null:\s+that is not a gap/.test(sys));
+  ok('the itemised treatment list is the one stated exception',
+    /in planItems — that list is the same discussion set out to be read\s+down, and is the one permitted exception/.test(sys));
+  ok('and it is about repetition, never about leaving something out',
+    /This is about repetition and never about leaving something out/.test(sys) &&
+    /a field kept short because the fact lives in another field is not a gap/.test(sys) &&
+    /do not hedge by\s+writing it in both/.test(sys));
+  const missing = Object.keys(pm.CONSULT_TYPES).filter((t) => !pm.buildSystemPrompt(t, 'standard').includes('## EACH FACT ONCE'));
+  ok('every appointment type is given it', missing.length === 0, missing.join(', '));
+  ok('in shorthand too', pm.buildSystemPrompt('exam-recall', 'brief', 'shorthand').includes('## EACH FACT ONCE'));
+  /* The rule must not fight the recall rule that next step still applies: it
+     narrows what goes in it, it does not empty it. */
+  const recall = pm.buildSystemPrompt('exam-recall', 'standard');
+  ok('it does not undo the recall rule that next step still applies',
+    /The other fields still apply to a recall — reason for attendance, medical history, the patient's own questions, information given and next step/.test(recall));
+}
+
+/* 13 December 2026: a section may have no heading. */
+async function testHeadinglessSections() {
+  section('Layouts: a section with no heading');
+  const L = await import('../api/_layouts.mjs');
+  const pm = await import('../api/_prompt.mjs');
+  const keys = pm.layoutKeys();
+  const all = [['', keys.slice(0, 4)], ['', keys.slice(4, 8)], ['Assessment', keys.slice(8)]];
+  const v = L.validate({ sections: all }, keys);
+  ok('a layout whose first sections have no heading is accepted', v.ok, JSON.stringify(v.problems));
+  const r = L.repair({ sections: all }, keys);
+  ok('and repaired as it is, headings left empty', r.sections[0][0] === '' && r.sections[1][0] === '' && r.sections[2][0] === 'Assessment',
+    JSON.stringify(r.sections.map((s) => s[0])));
+  ok('a heading that is not plain text is still refused',
+    !L.validate({ sections: [['<b>x</b>', keys]] }, keys).ok);
+  ok('and so is one longer than a heading may be',
+    !L.validate({ sections: [['x'.repeat(41), keys]] }, keys).ok);
+  /* The page's SOAP layout is where this came from: its order kept, the two
+     words gone. Read from the page, because the page is where it lives. */
+  const page = readFileSync(new URL('../ai-notes/index.html', import.meta.url), 'utf8');
+  const soap = page.slice(page.indexOf('    soap: {'), page.indexOf('  var DEFAULT_TEMPLATE'));
+  ok('the built-in SOAP layout says neither Subjective nor Objective in any heading',
+    !/\['Subjective'|\['Objective'/.test(soap) && /\['Assessment'/.test(soap) && /\['Plan'/.test(soap), soap.slice(0, 200));
 }

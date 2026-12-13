@@ -284,13 +284,22 @@ export const FIELDS = [
 ];
 
 /* Filled ONLY from a dictated section, never from the conversation. Optional:
-   null here is not a gap, because most consultations have no dictation. */
+   null here is not a gap, because most consultations have no dictation.
+
+   Except the fields in EITHER_SOURCE_FIELDS, which sit here because they are
+   optional in the same way, but may be filled from the conversation as well.
+   treatmentToday joined that list on 13 December 2026, at Aiden's word: the
+   treatment section was invisible on every appointment where Dictate was not
+   pressed, and "that's the tooth out now" said to the patient is as much a
+   record of what was done as the same words dictated. Its label carries no
+   "(dictated)" for that reason. */
 export const DICTATED_FIELDS = [
   ['examination', 'Examination findings (dictated)'],
   ['radiographicFindings', 'Radiographic findings (dictated)'],
-  ['treatmentToday', 'Treatment carried out today (dictated)'],
+  ['treatmentToday', 'Treatment carried out today'],
   ['plan', 'Treatment plan (dictated)'],
 ];
+export const EITHER_SOURCE_FIELDS = ['treatmentToday'];
 
 /* Structured, for implant surgery only. Traceability: system, size, lot. */
 export const IMPLANT_LOG_FIELDS = ['site', 'system', 'diameter', 'length', 'lot', 'torque', 'isq', 'graft', 'notes'];
@@ -417,10 +426,37 @@ export const NOTE_LENGTHS = {
   full:     'FULL. Capture the discussion thoroughly, including the patient\'s own phrasing where it matters. Still never add anything that was not said.'
 };
 
-export function buildSystemPrompt(consultTypeKey, length) {
+/* How the note is WRITTEN, per clinician (13 December 2026).
+
+   'sentences' is the line the prompt has carried since August, unchanged, so a
+   clinician who never opens the setting gets exactly the prompt the DPIA's
+   evidence was run against. 'shorthand' replaces that one line and nothing
+   else. It is the clinician's choice of register, stored on their account; it
+   is not a licence to compress what was said, and the rule says so in as many
+   words because compression is where content quietly goes missing.
+
+   The wording of the shorthand rule is Claude's, written to Aiden's brief on
+   13 December 2026 ("so the draft matches how you already write in EXACT/SOE")
+   and not yet reviewed by him against real notes. */
+export const NOTE_STYLE_RULES = {
+  sentences: '- Concise clinical register \u2014 this is a record, not prose.',
+  shorthand: `- SHORTHAND. This clinician writes their records in the compressed style UK dentists use in the clinical notes, and wants the draft the same way: fragments rather than sentences, "Pt" for the patient, and standard abbreviations such as C/O, O/E, E/O, I/O, MH, Hx, LA, XLA, RCT, OHI, BPE, PA, OPT, Tx, R/V. Use only abbreviations a UK dentist reads without a key; if you are not sure one is standard, write the word.
+- Shorthand changes HOW a thing is written, never WHAT is written. Every rule in this prompt holds in full:
+  - Keep every negative, hedge and condition as words: "no", "not", "unsure", "may", "possibly", "if". Never drop one and never turn one into a symbol.
+  - NAD, WNL, "nil" and "-ve" are findings. Write one only where the clinician actually said nothing abnormal was found, or that the patient was fit and well. A field nobody spoke to is still null and still a gap, never "NAD".
+  - Abbreviate words, never content. A risk cut down to a label loses what the patient was told: "IAN damage: numb or tingling lip and chin, usually temporary, small chance permanent", not "IAN dmg".
+  - No arrows, ticks or other symbols: they do not survive every record system and they are easily misread.
+- patientQuestions stays in the patient's own words, as the rule for that field says. Shorthand never applies to what the patient said.
+- Drug names, doses, strengths, tooth notation and anything quoted are written exactly as said.`
+};
+export const NOTE_STYLES = Object.keys(NOTE_STYLE_RULES);
+
+export function buildSystemPrompt(consultTypeKey, length, style) {
   const type = consultType(consultTypeKey);
   const checklist = checklistSection(consultTypeKey);
   const lengthRule = NOTE_LENGTHS[length] || NOTE_LENGTHS.standard;
+  const styleRule = Object.prototype.hasOwnProperty.call(NOTE_STYLE_RULES, style)
+    ? NOTE_STYLE_RULES[style] : NOTE_STYLE_RULES.sentences;
 
   return `You extract a draft clinical note from a transcript of a dental consultation. A UK dentist will read your draft, correct it, and paste it into the patient's record.
 
@@ -517,21 +553,28 @@ anaesthetic given, the plan, and — for implant surgery — the implant log.
   patientQuestions, patientFactors, informationGiven, decision) come ONLY from the
   conversation with the patient. Something the clinician dictated to the record
   was not said to the patient and must not appear as if it was.
-- If there is no dictation, set examination, radiographicFindings,
-  treatmentToday and plan to null, radiographs and sedation to null, and implantLog and
-  laLog to [], and do NOT add gaps for them — they are optional.
-- treatmentToday: the treatment CARRIED OUT at this appointment, taken ONLY from
-  the dictation, and only where it is described as done — the procedure, the
-  tooth, what was found and used, sutures, haemostasis, any complication, as
-  dictated. NEVER from the conversation, and never from what was proposed,
-  agreed or planned: "we'll take it out today" is a plan, not a treatment, and
-  a note that records treatment that did not happen is a false record. Write
-  only what was dictated: never add "no complications", "haemostasis achieved"
-  or any other negative or routine step that was not said. Take every figure,
-  material and count exactly as dictated. Local anaesthetic goes in laLog, not
-  here; conscious sedation goes in "sedation", not here; any other drug given
-  stays here, as dictated.
-  null if no treatment was dictated.
+- If there is no dictation, set examination, radiographicFindings and plan to
+  null, radiographs and sedation to null, and implantLog and laLog to [], and do
+  NOT add gaps for them — they are optional. treatmentToday is the exception:
+  see below.
+- treatmentToday: the treatment CARRIED OUT at this appointment, from the
+  dictation OR from the conversation, and only where it is described as DONE —
+  the procedure, the tooth, what was found and used, sutures, haemostasis, any
+  complication. In the conversation that is the clinician telling the patient
+  something has been done: "that's the tooth out", "the filling's all done",
+  "I've put two stitches in". NEVER from what was proposed, agreed, planned or
+  about to happen: "we'll take it out today", "I'm going to numb you up now"
+  and "let's get that filling done" describe treatment that had not happened
+  when they were said, and a note that records treatment that did not happen
+  is a false record. Where the recording was paused for the treatment, only
+  what is said as done after the pause counts. Write only what was said: never
+  add "no complications", "haemostasis achieved" or any other negative or
+  routine step that was not said. Take every figure, material and count exactly
+  as said. Local anaesthetic DICTATED goes in laLog, not here; local anaesthetic
+  mentioned only in the conversation as given ("you've had two cartridges")
+  goes here, as said, because laLog takes dictation only. Conscious sedation
+  goes in "sedation", not here; any other drug given stays here, as said.
+  null if nothing was said or dictated as done — that is not a gap.
 - laLog: LOCAL ANAESTHETIC ONLY. An array, one object per local anaesthetic
   statement as dictated, with the keys agent, strength, amount, technique, site,
   batch, notes — each a string or null — and "quotes": one or two word-for-word
@@ -630,7 +673,7 @@ Do not write names, dates of birth, addresses or contact details into the note, 
 
 - UK dental English. Standard abbreviations are fine (MH, OHI, BPE, LA, RCT, XLA).
 - FDI notation for teeth where the clinician uses numbers; keep their notation if they use Palmer.
-- Concise clinical register — this is a record, not prose.
+${styleRule}
 - Do not include headings, preamble, or commentary. The JSON fields are the structure.
 
 ## THIS APPOINTMENT
@@ -960,6 +1003,46 @@ discussion. These boundaries are therefore not advisory:
 A field may be filled while the one beside it is null; that is normal. What is never
 right is the same content appearing under the wrong heading because the right field
 seemed not to apply to this kind of appointment.
+
+## EACH FACT ONCE
+
+The clinician checks this note line by line and pastes it into a record that is
+read for years. A fact written into three fields takes three times as long to check
+and reads as padding. "Surgical extraction of LL8" in proposed, again in decision
+("Patient agreed to surgical extraction of LL8"), again in nextStep ("Book for
+surgical extraction of LL8") and again in plan is ONE fact written four times.
+
+Write each fact once, in the field whose definition fits it best, and nowhere else:
+
+- "proposed": WHAT was put forward and WHY. The treatment itself lives here (and,
+  itemised, in planItems — that list is the same discussion set out to be read
+  down, and is the one permitted exception).
+- "decision": the patient's ANSWER only — accepted, declined, deferred, wanting
+  time, and whether time to think was offered. Name the treatment in no more
+  words than the answer needs ("Accepted." — "Accepted the extraction; declined
+  the crown."). Never restate how it will be done, its risks or its cost.
+- "nextStep": the LOGISTICS only — what is to be booked, how long, how soon, with
+  whom, a referral to be sent, a recall interval. Not the clinical content again:
+  "Book 45 minutes in the next two weeks", not "Book for surgical extraction of
+  LL8 under local anaesthetic with sutures".
+- "plan" (dictated): only what the dictation ADDS to what the conversation fields
+  already hold — an item, an order, a detail the patient was not told. Where the
+  dictation simply repeats what was proposed to the patient, leave plan null:
+  that is not a gap.
+- "treatmentToday": what was DONE. Never repeat it as proposed, decided or planned.
+- "informationGiven": the leaflet, the written estimate, the link — never a
+  re-telling of the discussion.
+- "patientQuestions": the patient's question in their words and the answer given.
+  Where the answer named a risk that is in risks, do not give the full explanation
+  in both: its detail belongs in risks, and the answer here can be short.
+- "reasonForAttendance": why they came, in their terms. Not the findings and not
+  the diagnosis.
+
+This is about repetition and never about leaving something out. Every rule about
+gaps still holds: a field is null only when nothing was said that belongs in it,
+and a field kept short because the fact lives in another field is not a gap. If
+you are unsure which of two fields a fact belongs in, choose one; do not hedge by
+writing it in both.
 
 ## OUTPUT
 
@@ -2156,7 +2239,7 @@ YOUR SOURCES, IN ORDER OF AUTHORITY:
 
 THE RULE THAT MATTERS MOST: absence of mention is NOT a negative finding. If any source SAYS the patient is medically fit and well, write that — a stated negative is a finding and belongs in the referral. If the medical history simply never came up, the Background is null, and you must NOT write "no relevant medical history", "fit and well", "nil of note", "no medications" or any equivalent. The same goes for allergies, smoking, anticoagulants, oral hygiene and previous treatment. The test is always the same: did someone say it? Say nothing rather than say nothing-was-found.
 
-The note's dictated fields — examination, radiographic findings, treatment carried out today and plan — are usually where the referral's clinical substance lives, because the conversation with the patient rarely contains it. Use them in full.
+The note's examination, radiographic findings, treatment carried out today and plan — mostly dictated — are usually where the referral's clinical substance lives, because the conversation with the patient rarely contains it. Use them in full.
 
 THE ITEMISED LISTS. The note may carry the clinician's own itemised diagnosis, options offered and proposed treatment, one line each. These are the clinician's record, written or corrected by them, and they are the most reliable thing you have. Use them. Do NOT add a line, drop a line, merge two lines into one, or restate a specific line as something broader — "distal buccal caries at 11" does not become "caries". Where a DIAGNOSIS list is present, that IS the clinician's working diagnosis: use it and derive no other. Each line says whether it was discussed with the patient or dictated after they left; you may write that something was discussed with, offered to, or explained to the patient only where its line says it was discussed.
 

@@ -25,6 +25,7 @@ import {
 } from './_session.mjs';
 import { resolveSession, storeState, loadUsers, cachedUsers, refreshOnce, appUsersSet } from './_store.mjs';
 import { verifyPassword, dummyVerify, makeThrottle, sameOrigin, PASSWORD_MAX } from './_accounts.mjs';
+import { cleanPrefs, phraseKeys } from './_prefs.mjs';
 
 const WINDOW_MS = 60_000;
 const MAX_ATTEMPTS = 8;
@@ -127,12 +128,18 @@ export default async function handler(req, res) {
        silent — a layout is a convenience, and nobody is kept out of their
        notes because an arrangement could not be fetched. */
     let layouts = null;
+    /* Phrases and note style ride along the same way (13 December 2026), and
+       with the same meaning of null: "not known", never "none". An account
+       that has saved nothing gets {} — an answer — so the page can tell the
+       two apart and keep what it has through a store blip. */
+    let prefs = null;
     if (session && session.via === 'account' && storeState() === 'ok') {
       try {
         const users = await loadUsers({ allowStale: true });
         const me = users.get(session.who);
         if (me && me.layouts && typeof me.layouts === 'object') layouts = me.layouts;
-      } catch { layouts = null; }
+        if (me) prefs = cleanPrefs(me.prefs, phraseKeys());
+      } catch { layouts = null; prefs = null; }
     }
     /* Whether this session could save a layout at all (4 November 2026).
        `layouts` cannot answer that: null means BOTH "a passcode session, which
@@ -148,7 +155,8 @@ export default async function handler(req, res) {
       admin: !!(session && session.admin),
       expiresIn: session ? secondsRemaining(token) : 0,
       canSaveLayouts: !!(session && session.via === 'account'),
-      layouts
+      layouts,
+      prefs
     });
   }
 

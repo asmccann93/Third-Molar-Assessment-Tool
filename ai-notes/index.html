@@ -847,7 +847,7 @@ label.pmpr input { margin-top: 4px; }
    in view beside it. On a phone it fills the screen, because there is no
    beside.
    =================================================================== */
-#layout-builder {
+#layout-builder, #my-prefs {
   position: fixed; inset: 0; z-index: 95;
   display: grid; place-items: center;
   /* minmax(0, 1fr), not the default auto. An auto track is sized by its
@@ -870,7 +870,7 @@ label.pmpr input { margin-top: 4px; }
 }
 .lb-head { padding: 16px 16px 10px; border-bottom: 1px solid var(--line); }
 /* .timer-note is centred, which suits a recording clock and not a sentence. */
-#lb-sub, #lb-msg { text-align: left; }
+#lb-sub, #lb-msg, #mp-sub, #mp-msg, .mp-left { text-align: left; }
 /* min-height: 0 is load-bearing. A flex item defaults to min-height: auto,
    which refuses to shrink below its content — so the panel grew past its own
    max-height and the footer, with Save in it, was off the bottom of the
@@ -909,10 +909,51 @@ label.pmpr input { margin-top: 4px; }
 #lb-msg:not(:empty) { padding: 8px 0 0; }
 #lb-msg.warn { color: var(--stop); }
 @media (max-width: 480px) {
-  #layout-builder { padding: 0; }
+  #layout-builder, #my-prefs { padding: 0; }
   .lb-panel { max-height: 100%; height: 100%; border: none; border-radius: 0; width: 100%; }
 }
-@media print { #layout-builder { display: none !important; } }
+@media print { #layout-builder, #my-prefs { display: none !important; } }
+
+/* ---- phrases and note style (13 December 2026) ----
+   The settings dialog borrows the layout builder's panel. Every control is
+   40px or more, as the builder's are: this is used gloved, between patients. */
+#mp-msg { margin: 0 16px; }
+#mp-msg.warn, #lb-msg.warn { color: var(--stop); }
+.mp-set { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 4px; margin: 0 0 14px; }
+.mp-set legend { font-weight: 600; padding: 0 4px; font-size: .9375rem; }
+.mp-set label { display: flex; gap: 10px; align-items: center; min-height: 40px; cursor: pointer; }
+.mp-set input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.mp-set .timer-note { margin: 2px 0 8px; }
+#my-prefs h3 { font-size: .9375rem; margin: 4px 0 2px; }
+.mp-row { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; margin: 0 0 10px; background: var(--tint-soft); }
+.mp-row-head { display: flex; gap: 6px; align-items: center; }
+.mp-row input.mp-label, .mp-row textarea, .mp-key select {
+  font: inherit; color: inherit; background: var(--surface);
+  border: 1px solid var(--line-firm); border-radius: var(--radius);
+}
+.mp-row input.mp-label { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 8px; font-weight: 600; }
+.mp-row textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; resize: vertical; min-height: 64px; }
+.mp-key { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: .875rem; color: var(--ink-muted); }
+.mp-key select { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 6px; }
+#mp-add { min-height: 40px; padding: 0 14px; border: 1px dashed var(--line-firm); background: var(--surface); }
+#mp-count { margin: 0; text-align: left; }
+#mp-count.warn { color: var(--stop); font-weight: 600; }
+
+/* The phrase bar sits over the note it adds to. Never printed or copied. */
+.phrase-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
+.phrase-lead { font-size: .7rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); margin-right: 2px; }
+#phrase-chips { display: contents; }
+.phrase-chip, .phrase-edit {
+  min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: .875rem; line-height: 1.2;
+}
+.phrase-chip { border: 1px solid var(--chip-line); background: var(--chip-bg); color: var(--ink); }
+.phrase-chip:active { border-color: var(--accent); }
+.phrase-edit { border: 1px dashed var(--line-firm); background: transparent; color: var(--ink-faint); font-size: .8rem; }
+#phrase-hint { text-align: left; margin: 0 0 10px; }
+.float-row { display: flex; justify-content: center; margin: 12px 0 0; }
+.float-row button { min-height: 40px; padding: 0 16px; }
+#pedal-note { margin: 10px 0 0; }
+@media print { .phrase-bar, #phrase-hint { display: none !important; } }
 
 #mask button { min-height: 56px; padding: 0 28px; font-weight: 600; background: var(--surface); }
 #mask p { margin: 14px 0 0; font-size: .8125rem; color: var(--ink-muted); }
@@ -1033,6 +1074,12 @@ label.pmpr input { margin-top: 4px; }
       <div class="edit-picker hidden" id="layout-edit-row-setup" role="group" aria-label="Edit this layout">
         <button type="button" id="layout-edit-setup">Rearrange the note</button>
       </div>
+      <!-- Phrases and note style (13 December 2026). Not per consult type, so
+           offered whether or not one is chosen — to anyone on their own
+           account, which is where they are saved. -->
+      <div class="edit-picker hidden" id="prefs-row-setup" role="group" aria-label="Your phrases and note style" style="margin-top:8px">
+        <button type="button" id="prefs-open-setup">Phrases and note style</button>
+      </div>
     </div>
 
     <div class="card">
@@ -1091,6 +1138,14 @@ label.pmpr input { margin-top: 4px; }
            and make things the patient WAS told read as dictated-only, with
            nothing on screen saying so and no way back. -->
       <p class="timer-note" id="dictate-note"></p>
+      <!-- The floating recorder (13 December 2026): a small always-on-top
+           window, so the timer, the level and Pause stay in sight while EXACT
+           or SOE is in front. Chrome and Edge only; hidden where the browser
+           cannot open one. -->
+      <div class="float-row hidden" id="float-row">
+        <button type="button" class="btn-pause" id="float">Float on top</button>
+      </div>
+      <p class="timer-note" id="pedal-note">F8, or a foot switch set to send F8, pauses and resumes.</p>
     </div>
   </section>
 
@@ -1168,6 +1223,15 @@ label.pmpr input { margin-top: 4px; }
       </div>
       <p class="timer-note" id="template-hint" style="margin:2px 0 0"></p>
       <p class="timer-note" id="edit-hint">Every field can be edited here before you copy it.</p>
+      <!-- Your phrases (13 December 2026). Shown to anyone on their own
+           account. A tap adds the phrase to the note exactly as typing it
+           would; nothing about it is sent anywhere. -->
+      <div class="phrase-bar print-none hidden" id="phrase-bar" role="group" aria-label="Your phrases">
+        <span class="phrase-lead" id="phrase-lead">Your phrases</span>
+        <span id="phrase-chips"></span>
+        <button type="button" class="phrase-edit" id="prefs-open-draft">Edit</button>
+      </div>
+      <p class="timer-note print-none hidden" id="phrase-hint"></p>
       <!-- Walks the gaps and the flagged rows in page order (30 October 2026).
            Both were already listed above the note, but finding each one in a
            long note meant scrolling and hunting, and review time is what
@@ -1258,6 +1322,9 @@ label.pmpr input { margin-top: 4px; }
 
       <div id="consent-box" class="hidden">
         <h3 style="margin:16px 0 0">Consent form text</h3>
+        <!-- Not part of the copied text. The consent text is built from the
+             note, and a patient cannot sign what they cannot read. -->
+        <p class="timer-note hidden" id="consent-style-note" style="text-align:left;margin:6px 0 0;color:var(--warn-ink)">This note was drafted in shorthand. The patient signs this, so write out any abbreviations before you print it.</p>
         <pre id="consent-text"></pre>
         <div class="actions"><button id="copy-consent">Copy consent text</button></div>
       </div>
@@ -1329,6 +1396,44 @@ label.pmpr input { margin-top: 4px; }
   </div>
 </div>
 
+<!-- ===================================================================
+     PHRASES AND NOTE STYLE (13 December 2026)
+     The clinician's own standard wording and how their notes are written,
+     saved on their account like a layout. Nothing about a patient.
+     =================================================================== -->
+<div id="my-prefs" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mp-title">
+  <div class="lb-panel">
+    <div class="lb-head">
+      <h2 id="mp-title">Phrases and note style</h2>
+      <p class="timer-note" id="mp-sub" style="margin:4px 0 0">Saved to your account, so they are there on any computer you sign in on.</p>
+    </div>
+    <div class="lb-body">
+      <fieldset class="mp-set">
+        <legend>How your notes are written</legend>
+        <label><input type="radio" name="mp-style" id="mp-style-sentences" value="sentences"> Short sentences</label>
+        <label><input type="radio" name="mp-style" id="mp-style-shorthand" value="shorthand"> Dental shorthand &mdash; C/O, O/E, MH, LA</label>
+        <p class="timer-note mp-left">Used for the next note you draft. Only the wording changes: anything not said is still left blank and listed. The patient summary, post-op sheet and referral are always written in full.</p>
+      </fieldset>
+      <fieldset class="mp-set hidden" id="mp-float-set">
+        <legend>Floating recorder</legend>
+        <label><input type="checkbox" id="mp-float"> Open it when I start recording</label>
+        <p class="timer-note mp-left">A small window with the timer, the level and Pause that stays on top of EXACT or SOE.</p>
+      </fieldset>
+      <h3>Your phrases</h3>
+      <p class="timer-note mp-left" style="margin:0 0 10px">Your own standard wording, added to a note with one tap. Nothing about a particular patient &mdash; these are kept on your account.</p>
+      <div id="mp-list"></div>
+      <button type="button" id="mp-add">Add a phrase</button>
+    </div>
+    <p class="timer-note" id="mp-msg" role="status"></p>
+    <div class="lb-foot">
+      <span class="timer-note" id="mp-count"></span>
+      <span style="flex:1 1 auto"></span>
+      <button type="button" id="mp-cancel">Cancel</button>
+      <button type="button" id="mp-save" class="primary">Save</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
@@ -1339,7 +1444,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2026-11-16.1';
+  var BUILD = '2026-12-13.1';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -1409,6 +1514,11 @@ label.pmpr input { margin-top: 4px; }
     // the recording genuinely watched.
     METER_FRAME_MS: 100,
     METER_COVER:   0.8,
+    // F8 / foot switch: presses closer together than this are one press (a
+    // switch can bounce). And how often the floating window runs the limit
+    // checks, for when the page's own timer is slowed behind another program.
+    PEDAL_GAP_MS:  500,
+    FLOAT_TICK_MS: 250,
     SILENT_MIN_MS: 5000,             // shorter than this is not judged at all
     VOICE_FLOOR:   0.003,            // about -50 dBFS: the mic check wants a voice, not the room
     METER_DB:      60,               // the bar spans -60 dBFS to 0, so speech shows
@@ -1525,6 +1635,12 @@ label.pmpr input { margin-top: 4px; }
     ['treatmentToday',       'Treatment carried out today'],
     ['plan',                 'Treatment plan']
   ];
+  /* Optional like the dictated fields, but filled from the conversation as
+     well as the dictation (13 December 2026, at Aiden's word). So they carry
+     no "Dictated" tag and no "(dictated)" in the record, and their sources may
+     be found in either. Mirrors EITHER_SOURCE_FIELDS in api/_prompt.mjs; a
+     test holds the two equal. */
+  var EITHER_SOURCE = ['treatmentToday'];
   // Where treatment is carried out on the day (27 Sep 2026): the treatment
   // section is offered, empty, whenever Dictate was pressed. Elsewhere it only
   // appears if something was dictated into it.
@@ -1708,12 +1824,18 @@ label.pmpr input { margin-top: 4px; }
         ['Next',           ['@planitems', 'nextStep', 'plan']]
       ]
     },
+    /* SOAP ORDER, without the words "Subjective" and "Objective" in the
+       record (13 December 2026, at Aiden's word: "You can follow that
+       structure but I don't want that said in the records"). A section with
+       an empty heading prints no heading, on screen, on paper or in the copy:
+       the history and the examination lead with their own field headings.
+       Assessment and Plan keep theirs — he named only the first two. */
     soap: {
       label: 'SOAP',
-      hint: 'Subjective, objective, assessment, plan.',
+      hint: 'SOAP order: the history and the examination first, then the assessment and the plan.',
       sections: [
-        ['Subjective', ['reasonForAttendance', 'medicalHistory', 'patientQuestions', 'patientFactors']],
-        ['Objective',  ['examination', 'radiographicFindings', '@bpe']],
+        ['',           ['reasonForAttendance', 'medicalHistory', 'patientQuestions', 'patientFactors']],
+        ['',           ['examination', 'radiographicFindings', '@bpe']],
         // The diagnosis leads the Assessment because in SOAP that is what an
         // assessment is; what is proposed for it follows.
         // The periodontal diagnosis leads it for the same reason, and ahead
@@ -1873,6 +1995,13 @@ label.pmpr input { margin-top: 4px; }
     if (!d || !d.authenticated) loadMyLayouts(null);
     else if (d.layouts && typeof d.layouts === 'object') loadMyLayouts(d.layouts);
     renderLayoutEditRow();
+    /* Phrases and note style, by the same rule (13 December 2026): replaced
+       only by an answer that carries them ({} is such an answer — "none"),
+       dropped when the session has gone, kept through a check that could not
+       read the store. */
+    if (!d || !d.authenticated) applyPrefs(null);
+    else if (d.prefs && typeof d.prefs === 'object') applyPrefs(d.prefs);
+    else renderPrefsEntry();
   }
 
   /* Merge what came back from the session check. One layout per consult type,
@@ -2094,7 +2223,8 @@ label.pmpr input { margin-top: 4px; }
       input.value = sec[0];
       input.maxLength = MAX_LAYOUT_HEADING;
       input.id = 'lb-h-' + si;
-      input.setAttribute('aria-label', 'Heading for section ' + (si + 1));
+      input.placeholder = 'No heading';
+      input.setAttribute('aria-label', 'Heading for section ' + (si + 1) + ' (may be left empty)');
       input.addEventListener('input', function () {
         resetIdle();
         S.builder[si][0] = input.value;
@@ -2269,15 +2399,16 @@ label.pmpr input { margin-top: 4px; }
     if (S.builder.length > MAX_LAYOUT_SECTIONS) return 'No more than ' + MAX_LAYOUT_SECTIONS + ' sections.';
     for (var i = 0; i < S.builder.length; i++) {
       var h = String(S.builder[i][0] || '').trim();
-      if (!h) return 'Section ' + (i + 1) + ' needs a heading.';
-      if (!LAYOUT_HEADING_OK.test(h)) {
+      // Empty is allowed (13 December 2026): a section with no heading prints
+      // none, which is how the SOAP layout leaves out Subjective and Objective.
+      if (h && !LAYOUT_HEADING_OK.test(h)) {
         return '“' + h + '” cannot be a heading — letters, numbers and ordinary ' +
                'punctuation only, up to ' + MAX_LAYOUT_HEADING + ' characters.';
       }
       /* Refused rather than dropped silently. An empty section does not appear
          in a note, so saving one would quietly lose the heading they typed. */
       if (!S.builder[i][1].length) {
-        return '“' + h + '” has nothing in it. Move something into it with the ' +
+        return (h ? '“' + h + '”' : 'Section ' + (i + 1)) + ' has nothing in it. Move something into it with the ' +
                'arrows, or remove it — an empty section does not appear in the note.';
       }
     }
@@ -2450,7 +2581,10 @@ label.pmpr input { margin-top: 4px; }
 
   function fieldSpec(key) {
     for (var i = 0; i < FIELDS.length; i++) if (FIELDS[i][0] === key) return { label: FIELDS[i][1], core: FIELDS[i][2], dictated: false };
-    for (var j = 0; j < DICTATED_FIELDS.length; j++) if (DICTATED_FIELDS[j][0] === key) return { label: DICTATED_FIELDS[j][1], core: false, dictated: true };
+    for (var j = 0; j < DICTATED_FIELDS.length; j++) if (DICTATED_FIELDS[j][0] === key) {
+      var either = EITHER_SOURCE.indexOf(key) !== -1;
+      return { label: DICTATED_FIELDS[j][1], core: false, dictated: !either, either: either };
+    }
     return null;
   }
 
@@ -2501,6 +2635,13 @@ label.pmpr input { margin-top: 4px; }
     myLayouts: {},           // consult type -> the name of their saved layout
     canSaveLayouts: false,   // an account session; a passcode one cannot save
     builder: null,           // the layout builder's working copy, while open
+    // The clinician's phrases and note style, from their account (13 December
+    // 2026). Not about any patient, so not cleared between consultations;
+    // dropped when the session goes, as layouts are.
+    prefs: { style: 'sentences', float: false, phrases: [] },
+    prefsDraft: null,        // the settings dialog's working copy, while open
+    noteStyleUsed: null,     // the style the note ON SCREEN was drafted in
+    pip: null,               // the floating recorder's window, while open
     edited: false,    // the clinician has changed the draft in place
     paused: false,
     pausedAt: 0,      // when the current pause began
@@ -2989,6 +3130,483 @@ label.pmpr input { margin-top: 4px; }
     else if (!e.shiftKey && (at === stops.length - 1 || at === -1)) { e.preventDefault(); first.focus(); }
   });
 
+  /* ==================================================================
+     PHRASES AND NOTE STYLE (13 December 2026)
+
+     Two things a clinician sets once: how their notes are written (short
+     sentences, or the shorthand they use in EXACT/SOE), and their own stock
+     wording, which goes into a note with one tap. Both are saved on their
+     account by POST /api/prefs and come back with the session check, exactly
+     as layouts do — so this needs no storage on the page and no extra read.
+
+     A PHRASE IS THE CLINICIAN TYPING. It is inserted through the same input
+     path as a keystroke, so the field is marked edited, the gap count follows
+     it, the consent text follows it, and the source check treats it as what
+     it is: words the clinician added, not words from the recording.
+     ================================================================== */
+
+  // The server's limits, mirrored for the editor. api/_prefs.mjs is the
+  // authority; tests/integration.mjs holds the two equal.
+  var PREF_LIMITS = { phrases: 20, label: 30, text: 400, bytes: 4096 };
+
+  function defaultPrefs() { return { style: 'sentences', float: false, phrases: [] }; }
+
+  /* Taken from an answer that HAS preferences, and only then (the rule
+     applyAccount spells out for layouts). Whatever the server sent is
+     re-checked here: a phrase with no name or no text has no button to be. */
+  function applyPrefs(p) {
+    var out = defaultPrefs();
+    if (p && typeof p === 'object') {
+      if (p.style === 'shorthand') out.style = 'shorthand';
+      if (p.float === true) out.float = true;
+      if (Array.isArray(p.phrases)) {
+        p.phrases.slice(0, PREF_LIMITS.phrases).forEach(function (x) {
+          if (!x || typeof x.label !== 'string' || typeof x.text !== 'string') return;
+          if (!x.label.trim() || !x.text.trim()) return;
+          out.phrases.push({ label: x.label.trim(), text: x.text, key: fieldSpec(x.key) ? x.key : null });
+        });
+      }
+    }
+    S.prefs = out;
+    renderPrefsEntry();
+  }
+
+  function noteStyle() { return S.prefs && S.prefs.style === 'shorthand' ? 'shorthand' : 'sentences'; }
+
+  function renderPrefsEntry() {
+    var can = !!S.canSaveLayouts;
+    $('prefs-row-setup').classList.toggle('hidden', !can);
+    renderPhraseBar();
+  }
+
+  function renderPhraseBar() {
+    var can = !!S.canSaveLayouts;
+    var list = (S.prefs && S.prefs.phrases) || [];
+    $('phrase-bar').classList.toggle('hidden', !can);
+    var host = $('phrase-chips');
+    host.textContent = '';
+    list.forEach(function (p, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'phrase-chip';
+      b.textContent = p.label;           // text, never markup: it is typed by a person
+      b.title = p.text;
+      b.dataset.i = String(i);
+      b.setAttribute('aria-label', 'Add your phrase: ' + p.label +
+        (p.key && fieldSpec(p.key) ? ', into ' + fieldSpec(p.key).label : ', where the cursor is'));
+      host.appendChild(b);
+    });
+    $('phrase-lead').textContent = list.length ? 'Your phrases' : 'Your phrases: none yet';
+    $('prefs-open-draft').textContent = list.length ? 'Edit' : 'Add your own';
+    var hint = $('phrase-hint');
+    hint.textContent = 'A phrase set to a section goes there; any other goes where your cursor is in the note.';
+    hint.classList.toggle('hidden', !can || !list.length);
+  }
+
+  /* ---- where the cursor is ----
+     Tapping a button takes focus out of the field on some browsers, however
+     the tap is handled. So the last caret inside a note field is remembered
+     (in memory, like everything else here), and restored for the insert.
+
+     Remembered only while it is still the cursor. Focus moving to a button
+     leaves the selection where it was, and is kept. A click anywhere else on
+     the page moves the selection there, and the selection emptied means
+     there is no cursor at all: either way the old place is forgotten, so a
+     phrase cannot land in a field the clinician has since left. Forgotten
+     too whenever the note is redrawn, because the element it points into is
+     then gone. */
+  var caret = null;   // { pre, range }
+
+  function noteFieldOf(node) {
+    for (var n = node; n; n = n.parentNode) {
+      if (n.nodeType === 1 && n.nodeName === 'PRE' && n.getAttribute('contenteditable') === EDITABLE &&
+          n.parentNode && n.parentNode.classList && n.parentNode.classList.contains('field') &&
+          $('fields').contains(n)) return n;
+    }
+    return null;
+  }
+
+  document.addEventListener('selectionchange', function () {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount) { caret = null; return; }
+    var r = sel.getRangeAt(0);
+    var pre = noteFieldOf(r.startContainer);
+    caret = (pre && noteFieldOf(r.endContainer) === pre) ? { pre: pre, range: r.cloneRange() } : null;
+  });
+
+  function fieldPreFor(key) {
+    var wraps = $('fields').querySelectorAll('.field');
+    for (var i = 0; i < wraps.length; i++) {
+      if (wraps[i].dataset.key === key) {
+        var pre = wraps[i].querySelector('pre[contenteditable]');
+        if (pre) return pre;
+      }
+    }
+    return null;
+  }
+
+  /* Puts text into a field the way typing does, so every listener on that
+     field runs. execCommand keeps the browser's own undo (Ctrl+Z takes the
+     phrase back out); where it is missing, the text is placed by hand and the
+     input event raised, which is the same notification. */
+  function insertIntoField(pre, text, atEnd) {
+    try { pre.focus(); } catch (e) {}
+    var sel = window.getSelection();
+    var range = null;
+    if (!atEnd && caret && caret.pre === pre && pre.isConnected !== false) range = caret.range;
+    if (!range) {
+      range = document.createRange();
+      range.selectNodeContents(pre);
+      range.collapse(false);
+    }
+    try { sel.removeAllRanges(); sel.addRange(range); } catch (e) {}
+    /* Dropped into the middle of words, it is spaced from them: a space before
+       it if it lands against text, and after it if text follows (but not
+       before punctuation, which belongs to what was there). */
+    if (!atEnd) {
+      try {
+        var before = document.createRange();
+        before.selectNodeContents(pre);
+        before.setEnd(range.startContainer, range.startOffset);
+        var after = document.createRange();
+        after.selectNodeContents(pre);
+        after.setStart(range.endContainer, range.endOffset);
+        var prev = before.toString().slice(-1), next = after.toString().charAt(0);
+        if (prev && !/\s/.test(prev)) text = ' ' + text;
+        if (next && /[A-Za-z0-9(]/.test(next)) text = text + ' ';
+      } catch (e) {}
+    }
+    var done = false;
+    if (typeof document.execCommand === 'function') {
+      try { done = document.execCommand('insertText', false, text); } catch (e) { done = false; }
+    }
+    if (!done) {
+      var r = sel.rangeCount ? sel.getRangeAt(0) : range;
+      if (!pre.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(pre); r.collapse(false); }
+      r.deleteContents();
+      var node = document.createTextNode(text);
+      r.insertNode(node);
+      r.setStartAfter(node);
+      r.collapse(true);
+      try { sel.removeAllRanges(); sel.addRange(r); } catch (e) {}
+      pre.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    caret = null;
+  }
+
+  function insertPhrase(i) {
+    resetIdle();
+    if (!S.note) return;
+    var p = ((S.prefs && S.prefs.phrases) || [])[i];
+    if (!p) return;
+    var pre, atEnd;
+    if (p.key) {
+      pre = fieldPreFor(p.key);
+      if (!pre) {
+        toast('“' + p.label + '” goes into ' + (fieldSpec(p.key) || { label: 'a section' }).label +
+              ', which is not in this note.');
+        return;
+      }
+      atEnd = true;
+    } else {
+      /* The SELECTION says where the cursor is, not which element has focus:
+         the two can disagree, and the selection is what the clinician sees
+         blinking. */
+      pre = caret && caret.pre && $('fields').contains(caret.pre) ? caret.pre : null;
+      if (!pre) { toast('Click into the note where it should go, then tap “' + p.label + '”.'); return; }
+      atEnd = false;
+    }
+    var current = editableText(pre).replace(/\s+$/, '');
+    var text = p.text;
+    // Its own line when it is added to the end of something already there.
+    if (atEnd && current) text = '\n' + text;
+    insertIntoField(pre, text, atEnd);
+    var wrap = pre.parentNode;
+    var label = fieldSpec(wrap && wrap.dataset.key);
+    toast('Added to ' + (label ? label.label : 'the note'));
+  }
+
+  // Keep the caret where it is: the press must not take focus out of the field.
+  ['mousedown', 'pointerdown'].forEach(function (evt) {
+    $('phrase-chips').addEventListener(evt, function (e) {
+      if (e.target && e.target.closest && e.target.closest('.phrase-chip')) e.preventDefault();
+    });
+  });
+  $('phrase-chips').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('.phrase-chip');
+    if (b) insertPhrase(Number(b.dataset.i));
+  });
+
+  /* ---- the settings dialog ---- */
+  var prefsReturnTo = null;
+
+  function prefsOpen() { return !$('my-prefs').classList.contains('hidden'); }
+
+  function prefsSays(text, warn) {
+    $('mp-msg').textContent = text || '';
+    $('mp-msg').classList.toggle('warn', !!warn);
+  }
+
+  // The sections a phrase can be set to: the prose and dictated fields.
+  function phraseSections() {
+    return FIELDS.map(function (f) { return [f[0], f[1]]; })
+      .concat(DICTATED_FIELDS.map(function (f) { return [f[0], f[1]]; }));
+  }
+
+  function openPrefs(trigger) {
+    if (!S.canSaveLayouts) return;
+    S.prefsDraft = {
+      style: noteStyle(),
+      float: !!(S.prefs && S.prefs.float),
+      phrases: ((S.prefs && S.prefs.phrases) || []).map(function (p) { return { label: p.label, text: p.text, key: p.key || null }; })
+    };
+    prefsReturnTo = trigger || null;
+    $('mp-style-sentences').checked = S.prefsDraft.style === 'sentences';
+    $('mp-style-shorthand').checked = S.prefsDraft.style === 'shorthand';
+    $('mp-float').checked = S.prefsDraft.float;
+    $('mp-float-set').classList.toggle('hidden', !CAN_FLOAT);
+    prefsSays('');
+    $('mp-save').disabled = false;
+    $('my-prefs').classList.remove('hidden');
+    renderPrefsList();
+    var first = $(S.prefsDraft.style === 'shorthand' ? 'mp-style-shorthand' : 'mp-style-sentences');
+    try { first.focus(); } catch (e) {}
+  }
+
+  function closePrefs() {
+    $('my-prefs').classList.add('hidden');
+    S.prefsDraft = null;
+    var back = prefsReturnTo;
+    prefsReturnTo = null;
+    if (back && back.focus) { try { back.focus(); } catch (e) {} }
+  }
+
+  // What would be sent: the working copy, trimmed, without rows left empty.
+  function prefsPayload(d) {
+    return {
+      style: d.style === 'shorthand' ? 'shorthand' : 'sentences',
+      float: !!d.float,
+      phrases: d.phrases.map(function (p) {
+        return { label: String(p.label || '').trim(), text: String(p.text || '').trim(), key: p.key || null };
+      }).filter(function (p) { return p.label || p.text; })
+    };
+  }
+
+  function prefsBytes(payload) {
+    // Measured as the server measures it: only what differs from the defaults
+    // is stored.
+    var stored = {};
+    if (payload.style !== 'sentences') stored.style = payload.style;
+    if (payload.float) stored.float = true;
+    if (payload.phrases.length) stored.phrases = payload.phrases.map(function (p) {
+      return p.key ? { label: p.label, text: p.text, key: p.key } : { label: p.label, text: p.text };
+    });
+    return JSON.stringify(stored).length;
+  }
+
+  function prefsProblem(payload) {
+    var seen = {};
+    for (var i = 0; i < payload.phrases.length; i++) {
+      var p = payload.phrases[i], n = i + 1;
+      if (!p.label) return 'Phrase ' + n + ' needs a name for its button.';
+      if (!p.text) return '“' + p.label + '” has no text.';
+      var k = p.label.toLowerCase();
+      if (seen[k]) return 'Two phrases are called “' + p.label + '”. Give each its own name, so the buttons can be told apart.';
+      seen[k] = true;
+    }
+    if (prefsBytes(payload) > PREF_LIMITS.bytes) return 'That is more than your phrases can hold. Shorten or remove one.';
+    return '';
+  }
+
+  function renderPrefsCount() {
+    var d = S.prefsDraft;
+    if (!d) return;
+    var payload = prefsPayload(d);
+    var used = prefsBytes(payload);
+    $('mp-count').textContent = d.phrases.length + ' of ' + PREF_LIMITS.phrases + ' phrases · ' +
+      Math.min(100, Math.round(used / PREF_LIMITS.bytes * 100)) + '% of the space';
+    $('mp-count').classList.toggle('warn', used > PREF_LIMITS.bytes);
+    $('mp-add').disabled = d.phrases.length >= PREF_LIMITS.phrases;
+  }
+
+  function renderPrefsList(focusSel) {
+    var d = S.prefsDraft;
+    var host = $('mp-list');
+    host.textContent = '';
+    if (!d) return;
+    d.phrases.forEach(function (p, i) {
+      var n = i + 1;
+      var row = document.createElement('div');
+      row.className = 'mp-row';
+      row.dataset.i = String(i);
+
+      var head = document.createElement('div');
+      head.className = 'mp-row-head';
+      var name = document.createElement('input');
+      name.type = 'text';
+      name.className = 'mp-label';
+      name.id = 'mp-label-' + i;
+      name.maxLength = PREF_LIMITS.label;
+      name.value = p.label;
+      name.placeholder = 'Button name, e.g. MH no change';
+      name.setAttribute('aria-label', 'Phrase ' + n + ': button name');
+      name.addEventListener('input', function () { p.label = name.value; renderPrefsCount(); resetIdle(); });
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'lb-btn';
+      del.id = 'mp-del-' + i;
+      del.textContent = 'Remove';
+      del.setAttribute('aria-label', 'Remove phrase ' + n + (p.label ? ': ' + p.label : ''));
+      del.addEventListener('click', function () {
+        resetIdle();
+        d.phrases.splice(i, 1);
+        var next = d.phrases.length ? Math.min(i, d.phrases.length - 1) : -1;
+        renderPrefsList(next === -1 ? '#mp-add' : '#mp-label-' + next);
+      });
+      head.appendChild(name);
+      head.appendChild(del);
+
+      var text = document.createElement('textarea');
+      text.className = 'mp-text';
+      text.id = 'mp-text-' + i;
+      text.rows = 3;
+      text.maxLength = PREF_LIMITS.text;
+      text.value = p.text;
+      text.placeholder = 'The words that go into the note';
+      text.setAttribute('aria-label', 'Phrase ' + n + ': text');
+      text.addEventListener('input', function () { p.text = text.value; renderPrefsCount(); resetIdle(); });
+
+      var where = document.createElement('label');
+      where.className = 'mp-key';
+      where.appendChild(document.createTextNode('Goes into'));
+      var sel = document.createElement('select');
+      sel.id = 'mp-key-' + i;
+      sel.setAttribute('aria-label', 'Phrase ' + n + ': goes into');
+      var any = document.createElement('option');
+      any.value = '';
+      any.textContent = 'Wherever my cursor is';
+      sel.appendChild(any);
+      phraseSections().forEach(function (f) {
+        var o = document.createElement('option');
+        o.value = f[0];
+        o.textContent = f[1];
+        sel.appendChild(o);
+      });
+      sel.value = p.key || '';
+      sel.addEventListener('change', function () { p.key = sel.value || null; renderPrefsCount(); resetIdle(); });
+      where.appendChild(sel);
+
+      row.appendChild(head);
+      row.appendChild(text);
+      row.appendChild(where);
+      host.appendChild(row);
+    });
+    renderPrefsCount();
+    if (focusSel) {
+      var el = $('my-prefs').querySelector(focusSel);
+      if (el && el.focus) { try { el.focus(); } catch (e) {} }
+    }
+  }
+
+  var PREFS_SAVE_ERRORS = {
+    unauthenticated: 'Your session has ended. Sign in again in a new tab, then come back to this one — do not reload this page.',
+    no_account: 'This session has no account to save onto.',
+    store_unavailable: 'The account store is not reachable, so nothing was saved.',
+    store_unreadable: 'Your account could not be read, so nothing was saved.',
+    store_full: 'There is no room to save these at the moment. Nothing was saved.',
+    write_limit: 'That is a lot of saves in a short time. Try again later — nothing was saved.',
+    bad_origin: 'The save was refused. Reload the page in a new tab and try again.',
+    save_failed: 'The save did not go through. Nothing was changed.'
+  };
+
+  /* The server's reasons are about phrase NUMBERS; the clinician sees names. */
+  function prefsRefusal(d, payload) {
+    var probs = Array.isArray(d.problems) ? d.problems.slice(0, 2) : [];
+    var named = probs.map(function (t) {
+      return String(t).replace(/^phrase (\d+): /, function (m, n) {
+        var p = payload.phrases[Number(n) - 1];
+        return p && p.label ? '“' + p.label + '” ' : 'phrase ' + n + ' ';
+      });
+    });
+    var why = named.join('; ');
+    var identifier = probs.some(function (t) { return /CHI or NHS number|a date/.test(t); });
+    return 'Not saved: ' + (why || 'that was refused') + '.' +
+      (identifier ? ' Phrases are kept on your account, so they cannot hold anything that could identify a patient.' : '');
+  }
+
+  async function savePrefs() {
+    if (!prefsOpen() || !S.prefsDraft) return;
+    resetIdle();
+    var payload = prefsPayload(S.prefsDraft);
+    var problem = prefsProblem(payload);
+    if (problem) { prefsSays(problem, true); return; }
+    var btn = $('mp-save');
+    btn.disabled = true;
+    prefsSays('Saving…', false);
+    try {
+      var r = await fetch('/api/prefs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ prefs: payload })
+      });
+      var d = {};
+      try { d = await r.json(); } catch (e) { d = {}; }
+      if (!r.ok) {
+        prefsSays(d.error === 'bad_prefs' ? prefsRefusal(d, payload)
+          : (PREFS_SAVE_ERRORS[d.error] || 'The save did not go through (' + r.status + '). Nothing was changed.'), true);
+        btn.disabled = false;
+        return;
+      }
+      /* From what the SERVER stored, as layouts are: if the two ever differ,
+         the clinician sees the real one now. */
+      applyPrefs(d.prefs);
+      btn.disabled = false;
+      closePrefs();
+      toast('Saved to your account');
+    } catch (err) {
+      prefsSays('The save could not be sent. Check the connection — nothing was changed.', true);
+      btn.disabled = false;
+    }
+  }
+
+  ['prefs-open-setup', 'prefs-open-draft'].forEach(function (id) {
+    var btn = $(id);
+    btn.addEventListener('click', function () { resetIdle(); openPrefs(btn); });
+  });
+  $('mp-style-sentences').addEventListener('change', function () { if (S.prefsDraft && this.checked) S.prefsDraft.style = 'sentences'; renderPrefsCount(); });
+  $('mp-style-shorthand').addEventListener('change', function () { if (S.prefsDraft && this.checked) S.prefsDraft.style = 'shorthand'; renderPrefsCount(); });
+  $('mp-float').addEventListener('change', function () { if (S.prefsDraft) S.prefsDraft.float = this.checked; renderPrefsCount(); });
+  $('mp-add').addEventListener('click', function () {
+    resetIdle();
+    var d = S.prefsDraft;
+    if (!d || d.phrases.length >= PREF_LIMITS.phrases) return;
+    d.phrases.push({ label: '', text: '', key: null });
+    renderPrefsList('#mp-label-' + (d.phrases.length - 1));
+  });
+  $('mp-cancel').addEventListener('click', function () { resetIdle(); closePrefs(); });
+  $('mp-save').addEventListener('click', savePrefs);
+  // As the builder: a click on the backdrop is not a cancel.
+  $('my-prefs').addEventListener('click', function (e) { if (e.target === $('my-prefs')) resetIdle(); });
+  // And Escape closes it, and Tab cannot leave it for the editable note behind.
+  document.addEventListener('keydown', function (e) {
+    if (!prefsOpen()) return;
+    if (e.key === 'Escape') { e.preventDefault(); closePrefs(); return; }
+    if (e.key !== 'Tab') return;
+    var stops = [].filter.call(
+      $('my-prefs').querySelectorAll('button, input, textarea, select'),
+      function (el) {
+        if (el.disabled) return false;
+        for (var n = el; n && n !== document; n = n.parentNode) if (n.classList && n.classList.contains('hidden')) return false;
+        return true;
+      });
+    if (!stops.length) return;
+    var first = stops[0], last = stops[stops.length - 1];
+    var at = stops.indexOf(document.activeElement);
+    if (e.shiftKey && (at === 0 || at === -1)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === stops.length - 1 || at === -1)) { e.preventDefault(); first.focus(); }
+  });
+
   function refreshStart() {
     $('start').disabled = !(S.consent && S.consultType);
   }
@@ -3396,6 +4014,10 @@ label.pmpr input { margin-top: 4px; }
     startMeter();
     startTicking();
     show('recording');
+    renderFloatButton();
+    // Still inside the press on Start, which is the only time a browser lets
+    // a page open one. If it refuses, the Float button is there.
+    if (S.prefs && S.prefs.float) openFloat(true);
     resetIdle();
   }
 
@@ -3523,7 +4145,16 @@ label.pmpr input { margin-top: 4px; }
     }
   }
 
+  /* The meter's work, split from its scheduling (13 December 2026) so the
+     floating window can run it too: with another program in front, this page
+     may not be drawn at all, and a meter that is not drawn is not watching. */
   function meterFrame() {
+    if (!S.analyser) return;
+    meterStep();
+    S.rafId = requestAnimationFrame(meterFrame);
+  }
+
+  function meterStep() {
     if (!S.analyser) return;
 
     // Pause disconnects the microphone from the ENCODER, not from this meter,
@@ -3544,7 +4175,6 @@ label.pmpr input { margin-top: 4px; }
         pausedNote.textContent = pausedText;
         pausedNote.classList.toggle('alert', !!pausedText);
       }
-      S.rafId = requestAnimationFrame(meterFrame);
       return;
     }
 
@@ -3579,8 +4209,6 @@ label.pmpr input { margin-top: 4px; }
       note.textContent = text;
       note.classList.toggle('alert', !!text);
     }
-
-    S.rafId = requestAnimationFrame(meterFrame);
   }
 
   // Whether the meter is in a position to say the microphone was silent for a
@@ -3706,6 +4334,194 @@ label.pmpr input { margin-top: 4px; }
       : 'Dictating. Everything from the moment you pressed it is your dictation, not conversation. Undo dictate puts it back if you pressed it too early.';
   }
 
+  /* ==================================================================
+     HANDS-FREE PAUSE, AND THE FLOATING RECORDER (13 December 2026)
+
+     F8 pauses and resumes. A USB foot switch can be set to send any key, so
+     setting one to F8 lets the clinician pause for treatment and resume for
+     the post-op talk without touching anything with gloved hands. F8 was
+     chosen because no common browser on Windows or macOS uses it, it types
+     nothing into a field, and nobody presses it by accident. It works while
+     this page or its floating window has the keyboard; a web page cannot
+     hear keys pressed in another program, and the line on the recording card
+     says nothing to suggest it can.
+
+     Only Pause and Resume. Not Start, which needs the consent box, and not
+     Stop, which ends the consultation: a foot is not precise enough to be
+     trusted with either. Held down, it acts once; a bouncing switch is
+     debounced.
+
+     The floating recorder is a Document Picture-in-Picture window: small,
+     always on top, showing the timer, the level, the state, and Pause,
+     Dictate and Stop. It is the same page's controls, pressed from somewhere
+     else; nothing about the patient is in it, and it closes when the
+     recording ends, on Clear, on Lock, and on the idle wipe.
+
+     It also keeps two safeguards awake. With EXACT or SOE in front, the
+     browser may stop drawing this page and slow its timers: the level meter
+     (and with it the silent-microphone check) stops watching, and the 30-
+     minute and size limits are checked less often. The floating window is
+     visible, so it drives both while it is open.
+     ================================================================== */
+  var PEDAL_KEY = 'F8';
+  var pedalAt = 0;
+
+  function onPedalKey(e) {
+    if (!e || e.key !== PEDAL_KEY) return;
+    if (!S.recorder || $('recording').classList.contains('hidden')) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    var now = Date.now();
+    if (now - pedalAt < CFG.PEDAL_GAP_MS) return;
+    pedalAt = now;
+    $('pause').click();
+    toast(S.paused ? 'Paused — nothing is being recorded' : 'Recording again');
+  }
+  document.addEventListener('keydown', onPedalKey);
+
+  // Where there is no keyboard there is no F8, so the line would only puzzle.
+  (function () {
+    var touchOnly = false;
+    try { touchOnly = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches); } catch (e) {}
+    if (touchOnly) $('pedal-note').classList.add('hidden');
+  })();
+
+  var CAN_FLOAT = !!(window.documentPictureInPicture &&
+                     typeof window.documentPictureInPicture.requestWindow === 'function');
+
+  function floatOpen() { return !!(S.pip && !S.pip.closed); }
+
+  function renderFloatButton() {
+    var show = CAN_FLOAT && !!S.recorder && !floatOpen();
+    $('float-row').classList.toggle('hidden', !show);
+  }
+
+  var FLOAT_CSS =
+    'html,body{margin:0;background:var(--surface);}' +
+    'body.float-body{padding:10px 12px;}' +
+    '.float-top{display:flex;align-items:center;gap:8px;font-size:.875rem;font-weight:600;}' +
+    '.float-top .dot{background:var(--stop);}' +
+    'body.paused .float-top .dot{background:var(--ink-faint);animation:none;}' +
+    '.float-time{margin-left:auto;font:600 1.25rem/1 var(--font-mono);font-variant-numeric:tabular-nums;}' +
+    '.float-body .level{margin:8px 0 4px;}' +
+    '.float-note{min-height:1.1em;margin:0 0 8px;font-size:.75rem;color:var(--ink-faint);}' +
+    '.float-note.alert{color:var(--stop);font-weight:600;}' +
+    '.float-actions{display:flex;gap:6px;}' +
+    '.float-actions button{flex:1 1 0;min-height:40px;padding:0 6px;font-size:.875rem;border:1px solid var(--line);}' +
+    '.float-actions .btn-stop{color:#fff;}';
+
+  // Static markup only. Nothing in it comes from the recording or the model.
+  var FLOAT_HTML =
+    '<div class="float">' +
+      '<div class="float-top"><span class="dot" aria-hidden="true"></span>' +
+        '<span id="f-state">Recording</span><span id="f-time" class="float-time">0:00</span></div>' +
+      '<div class="level" aria-hidden="true"><i id="f-level"></i></div>' +
+      '<p id="f-note" class="float-note" role="status"></p>' +
+      '<div class="float-actions">' +
+        '<button type="button" class="btn-pause" id="f-pause">Pause</button>' +
+        '<button type="button" class="btn-pause" id="f-dictate">Dictate</button>' +
+        '<button type="button" class="btn-stop" id="f-stop">Stop</button>' +
+      '</div>' +
+    '</div>';
+
+  /* Opened from a press (the Float button, or Start with the setting on):
+     the browser allows it only then. A refusal is not an error worth a
+     banner — the recording is unaffected, and the button stays. */
+  async function openFloat(quiet) {
+    if (!CAN_FLOAT || !S.recorder) return;
+    if (floatOpen()) { try { S.pip.focus(); } catch (e) {} return; }
+    var gen = S.gen;
+    var w;
+    try {
+      w = await window.documentPictureInPicture.requestWindow({ width: 340, height: 190 });
+    } catch (err) {
+      if (!quiet) toast('The floating recorder could not be opened.');
+      renderFloatButton();
+      return;
+    }
+    // Stopped, cleared or locked while the window was opening.
+    if (gen !== S.gen || !S.recorder) { try { w.close(); } catch (e) {} renderFloatButton(); return; }
+    S.pip = w;
+    buildFloat(w);
+    renderFloatButton();
+    floatFrame(false, w);
+  }
+
+  function buildFloat(w) {
+    var d = w.document;
+    [].forEach.call(document.querySelectorAll('style'), function (st) {
+      var c = d.createElement('style');
+      c.textContent = st.textContent;
+      d.head.appendChild(c);
+    });
+    var own = d.createElement('style');
+    own.textContent = FLOAT_CSS;
+    d.head.appendChild(own);
+    d.title = 'AI Notes — recording';
+    d.body.className = 'float-body';
+    d.body.innerHTML = FLOAT_HTML;
+    d.getElementById('f-pause').addEventListener('click', function () { $('pause').click(); floatFrame(true); });
+    d.getElementById('f-dictate').addEventListener('click', function () { $('dictate').click(); floatFrame(true); });
+    d.getElementById('f-stop').addEventListener('click', function () {
+      $('stop').click();
+      // The draft is in the main window; take the clinician back to it.
+      try { window.focus(); } catch (e) {}
+    });
+    d.addEventListener('keydown', onPedalKey);
+    w.addEventListener('pagehide', function () {
+      if (S.pip === w) S.pip = null;
+      renderFloatButton();
+    });
+  }
+
+  function closeFloat() {
+    var w = S.pip;
+    S.pip = null;
+    if (w && !w.closed) { try { w.close(); } catch (e) {} }
+    renderFloatButton();
+  }
+
+  /* One frame of the floating window: mirror the page's own recording
+     controls, keep the meter watching, and run the limit checks if the page's
+     own timer has been slowed. `once` draws without scheduling another.
+
+     A loop belongs to the window it was started for, and ends when that is no
+     longer THE window: closed and reopened, the old loop cannot carry on into
+     the new one and run it at twice the rate. */
+  var floatTickAt = 0;
+  function floatFrame(once, forWin) {
+    var w = forWin || S.pip;
+    if (w !== S.pip) return;
+    if (!w || w.closed) { if (S.pip) { S.pip = null; renderFloatButton(); } return; }
+    if (!S.recorder) { closeFloat(); return; }
+    var now = Date.now();
+    if (!once && now - floatTickAt >= CFG.FLOAT_TICK_MS) {
+      floatTickAt = now;
+      tick();                               // may stop the recording at a limit
+      if (!S.pip) return;
+    }
+    if (S.analyser) meterStep();
+    var d = w.document;
+    var set = function (id, text) { var el = d.getElementById(id); if (el && el.textContent !== text) el.textContent = text; };
+    set('f-time', fmtTime(recordedMs() / 1000));
+    set('f-state', $('recbar-label').textContent);
+    set('f-pause', $('pause').textContent);
+    set('f-dictate', $('dictate').textContent);
+    var dict = d.getElementById('f-dictate');
+    if (dict) dict.disabled = $('dictate').disabled;
+    var lvl = d.getElementById('f-level');
+    if (lvl) lvl.style.width = $('level').style.width || '0%';
+    var note = d.getElementById('f-note');
+    if (note) {
+      set('f-note', $('level-note').textContent);
+      note.classList.toggle('alert', $('level-note').classList.contains('alert'));
+    }
+    d.body.classList.toggle('paused', !!S.paused);
+    if (!once) w.requestAnimationFrame(function () { floatFrame(false, w); });
+  }
+
+  $('float').addEventListener('click', function () { resetIdle(); openFloat(false); });
+
   $('stop').addEventListener('click', function () { resetIdle(); stopRecording(); });
 
   $('discard').addEventListener('click', function () {
@@ -3737,6 +4553,7 @@ label.pmpr input { margin-top: 4px; }
     if (rec && rec.state !== 'inactive') { try { rec.stop(); } catch (e) {} }
     if (rec) rec.pages = [];
     stopTracks();
+    closeFloat();
     resetRecordingState();
     $('recbar').classList.add('hidden');
     show('draft');
@@ -3744,6 +4561,7 @@ label.pmpr input { margin-top: 4px; }
   }
 
   function stopRecording() {
+    closeFloat();
     if (S.paused) {
       var last = S.pauses[S.pauses.length - 1];
       if (last && !last.forMs) last.forMs = Date.now() - S.pausedAt;
@@ -4025,6 +4843,9 @@ label.pmpr input { margin-top: 4px; }
     var live = function () { return gen === S.gen; };
     var withMore = !!(opts && opts.more);
     var parts = S.parts.length;
+    // The clinician's style at the moment of asking, which is the style of the
+    // note that comes back — even if they change the setting while it drafts.
+    var styleSent = noteStyle();
     S.busy = true;
     clearError();
     show('working');
@@ -4035,7 +4856,7 @@ label.pmpr input { margin-top: 4px; }
       var res = await fetch('/api/extract', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withTranscript({ consultType: S.consultType, length: S.noteLength, features: ['treatment', 'radiographs', 'sedation', 'items', 'diagnoses', 'periodiag'],
+        body: JSON.stringify(withTranscript({ consultType: S.consultType, length: S.noteLength, style: styleSent, features: ['treatment', 'radiographs', 'sedation', 'items', 'diagnoses', 'periodiag'],
                                               speakerRoles: S.speakerRoles || undefined }))
       });
       var data = await res.json().catch(function () { return {}; });
@@ -4056,14 +4877,17 @@ label.pmpr input { margin-top: 4px; }
       if (!data.note || typeof data.note !== 'object' || Array.isArray(data.note)) {
         throw new Error('No note came back from the drafting service.');
       }
-      // Belt and braces for the server's own rule: no dictation, no treatment
-      // record and no LA, whatever came back.
-      if (!anyDictation()) { data.note.treatmentToday = null; data.note.laLog = []; data.note.radiographs = null; }
+      // Belt and braces for the server's own rule: no dictation, no LA log and
+      // no radiograph report, whatever came back. The treatment carried out
+      // is no longer among them (13 December 2026): it may be taken from the
+      // conversation too.
+      if (!anyDictation()) { data.note.laLog = []; data.note.radiographs = null; }
       // A new note replaces the one every derived document was built from, and
       // the one whose teeth the clinician signed off. Both stop being true here.
       clearDerived();
       S.note = data.note;
       S.noteParts = parts;
+      S.noteStyleUsed = styleSent;
       // A snapshot of what the model produced, before any correction. Kept in
       // memory only, destroyed with the rest; it exists so the session line can
       // say how much of the draft needed changing.
@@ -4319,6 +5143,13 @@ label.pmpr input { margin-top: 4px; }
   }
 
   function render(note) {
+    /* The field it pointed into is about to be replaced. Nothing would USE a
+       stale caret — insertPhrase checks the field is still in the note, and
+       the selection handler drops it as the DOM goes — so this has no witness
+       a test can see. It is here so this page holds no reference to a
+       detached copy of the note: said plainly rather than wrapped in an
+       assertion that could not fail. */
+    caret = null;
     renderNotSaid(note);
     renderGaps(note);
     var box = $('gaps');
@@ -4522,7 +5353,12 @@ label.pmpr input { margin-top: 4px; }
         // reading. The LA block below is offered without a dictation because it
         // renders as a table with an Add button: an affordance, not an
         // accusation.
-        if (key === 'treatmentToday') return hasText(note[key]) || (noteDictation() && TREATMENT_TYPES.indexOf(S.consultType) !== -1);
+        /* Always, on every appointment (13 December 2026, at Aiden's word: he
+           could not see it unless he had pressed Dictate). Empty, it is not a
+           gap and not a stop on the walk — nothing is MISSING when nothing was
+           done — so it renders with the neutral placeholder below, and like
+           every empty field it is left out of the copy and the print. */
+        if (key === 'treatmentToday') return true;
         // The radiograph report: offered empty on an exam, to fill in by hand.
         if (key === 'radiographicFindings') return hasText(note[key]) || xrayAny(note.radiographs) || noteDictation() || S.consultType === 'exam-recall';
         /* spec.dictated — a fact about the FIELD. A layout no longer carries a
@@ -4536,10 +5372,14 @@ label.pmpr input { margin-top: 4px; }
       var pmprHere = PMPR_TYPES.indexOf(S.consultType) !== -1 && keys.indexOf('treatmentToday') !== -1;
       if (!visible.length && !pmprHere) return;
 
-      var hd = document.createElement('h3');
-      hd.className = 'section-heading';
-      hd.textContent = title;
-      host.appendChild(hd);
+      // A section may have no heading (13 December 2026): its fields follow
+      // on under their own field headings, and nothing is said about it.
+      if (String(title || '').trim()) {
+        var hd = document.createElement('h3');
+        hd.className = 'section-heading';
+        hd.textContent = title;
+        host.appendChild(hd);
+      }
 
       keys.forEach(function (key) {
         // In the layout's order; the PMPR tick sits where the treatment does,
@@ -4568,6 +5408,9 @@ label.pmpr input { margin-top: 4px; }
            come up after all. */
         var na = Array.isArray(S.note && S.note.notApplicable) &&
                  S.note.notApplicable.indexOf(key) !== -1;
+        // Empty treatment is "nothing recorded as done", never "not captured".
+        var optional = key === 'treatmentToday';
+        if (optional) na = true;
 
         var wrap = document.createElement('div');
         wrap.className = 'field' + (isGap ? ' is-gap' : '') + (isCore ? ' is-core' : '') +
@@ -4645,7 +5488,8 @@ label.pmpr input { margin-top: 4px; }
         pre.setAttribute('role', 'textbox');
         pre.setAttribute('aria-multiline', 'true');
         pre.setAttribute('aria-label', heading);
-        pre.dataset.placeholder = (isGap && na) ? 'Not applicable to this appointment' : 'Not captured';
+        pre.dataset.placeholder = optional ? 'Nothing recorded as done today \u2014 type it here if treatment was carried out'
+          : (isGap && na) ? 'Not applicable to this appointment' : 'Not captured';
         if (isGap) pre.classList.add('is-empty');
         if (isGap && na) wrap.classList.add('is-na');
         pre.addEventListener('paste', function (e) {
@@ -4669,6 +5513,9 @@ label.pmpr input { margin-top: 4px; }
              until the next full re-render. */
           wrap.classList.toggle('is-na', na && text === '');
           pre.classList.toggle('is-empty', text === '');
+          // Typed into (or emptied), a field can bring a section's heading
+          // back onto the paper or take it off.
+          markPrintSections();
           /* Filling a gap removes it from the things to check, so the count
              must follow the typing (30 October 2026, same day as the control).
              renderCheckNav ran only in render(), and typing into a field does
@@ -4960,8 +5807,11 @@ label.pmpr input { margin-top: 4px; }
       if (el.classList.contains('section-heading')) { close(); heading = el; kept = false; return; }
       // An empty consent field is content: it prints "Not captured", which is a
       // claim about the record and belongs on the paper. Only a block that
-      // took itself off the paper does not count.
-      if (!el.classList.contains('print-none')) kept = true;
+      // took itself off the paper does not count — and an empty field that
+      // does not apply (.is-na), which the print rule hides: since 13 December
+      // 2026 that includes the treatment section with nothing done, which is
+      // on every appointment, so a heading would otherwise stand over nothing.
+      if (!el.classList.contains('print-none') && !el.classList.contains('is-na')) kept = true;
     });
     close();
   }
@@ -7238,8 +8088,11 @@ label.pmpr input { margin-top: 4px; }
         }
       });
       if (!lines.length) return;
-      out.push(title.toUpperCase());
-      out.push('');
+      // No heading, no heading line: the record says nothing it was not given.
+      if (String(title || '').trim()) {
+        out.push(title.toUpperCase());
+        out.push('');
+      }
       out = out.concat(lines);
     });
     // The LA log, the BPE, the sedation record and the implant log used to be
@@ -7501,6 +8354,19 @@ label.pmpr input { margin-top: 4px; }
       }
       // The quote is shown as the model gave it, which the search has just
       // found word for word (case and punctuation aside) in this one turn.
+      /* The treatment carried out may be taken from the conversation (13
+         December 2026), and the conversation is where "we'll take it out
+         today" is said — a plan, which is not a treatment. The page cannot
+         tell the two apart, so a sentence resting on the conversation alone
+         counts as found but says what to check. Not listed as a problem:
+         from the conversation is now the ordinary case, and a warning on
+         every one would be the noise that teaches him to stop reading. */
+      if (key === 'treatmentToday' && r.found.length && r.found.every(function (f) { return !f.hit.dictated; })) {
+        var said = document.createElement('p');
+        said.className = 'src-note';
+        said.textContent = 'From the conversation. Check it says this was done, not that it was going to be.';
+        li.appendChild(said);
+      }
       r.found.forEach(function (f) {
         var q = document.createElement('blockquote');
         q.textContent = '\u201c' + f.quote + '\u201d';
@@ -7580,7 +8446,8 @@ label.pmpr input { margin-top: 4px; }
       var now = S.note[key] == null ? '' : String(S.note[key]).trim();
       var edited = now !== String(original).trim();
       var spec = fieldSpec(key) || {};
-      var rows = analyseField(String(original), sources[key], idx, key === 'treatmentToday' ? 'only' : !!spec.dictated);
+      // Either source for a field filled from conversation or dictation.
+      var rows = analyseField(String(original), sources[key], idx, spec.either ? true : !!spec.dictated);
       if (!rows.length) return;
       total += rows.length;
       var bad = rows.filter(function (r) { return !r.found.length; });
@@ -8245,6 +9112,7 @@ label.pmpr input { margin-top: 4px; }
     resetIdle();
     if (!S.note) return;
     $('consent-text').textContent = consentFormText(S.note);
+    $('consent-style-note').classList.toggle('hidden', S.noteStyleUsed !== 'shorthand');
     $('consent-box').classList.remove('hidden');
   });
 
@@ -8369,6 +9237,11 @@ label.pmpr input { margin-top: 4px; }
     S.captureNote = null;
     S.speakerRoles = null;
     S.drafted = null;
+    S.noteStyleUsed = null;
+    $('consent-style-note').classList.add('hidden');
+    // A remembered cursor points INTO the last patient's note; let go of it
+    // with the rest (see render() for why there is no test of this).
+    caret = null;
     S.asked = false;
     S.draftFails = 0;
     S.recBytes = 0;
@@ -8480,6 +9353,8 @@ label.pmpr input { margin-top: 4px; }
     }
     S.recorder = null;
     stopTracks();
+    // The floating recorder belongs to a recording that has just ended.
+    closeFloat();
 
     abandonJob();
 
@@ -8492,6 +9367,9 @@ label.pmpr input { margin-top: 4px; }
        stay: they belong to the clinician, not to the consultation. */
     if (!$('layout-builder').classList.contains('hidden')) closeBuilder();
     S.builder = null;
+    // Nor the phrases dialog. What is SAVED stays: it is the clinician's.
+    if (prefsOpen()) closePrefs();
+    S.prefsDraft = null;
 
     clearConsultation();
 
