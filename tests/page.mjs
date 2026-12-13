@@ -3654,6 +3654,7 @@ await testPrefsDialog();
 await testNoteStyle();
 await testPedal();
 await testFloatingRecorder();
+await testSweepDec13();
 
 console.log(`\n${'='.repeat(46)}\n  ${pass} passed, ${fail} failed\n${'='.repeat(46)}\n`);
 process.exit(fail ? 1 : 0);
@@ -9822,4 +9823,49 @@ async function testFloatingRecorder() {
   ok('if the browser will not open it on Start, the recording goes on and the button is there',
     !$(doc, 'recording').classList.contains('hidden') && !$(doc, 'float-row').classList.contains('hidden') &&
     !/could not be opened/.test(toastText(doc)), toastText(doc));
+}
+
+/* ====================================================================
+   Bug sweep, 13 December 2026 (evening)
+   ==================================================================== */
+async function testSweepDec13() {
+  section('Sweep: no heading on paper over an unticked PMPR box');
+  /* Found by printing an exam in a real browser: on the Clinical and Consent
+     layouts the Treatment section holds the empty treatment field and the
+     PMPR box. Unticked, a print rule hides the box — but the heading check
+     only knew about .print-none, so TREATMENT printed over nothing. (Older
+     than today's push: the old build printed it too.) */
+  const ctx = await runType(() => note27({}), { type: /Exam/ });
+  const { doc, win } = ctx;
+  click([...doc.querySelectorAll('#template-picker button')].find((b) => b.dataset.template === 'clinical'));
+  await tick(30);
+  const head = [...$(doc, 'fields').children].find((e) => e.classList.contains('section-heading') && e.textContent === 'Treatment');
+  ok('(an exam on the clinical layout has a Treatment section with the PMPR box)', !!head && !!$(doc, 'pmpr'));
+  ok('unticked and with nothing done, its heading is kept off the paper', head.classList.contains('print-none'), head.className);
+  $(doc, 'pmpr').checked = true;
+  $(doc, 'pmpr').dispatchEvent(new win.Event('change', { bubbles: true }));
+  ok('ticked, the heading comes back with the PMPR line', !head.classList.contains('print-none'));
+  $(doc, 'pmpr').checked = false;
+  $(doc, 'pmpr').dispatchEvent(new win.Event('change', { bubbles: true }));
+  ok('and unticked again, it goes', head.classList.contains('print-none'));
+
+  section('Sweep: a gap question is only ever for a conversation field');
+  /* The server keeps questions to the twelve conversation fields. The page's
+     own filter excluded "dictated" fields — and since this morning the
+     treatment field is not "dictated", so the page alone would have offered
+     an Answer box writing into it. It now names the twelve, as the server. */
+  const g = ['Treatment not recorded', 'Costs were not discussed'];
+  const q = [{ gap: g[0], field: 'treatmentToday', ask: 'What was done today?' }, { gap: g[1], field: 'costs', ask: 'Were costs discussed?' }];
+  const c2 = await boot({ onFetch: async (e) => {
+    if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns: longTurns() });
+    if (e.url.includes('/api/extract')) return json200({ status: 'done', note: note27({ gaps: g, questions: q }) });
+  } });
+  await toDraft(c2);
+  const item = (re) => [...$(c2.doc, 'gaps-list').children].find((li) => re.test(li.textContent));
+  ok('a question aimed at the treatment section gets no Answer button', !!item(/Treatment not recorded/) && !item(/Treatment not recorded/).querySelector('.answer-btn'));
+  ok('while one for a conversation field still does', !!item(/Costs were not/) && !!item(/Costs were not/).querySelector('.answer-btn'));
+
+  section('Sweep: the card over the documents counts them right');
+  ok('it no longer says two documents over four buttons',
+    !/Two documents/.test($(c2.doc, 'derived').textContent) && $(c2.doc, 'derived').querySelectorAll('.actions button[id^="make-"]').length === 4);
 }

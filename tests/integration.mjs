@@ -4706,6 +4706,13 @@ async function testPrefsServer() {
     ok(`a phrase holding ${why} is refused, and says why`,
       !r.ok && /CHI or NHS number|a date/.test(r.problems.join(' ')), JSON.stringify(r.problems));
   }
+  // The practice number in international form has the NHS number's shape.
+  for (const phone of ['Call +44 141 647 3135 if worried.', 'Call +441416473135.', 'Call 0141 647 3135.', 'Freephone 0800 123 4567.']) {
+    r = v({ phrases: [{ label: 'Phone', text: phone }] });
+    ok(`a phone number is not taken for a CHI: ${phone}`, r.ok, JSON.stringify(r.problems));
+  }
+  r = v({ phrases: [{ label: 'x', text: 'Ref 485 777 3456 and 44 lines' }] });
+  ok('while an NHS-shaped number not after +44 still is', !r.ok);
   r = v({ phrases: [{ label: '01/01/1960', text: 'fine' }] });
   ok('and so is a name for one', !r.ok && /a date/.test(r.problems.join(' ')));
 

@@ -239,6 +239,31 @@ let PREFS = { style: 'shorthand', phrases: [
     ok('and its copied record says neither', !/subjective|objective/i.test(soapText) && /^Reason for attendance\n/.test(soapText), soapText.slice(0, 160));
     await page.screenshot({ path: '/tmp/soap-exam.png' });
 
+    /* No heading printed over nothing, on an exam, in any built-in layout,
+       with the PMPR box ticked or not (found in the sweep of 13 December
+       2026: TREATMENT printed over an unticked box). Real print CSS, which
+       jsdom cannot apply. */
+    const orphansIn = async () => {
+      await page.emulateMedia({ media: 'print' });
+      const r = await page.evaluate(() => [...document.querySelectorAll('#fields > *')].map((e) => ({
+        h: e.classList.contains('section-heading') ? e.textContent : null, shown: getComputedStyle(e).display !== 'none' })));
+      await page.emulateMedia({ media: 'screen' });
+      const out = [];
+      r.forEach((x, i) => { if (x.h && x.shown) { let j = i + 1, any = false; while (j < r.length && !r[j].h) { if (r[j].shown) any = true; j++; } if (!any) out.push(x.h); } });
+      return out;
+    };
+    for (const t of ['clinical', 'consent', 'soap']) {
+      await page.click(`#template-picker button[data-template="${t}"]`);
+      await page.waitForTimeout(200);
+      let o = await orphansIn();
+      ok(`exam, ${t} layout: no heading printed over nothing`, o.length === 0, o.join(', '));
+      await page.check('#pmpr');
+      o = await orphansIn();
+      const pm = await page.evaluate(() => document.body.innerText.includes('Full mouth professional mechanical plaque removal'));
+      ok(`and with PMPR ticked, none either, and the line is there`, o.length === 0 && pm, o.join(', '));
+      await page.uncheck('#pmpr');
+    }
+
     ok('no page errors anywhere', errors.length === 0, errors.join(' | '));
     ok('and nothing refused by the production Content-Security-Policy', violations.length === 0, violations.slice(0, 2).join(' | '));
   } finally {

@@ -57,7 +57,10 @@ export const MAX_TEXT = 400;
    the store past its personal-content margin before that. */
 export const MAX_PREFS_BYTES = 4096;
 
-const CHI_LIKE = /(^|[^0-9])\d{3}[ -]?\d{3}[ -]?\d{4}(?![0-9])/;
+/* Ten digits, optionally 3-3-4 — but not after +44, where the same shape is
+   a UK landline written internationally ("+44 141 647 3135"), found refused
+   in the sweep of 13 December 2026. */
+const CHI_LIKE = /(?<![0-9])(?<!\+\s?44\s?)\d{3}[ -]?\d{3}[ -]?\d{4}(?![0-9])/;
 const FULL_DATE = /(^|[^0-9])\d{1,2}[\/.-]\d{1,2}[\/.-](\d{2}|\d{4})(?![0-9\/.-])/;
 // Control characters other than newline and tab: nothing a person types.
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;

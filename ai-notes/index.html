@@ -918,7 +918,7 @@ label.pmpr input { margin-top: 4px; }
    The settings dialog borrows the layout builder's panel. Every control is
    40px or more, as the builder's are: this is used gloved, between patients. */
 #mp-msg { margin: 0 16px; }
-#mp-msg.warn, #lb-msg.warn { color: var(--stop); }
+#mp-msg.warn { color: var(--stop); }
 .mp-set { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 4px; margin: 0 0 14px; }
 .mp-set legend { font-weight: 600; padding: 0 4px; font-size: .9375rem; }
 .mp-set label { display: flex; gap: 10px; align-items: center; min-height: 40px; cursor: pointer; }
@@ -1260,7 +1260,7 @@ label.pmpr input { margin-top: 4px; }
     <div class="card derived" id="derived">
       <h2>For the patient</h2>
       <p class="timer-note" style="margin:0 0 10px">
-        Two documents built from the same recording. Neither adds anything that was not said.
+        Each is built from this recording and the note above. None adds anything that was not said.
       </p>
       <div class="actions">
         <button id="make-summary">Patient summary</button>
@@ -5811,9 +5811,19 @@ label.pmpr input { margin-top: 4px; }
       // does not apply (.is-na), which the print rule hides: since 13 December
       // 2026 that includes the treatment section with nothing done, which is
       // on every appointment, so a heading would otherwise stand over nothing.
-      if (!el.classList.contains('print-none') && !el.classList.contains('is-na')) kept = true;
+      if (!el.classList.contains('print-none') && !el.classList.contains('is-na') && !pmprHidden(el)) kept = true;
     });
     close();
+  }
+
+  /* The PMPR box prints only when ticked: a print rule hides it otherwise,
+     by its checkbox, not by a class. So it is asked here, or a Treatment
+     heading on an exam prints over nothing (found 13 December 2026; older than
+     that day's push). */
+  function pmprHidden(el) {
+    if (el.id !== 'pmpr-block') return false;
+    var cb = el.querySelector('#pmpr');
+    return !(cb && cb.checked);
   }
 
   /* ---- answering a gap (27 September 2026) ----
@@ -5826,7 +5836,12 @@ label.pmpr input { margin-top: 4px; }
      gap to fill from memory, and never gets an Answer button. */
   function questionsOf(note) {
     return (note && Array.isArray(note.questions) ? note.questions : []).filter(function (q) {
-      return q && typeof q.gap === 'string' && typeof q.ask === 'string' && fieldSpec(q.field) && !fieldSpec(q.field).dictated;
+      /* The twelve conversation fields, named, as the server keeps them. Not
+         "any field that is not dictated": since 13 December 2026 the treatment
+         field is not dictated either, and is not one an answer from memory
+         belongs in. */
+      return q && typeof q.gap === 'string' && typeof q.ask === 'string' &&
+        FIELDS.some(function (f) { return f[0] === q.field; });
     });
   }
 
@@ -6713,7 +6728,7 @@ label.pmpr input { margin-top: 4px; }
     cb.type = 'checkbox';
     cb.id = 'pmpr';
     cb.checked = !!S.pmpr;
-    cb.addEventListener('change', function () { resetIdle(); S.pmpr = cb.checked; });
+    cb.addEventListener('change', function () { resetIdle(); S.pmpr = cb.checked; markPrintSections(); });
     label.appendChild(cb);
     var t = document.createElement('span');
     t.textContent = 'Full mouth professional mechanical plaque removal (PMPR) carried out today';
