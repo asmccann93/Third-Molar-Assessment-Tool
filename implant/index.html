@@ -273,6 +273,17 @@
   .checks li.ok:before{content:"OK";color:#1C6B3A;}
   .checks li.flag:before{content:"!";color:var(--clay);font-size:15px;left:6px;}
   .plantext{width:100%;font-family:var(--mono);font-size:13px;line-height:1.5;border:1.5px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);}
+  /* referral letter: folded away on screen; printed alone when asked for */
+  details.letter{margin:24px 0 8px;border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;}
+  details.letter summary{cursor:pointer;font-weight:600;}
+  .lettertext{white-space:pre-wrap;word-wrap:break-word;font-family:var(--mono);font-size:13px;line-height:1.55;margin:12px 0;color:var(--ink);}
+  @media print{
+    body.print-letter .preview{display:none !important;}
+    body.print-letter .shell > *:not(#letter){display:none !important;}
+    body.print-letter #letter.noprint{display:block !important;border:none;padding:0;margin:0;}
+    body.print-letter #letter summary, body.print-letter #letter .helper, body.print-letter #letter .nav{display:none !important;}
+    body.print-letter .lettertext{font-family:var(--sans, inherit);font-size:11pt;}
+  }
   /* The preview banner prints: a plan on paper must say it came from a draft tool. */
   @media print{.preview{border:1px solid #999;}}
 </style>
@@ -862,6 +873,78 @@ function planText(r) {
   return L.join("\n");
 }
 
+/* ---------- referral letter. The tool takes no patient identifiers, so the
+   letter leaves lines for them, and for the recipient, to be filled in after
+   it is copied or printed. Everything else comes from the assessment. ---------- */
+var BLANK = "________________________________";
+function letterDate() {
+  try { return new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); }
+  catch (e) { return new Date().toDateString(); }
+}
+function letterText(r) {
+  var L = [];
+  L.push("REFERRAL FOR IMPLANT ASSESSMENT");
+  L.push("PREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE");
+  L.push("");
+  L.push("To: " + BLANK);
+  L.push("Date: " + letterDate());
+  L.push("");
+  L.push("Patient name: " + BLANK);
+  L.push("Date of birth: ________________   CHI: ________________");
+  L.push("Address: " + BLANK);
+  L.push("");
+  L.push("Dear colleague,");
+  L.push("");
+  L.push(r.site
+    ? "I would be grateful if you would assess this patient for a single-tooth implant to replace " + r.site.tooth + " (" + siteLine(r.site).replace(/\.$/, "") + ")."
+    : "I would be grateful if you would assess this patient for a single-tooth implant.");
+  L.push("");
+  L.push("Reason for referral: " + BLANK);
+  L.push("");
+  L.push("My assessment (Implant Case Assessment, v" + VERSION + "):");
+  if (r.hard.length) {
+    L.push("  Outside routine placement, because of:");
+    r.hard.forEach(function (x) { L.push("    - " + x.q + ": " + x.t); });
+  } else {
+    L.push("  Complexity: " + r.rating + " (score " + r.score + ")");
+    r.reasons.forEach(function (x) { L.push("    - " + x.text); });
+  }
+  var found = r.advisories.filter(function (x) {
+    return !r.reasons.some(function (y) { return y.text === x.q + ": " + x.t; });
+  });
+  if (found.length) {
+    L.push("  Other findings:");
+    found.forEach(function (x) { L.push("    - " + x.q + ": " + x.t); });
+  }
+  var m = r.measures;
+  var took = Object.keys(MEASURE_NAMES).filter(function (k) { return m[k] !== null; });
+  if (took.length) {
+    L.push("  My measurements, from the CBCT and clinical examination:");
+    took.forEach(function (k) { L.push("    - " + measureName(k, r.site) + ": " + m[k] + " mm"); });
+  }
+  if (r.checks.length) {
+    L.push("  Checks against the implant I had in mind:");
+    r.checks.forEach(function (c) { L.push("    - " + (c.ok ? "OK: " : "FLAG: ") + c.text); });
+  }
+  if (r.unknown.length) L.push("  Not recorded: " + r.unknown.join("; "));
+  L.push("");
+  L.push("Radiographs and CBCT (enclosed, or how they will be shared): " + BLANK);
+  L.push("The patient has agreed to this referral:  Yes / No");
+  L.push("");
+  L.push("Yours sincerely,");
+  L.push("");
+  L.push("");
+  L.push(BLANK);
+  L.push("Referring dentist");
+  L.push("GDC number: ________________");
+  L.push("Practice: " + BLANK);
+  L.push("Telephone and email: " + BLANK);
+  L.push("");
+  L.push("Prepared with the Implant Case Assessment (oralsurgeryassess.com). The answers and measurements are the referring dentist's own; " +
+    "the summary supports, and does not replace, clinical judgement.");
+  return L.join("\n");
+}
+
 function resultHTML() {
   var r = evaluate(answers);
   var out = headerHTML() + railHTML();
@@ -937,13 +1020,19 @@ function resultHTML() {
   PLANNING_CHECKS.forEach(function (c) { out += '<li>' + esc(c) + '</li>'; });
   out += '</ul>';
 
+  out += '<details id="letter" class="letter noprint"><summary>Referral letter</summary>' +
+    '<p class="helper">A letter to refer this patient, built from this assessment. It leaves lines for the recipient and the ' +
+    'patient’s details, to fill in after copying or printing: the tool takes no patient identifiers.</p>' +
+    '<pre class="lettertext" id="letter-text">' + esc(letterText(r)) + '</pre>' +
+    '<div class="nav"><button type="button" class="btn" data-act="copy-letter">Copy referral letter</button>' +
+    '<button type="button" class="btn" data-act="print-letter">Print referral letter</button></div></details>';
   out += '<div class="nav noprint">' +
     '<button type="button" class="btn primary" data-act="copy">Copy plan to notes</button>' +
     '<button type="button" class="btn" data-act="print">Print</button>' +
     '<button type="button" class="btn" data-act="back">Back to questions</button>' +
     '<button type="button" class="btn" data-act="restart">Start again</button></div>';
   out += '<div id="copy-fallback" class="noprint" hidden><p class="helper">Copying is not available in this browser. ' +
-    'The plan is below: select it and copy it by hand.</p><textarea id="plan-text" readonly rows="12" class="plantext"></textarea></div>';
+    'The text is below: select it and copy it by hand.</p><textarea id="plan-text" readonly rows="12" class="plantext"></textarea></div>';
   out += '<p class="attrib">Clearances used: ' + fmt(FIGURES.toothClearance) + ' mm to adjacent roots, ' + fmt(FIGURES.wallClearance) +
     ' mm of bone buccally and lingually (' + fmt(FIGURES.wallClearanceAesthetic) + ' mm in the aesthetic zone), ' + fmt(FIGURES.vitalClearance) +
     ' mm from the apex to a nerve, ' + fmt(FIGURES.loopClearance) + ' mm from a traced anterior loop or ' + fmt(FIGURES.foramenClearance) +
@@ -1001,9 +1090,20 @@ document.addEventListener("click", function (e) {
   else if (act === "back") { if (showResult) { showResult = false; step = SECTIONS.length - 1; } else if (step > 0) step--; render(); }
   else if (act === "restart") { answers = {}; step = 0; started = false; showResult = false; render(); }
   else if (act === "print") { window.print(); }
-  else if (act === "copy") {
-    var text = planText(evaluate(answers));
-    var done = function () { t.textContent = "Copied"; setTimeout(function () { t.textContent = "Copy plan to notes"; }, 1600); };
+  else if (act === "print-letter") {
+    // Print the letter alone: the class hides the rest of the page on paper,
+    // and comes off once the print dialog is done with.
+    var box = document.getElementById("letter");
+    if (box) box.open = true;
+    document.body.classList.add("print-letter");
+    var off = function () { document.body.classList.remove("print-letter"); window.removeEventListener("afterprint", off); };
+    window.addEventListener("afterprint", off);
+    window.print();
+  }
+  else if (act === "copy" || act === "copy-letter") {
+    var text = act === "copy" ? planText(evaluate(answers)) : letterText(evaluate(answers));
+    var label = t.textContent;
+    var done = function () { t.textContent = "Copied"; setTimeout(function () { t.textContent = label; }, 1600); };
     // Never fail silently: an unchanged clipboard would paste the previous
     // patient's plan, or whatever was copied last.
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1049,7 +1149,7 @@ window.addEventListener("beforeunload", function (e) {
 });
 
 // For the test suite: the assessment logic, with no access to anything else.
-window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, FIGURES: FIGURES, SECTIONS: SECTIONS };
+window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, letterText: letterText, FIGURES: FIGURES, SECTIONS: SECTIONS };
 
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });

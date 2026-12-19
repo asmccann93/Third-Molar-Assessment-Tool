@@ -473,6 +473,66 @@ section('Clinical review of 19 December 2026: the confirmed figures');
     root().slice(0, 500));
 }
 
+/* ------------------------------------------------------------------ */
+section('Referral letter');
+{
+  const { L } = boot();
+  const a = { tooth: 46, smoking: 'heavy', perio: 'stable', sinus: undefined, md: '9', bl: '8', ht: '14', dia: '4.5', len: '10', km: 'narrow', antires: 'osteo' };
+  const t = L.letterText(L.evaluate(a));
+  ok('the letter is headed as a referral, and carries the preview status', /^REFERRAL FOR IMPLANT ASSESSMENT\nPREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE/.test(t), t.slice(0, 120));
+  ok('the recipient is left blank for the referrer', /\nTo: _{20,}\n/.test(t));
+  ok('the patient name, date of birth, CHI and address are blank lines: the tool takes none',
+    /\nPatient name: _{20,}\n/.test(t) && /\nDate of birth: _{10,} {3}CHI: _{10,}\n/.test(t) && /\nAddress: _{20,}\n/.test(t));
+  ok('it is dated today, in UK form', /\nDate: \d{1,2} [A-Z][a-z]+ \d{4}\n/.test(t), (t.match(/Date: .*/) || [''])[0]);
+  ok('it names the tooth and the site', /replace 46 \(Lower posterior\. Height is limited by the inferior alveolar canal\)\./.test(t), (t.match(/I would be grateful.*/) || [''])[0]);
+  ok('it leaves a line for the reason for referral', /\nReason for referral: _{20,}\n/.test(t));
+  ok('it gives the rating and score, and each finding that scored',
+    /Complexity: (Straightforward|Advanced|Complex) \(score \d+\)/.test(t) && /- Smoking: Smokes 10 or more a day/.test(t) && /- Periodontal status: History of periodontitis, treated and stable/.test(t), t);
+  ok('a finding with advice but no score is listed under other findings, once', /Other findings:\n {4}- Anticoagulant/.test(L.letterText(L.evaluate({ tooth: 46, anticoag: 'ac' }))));
+  ok('a finding that scored is not listed twice', (t.match(/Smokes 10 or more a day/g) || []).length === 1);
+  ok('it carries the measurements, as the referrer\'s own', /My measurements, from the CBCT and clinical examination:/.test(t) && /- Implant diameter: 4\.5 mm/.test(t));
+  ok('and the checks against the implant in mind', /Checks against the implant I had in mind:/.test(t) && /- OK: Apex to the inferior alveolar canal: 4\.0 mm/.test(t), t);
+  ok('and what was not recorded', /Not recorded: .*Bruxism/.test(t));
+  ok('it leaves lines for the radiographs, the patient\'s agreement and the referrer\'s details',
+    /Radiographs and CBCT \(enclosed, or how they will be shared\): _{20,}/.test(t) && /The patient has agreed to this referral: {2}Yes \/ No/.test(t) &&
+    /Referring dentist\nGDC number: _{10,}\nPractice: _{20,}\nTelephone and email: _{20,}/.test(t));
+  ok('it does not carry the consent points, which are for the treating clinician', !/consent discussion/i.test(t) && !/peri-implantitis, and the need/i.test(t));
+  ok('it says the answers are the referrer\'s own and do not replace judgement', /answers and measurements are the referring dentist's own/.test(t));
+  const hard = L.letterText(L.evaluate({ tooth: 46, perio: 'active' }));
+  ok('a case outside routine placement says so, with the reason, instead of a score',
+    /Outside routine placement, because of:\n {4}- Periodontal status: Active, untreated periodontitis/.test(hard) && !/Complexity:/.test(hard), hard);
+  const none = L.letterText(L.evaluate({}));
+  ok('with no tooth chosen, the letter still reads properly', /assess this patient for a single-tooth implant\./.test(none));
+}
+{
+  const { win, doc } = boot();
+  const setTooth = (t) => { const sel = $(doc, '#tooth'); sel.value = t; sel.dispatchEvent(new win.Event('change', { bubbles: true })); };
+  click($(doc, '[data-act="begin"]'));
+  setTooth('36');
+  for (let i = 0; i < 4; i++) click($(doc, '[data-act="next"]'));
+  const box = doc.getElementById('letter');
+  ok('the plan page offers the referral letter, folded away', box && box.tagName === 'DETAILS' && !box.open);
+  ok('the letter on the page is the letter that is copied', box && /REFERRAL FOR IMPLANT ASSESSMENT/.test(doc.getElementById('letter-text').textContent));
+  click($(doc, '[data-act="copy-letter"]'));
+  await new Promise((r) => setTimeout(r, 10));
+  ok('Copy referral letter puts the letter, not the plan, on the clipboard',
+    /^REFERRAL FOR IMPLANT ASSESSMENT/.test(win.__copied || '') && /replace 36/.test(win.__copied || ''), (win.__copied || '').slice(0, 80));
+  click($(doc, '[data-act="copy"]'));
+  await new Promise((r) => setTimeout(r, 10));
+  ok('Copy plan to notes still copies the plan', /^IMPLANT CASE ASSESSMENT/.test(win.__copied || ''));
+  let printed = false, classDuring = false;
+  win.print = () => { printed = true; classDuring = doc.body.classList.contains('print-letter'); };
+  click($(doc, '[data-act="print-letter"]'));
+  ok('Print referral letter opens the letter and prints with the page set to print it alone',
+    printed && classDuring && doc.getElementById('letter').open);
+  win.dispatchEvent(new win.Event('afterprint'));
+  ok('and the page goes back to printing the plan afterwards', !doc.body.classList.contains('print-letter'));
+  const html = readFileSync(join(here, '..', 'implant', 'index.html'), 'utf8');
+  ok('on paper, the letter mode hides everything but the letter', /body\.print-letter \.shell > \*:not\(#letter\)\{display:none !important;\}/.test(html) &&
+    /body\.print-letter #letter\.noprint\{display:block !important;/.test(html));
+  ok('and an ordinary print of the plan leaves the letter out', /<details id="letter" class="letter noprint">/.test(html));
+}
+
 section('CBCT viewer core, on a synthetic phantom');
 
 // A minimal DICOM writer: Explicit VR Little Endian, one slice per file.
