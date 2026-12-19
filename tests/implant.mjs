@@ -730,6 +730,38 @@ section('Measure on the scan: the way in from the form');
   ok('at 11, 2.0 mm to the walls (aesthetic zone) and no apical margin (nasal floor is not a vital structure)', c11.wall === 2 && c11.apex === 0, JSON.stringify(c11));
 }
 
+section('Back, Forward and the step bar');
+{
+  const b = boot({ desktop: true });
+  const title = () => (b.doc.querySelector('#root h2, #root h1') || {}).textContent || '';
+  const back = async () => { b.win.history.back(); await tick(30); };
+  const fwd = async () => { b.win.history.forward(); await tick(30); };
+  click($(b.doc, '[data-act="begin"]'));
+  const sel = $(b.doc, '#tooth'); sel.value = '36'; sel.dispatchEvent(new b.win.Event('change', { bubbles: true }));
+  click($(b.doc, '[data-act="next"]')); click($(b.doc, '[data-act="next"]'));
+  const onBone = title();
+  await back();
+  ok('the browser\'s Back goes to the previous step, not off the page', b.win.eval('step') === 1 && b.win.eval('started') === true, title());
+  ok('and keeps every answer', b.win.eval('answers').tooth === '36');
+  await back(); await back();
+  ok('Back from the first step goes to the cover, still with the answers', b.win.eval('started') === false && b.win.eval('answers').tooth === '36');
+  await fwd(); await fwd(); await fwd();
+  ok('Forward comes back through the steps to where you were', b.win.eval('step') === 2 && title() === onBone);
+  ok('history holds which view, never an answer', JSON.stringify(b.win.history.state) === '{"implant":1,"started":true,"step":2,"result":false}');
+  const chips = [...b.doc.querySelectorAll('.rail button')];
+  ok('the step bar is a row of buttons, the current one marked', chips.length === b.L.SECTIONS.length + 1 &&
+    chips.filter((c) => c.getAttribute('aria-current') === 'step').length === 1 && chips[2].getAttribute('aria-current') === 'step');
+  click(chips[0]);
+  ok('a chip jumps straight to its step', b.win.eval('step') === 0);
+  click([...b.doc.querySelectorAll('.rail button')].pop());
+  ok('the Plan chip goes to the plan', b.win.eval('showResult') === true && /Plan/.test(b.doc.querySelector('.rail button[aria-current="step"]').textContent));
+  await back();
+  ok('and Back from the plan returns to the step before it', b.win.eval('showResult') === false && b.win.eval('step') === 0);
+  const len = b.win.history.length;
+  click(b.doc.querySelector('.rail button[data-step="0"]'));
+  ok('clicking the step you are already on adds no history entry', b.win.history.length === len && b.win.eval('step') === 0);
+}
+
 section('CBCT viewer core, on a synthetic phantom');
 
 // The phantom: a 7.0 mm wide ridge of bone (1200) from z 5 to 30, running at 30

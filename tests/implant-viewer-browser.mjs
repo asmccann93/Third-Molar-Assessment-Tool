@@ -289,7 +289,17 @@ try {
   const text = await page.evaluate(() => document.body.innerText);
   ok('nothing identifying from the files is on the screen (name, ID, birth date, file names)', !/SENTINEL|19000101|IMG0/.test(text));
 
+  await page.goBack();
+  await page.waitForTimeout(100);
+  ok('the browser\'s Back closes the viewer, leaving the form on Bone and space and the scan loaded',
+    await page.isHidden('#scan') && await page.isVisible('[data-act="scan"]') && await state((S) => !!S.vol && S.archPts.length === 5));
+  await page.goForward();
+  await page.waitForTimeout(100);
+  ok('and Forward opens it again, where it was', await page.isVisible('#scan .sc-main') && await state((S) => S.archPts.length === 5));
   await page.click('[data-sc="back"]');
+  await page.waitForTimeout(100);
+  ok('"Back to the form" takes the viewer\'s history entry off too, so the next Back moves a step',
+    await page.evaluate(() => !history.state.scan && history.state.step === 2));
   ok('Back to the form shows the two readings in their boxes',
     await page.inputValue('#in-bl') === (Math.round(width * 10) / 10).toFixed(1) && await page.inputValue('#in-ht') === (Math.round(height * 10) / 10).toFixed(1));
   await page.click('[data-act="scan"]');

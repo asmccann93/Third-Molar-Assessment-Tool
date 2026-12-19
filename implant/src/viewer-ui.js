@@ -74,6 +74,10 @@ export function closeScan() {
   hide();
 }
 
+/* Hide the viewer without dropping the scan (the browser's Back does this). */
+export function hideViewer() { if (root && !root.hidden) { root.hidden = true; document.documentElement.classList.remove("sc-lock"); } }
+export function hasScan() { return !!(S && S.vol); }
+
 // For the browser test only: the state, which holds nothing identifying.
 if (typeof window !== "undefined") window.__implantScan = { state: function () { return S; }, views: function () { return views; } };
 

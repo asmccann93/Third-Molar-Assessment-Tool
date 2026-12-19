@@ -110,9 +110,10 @@
 
   .progress{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
   .rail{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:26px;}
-  .rail span{font-family:var(--mono);font-size:10.5px;padding:5px 10px;border-radius:999px;background:#F2F5FA;color:var(--muted);border:1px solid transparent;}
-  .rail span.on{background:var(--accent);color:#fff;border-color:var(--accent);}
-  .rail span.done{background:var(--tint);color:var(--soft);border-color:var(--chip-line);}
+  .rail button{font-family:var(--mono);font-size:10.5px;padding:5px 10px;border-radius:999px;background:#F2F5FA;color:var(--muted);border:1px solid transparent;cursor:pointer;}
+  .rail button:hover{border-color:var(--chip-line);}
+  .rail button.on{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .rail button.done{background:var(--tint);color:var(--soft);border-color:var(--chip-line);}
 
   .card{border:1.5px solid var(--chip-line);background:var(--tint-soft);border-radius:12px;padding:20px;margin:20px 0;}
   .card.alert{border-color:#E9C2C2;background:var(--alert-bg);}
@@ -815,13 +816,16 @@ function coverHTML() {
       'history and examination, or the clinician’s own interpretation of the imaging.</p>';
 }
 
+/* The step bar. Each chip is a button: any step, or the plan, is one click away,
+   so a correction never means pressing Back through every step between. */
 function railHTML() {
-  var out = '<div class="rail">';
+  var out = '<nav class="rail noprint" aria-label="Steps">';
   SECTIONS.forEach(function (s, i) {
-    var cls = i === step && !showResult ? "on" : (i < step || showResult ? "done" : "");
-    out += '<span class="' + cls + '">' + esc(s.chip) + '</span>';
+    var on = i === step && !showResult, cls = on ? "on" : (i < step || showResult ? "done" : "");
+    out += '<button type="button" class="' + cls + '" data-act="goto" data-step="' + i + '"' + (on ? ' aria-current="step"' : "") + '>' + esc(s.chip) + '</button>';
   });
-  return out + '<span class="' + (showResult ? "on" : "") + '">Plan</span></div>';
+  return out + '<button type="button" class="' + (showResult ? "on" : "") + '" data-act="goto" data-step="plan"' +
+    (showResult ? ' aria-current="step"' : "") + '>Plan</button></nav>';
 }
 
 function questionHTML(q, s) {
@@ -1128,7 +1132,12 @@ var scanHost = {
     if (!scanFields().some(function (f) { return f.k === k; })) return;
     answers[k] = String(v); render();
   },
-  onClose: function () { render(); var b = document.getElementById("scan-open"); if (b) b.focus(); },
+  onClose: function () {
+    // Closed by its own button or Escape: take its history entry off too, so the
+    // next Back moves a step rather than doing nothing visible.
+    if (history.state && history.state.scan) history.back();
+    render(); var b = document.getElementById("scan-open"); if (b) b.focus();
+  },
   // The planned implant's size, from the form's own boxes, and the clearances
   // the plan checks it against at this site.
   implant: function () {
@@ -1150,6 +1159,8 @@ var scanHost = {
   }
 };
 function openScan() {
+  // The viewer is a history entry of its own, so Back closes it.
+  if (!(history.state && history.state.scan)) history.pushState(viewState({ scan: true }), "");
   if (scanMod) { scanMod.openViewer(scanHost); return; }
   scanOpening = true; scanError = ""; render();
   // Absolute: the page is also served at /implant, where "./viewer.js" would miss.
@@ -1160,6 +1171,7 @@ function openScan() {
   }, function () {
     scanOpening = false;
     scanError = "The scan viewer could not be loaded. Check the connection and try again.";
+    if (history.state && history.state.scan) history.replaceState(viewState(), "");
     render();
   });
 }
@@ -1207,11 +1219,12 @@ document.addEventListener("click", function (e) {
   if (!t) return;
   if (t.dataset.q) { answers[t.dataset.q] = t.dataset.v; render(); return; }
   var act = t.dataset.act;
-  if (act === "begin" || act === "next" || act === "back" || act === "restart") siteCleared = false;
-  if (act === "begin") { started = true; render(); }
-  else if (act === "next") { if (step === SECTIONS.length - 1) showResult = true; else step++; render(); }
-  else if (act === "back") { if (showResult) { showResult = false; step = SECTIONS.length - 1; } else if (step > 0) step--; render(); }
-  else if (act === "restart") { if (scanMod) scanMod.closeScan(); answers = {}; step = 0; started = false; showResult = false; render(); }
+  if (act === "begin" || act === "next" || act === "back" || act === "restart" || act === "goto") siteCleared = false;
+  if (act === "begin") go({ started: true, step: 0, result: false });
+  else if (act === "next") go(step === SECTIONS.length - 1 ? { started: true, step: step, result: true } : { started: true, step: step + 1, result: false });
+  else if (act === "back") go(showResult ? { started: true, step: SECTIONS.length - 1, result: false } : { started: true, step: Math.max(0, step - 1), result: false });
+  else if (act === "goto") go(t.dataset.step === "plan" ? { started: true, step: step, result: true } : { started: true, step: +t.dataset.step, result: false });
+  else if (act === "restart") { if (scanMod) scanMod.closeScan(); answers = {}; go({ started: false, step: 0, result: false }); }
   else if (act === "scan") { openScan(); }
   else if (act === "print") { window.print(); }
   else if (act === "print-letter") {
@@ -1263,7 +1276,34 @@ document.addEventListener("input", function (e) {
   if (err) err.textContent = e.target.value !== "" && isNaN(mm(e.target.value)) ? MM_ERROR : "";
 });
 
+/* ---------- the browser's Back and Forward ----------
+   Each view - the cover, each step, the plan, and the scan viewer over them - is
+   an entry in the browser's history, so Back goes to the previous step rather
+   than off the page, where the assessment (which nothing saves) would be lost.
+   The entries hold which view it was and nothing else: never an answer. */
+function viewState(extra) {
+  var st = { implant: 1, started: started, step: step, result: showResult };
+  for (var k in extra || {}) st[k] = extra[k];
+  return st;
+}
+function go(next) {
+  var same = next.started === started && next.step === step && next.result === showResult;
+  started = next.started; step = next.step; showResult = next.result;
+  render();
+  if (!same) history.pushState(viewState(), "");
+}
+window.addEventListener("popstate", function (e) {
+  var st = e.state;
+  if (!st || !st.implant) return;
+  if (scanMod && !st.scan) scanMod.hideViewer();
+  siteCleared = false;
+  started = st.started; step = st.step; showResult = st.result;
+  render();
+  if (st.scan && scanMod && scanMod.hasScan()) scanMod.openViewer(scanHost);
+});
+
 render();
+history.replaceState(viewState(), "");
 
 /* Nothing is stored, so leaving discards the assessment. Warn while one is in progress. */
 window.addEventListener("beforeunload", function (e) {
