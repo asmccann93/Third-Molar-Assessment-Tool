@@ -378,6 +378,7 @@
 
     <div class="field">
       <div class="field-label">Patient group</div>
+      <div class="field-hint">Child means under 12. From 12, use Adult, as the product licences do.</div>
       <div class="opts-row" id="group-opts">
         <button type="button" class="opt" data-group="adult" aria-pressed="true">Adult</button>
         <button type="button" class="opt" data-group="child" aria-pressed="false">Child</button>
@@ -429,7 +430,7 @@
 <script>
 "use strict";
 
-var APP_VERSION = "0.14.4";
+var APP_VERSION = "0.15.0";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ---------- */
@@ -454,7 +455,14 @@ document.getElementById("ver").textContent = APP_VERSION;
 var CARTRIDGE_ML = 2.2;
 
 /* Adrenaline ceilings, total across the appointment. The cardiac figure is the one
-   that matters: it is reached long before any of the lidocaine limits. */
+   that matters: it is reached long before any of the lidocaine limits.
+
+   Neither has a UK source. Both are conventional limits from North American
+   teaching (0.2 mg in health, 0.04 mg with cardiovascular disease). Kept on the
+   clinical review of 19 Dec 2026 as deliberately cautious, and labelled as such on
+   screen rather than flagged as unchecked. Note what they do: 200 micrograms binds
+   before the BNF's 500 mg lidocaine maximum (7.3 cartridges of 1:80,000, not 11.4),
+   and 40 micrograms allows under 1.5 of them. */
 /* Cartridge volume is 2.2 ml for every agent supplied in a UK dental cartridge.
    Bupivacaine is the one to watch: it is not manufactured in UK dental cartridges at
    all according to standard UK texts, and the Marcaine-type dental cartridge sold
@@ -493,85 +501,87 @@ var AGENTS = [
 
      This was a PERMISSIVE change - it roughly doubles the anaesthetic allowance. In
      practice the adrenaline ceiling still binds first in a healthy adult (7.3
-     cartridges), so the figure a clinician sees moves from 6.8 to 7.3. The
-     paediatric figure is NOT covered by either source and stays where it was. */
+     cartridges), so the figure a clinician sees moves from 6.8 to 7.3.
+
+     Children (clinical review, 19 Dec 2026): 4.4 mg/kg kept. The AAPD calls 4.4 the
+     long-established paediatric dental maximum, against a manufacturer figure of 7.
+     The Xylocaine Dental licence gives no child maximum, only a typical 1.33 mg/kg
+     under ten and particular caution under four. BNFC not yet read against it (it
+     is UK-only, and was checked from outside the UK); the clinical lead to confirm. */
   { id:"lido2adr80",   drug:"lidocaine",   label:"Lidocaine 2% with adrenaline 1:80,000",
     mgPerMl:20, mgPerKg:7, childMgPerKg:4.4, capMg:500, adrenalineUgPerMl:12.5,
-    source:"bnf", verified:true, childVerified:false },
+    childNote:"Take particular care below four years of age.",
+    source:"bnf", verified:true, childSource:"aapd", childVerified:true },
+  /* Adult: 7 mg/kg with an absolute maximum of 500 mg, read off the Septanest licence
+     (EU-harmonised 2019, Article 30) and agreeing with StatPearls. The 500 mg cap is
+     doing real work and must not be removed: current FDA labelling gives a mg/kg
+     figure with NO absolute maximum, and with 1:200,000 adrenaline there is no
+     adrenaline brake either, so an uncapped calculation permits well over a gram.
+
+     Children (clinical review, 19 Dec 2026): the licence allows 7 mg/kg up to 385 mg
+     from four years (about 20 kg). This tool keeps the stricter 5 mg/kg, the
+     Canadian child figure, with the licence's 385 mg as the cap. */
   { id:"artic4adr100", drug:"articaine",   label:"Articaine 4% with adrenaline 1:100,000",
-    mgPerMl:40, mgPerKg:7, childMgPerKg:5, capMg:500, adrenalineUgPerMl:10,
+    mgPerMl:40, mgPerKg:7, childMgPerKg:5, capMg:500, childCapMg:385, adrenalineUgPerMl:10,
     childNote:"Articaine is not recommended below four years of age.",
-    /* Adult figure agreed by two independent sources: the StatPearls dental table
-       (7 mg/kg up to 500 mg) and the manufacturer SPC (7 mg/kg). Unchanged from what
-       was already coded - this is a confirmation, not a revision.
-       Paediatric is NOT covered: the SPC establishes no safety above 7 mg/kg in
-       children and does not recommend use below four years, so the conservative
-       5 mg/kg here stays unverified.
-
-       The 500 mg absolute cap is doing real work and must not be removed. Current
-       FDA labelling gives a mg/kg figure with NO absolute maximum for articaine.
-       DiMarco & Bassett show where that leads: with the weaker 1:200,000 adrenaline
-       there is no adrenaline brake either, so an uncapped calculation permits about
-       22 US cartridges - well over a gram of articaine. Many clinicians continue to
-       observe the pre-2013 500 mg limit for exactly that reason, and so does this
-       tool. Checked: with the cap, both presentations top out at 5.5-5.6 cartridges
-       rather than 18. */
-    source:"statpearls", verified:true, childVerified:false },
+    childConservativeNote:"The product licence allows 7 mg/kg up to 385 mg from four years; this tool keeps 5 mg/kg.",
+    source:"septanest", verified:true, childSource:"septanest", childVerified:true },
   { id:"artic4adr200", drug:"articaine",   label:"Articaine 4% with adrenaline 1:200,000",
-    mgPerMl:40, mgPerKg:7, childMgPerKg:5, capMg:500, adrenalineUgPerMl:5,
+    mgPerMl:40, mgPerKg:7, childMgPerKg:5, capMg:500, childCapMg:385, adrenalineUgPerMl:5,
     childNote:"Articaine is not recommended below four years of age.",
-    /* Adult figure agreed by two independent sources: the StatPearls dental table
-       (7 mg/kg up to 500 mg) and the manufacturer SPC (7 mg/kg). Unchanged from what
-       was already coded - this is a confirmation, not a revision.
-       Paediatric is NOT covered: the SPC establishes no safety above 7 mg/kg in
-       children and does not recommend use below four years, so the conservative
-       5 mg/kg here stays unverified.
+    childConservativeNote:"The product licence allows 7 mg/kg up to 385 mg from four years; this tool keeps 5 mg/kg.",
+    source:"septanest", verified:true, childSource:"septanest", childVerified:true },
+  /* Adult (clinical review, 19 Dec 2026): the Citanest with Octapressin licence gives
+     600 mg (10 cartridges) as the maximum in a healthy adult, with no mg/kg figure.
+     This tool keeps the stricter 6 mg/kg up to 400 mg, inside the licence: the
+     dose-related risk is methaemoglobinaemia, where caution is the defensible
+     direction. The note on screen says so, so a clinician who has read the licence
+     does not think the tool wrong.
 
-       The 500 mg absolute cap is doing real work and must not be removed. Current
-       FDA labelling gives a mg/kg figure with NO absolute maximum for articaine.
-       DiMarco & Bassett show where that leads: with the weaker 1:200,000 adrenaline
-       there is no adrenaline brake either, so an uncapped calculation permits about
-       22 US cartridges - well over a gram of articaine. Many clinicians continue to
-       observe the pre-2013 500 mg limit for exactly that reason, and so does this
-       tool. Checked: with the cap, both presentations top out at 5.5-5.6 cartridges
-       rather than 18. */
-    source:"statpearls", verified:true, childVerified:false },
-  /* StatPearls gives 8 mg/kg up to 500 mg. That is MORE permissive than the 6 mg/kg
-     / 400 mg kept here, and it has not been adopted, for three reasons: it is a
-     single US tertiary source; the UK product is prilocaine with felypressin rather
-     than adrenaline, which is not the preparation the table describes; and the
-     dose-related risk here is methaemoglobinaemia, where being conservative is the
-     defensible direction. Raising it needs a UK source. */
-  { id:"prilo4plain",  drug:"prilocaine",  label:"Prilocaine 4% plain",
-    mgPerMl:40, mgPerKg:6, childMgPerKg:6, capMg:400, adrenalineUgPerMl:0, methaemoglobin:true,
-    source:"teaching", verified:false, childVerified:false,
-    conservativeNote:"Reference 2 gives 8 mg/kg up to 500 mg; this tool keeps 6 mg/kg / 400 mg." },
+     Children: the licence gives no figure, only that children need smaller doses.
+     6 mg/kg is the clinical lead's figure, signed off as such, not a cited one.
+
+     Prilocaine 4% plain was removed on the same review: no UK product is listed
+     (the only licence found is Irish, from 2007). */
   { id:"prilo3fely",   drug:"prilocaine",  label:"Prilocaine 3% with felypressin 0.03 IU/ml",
     mgPerMl:30, mgPerKg:6, childMgPerKg:6, capMg:400, adrenalineUgPerMl:0,
     felypressinIuPerMl:0.03, methaemoglobin:true,
-    source:"teaching", verified:false, childVerified:false,
-    conservativeNote:"Reference 2 gives 8 mg/kg up to 500 mg; this tool keeps 6 mg/kg / 400 mg." },
-  /* StatPearls gives 6.6 mg/kg up to 400 mg - that figure is 3 mg/lb, a US unit
-     conversion, and is more permissive than the 4.4 mg/kg / 300 mg kept here.
-     Not adopted on one non-UK source. */
+    conservativeNote:"The product licence allows up to 600 mg (10 cartridges) in a healthy adult; this tool keeps 6 mg/kg up to 400 mg.",
+    source:"citanest", verified:true, childSource:"clinical", childVerified:true },
+  /* Read off the Scandonest licence, EU-harmonised in 2018 (Article 30, with the UK
+     a party): adults 4.4 mg/kg with an absolute maximum of 300 mg above 70 kg;
+     children 3 mg/kg, contraindicated below four years (about 20 kg).
+
+     The child figure was 4.4 mg/kg until the clinical review of 19 Dec 2026 - above
+     the licence. Corrected to 3.
+
+     Mepivacaine 2% with adrenaline 1:100,000 was removed on the same review: its UK
+     product, Scandonest Special 2%, was discontinued on 7 September 2022. */
   { id:"mepi3plain",   drug:"mepivacaine", label:"Mepivacaine 3% plain",
-    mgPerMl:30, mgPerKg:4.4, childMgPerKg:4.4, capMg:300, adrenalineUgPerMl:0,
-    source:"teaching", verified:false, childVerified:false,
-    conservativeNote:"Reference 2 gives 6.6 mg/kg up to 400 mg; this tool keeps 4.4 mg/kg / 300 mg." },
+    mgPerMl:30, mgPerKg:4.4, childMgPerKg:3, capMg:300, adrenalineUgPerMl:0,
+    childNote:"Mepivacaine is contraindicated below four years of age (about 20 kg).",
+    source:"scandonest", verified:true, childSource:"scandonest", childVerified:true },
   /* Long-acting, for prolonged post-operative analgesia after surgical extraction.
      Four times as potent as lidocaine but a dilute solution - 0.5% is 11 mg in a
      2.2 ml cartridge against 44 mg of lidocaine 2% - so the permitted cartridge count
      looks high. That is arithmetic, not an invitation: bupivacaine carries the
      highest cardiotoxicity of the agents here and is the one most associated with
-     resuscitation-resistant arrest. */
+     resuscitation-resistant arrest.
+
+     Clinical review, 19 Dec 2026: the cap was 200 mg, a Canadian figure, which let a
+     70 kg adult have 140 mg. The dental product's own label (Vivacaine, Septodont)
+     says the total for one sitting should not ordinarily exceed 90 mg in a healthy
+     adult, and gives no mg/kg figure. Now 2 mg/kg capped at 90 mg, so the cap
+     governs above 45 kg.
+
+     Not for children: the dental label does not recommend it under twelve, and the
+     UK bupivacaine-with-adrenaline licence does not establish its safety under
+     twelve. childMgPerKg null makes it unavailable in the child calculation. */
   { id:"bupi05adr200", drug:"bupivacaine", label:"Bupivacaine 0.5% with adrenaline 1:200,000",
-    mgPerMl:5, mgPerKg:2, childMgPerKg:2, capMg:200, adrenalineUgPerMl:5,
-    source:"statpearls", verified:true, childVerified:false,
-    longActing:true },
-  { id:"mepi2adr100",  drug:"mepivacaine", label:"Mepivacaine 2% with adrenaline 1:100,000",
-    mgPerMl:20, mgPerKg:4.4, childMgPerKg:4.4, capMg:300, adrenalineUgPerMl:10,
-    source:"teaching", verified:false, childVerified:false,
-    conservativeNote:"Reference 2 gives 6.6 mg/kg up to 400 mg; this tool keeps 4.4 mg/kg / 300 mg." }
+    mgPerMl:5, mgPerKg:2, childMgPerKg:null, capMg:90, adrenalineUgPerMl:5,
+    childNote:"Bupivacaine is not recommended for children under twelve. It is left out of the child calculation.",
+    source:"bupivacaine", verified:true, childVerified:true,
+    longActing:true }
 ];
 
 /* Where each figure comes from, in Vancouver style. Numbered by order of first
@@ -584,20 +594,47 @@ var SOURCES = {
     ref: "Joint Formulary Committee. Dental Practitioners' Formulary. In: British National Formulary. London: BMJ Group and Pharmaceutical Press; [cited 2026 Aug 1]. Available from: ",
     url: "https://bnf.nice.org.uk"
   },
-  statpearls: {
-    n: 2, short: "StatPearls",
-    ref: "Mathison M, Pepper T. Local anesthesia techniques in dentistry and oral surgery. In: StatPearls. Treasure Island (FL): StatPearls Publishing; 2023 [updated 2023 Jun 1; cited 2026 Aug 1]. Available from: ",
-    url: "https://www.ncbi.nlm.nih.gov/books/NBK580480/"
+  septanest: {
+    n: 2, short: "Septanest licence",
+    ref: "Septodont. Septanest 40 mg/ml + 10 micrograms/ml solution for injection: summary of product characteristics. Dublin: Health Products Regulatory Authority; 2022 [cited 2026 Dec 19]. Available from: ",
+    url: "https://assets.hpra.ie/products/Human/37247/Licence_PA0196-017-002_28102022125200.pdf"
+  },
+  citanest: {
+    n: 3, short: "Citanest licence",
+    ref: "Dentsply. Citanest with Octapressin Dental solution for injection: summary of product characteristics. Dublin: Health Products Regulatory Authority; 2019 [cited 2026 Dec 19]. Available from: ",
+    url: "https://assets.hpra.ie/products/Human/24036/Licence_PA1045-001-001_27032019081911.pdf"
+  },
+  scandonest: {
+    n: 4, short: "Scandonest licence",
+    ref: "Septodont. Scandonest 30 mg/ml solution for injection: summary of product characteristics, as harmonised following European Medicines Agency referral EMA/533239/2018. Uppsala: Medical Products Agency; [cited 2026 Dec 19]. Available from: ",
+    url: "https://docetp.mpa.se/LMF/Scandonest%20solution%20for%20injection%20ENG%20SmPC_09001bee807a6bc2.pdf"
+  },
+  bupivacaine: {
+    n: 5, short: "Bupivacaine dental label",
+    ref: "Septodont. Vivacaine (bupivacaine hydrochloride and epinephrine injection, USP): prescribing information. Lancaster (PA): Septodont; 2020 [cited 2026 Dec 19]. Available from: ",
+    url: "https://www.drugs.com/pro/vivacaine.html"
+  },
+  aapd: {
+    n: 6, short: "AAPD",
+    ref: "American Academy of Pediatric Dentistry. Use of local anesthesia for pediatric dental patients. In: The Reference Manual of Pediatric Dentistry. Chicago (IL): American Academy of Pediatric Dentistry; [cited 2026 Dec 19]. Available from: ",
+    url: "https://www.aapd.org/globalassets/media/policies_guidelines/bp_localanesthesia26.pdf"
   },
   sps: {
-    n: 3, short: "SPS",
+    n: 7, short: "SPS",
     ref: "Specialist Pharmacy Service. Managing interactions with local anaesthetics in dentistry. London: NHS England; 2025 [cited 2026 Aug 1]. Available from: ",
     url: "https://sps.nhs.uk/articles/managing-interactions-with-local-anaesthetics-in-dentistry/"
   },
   spsBackground: {
-    n: 4, short: "SPS",
+    n: 8, short: "SPS",
     ref: "Specialist Pharmacy Service. Considering interactions with local anaesthetics in dentistry. London: NHS England; 2025 [updated 2025 Jan 6; cited 2026 Aug 1]. Available from: ",
     url: "https://sps.nhs.uk/articles/considering-interactions-with-local-anaesthetics-in-dentistry/"
+  },
+  /* Not a reference: a figure the clinical lead set and signed off where no source
+     gives one. Shown as such, never with a number. */
+  clinical: {
+    n: null, short: "Clinical lead's figure",
+    ref: "Set by the clinical lead where the product licence gives no figure.",
+    url: null
   },
   teaching: {
     n: null, short: "Not yet verified",
@@ -606,8 +643,9 @@ var SOURCES = {
   }
 };
 
-/* Ordered list for rendering, teaching excluded - it is the absence of a reference. */
-var REFERENCE_LIST = ["bnf", "statpearls", "sps", "spsBackground"];
+/* Ordered list for rendering; clinical and teaching are excluded, being the
+   absence of a reference. */
+var REFERENCE_LIST = ["bnf", "septanest", "citanest", "scandonest", "bupivacaine", "aapd", "sps", "spsBackground"];
 
 /* Superscript in-text marker, e.g. sup("sps") -> <sup>5</sup> */
 function sup(key) {
@@ -726,8 +764,14 @@ function weightProblem(raw) {
 /* The limit for one agent used on its own. */
 function anaestheticLimit(agent, weightKg, isChild) {
   var perKg = isChild ? agent.childMgPerKg : agent.mgPerKg;
+  var capMg = isChild && agent.childCapMg ? agent.childCapMg : agent.capMg;
+  /* An agent with no child figure is not for children: no allowance at all, and
+     notForChildren says why, so the page never shows it as an ordinary zero. */
+  if (isChild && (perKg === null || perKg === undefined)) {
+    return { perKg: null, byWeightMg: 0, capMg: capMg, cappedByAbsolute: false,
+      maxMg: 0, maxMl: 0, maxCartridges: 0, notForChildren: true };
+  }
   var byWeightMg = perKg * weightKg;
-  var capMg = agent.capMg;
   var maxMg = Math.min(byWeightMg, capMg);
   var maxMl = maxMg / agent.mgPerMl;
   return {
@@ -763,7 +807,7 @@ function mixLoad(mix, weightKg, isChild, cardiac, interactions) {
     if (!agent) continue;
     var limit = anaestheticLimit(agent, weightKg, isChild);
     var mg = mix[i].cartridges * mlOf(agent) * agent.mgPerMl;
-    var fraction = limit.maxMg > 0 ? mg / limit.maxMg : 0;
+    var fraction = limit.maxMg > 0 ? mg / limit.maxMg : (limit.notForChildren && mg > 0 ? Infinity : 0);
     var ug = mix[i].cartridges * agent.adrenalineUgPerMl * mlOf(agent);
 
     laFraction += fraction;
@@ -771,7 +815,8 @@ function mixLoad(mix, weightKg, isChild, cardiac, interactions) {
 
     rows.push({
       agent: agent, cartridges: mix[i].cartridges, mg: mg,
-      fraction: fraction, adrenalineUg: ug, limit: limit
+      fraction: fraction, adrenalineUg: ug, limit: limit,
+      notForChildren: !!(limit.notForChildren && mg > 0)
     });
   }
 
@@ -795,6 +840,7 @@ function mixLoad(mix, weightKg, isChild, cardiac, interactions) {
 
   return {
     rows: rows,
+    notForChildren: rows.some(function (r) { return r.notForChildren; }),
     laFraction: laFraction,
     adrenalineUg: adrenalineUg,
     adrenalineCeilingUg: ceiling,
@@ -872,7 +918,9 @@ function renderMix() {
     var share = "";
     if (load) {
       var r = load.rows[i];
-      share = floorTo(r.mg, 0) + " mg<br>" + Math.round(r.fraction * 100) + "% of its own max";
+      share = r.limit.notForChildren
+        ? (r.mg > 0 ? floorTo(r.mg, 0) + " mg<br>" : "") + "not for children"
+        : floorTo(r.mg, 0) + " mg<br>" + Math.round(r.fraction * 100) + "% of its own max";
     }
     return '<div class="mixrow">' +
       '<div class="mixrow-top"><div>' +
@@ -902,7 +950,10 @@ function renderMix() {
   document.getElementById("add-wrap").innerHTML = spare.length
     ? '<select class="addagent" id="add-agent" aria-label="Add another agent">' +
       '<option value="">+ Add another agent</option>' +
-      spare.map(function (a) { return '<option value="' + a.id + '">' + esc(a.label) + "</option>"; }).join("") +
+      spare.map(function (a) {
+        var no = state.group === "child" && (a.childMgPerKg === null || a.childMgPerKg === undefined);
+        return '<option value="' + a.id + '"' + (no ? " disabled" : "") + ">" + esc(a.label) + (no ? " (not for children)" : "") + "</option>";
+      }).join("") +
       "</select>"
     : "";
 }
@@ -969,8 +1020,8 @@ function renderMixCautions() {
     if (agent.methaemoglobin && !seen.meth) { out += callout("info", esc(CAUTIONS.methaemoglobin)); seen.meth = 1; }
     if (agent.longActing && !seen.longActing) { out += callout("warn", esc(CAUTIONS.longActing)); seen.longActing = 1; }
     if (agent.felypressinIuPerMl && !seen.fely) { out += callout("info", esc(CAUTIONS.felypressin)); seen.fely = 1; }
-    if (state.group === "child" && agent.childNote && !seen.child) {
-      out += callout("warn", esc(agent.childNote)); seen.child = 1;
+    if (state.group === "child" && agent.childNote && !seen["child:" + agent.drug]) {
+      out += callout("warn", esc(agent.childNote)); seen["child:" + agent.drug] = 1;
     }
   });
   document.getElementById("mix-cautions").innerHTML = out;
@@ -1004,6 +1055,7 @@ function renderResult() {
   /* An "avoid entirely" rule with adrenaline already given is a prohibition, not a
      percentage - Infinity is the honest model but not a printable figure. */
   var prohibited = !isFinite(load.load);
+  var notForChild = load.notForChildren;
   var pct = prohibited ? 100 : load.load * 100;
   var over = prohibited || load.load > 1;
   var colour = over ? "var(--clay)" : (pct >= 75 ? "var(--amber)" : "var(--accent)");
@@ -1013,14 +1065,15 @@ function renderResult() {
   html += '<div class="headline"><span class="num"' + (prohibited ? ' style="color:var(--clay)"' : "") +
           ">" + (prohibited ? "Stop" : Math.round(pct) + "%") + "</span>" +
           '<span class="unit-long">' +
-          (prohibited ? "adrenaline should not have been used" : "of this patient&rsquo;s maximum") +
+          (prohibited ? (notForChild ? "an agent not for children has been counted" : "adrenaline should not have been used")
+                      : "of this patient&rsquo;s maximum") +
           "</span></div>";
   html += '<div class="restated">Governed by the <strong>' +
           (load.governedBy === "adrenaline" ? "adrenaline ceiling" : "anaesthetic total") + "</strong>.</div>";
   html += '<div class="bar"><span style="width:' + Math.min(100, pct) + "%;background:" + colour + '"></span></div>';
 
   html += '<div class="dual">' +
-    '<div><div class="k">Anaesthetic</div><div class="v">' + Math.round(load.laFraction * 100) + '%</div>' +
+    '<div><div class="k">Anaesthetic</div><div class="v">' + (isFinite(load.laFraction) ? Math.round(load.laFraction * 100) + "%" : "&mdash;") + '</div>' +
     '<div class="s">sum of each agent&rsquo;s share</div></div>' +
     '<div><div class="k">Adrenaline</div><div class="v">' + floorTo(load.adrenalineUg, 1) + ' &micro;g</div>' +
     '<div class="s">of ' + load.adrenalineCeilingUg + " &micro;g ceiling &middot; " +
@@ -1033,10 +1086,15 @@ function renderResult() {
 
   html += '<div class="working">';
   load.rows.forEach(function (r) {
-    html += "<div>" + esc(r.agent.label.split(" with ")[0]) + " " + floorTo(r.mg, 0) + " of " +
-      floorTo(r.limit.maxMg, 0) + " mg = " + Math.round(r.fraction * 100) + "%</div>";
+    html += "<div>" + esc(r.agent.label.split(" with ")[0]) + " " + floorTo(r.mg, 0) +
+      (r.limit.notForChildren ? " mg: not for children"
+        : " of " + floorTo(r.limit.maxMg, 0) + " mg = " + Math.round(r.fraction * 100) + "%") + "</div>";
   });
-  html += "<div>combined " + Math.round(load.laFraction * 100) + "%</div></div>";
+  html += "<div>combined " + (isFinite(load.laFraction) ? Math.round(load.laFraction * 100) + "%" : "not calculable") + "</div></div>";
+  if (notForChild) {
+    html += callout("warn", load.rows.filter(function (r) { return r.notForChildren; })
+      .map(function (r) { return esc(r.agent.childNote); }).join(" ") + " Remove it, or change the patient to adult if they are twelve or over.");
+  }
 
   if (load.interactionCap !== null && load.capFraction !== null &&
       load.capFraction >= load.adrFraction && load.capFraction >= load.laFraction &&
@@ -1054,19 +1112,14 @@ function renderResult() {
      and child separately - an absent reference number alone is too easy to miss. */
   var unverified = [];
   load.rows.forEach(function (r) {
-    if (isChild ? r.agent.childVerified : r.agent.verified) return;
+    if (r.limit.notForChildren || (isChild ? r.agent.childVerified : r.agent.verified)) return;
     unverified.push(esc(r.agent.label.split(" with ")[0]) + " (" + (isChild ? "child" : "adult") + ", " +
       r.limit.perKg + " mg/kg, max " + r.limit.capMg + " mg" +
       (r.agent.source === "teaching" ? ", standard UK dental school teaching" : "") + ")");
   });
-  /* The microgram ceiling has no cited source either (HANDOFF), and it decides
-     the answer whenever adrenaline is in the mix. */
-  var adrInPlay = load.governedBy === "adrenaline" ||
-    load.rows.some(function (r) { return r.agent.adrenalineUgPerMl > 0; });
-  if (adrInPlay) {
-    unverified.push("the adrenaline ceiling (" + load.adrenalineCeilingUg + " &micro;g" +
-      (cardiac ? ", where cardiac disease limits it" : "") + ")");
-  }
+  /* The microgram ceilings are labelled where they are stated (the references
+     card), as conventional limits kept by the clinical lead, so they are not
+     listed here as unchecked. */
   if (unverified.length) {
     html += callout("warn", "Not yet checked against a primary source: " + unverified.join("; ") + ".");
   }
@@ -1091,14 +1144,13 @@ function renderResult() {
   AGENTS.forEach(function (a) {
     var parts = headroomParts(a, weightKg, isChild, cardiac, load);
     var left = floorTo(parts.left, 1);
-    var ownUnverified = !(isChild ? a.childVerified : a.verified);
-    var byCeiling = parts.byUg !== null && parts.byUg <= parts.byLa;
-    var marked = ownUnverified || byCeiling;
+    var notForChild = isChild && (a.childMgPerKg === null || a.childMgPerKg === undefined);
+    var marked = !notForChild && !(isChild ? a.childVerified : a.verified);
     if (marked) anyMarked = true;
     html += '<div class="hr-row"><span>' + esc(a.label) +
       (marked ? ' <span class="hr-mark" title="Not yet checked against a primary source">*</span>' : "") + "</span>" +
-      '<span class="hr-n' + (left <= 0 ? " none" : "") + '">' +
-      (left <= 0 ? "none" : left.toFixed(1) + " cart") + "</span></div>";
+      '<span class="hr-n' + (notForChild || left <= 0 ? " none" : "") + '">' +
+      (notForChild ? "not for children" : left <= 0 ? "none" : left.toFixed(1) + " cart") + "</span></div>";
     if (isChild && a.childNote) {
       html += '<div class="hr-row hr-note" style="border-bottom:none;padding-top:0">' +
         '<span style="font-size:12.5px;opacity:.8">' + esc(a.childNote) + "</span></div>";
@@ -1107,8 +1159,7 @@ function renderResult() {
   html += "</div>";
   if (anyMarked) {
     html += '<p class="lede" style="margin:12px 0 0">* Rests on a figure not yet checked against a primary source: ' +
-      "the agent&rsquo;s own maximum" + (isChild ? " for children" : "") +
-      ", or the adrenaline ceiling (" + load.adrenalineCeilingUg + " &micro;g) where that is what limits it.</p>";
+      "the agent&rsquo;s own maximum" + (isChild ? " for children" : "") + ".</p>";
   }
   html += "</section>";
 
@@ -1121,21 +1172,27 @@ function renderResult() {
        attribution follows the figure rather than the drug. */
     var cited = isChild ? a.childVerified : a.verified;
     var perKg = isChild ? a.childMgPerKg : a.mgPerKg;
+    var cap = isChild && a.childCapMg ? a.childCapMg : a.capMg;
+    var srcKey = isChild ? (a.childSource || a.source) : a.source;
+    var noChild = isChild && (perKg === null || perKg === undefined);
     html += '<div class="hr-row"><span>' + esc(a.label.split(" with ")[0]) + "</span>" +
-      '<span class="hr-n">' + perKg + " mg/kg, max " + a.capMg + " mg" +
-      (cited ? sup(a.source) : "") + "</span></div>";
-    /* Where this tool is deliberately below a figure it cites, say so - otherwise a
-       clinician who has read that reference will think the tool is simply wrong. */
-    if (!cited && a.conservativeNote) {
+      '<span class="hr-n">' + (noChild ? "not for children" : perKg + " mg/kg, max " + cap + " mg") +
+      (cited ? (SOURCES[srcKey] && SOURCES[srcKey].n ? sup(srcKey) : " (" + esc(SOURCES[srcKey].short.toLowerCase()) + ")") : "") +
+      "</span></div>";
+    /* Where this tool is deliberately below the figure it cites, say so - otherwise
+       a clinician who has read that reference will think the tool is simply wrong. */
+    var note = isChild ? a.childConservativeNote : a.conservativeNote;
+    if (note) {
       html += '<div class="hr-row" style="border-bottom:none;padding-top:0">' +
-        '<span style="font-size:12.5px;opacity:.8">' + esc(a.conservativeNote) + "</span></div>";
+        '<span style="font-size:12.5px;opacity:.8">' + esc(note) + "</span></div>";
     }
   });
   html += "</div>";
 
   html += '<p class="lede" style="margin:16px 0 0">Cartridge volume 2.2 ml' + sup("sps") +
     ". Adrenaline ceiling " + ADRENALINE_CEILING_UG + " &micro;g, or " +
-    ADRENALINE_CEILING_CARDIAC_UG + " &micro;g where cardiac disease limits it. Adrenaline " +
+    ADRENALINE_CEILING_CARDIAC_UG + " &micro;g where cardiac disease limits it: conventional limits " +
+    "from North American teaching, not from a UK source, kept as deliberately cautious. Adrenaline " +
     "interaction limits follow SPS" + sup("sps") + ", interpreted per their background " +
     "guidance" + sup("spsBackground") + ". Doses are combined additively as a share of each " +
     "agent's own maximum.</p>";

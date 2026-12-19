@@ -100,6 +100,13 @@ jobs:
       # chosen (bar the site's own fonts), nothing identifying on screen.
       # Both packages pinned, and installed together so jsdom stays for the
       # steps after this one.
+      # The local anaesthetic calculator: every agent's figures as signed off in
+      # the clinical review of 19 Dec 2026, and the page behaviour that goes
+      # with them (bupivacaine out of the child calculation, licence caps,
+      # every figure's source shown).
+      - name: Local anaesthetic calculator, in jsdom
+        run: node tests/la.mjs
+
       - name: Implant scan viewer, in Chrome, on the phantom
         run: |
           npm install jsdom@30.1.3 playwright-core@1.66.1 --no-save --silent
