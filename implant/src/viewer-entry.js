@@ -25,3 +25,4 @@
 export { dicomParser, Lossless } from './viewer-deps.js';
 export * from './viewer-core.js';
 export { openViewer, closeScan } from './viewer-ui.js';
+export { LIBRARY, libraryItem } from './implant-library.js';

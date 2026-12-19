@@ -867,3 +867,31 @@ export function implantOnAxial(imp, img, height, up) {
 export function implantTilt(imp, up) {
   return Math.acos(Math.min(1, Math.abs(dot(imp.axis, up)))) * 180 / Math.PI;
 }
+
+/* The gap between two implants: the closest approach of their surfaces, in mm,
+   with the two points where it occurs. Each implant is taken as a cylinder
+   with rounded ends, which encloses the real one, so the gap given is never
+   more than the true gap. Negative when they overlap. */
+export function implantGap(a, b) {
+  var p1 = a.platform, q1 = add(a.platform, scale(a.axis, a.length));
+  var p2 = b.platform, q2 = add(b.platform, scale(b.axis, b.length));
+  // closest points of the two axis segments (Ericson, Real-Time Collision Detection, 5.1.9)
+  var d1 = sub(q1, p1), d2 = sub(q2, p2), r = sub(p1, p2);
+  var A = dot(d1, d1), E = dot(d2, d2), F = dot(d2, r), s, t;
+  var clamp = function (x) { return Math.max(0, Math.min(1, x)); };
+  if (A <= 1e-12 && E <= 1e-12) { s = 0; t = 0; }
+  else if (A <= 1e-12) { s = 0; t = clamp(F / E); }
+  else {
+    var C = dot(d1, r);
+    if (E <= 1e-12) { t = 0; s = clamp(-C / A); }
+    else {
+      var B = dot(d1, d2), den = A * E - B * B;
+      s = den > 1e-12 ? clamp((B * F - C * E) / den) : 0;
+      t = (B * s + F) / E;
+      if (t < 0) { t = 0; s = clamp(-C / A); }
+      else if (t > 1) { t = 1; s = clamp((B - C) / A); }
+    }
+  }
+  var c1 = add(p1, scale(d1, s)), c2 = add(p2, scale(d2, t));
+  return { gap: len(sub(c1, c2)) - a.diameter / 2 - b.diameter / 2, at: [c1, c2] };
+}

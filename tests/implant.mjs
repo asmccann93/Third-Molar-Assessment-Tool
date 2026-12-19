@@ -611,6 +611,48 @@ section('Referral letter');
   ok('and an ordinary print of the plan leaves the letter out', /<details id="letter" class="letter noprint">/.test(html));
 }
 
+section('Implants side by side, and the Southern Implants library');
+{
+  const V = await import('data:text/javascript;base64,' + Buffer.from(viewerSrc).toString('base64'));
+  const imp = (x, y, axis = [0, 0, -1], d = 4, l = 10) => ({ platform: [x, y, 30], axis, diameter: d, length: l });
+  ok('two upright 4.0 mm implants with axes 7 mm apart have a 3.0 mm gap', Math.abs(V.implantGap(imp(0, 0), imp(7, 0)).gap - 3) < 1e-9);
+  ok('the gap ignores which one is named first', Math.abs(V.implantGap(imp(7, 0), imp(0, 0)).gap - 3) < 1e-9);
+  const tilt = 10 * Math.PI / 180;
+  const conv = V.implantGap(imp(0, 0, [Math.sin(tilt), 0, -Math.cos(tilt)]), imp(7, 0, [-Math.sin(tilt), 0, -Math.cos(tilt)]));
+  const apexGap = 7 - 2 * 10 * Math.sin(tilt) - 4;
+  ok('two converging 10° each are closest at the apices (1.53 mm)', Math.abs(conv.gap - apexGap) < 1e-6 && conv.at[0][2] < 21, conv.gap.toFixed(3));
+  ok('overlapping implants give a negative gap', V.implantGap(imp(0, 0), imp(3, 0)).gap < 0);
+  // Never more than the true gap: against the real cylinders' surfaces, sampled finely.
+  const surface = (c) => { const pts = [], ax = c.axis, u = Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    const e1 = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
+    const n1 = Math.hypot(...e1), a1 = e1.map((x) => x / n1);
+    const a2 = [ax[1] * a1[2] - ax[2] * a1[1], ax[2] * a1[0] - ax[0] * a1[2], ax[0] * a1[1] - ax[1] * a1[0]];
+    for (let k = 0; k <= 60; k++) for (let q = 0; q < 72; q++) { const t = c.length * k / 60, th = q * Math.PI / 36, r = c.diameter / 2;
+      pts.push(c.platform.map((x, i) => x + ax[i] * t + r * (Math.cos(th) * a1[i] + Math.sin(th) * a2[i]))); }
+    return pts; };
+  const cases = [[imp(0, 0), imp(7, 0)], [imp(0, 0, [Math.sin(tilt), 0, -Math.cos(tilt)]), imp(7, 0, [-Math.sin(tilt), 0, -Math.cos(tilt)])],
+    [imp(0, 0), { ...imp(6, 2), platform: [6, 2, 24] }]];
+  ok('the gap is never more than the true gap between the cylinders (checked by sampling their surfaces)', cases.every(([a, b]) => {
+    const A = surface(a), B = surface(b); let best = Infinity;
+    for (const p of A) for (const q of B) { const d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (d < best) best = d; }
+    return V.implantGap(a, b).gap <= best + 0.01; }));
+
+  const L = V.LIBRARY, all = L.lines.flatMap((l) => l.models.map((m) => ({ ...m, line: l.id })));
+  ok('the library is Southern Implants: Deep Conical INVERTA, External Hex, External Hex Co-Axis and MAX',
+    L.maker === 'Southern Implants' && L.lines.map((l) => l.name).join('|') === 'Deep Conical INVERTA|External Hex|External Hex Co-Axis|MAX');
+  ok('every model has lengths in order, a widest diameter, and an overall length for each nominal one it gives',
+    all.every((m) => m.lengths.every((x, k) => k === 0 || x > m.lengths[k - 1]) && m.widest > 0 &&
+      (!m.overall || (m.overall.length === m.lengths.length && m.overall.every((o, k) => o >= m.lengths[k])))));
+  const it = (line, code, n) => V.libraryItem(line, code, n);
+  const ibt = it('co-axis', 'IBT12D', 10);
+  ok('a 10 mm IBT 12° Co-Axis is drawn and checked at 4.0 x 10.9 mm, its overall length', ibt.dia === 4 && ibt.len === 10.9 && ibt.coAxis === 12 && /10 mm \(10\.9 mm overall\)/.test(ibt.name));
+  const inv = it('dc-inverta', 'IV-DC35-45', 11.5);
+  ok('a Deep Conical INVERTA Ø3.5–4.5 is drawn at its widest, 4.5 mm', inv.dia === 4.5 && inv.len === 11.5 && /Deep Conical INVERTA Ø3\.5–4\.5, 11\.5 mm/.test(inv.name));
+  ok('MAX Ø9.0 comes in 7, 9 and 11 mm', JSON.stringify(all.find((m) => m.code === 'MAX-9').lengths) === '[7,9,11]' && it('max', 'MAX-9', 11).dia === 9);
+  ok('BA is taken as Ø5.0, the wider of the catalogue\'s two labels', it('ext-hex', 'BA', 10).dia === 5);
+  ok('a length the model does not come in, or a model that does not exist, gives nothing', it('ext-hex', 'IBT', 12) === null && it('max', 'MAX-10', 9) === null);
+}
+
 section('Measure on the scan: the way in from the form');
 {
   const toBone = (b, tooth) => {
@@ -656,6 +698,7 @@ section('Measure on the scan: the way in from the form');
   const c36 = H.clearances();
   ok('at 36 the drawing uses 1.5 mm to the walls and teeth, and 2.0 mm beyond the apex to the canal',
     c36.wall === 1.5 && c36.tooth === 1.5 && c36.apex === 2 && /inferior alveolar canal/.test(c36.apexLabel), JSON.stringify(c36));
+  ok('and 3.0 mm between adjacent implants (Tarnow), from the page\'s own figures', c36.between === 3 && pc.L.FIGURES.implantGap === 3);
   const b11 = boot({ desktop: true }); toBone(b11, '11');
   const c11 = b11.L.scanHost.clearances();
   ok('at 11, 2.0 mm to the walls (aesthetic zone) and no apical margin (nasal floor is not a vital structure)', c11.wall === 2 && c11.apex === 0, JSON.stringify(c11));

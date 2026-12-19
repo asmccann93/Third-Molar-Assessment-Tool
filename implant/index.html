@@ -361,6 +361,7 @@ var FIGURES = {
   loopClearance: 2.0,        // implant to a traced anterior loop of the mental nerve, mm
   foramenClearance: 5.0,     // implant to the mental foramen when no loop was traced, mm
   restorativeMin: 7.0,       // crest to opposing tooth for a single crown, mm
+  implantGap: 3.0,           // between adjacent implants, mm (Tarnow et al. 2000); the scan viewer checks it
   bands: [                   // complexity score -> rating
     { max: 3, label: "Straightforward" },
     { max: 7, label: "Advanced" },
@@ -1141,7 +1142,8 @@ var scanHost = {
   clearances: function () {
     var s = currentSite();
     return { wall: s && s.aesthetic ? FIGURES.wallClearanceAesthetic : FIGURES.wallClearance,
-      tooth: FIGURES.toothClearance, apex: s && s.limit.vital ? FIGURES.vitalClearance : 0, apexLabel: s ? s.limit.label : "" };
+      tooth: FIGURES.toothClearance, apex: s && s.limit.vital ? FIGURES.vitalClearance : 0, apexLabel: s ? s.limit.label : "",
+      between: FIGURES.implantGap };
   }
 };
 function openScan() {

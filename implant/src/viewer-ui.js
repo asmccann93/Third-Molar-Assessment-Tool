@@ -22,8 +22,9 @@ import { dicomParser, Lossless } from "./viewer-deps.js";
 import {
   ScanError, loadSeries, imageToMm, distanceMm, toGrey, scanFrame, axialSlice, mmToImage,
   archCurve, archInsert, archPointMm, buccalSide, panoramic, panoToMm, panoFromMm, sectionAt, canalPath,
-  canalCrossing, autoWindow, zoomAbout, implantOnImage, implantOnPano, implantOnAxial, implantTilt
+  canalCrossing, autoWindow, zoomAbout, implantOnImage, implantOnPano, implantOnAxial, implantTilt, implantGap
 } from "./viewer-core.js";
+import { LIBRARY, libraryItem } from "./implant-library.js";
 
 var ARCH_STEP = 0.2, SECTION_W = 30, VIEW_H = 40, SECTION_STEP = 0.1;
 // Cross-section magnifications. The image keeps its pixel count, so each step
@@ -39,7 +40,9 @@ function fresh() {
   return {
     vol: null, frame: null, win: null, auto: null, h: 0, archPts: [], archOrder: [], arch: null, side: 1, sideSure: true,
     s: 0, offset: 0, slab: 10, mode: "arch", canal: [], path: [], ruler: null, filled: {}, busy: false,
-    zoom: 1, across: 0, up: 0, archVersion: 0, implant: null
+    zoom: 1, across: 0, up: 0, archVersion: 0,
+    // implants[0] is the one the form assesses; its size lives in the form
+    implants: [{ platform: null }], active: 0
   };
 }
 
@@ -111,7 +114,7 @@ function build() {
           '<button type="button" class="sc-btn" data-sc-mode="arch" aria-pressed="true">Draw the arch</button>' +
           '<button type="button" class="sc-btn" data-sc-mode="ruler" aria-pressed="false">Ruler</button>' +
           '<button type="button" class="sc-btn" data-sc-mode="canal" aria-pressed="false">Trace the canal</button>' +
-          '<button type="button" class="sc-btn" data-sc-mode="implant" aria-pressed="false">Place the implant</button>' +
+          '<button type="button" class="sc-btn" data-sc-mode="implant" aria-pressed="false">Place implants</button>' +
         '</div>' +
         '<button type="button" class="sc-btn" data-sc="undo">Undo last point</button>' +
         '<button type="button" class="sc-btn" data-sc="clear">Clear</button>' +
@@ -142,11 +145,18 @@ function build() {
           '<p class="sc-note">The straight line between the two points, in the patient. Zoom does not change it.</p>' +
           '<h3>Use the reading as</h3><div class="sc-use"></div><p class="sc-done" role="status" aria-live="polite"></p>' +
           '<h3>In the assessment</h3><dl class="sc-form"></dl>' +
-          '<h3>Planned implant</h3>' +
+          '<h3>Planned implants</h3>' +
+          '<div class="sc-implist" role="group" aria-label="Choose the implant to edit"></div>' +
+          '<div class="sc-lib"><label>Library <select class="sc-libline" aria-label="Implant line"><option value="">Southern Implants…</option>' +
+            LIBRARY.lines.map(function (l) { return '<option value="' + l.id + '">' + esc(l.name) + '</option>'; }).join("") + '</select></label>' +
+            '<select class="sc-libmodel" aria-label="Model" disabled><option value="">Model</option></select>' +
+            '<select class="sc-liblen" aria-label="Length" disabled><option value="">Length</option></select></div>' +
           '<div class="sc-imp"><label>Diameter <input class="sc-dia" inputmode="decimal" autocomplete="off" aria-describedby="sc-imp-note"> mm</label>' +
           '<label>Length <input class="sc-len" inputmode="decimal" autocomplete="off" aria-describedby="sc-imp-note"> mm</label></div>' +
-          '<p class="sc-impread" aria-live="polite"></p>' +
-          '<p class="sc-note" id="sc-imp-note">These are the form\'s implant boxes. Dashed lines show the clearances the tool checks; the drawing measures nothing, so check them with the ruler.</p>' +
+          '<p class="sc-impname"></p><p class="sc-impread" aria-live="polite"></p><ul class="sc-gaps" aria-live="polite"></ul>' +
+          '<div class="sc-row2"><button type="button" class="sc-mini" data-sc="imp-add">Add another implant</button>' +
+          '<button type="button" class="sc-mini" data-sc="imp-remove">Remove this one</button></div>' +
+          '<p class="sc-note" id="sc-imp-note">Implant 1 is the one the form assesses: its size is the form\'s implant boxes. A library implant is drawn at its widest diameter and overall length, so it can only look bigger than it is. Dashed lines show the clearances the tool checks; the drawing measures nothing, so check them with the ruler.</p>' +
           '<p class="sc-note">You can still type or correct any box on the form.</p>' +
         '</aside>' +
         '<figure class="sc-view sc-wide" data-view="pano"><figcaption>Panoramic, along the arch you drew <span class="sc-cap-pano"></span> ' +
@@ -447,9 +457,9 @@ function hint(text) {
       ? "Move the slice to the middle of the ridge, then click along the middle of the ridge on the axial view, a point every tooth or so, end to end. The panoramic and cross-sections follow the curve you draw."
       : "Click the panoramic to choose where the cross-section is cut, or use the slider under it. Clicks on the axial view add to the arch.";
     else if (S.mode === "ruler") t = "Click two points on any view. A third click starts a new measurement. To place points more finely, zoom the cross-section with the mouse wheel, or + and −; a measurement on it survives the zoom.";
-    else if (S.mode === "implant") t = !implantDims()
-      ? "Enter the implant's diameter and length in the panel first."
-      : "Click the cross-section where the middle of the platform goes; the implant is drawn upright. Click again below it to angle it along that line. A click on the panoramic places it there, upright, and brings up that section.";
+    else if (S.mode === "implant") t = !dimsOf(S.active)
+      ? "Give implant " + (S.active + 1) + " a size in the panel first: from the library, or a diameter and length."
+      : "Implant " + (S.active + 1) + ": click the cross-section where the middle of the platform goes; it is drawn upright. Click again below it to angle it along that line. A click on the panoramic places it there, upright, and brings up that section.";
     else t = "Click the middle of the canal on the cross-section. Do it on sections along its course, closest at the implant site. The line between your points is an estimate: measure to the canal you can see, not to the line.";
   }
   q(".sc-hint").textContent = t;
@@ -484,50 +494,93 @@ function onCanvasClick(k, e) {
   drawAll();
 }
 
-/* ---------- the planned implant ---------- */
-function implantDims() {
-  var d = host && host.implant ? host.implant() : null;
+/* ---------- the planned implants ----------
+   implants[0] is the implant the form assesses: its size is the form's own
+   diameter and length, read live, so the two can never disagree. Any others
+   keep their own size here. Placement clicks act on the active one. */
+function dimsOf(k) {
+  var it = S.implants[k];
+  if (!it) return null;
+  var d = k === 0 ? (host && host.implant ? host.implant() : null) : { dia: it.dia, len: it.len };
   return d && d.dia > 0 && d.len > 0 ? d : null;
 }
-// The implant as drawn now: the position the clinician gave it, the size in the form.
-function currentImplant() {
-  var d = implantDims();
-  if (!S.implant || !d) return null;
-  return { platform: S.implant.platform, axis: S.implant.axis, diameter: d.dia, length: d.len };
+// Implant k as drawn now, or null if it has no position or no size yet.
+function implantAt(k) {
+  var it = S.implants[k], d = dimsOf(k);
+  if (!it || !it.platform || !d) return null;
+  return { platform: it.platform, axis: it.axis, diameter: d.dia, length: d.len };
 }
 function clearances() {
-  return host && host.clearances ? host.clearances() : { wall: 1.5, tooth: 1.5, apex: 0, apexLabel: "" };
+  return host && host.clearances ? host.clearances() : { wall: 1.5, tooth: 1.5, apex: 0, apexLabel: "", between: 3 };
 }
 function placeImplant(k, p, i, v) {
-  if (!implantDims()) { hint(); return; }
-  var down = S.frame.up.map(function (c) { return -c; });
+  if (!dimsOf(S.active)) { hint(); return; }
+  var it = S.implants[S.active], down = S.frame.up.map(function (c) { return -c; });
   if (k === "pano") {
-    S.implant = { platform: p, axis: down, angled: false };
+    it.platform = p; it.axis = down; it.angled = false; it.plane = null;
     moveSection(i * v.img.step);
   } else if (k === "section") {
-    if (!S.implant || S.implant.angled || S.implant.plane !== v.img.plane) {
-      S.implant = { platform: p, axis: down, angled: false, plane: v.img.plane };
+    if (!it.platform || it.angled || it.plane !== v.img.plane) {
+      it.platform = p; it.axis = down; it.angled = false; it.plane = v.img.plane;
     } else {
-      var d = [p[0] - S.implant.platform[0], p[1] - S.implant.platform[1], p[2] - S.implant.platform[2]];
+      var d = [p[0] - it.platform[0], p[1] - it.platform[1], p[2] - it.platform[2]];
       var l = Math.hypot(d[0], d[1], d[2]);
       var cosUp = l > 0 ? (d[0] * down[0] + d[1] * down[1] + d[2] * down[2]) / l : 0;
       if (!(l >= 1) || cosUp < Math.cos(45 * Math.PI / 180)) {
         hint("Click at least 1 mm below the platform, within 45° of upright, to set the angle. Or click elsewhere on another section to start again.");
         return;
       }
-      S.implant = { platform: S.implant.platform, axis: [d[0] / l, d[1] / l, d[2] / l], angled: true, plane: v.img.plane };
+      it.axis = [d[0] / l, d[1] / l, d[2] / l]; it.angled = true;
     }
   } else { hint("Place the implant on the cross-section or the panoramic."); return; }
   hint(); showImplant(); drawAll();
 }
+// Every pair of placed implants, with the gap between them.
+function implantGaps() {
+  var out = [], need = clearances().between;
+  for (var a = 0; a < S.implants.length; a++) for (var b = a + 1; b < S.implants.length; b++) {
+    var A = implantAt(a), B = implantAt(b);
+    if (!A || !B) continue;
+    var g = implantGap(A, B);
+    out.push({ a: a, b: b, gap: g.gap, at: g.at, ok: !(need > 0) || Math.round(g.gap * 10) / 10 >= need });
+  }
+  return out;
+}
 function showImplant() {
-  var el = q(".sc-impread"), imp = currentImplant();
+  var el = q(".sc-impread");
   if (!el) return;
-  if (!imp) { el.textContent = S.implant ? "Enter both sizes to see it." : "Not placed yet."; return; }
-  var c = clearances();
-  el.textContent = fmt(imp.diameter) + " × " + fmt(imp.length) + " mm, " + Math.round(implantTilt(imp, S.frame.up)) +
-    "° from upright. Dashed: " + fmt(c.wall) + " mm to the bone walls" + (c.apex ? ", " + fmt(c.apex) + " mm beyond the apex to " + c.apexLabel : "") +
-    "; on the panoramic, " + fmt(c.tooth) + " mm to the teeth either side.";
+  var c = clearances(), it = S.implants[S.active], imp = implantAt(S.active);
+  q(".sc-implist").innerHTML = S.implants.map(function (x, k) {
+    return '<button type="button" class="sc-mini sc-impbtn" data-imp="' + k + '" aria-pressed="' + (k === S.active) + '">' +
+      (k + 1) + (k === 0 ? " (the form's)" : "") + (x.platform ? "" : " · not placed") + '</button>';
+  }).join("");
+  var d = dimsOf(S.active), di = q(".sc-dia"), li = q(".sc-len");
+  if (document.activeElement !== di) di.value = d ? String(d.dia) : (S.active === 0 && host.values ? host.values().dia || "" : "");
+  if (document.activeElement !== li) li.value = d ? String(d.len) : (S.active === 0 && host.values ? host.values().len || "" : "");
+  q(".sc-impname").textContent = it && it.name && d && it.nameDia === d.dia && it.nameLen === d.len ? it.name : "";
+  q('[data-sc="imp-remove"]').disabled = !it || (S.active === 0 && !it.platform);
+  if (!imp) el.textContent = "Implant " + (S.active + 1) + ": " + (!d ? "give it a size." : "not placed yet.");
+  else el.textContent = "Implant " + (S.active + 1) + ": " + fmt(imp.diameter) + " × " + fmt(imp.length) + " mm, " +
+    Math.round(implantTilt(imp, S.frame.up)) + "° from upright. Dashed: " + fmt(c.wall) + " mm to the bone walls" +
+    (c.apex ? ", " + fmt(c.apex) + " mm beyond the apex to " + c.apexLabel : "") + "; on the panoramic, " + fmt(c.tooth) + " mm to the teeth either side.";
+  q(".sc-gaps").innerHTML = implantGaps().map(function (g) {
+    return '<li class="' + (g.ok ? "ok" : "bad") + '">Implants ' + (g.a + 1) + " and " + (g.b + 1) + ": " +
+      (g.gap < 0 ? "overlapping" : fmt(g.gap) + " mm apart") + (c.between > 0 ? " (needs " + fmt(c.between) + " mm)" : "") + "</li>";
+  }).join("");
+}
+// Implant 1 belongs to the form, so removing it only takes away its position.
+function removeActiveImplant() {
+  if (S.active === 0) S.implants[0] = { platform: null, name: S.implants[0].name, nameDia: S.implants[0].nameDia, nameLen: S.implants[0].nameLen };
+  else { S.implants.splice(S.active, 1); S.active = Math.min(S.active, S.implants.length - 1); }
+  showImplant(); drawAll();
+}
+function setActiveSize(dia, len, name) {
+  var it = S.implants[S.active];
+  if (S.active === 0) {
+    if (!host.setImplant || !host.setImplant("dia", String(dia)) || !host.setImplant("len", String(len))) return false;
+  } else { it.dia = dia; it.len = len; }
+  it.name = name || ""; it.nameDia = dia; it.nameLen = len;
+  return true;
 }
 function fillPoly(ctx, v, poly, stroke, fill, dash) {
   if (!poly || poly.length < 3) return;
@@ -537,24 +590,56 @@ function fillPoly(ctx, v, poly, stroke, fill, dash) {
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   ctx.setLineDash(dash || []); ctx.strokeStyle = stroke; ctx.stroke(); ctx.setLineDash([]);
 }
-var C_IMP = "#FF8A65";
+var C_IMP = "#FF8A65", C_IMP_OTHER = "#B0BEC5", C_GAP = "#FF5252";
 function drawImplant(k, v, ctx) {
-  var imp = currentImplant();
-  if (!imp) return;
   var c = clearances();
-  if (k === "section") {
-    fillPoly(ctx, v, implantOnImage(imp, v.img, { side: c.wall, apex: c.apex }), C_IMP, null, [6, 4]);
-    fillPoly(ctx, v, implantOnImage(imp, v.img), C_IMP, "rgba(255,138,101,0.28)");
-  } else if (k === "pano") {
-    fillPoly(ctx, v, implantOnPano(imp, v.img, { side: c.tooth, apex: c.apex }), C_IMP, null, [6, 4]);
-    fillPoly(ctx, v, implantOnPano(imp, v.img), C_IMP, "rgba(255,138,101,0.28)");
-  } else if (k === "axial") {
-    var e = implantOnAxial(imp, v.img, S.h, S.frame.up);
-    if (!e) return;
-    var ctr = toCss(v, e.i, e.j);
-    ctx.beginPath(); ctx.ellipse(ctr[0], ctr[1], e.rx * v.scale, e.ry * v.scale, e.rot, 0, 2 * Math.PI);
-    ctx.fillStyle = "rgba(255,138,101,0.28)"; ctx.fill(); ctx.strokeStyle = C_IMP; ctx.stroke();
-  }
+  S.implants.forEach(function (x, n) {
+    var imp = implantAt(n);
+    if (!imp) return;
+    var active = n === S.active, col = active ? C_IMP : C_IMP_OTHER, fill = active ? "rgba(255,138,101,0.28)" : "rgba(176,190,197,0.22)";
+    var tag = null;
+    if (k === "section") {
+      if (active) fillPoly(ctx, v, implantOnImage(imp, v.img, { side: c.wall, apex: c.apex }), col, null, [6, 4]);
+      var poly = implantOnImage(imp, v.img);
+      fillPoly(ctx, v, poly, col, fill);
+      if (poly) tag = poly[0];
+    } else if (k === "pano") {
+      if (active) fillPoly(ctx, v, implantOnPano(imp, v.img, { side: c.tooth, apex: c.apex }), col, null, [6, 4]);
+      var pp = implantOnPano(imp, v.img);
+      fillPoly(ctx, v, pp, col, fill);
+      tag = pp[0];
+    } else if (k === "axial") {
+      var e = implantOnAxial(imp, v.img, S.h, S.frame.up);
+      if (!e) return;
+      var ctr = toCss(v, e.i, e.j);
+      ctx.beginPath(); ctx.ellipse(ctr[0], ctr[1], e.rx * v.scale, e.ry * v.scale, e.rot, 0, 2 * Math.PI);
+      ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = col; ctx.stroke();
+      tag = [e.i - e.rx, e.j - e.ry];
+    }
+    if (tag && S.implants.length > 1) { var tc = toCss(v, tag[0], tag[1]); label(ctx, String(n + 1), tc[0] - 14, tc[1] - 20, col); }
+  });
+  // where two implants come closer than the gap needs, a line between the nearest points
+  if (k === "pano" || k === "axial") implantGaps().forEach(function (g) {
+    if (g.ok) return;
+    var a = k === "pano" ? panoFromMm(v.img, g.at[0]) : mmToImage(v.img, g.at[0]);
+    var b = k === "pano" ? panoFromMm(v.img, g.at[1]) : mmToImage(v.img, g.at[1]);
+    ctx.strokeStyle = C_GAP; ctx.lineWidth = 2; polyline(ctx, [toCss(v, a.i, a.j), toCss(v, b.i, b.j)]); ctx.lineWidth = 1.5;
+  });
+}
+function fillLibModels() {
+  var line = LIBRARY.lines.filter(function (l) { return l.id === q(".sc-libline").value; })[0];
+  var ms = q(".sc-libmodel"), ls = q(".sc-liblen");
+  ms.innerHTML = '<option value="">Model</option>' + (line ? line.models.map(function (m) {
+    return '<option value="' + m.code + '">' + esc(m.label) + "</option>"; }).join("") : "");
+  ms.disabled = !line; ls.innerHTML = '<option value="">Length</option>'; ls.disabled = true;
+}
+function fillLibLengths() {
+  var line = LIBRARY.lines.filter(function (l) { return l.id === q(".sc-libline").value; })[0];
+  var model = line && line.models.filter(function (m) { return m.code === q(".sc-libmodel").value; })[0];
+  var ls = q(".sc-liblen");
+  ls.innerHTML = '<option value="">Length</option>' + (model ? model.lengths.map(function (x, k) {
+    return '<option value="' + x + '">' + x + " mm" + (model.overall ? " (" + model.overall[k] + " overall)" : "") + "</option>"; }).join("") : "");
+  ls.disabled = !model;
 }
 
 function moveSection(s) {
@@ -614,10 +699,6 @@ function refreshFields() {
     return '<dt>' + esc(f.label) + '</dt><dd>' + (v !== undefined && v !== "" ? esc(v) + " mm" +
       (S && S.filled[f.k] === v ? '<span class="sc-tag">from the ruler</span>' : "") : "—") + '</dd>';
   }).join("");
-  var d = host && host.implant ? host.implant() : {};
-  var di = q(".sc-dia"), li = q(".sc-len");
-  if (document.activeElement !== di) di.value = vals.dia || "";
-  if (document.activeElement !== li) li.value = vals.len || "";
   if (S) { showReading(); showImplant(); }
 }
 
@@ -625,6 +706,7 @@ function onClick(e) {
   var t = e.target.closest("button");
   if (!t || !root.contains(t)) return;
   if (t.dataset.scMode) { setMode(t.dataset.scMode); return; }
+  if (t.dataset.imp !== undefined) { S.active = +t.dataset.imp; setMode("implant"); showImplant(); drawAll(); return; }
   if (t.dataset.scUse) {
     if (!S.ruler || S.ruler.pts.length < 2) return;
     var val = fmt(S.ruler.dist);
@@ -640,6 +722,14 @@ function onClick(e) {
   else if (a === "pick-folder") q(".sc-folder").click();
   else if (a === "pick-files") q(".sc-files").click();
   else if (a === "swap") { if (!S.arch) return; S.swapped = !S.swapped; S.side = -S.side; S.sideSure = true; cutSection(); layoutAll(); drawAll(); }
+  else if (a === "imp-add") {
+    // a new implant starts at the size of the one being edited, the usual case in a full arch
+    var d = dimsOf(S.active), src = S.implants[S.active];
+    S.implants.push({ platform: null, dia: d ? d.dia : null, len: d ? d.len : null,
+      name: src && src.name, nameDia: src && src.nameDia, nameLen: src && src.nameLen });
+    S.active = S.implants.length - 1; setMode("implant"); showImplant(); drawAll();
+  }
+  else if (a === "imp-remove") removeActiveImplant();
   else if (a === "zoom-in") stepZoom(1);
   else if (a === "zoom-out") stepZoom(-1);
   else if (a === "zoom-reset") zoomSection(1);
@@ -647,7 +737,7 @@ function onClick(e) {
   else if (a === "next") moveSection(S.s + 1);
   else if (a === "up" || a === "down") { S.offset += a === "up" ? 5 : -5; cutPlanning(); layoutAll(); drawAll(); }
   else if (a === "undo") {
-    if (S.mode === "implant") { S.implant = null; showImplant(); drawAll(); }
+    if (S.mode === "implant") removeActiveImplant();
     else if (S.mode === "canal") { S.canal.pop(); S.path = S.canal.length >= 2 ? canalPath(S.arch, S.canal) : S.canal.slice(); drawAll(); }
     else if (S.mode === "ruler") { S.ruler = null; showReading(); drawAll(); }
     else {
@@ -658,7 +748,7 @@ function onClick(e) {
     }
   }
   else if (a === "clear") {
-    if (S.mode === "implant") { S.implant = null; showImplant(); drawAll(); }
+    if (S.mode === "implant") { S.implants = [{ platform: null }]; S.active = 0; showImplant(); drawAll(); }
     else if (S.mode === "canal") { S.canal = []; S.path = []; drawAll(); }
     else if (S.mode === "ruler") { S.ruler = null; showReading(); drawAll(); }
     else { S.archPts = []; S.archOrder = []; S.s = 0; S.offset = 0; S.swapped = false; S.zoom = 1; S.across = 0; S.up = 0; cutPlanning(); layoutAll(); drawAll(); hint(); }
@@ -677,10 +767,21 @@ function onChange(e) {
   var t = e.target;
   if (t.classList.contains("sc-folder") || t.classList.contains("sc-files")) { if (t.files && t.files.length) readFiles(t.files); }
   else if (t.classList.contains("sc-dia") || t.classList.contains("sc-len")) {
-    var k = t.classList.contains("sc-dia") ? "dia" : "len";
-    var ok = host.setImplant ? host.setImplant(k, t.value.trim()) : false;
+    var k = t.classList.contains("sc-dia") ? "dia" : "len", v = t.value.trim(), it = S.implants[S.active], ok;
+    if (S.active === 0) ok = host.setImplant ? host.setImplant(k, v) : false;
+    else {
+      var x = v === "" ? null : parseFloat(v.replace(",", "."));
+      ok = v === "" || (/^\d+([.,]\d+)?$/.test(v) && x > 0 && x <= 40);
+      if (ok) it[k] = x;
+    }
     if (!ok) { q(".sc-impread").textContent = "That is not a measurement in millimetres."; return; }
     refreshFields(); hint(); drawAll();
+  }
+  else if (t.classList.contains("sc-libline")) { fillLibModels(); }
+  else if (t.classList.contains("sc-libmodel")) { fillLibLengths(); }
+  else if (t.classList.contains("sc-liblen")) {
+    var item = libraryItem(q(".sc-libline").value, q(".sc-libmodel").value, parseFloat(t.value));
+    if (item && setActiveSize(item.dia, item.len, item.name)) { refreshFields(); hint(); drawAll(); }
   }
   else if (t.classList.contains("sc-slab")) { S.slab = +t.value; if (S.arch) { setImage("pano", panoramic(S.vol, S.arch, centreH(), VIEW_H, S.slab)); layoutAll(); draw("pano"); } }
 }
@@ -745,6 +846,11 @@ var CSS =
   "#scan .sc-done{font-size:12.5px;color:#9FE0B0;min-height:1.2em;margin:6px 0 0;}" +
   "#scan .sc-imp{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#C9D6EA;}#scan .sc-imp input{width:4.2em;font:inherit;font-family:var(--mono,monospace);background:#16263F;color:#E6ECF5;border:1px solid #33496D;border-radius:5px;padding:3px 6px;}" +
   "#scan .sc-impread{font-size:12.5px;margin:6px 0 0;color:#FFCCBC;}" +
+  "#scan .sc-implist{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;}#scan .sc-impbtn[aria-pressed=true]{background:#2F6BD6;border-color:#2F6BD6;color:#fff;}" +
+  "#scan .sc-lib{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:#C9D6EA;margin:0 0 8px;}#scan .sc-lib select{max-width:100%;}" +
+  "#scan .sc-impname{font-size:12px;color:#E6ECF5;margin:6px 0 0;}#scan .sc-impname:empty{display:none;}" +
+  "#scan .sc-gaps{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px;}#scan .sc-gaps li.bad{color:#FF8A80;font-weight:600;}#scan .sc-gaps li.ok{color:#9FE0B0;}" +
+  "#scan .sc-row2{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0;}" +
   "#scan dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12.5px;}#scan dt{color:#C9D6EA;}#scan dd{margin:0;font-family:var(--mono,monospace);text-align:right;white-space:nowrap;}#scan .sc-tag{display:block;font-family:var(--sans,sans-serif);font-size:11px;color:#9FE0B0;}" +
   "#scan .sc-warn{margin:12px 0 0;padding-left:18px;color:#FFD27A;font-size:12.5px;}" +
   "@media (max-width:1100px){#scan .sc-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'ax se' 'pa pa' 'me me';}}" +

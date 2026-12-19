@@ -217,41 +217,73 @@ try {
   // font files, fetched the first time the screen uses a typeface: plain GETs
   // that carry nothing. Anything else fails.
   const after = requests.slice(before).filter((u) => !/^http:\/\/127\.0\.0\.1:\d+\/fonts\/[\w-]+\.woff2$/.test(u));
-  // The planned implant.
+  // The planned implants.
   await page.click('[data-sc-mode="implant"]');
-  ok('with no implant size in the form, placing one asks for the size first', /diameter and length in the panel first/.test(await page.textContent('#scan .sc-hint')));
+  ok('with no implant size in the form, placing one asks for the size first', /Give implant 1 a size in the panel first/.test(await page.textContent('#scan .sc-hint')));
   await clickAt('section', onArch(20, 30));
-  ok('and a click on the section places nothing until the size is given', await state((S) => S.implant === null));
+  ok('and a click on the section places nothing until the size is given', await state((S) => S.implants[0].platform === null));
   await page.fill('#scan .sc-dia', '4.1'); await page.press('#scan .sc-dia', 'Tab');
   await page.fill('#scan .sc-len', '10'); await page.press('#scan .sc-len', 'Tab');
-  ok('the sizes typed in the panel go into the form', await page.evaluate(() => window.answers.dia === '4.1' && window.answers.len === '10'));
+  ok('the sizes typed in the panel go into the form, for implant 1', await page.evaluate(() => window.answers.dia === '4.1' && window.answers.len === '10'));
   await page.fill('#scan .sc-len', 'ten'); await page.press('#scan .sc-len', 'Tab');
   ok('a size that is not a measurement is refused, and the form keeps 10', await page.evaluate(() => window.answers.len === '10') &&
     /not a measurement/.test(await page.textContent('#scan .sc-impread')));
   await page.fill('#scan .sc-len', '10'); await page.press('#scan .sc-len', 'Tab');
   await clickAt('section', onArch(20, 30));
-  ok('one click on the section places it upright, platform where clicked', await state((S) => S.implant && !S.implant.angled && Math.abs(S.implant.axis[2] + 1) < 1e-9));
+  ok('one click on the section places it upright, platform where clicked', await state((S) => S.implants[0].platform && !S.implants[0].angled && Math.abs(S.implants[0].axis[2] + 1) < 1e-9));
   await clickAt('section', onArch(20, 34));
-  ok('a click above the platform does not angle it, and says why', await state((S) => !S.implant.angled) && /below the platform/.test(await page.textContent('#scan .sc-hint')));
+  ok('a click above the platform does not angle it, and says why', await state((S) => !S.implants[0].angled) && /below the platform/.test(await page.textContent('#scan .sc-hint')));
   await clickAt('section', onArch(20, 20, R - 1));
-  const tilt = await page.evaluate(async () => { const V = await import('/implant/viewer.js'), S = window.__implantScan.state(); return V.implantTilt(S.implant, S.frame.up); });
-  ok('a click below angles it along that line (1 mm lingual over 10 mm: 5.7°)', await state((S) => S.implant.angled) && Math.abs(tilt - Math.atan(1 / 10) * 180 / Math.PI) < 0.6, tilt.toFixed(2));
-  ok('the panel gives its size and angle', /4\.1 × 10\.0 mm, [56]° from upright/.test(await page.textContent('#scan .sc-impread')), await page.textContent('#scan .sc-impread'));
+  const tilt = await page.evaluate(async () => { const V = await import('/implant/viewer.js'), S = window.__implantScan.state(); return V.implantTilt(S.implants[0], S.frame.up); });
+  ok('a click below angles it along that line (1 mm lingual over 10 mm: 5.7°)', await state((S) => S.implants[0].angled) && Math.abs(tilt - Math.atan(1 / 10) * 180 / Math.PI) < 0.6, tilt.toFixed(2));
+  ok('the panel gives its size and angle', /Implant 1: 4\.1 × 10\.0 mm, [56]° from upright/.test(await page.textContent('#scan .sc-impread')), await page.textContent('#scan .sc-impread'));
   const drawn = await page.evaluate(async () => {
     const V = await import('/implant/viewer.js'), S = window.__implantScan.state(), vs = window.__implantScan.views();
-    const imp = { platform: S.implant.platform, axis: S.implant.axis, diameter: 4.1, length: 10 };
+    const imp = { platform: S.implants[0].platform, axis: S.implants[0].axis, diameter: 4.1, length: 10 };
     return { sec: !!V.implantOnImage(imp, vs.section.img), pano: V.implantOnPano(imp, vs.pano.img).length > 0, ax: !!V.implantOnAxial(imp, vs.axial.img, S.h, S.frame.up) };
   });
   ok('it is drawn on the section, the panoramic and the axial slice through it', drawn.sec && drawn.pano && drawn.ax, JSON.stringify(drawn));
   if (shots) await page.screenshot({ path: join(shots, 'viewer-implant.png') });
-  await clickAt('pano', onArch(-30, 28));
-  const fromPano = await page.evaluate(async (p) => {
+
+  // From the library: a Southern Implants External Hex Co-Axis Ø4.0, 12°, 10 mm.
+  await page.selectOption('#scan .sc-libline', 'co-axis');
+  await page.selectOption('#scan .sc-libmodel', 'IBT12D');
+  await page.selectOption('#scan .sc-liblen', '10');
+  ok('choosing it from the library puts its widest diameter and overall length into the form (4 x 10.9)',
+    await page.evaluate(() => window.answers.dia === '4' && window.answers.len === '10.9'));
+  ok('and names it in the panel', /Southern Implants External Hex Co-Axis Ø4\.0, 12°, 10 mm \(10\.9 mm overall\)/.test(await page.textContent('#scan .sc-impname')));
+  await page.fill('#scan .sc-len', '11'); await page.press('#scan .sc-len', 'Tab');
+  ok('typing a size of its own drops the library name, as it is no longer that implant', (await page.textContent('#scan .sc-impname')).trim() === '');
+  await page.selectOption('#scan .sc-liblen', '10');
+
+  // Two implants side by side along the arch.
+  const pointAlong = (from, mm) => page.evaluate(async ([p, mm]) => {
     const V = await import('/implant/viewer.js'), S = window.__implantScan.state();
-    return { upright: !S.implant.angled && Math.abs(S.implant.axis[2] + 1) < 1e-9, s: S.s, want: V.archParam(S.arch, p).s };
-  }, onArch(-30, 28));
-  ok('a click on the panoramic places it there upright and brings up that section', fromPano.upright && Math.abs(fromPano.s - fromPano.want) < 0.3, JSON.stringify(fromPano));
+    return V.archPointMm(S.arch, V.archParam(S.arch, p).s + mm, 28);
+  }, [from, mm]);
+  const p1 = await pointAlong(onArch(-30, 28), 0);
+  await clickAt('pano', p1);
+  await page.click('[data-sc="imp-add"]');
+  ok('"Add another implant" makes implant 2, at the size of the one before', await state((S) => S.implants.length === 2 && S.active === 1 && S.implants[1].dia === 4 && S.implants[1].len === 10.9));
+  await page.selectOption('#scan .sc-liblen', '13');
+  ok('and choosing a longer size for implant 2 changes implant 2, not the form', await state((S) => S.implants[1].len === 13.9) &&
+    await page.evaluate(() => window.answers.len === '10.9'));
+  await clickAt('pano', await pointAlong(onArch(-30, 28), 6));
+  const tooClose = await page.textContent('#scan .sc-gaps');
+  ok('two 4.0 mm implants 6 mm apart along the arch: about 2 mm between them, flagged against 3.0', /Implants 1 and 2: (1\.[89]|2\.[0-2]) mm apart \(needs 3\.0 mm\)/.test(tooClose) &&
+    await page.evaluate(() => document.querySelector('#scan .sc-gaps li').classList.contains('bad')), tooClose);
+  if (shots) await page.screenshot({ path: join(shots, 'viewer-two-implants.png') });
+  await clickAt('pano', await pointAlong(onArch(-30, 28), 7.6));
+  const spaced = await page.textContent('#scan .sc-gaps');
+  ok('moved to 7.6 mm apart: about 3.5 mm, and no longer flagged', /Implants 1 and 2: 3\.[3-7] mm apart/.test(spaced) &&
+    await page.evaluate(() => document.querySelector('#scan .sc-gaps li').classList.contains('ok')), spaced);
+  await page.click('[data-imp="0"]');
+  ok('choosing implant 1 makes it the one being edited, and the panel shows its size', await state((S) => S.active === 0) && await page.inputValue('#scan .sc-dia') === '4');
+  await page.click('[data-imp="1"]'); await page.click('[data-sc="imp-remove"]');
+  ok('"Remove this one" takes implant 2 away', await state((S) => S.implants.length === 1 && S.active === 0));
   await page.click('[data-sc="undo"]');
-  ok('Undo in this mode takes the implant away', await state((S) => S.implant === null));
+  ok('Undo on implant 1 takes away its position but not its size, which is the form\'s',
+    await state((S) => S.implants.length === 1 && S.implants[0].platform === null) && await page.evaluate(() => window.answers.dia === '4'));
 
   ok('after the scan was chosen, the page made no request but for its own font files', after.length === 0 && posted.length === 0, after.concat(posted).join(', '));
   const text = await page.evaluate(() => document.body.innerText);

@@ -43,7 +43,17 @@ diameter and length boxes, which the panel also edits. It is drawn on all
 three views with the plan's clearances dashed round it: wall clearance on the
 section (2.0 mm in the aesthetic zone), tooth clearance on the panoramic, and
 the vital clearance beyond the apex where the limit is the canal. The drawing
-measures nothing; the clinician checks it with the ruler. The
+measures nothing; the clinician checks it with the ruler. More than one
+implant can be placed: implant 1 is the form's (its size is the form's boxes),
+the others keep their own size, and every pair's closest approach is checked
+against `FIGURES.implantGap` (3.0 mm, Tarnow et al. 2000), flagged in the panel
+and drawn as a red line on the panoramic and axial views when short. The
+closest approach is taken anywhere along the two implants, with their ends
+rounded, so it is never more than the true gap (stricter than Tarnow's shoulder
+measure). Sizes can come from a Southern Implants library (`src/implant-library.js`:
+Deep Conical INVERTA, External Hex, External Hex Co-Axis, MAX, read from
+CAT-2069-05 and CAT-2020-12), each drawn at its widest diameter and overall
+length. The
 scan is read in the page and nothing of it leaves it: no file or folder name is
 shown, and closing the scan or starting again drops it. Proved so far on
 synthetic phantoms only. Next: real scans (ToothFairy), then the clinical
@@ -59,6 +69,7 @@ lead's comparison against CS 3D Imaging on his own computer.
 | `src/viewer-core.js` | Source of the viewer core: loads a DICOM series in the browser (a folder of slices, or one multi-frame file; uncompressed or lossless JPEG), cuts planes through it (axial, panoramic along a drawn arch, sections across it), converts image points to millimetres and back, and joins the clinician's canal points into a line. It never reads the scan for the clinician. |
 | `src/viewer-ui.js` | Source of the viewer screen: file picking, the three views, arch drawing, ruler, canal trace, grey controls. Talks to the page only through the `scanHost` object the page passes in (site, the boxes it may fill, fill). |
 | `src/viewer-deps.js` | The two libraries, imported once for the core and the screen. |
+| `src/implant-library.js` | Southern Implants lines, models and lengths from the manufacturer's catalogues, and how each is drawn (widest diameter, overall length). |
 | `src/viewer-entry.js` | Build entry. |
 
 ## Building `viewer.js`
