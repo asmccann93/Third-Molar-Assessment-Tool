@@ -1102,7 +1102,10 @@ function resultHTML() {
    computer: a mouse or trackpad to place points, and room for three views. */
 var scanMod = null, scanOpening = false, scanError = "";
 function scanCapable() {
-  return !!(window.matchMedia && window.matchMedia("(min-width: 900px) and (pointer: fine)").matches);
+  // "any-pointer", not "pointer": a touchscreen laptop reports its screen as the
+  // primary pointer even with a trackpad and mouse. 768 px leaves room for a
+  // laptop with its browser zoomed in; the viewer stacks its views below 1100.
+  return !!(window.matchMedia && window.matchMedia("(min-width: 768px) and (any-pointer: fine)").matches);
 }
 function scanBoxHTML() {
   if (!scanCapable()) return '<p class="helper">On a computer, you can open the CBCT in this page and take these measurements with a ruler.</p>';

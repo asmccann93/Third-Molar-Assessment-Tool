@@ -24,13 +24,26 @@ const ok = (label, cond, detail = '') => {
 const section = (t) => console.log(`\n${t}\n${'-'.repeat(t.length)}`);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-function boot({ desktop = false } = {}) {
+// A device for matchMedia: its width, and what pointers it has.
+const DEVICES = {
+  phone: { width: 390, primaryFine: false, anyFine: false },
+  desktop: { width: 1440, primaryFine: true, anyFine: true },
+  touchLaptop: { width: 1280, primaryFine: false, anyFine: true },    // touchscreen laptop: screen is the primary pointer
+  zoomedLaptop: { width: 820, primaryFine: true, anyFine: true },     // 1366 px laptop at 167% zoom
+  ipad: { width: 1024, primaryFine: false, anyFine: false }
+};
+const mediaFor = (d) => (q) => {
+  const w = q.match(/min-width:\s*(\d+)px/), ok = (!w || d.width >= +w[1]) &&
+    (!/\(pointer: fine\)/.test(q) || d.primaryFine) && (!/any-pointer: fine/.test(q) || d.anyFine);
+  return { matches: ok, media: q };
+};
+function boot({ desktop = false, device = null } = {}) {
   const dom = new JSDOM(html, {
     runScripts: 'dangerously', pretendToBeVisual: true,
     url: 'https://oralsurgeryassess.com/implant/',
     beforeParse(win) {
       win.scrollTo = () => {};
-      if (desktop) win.matchMedia = (q) => ({ matches: /min-width: 900px/.test(q) && /pointer: fine/.test(q), media: q });
+      if (desktop || device) win.matchMedia = mediaFor(DEVICES[device || 'desktop']);
       win.__copied = null;
       win.navigator.clipboard = { writeText: async (t) => { win.__copied = t; } };
       win.print = () => {};
@@ -672,6 +685,11 @@ section('Measure on the scan: the way in from the form');
   toBone(phone, '36');
   ok('on a phone or tablet there is no scan button, only a note that a computer can do it',
     !$(phone.doc, '[data-act="scan"]') && /On a computer, you can open the CBCT/.test(phone.doc.getElementById('root').textContent));
+  for (const [dev, shown] of [['touchLaptop', true], ['zoomedLaptop', true], ['ipad', false], ['phone', false]]) {
+    const b = boot({ device: dev }); toBone(b, '36');
+    ok(`${dev}: the scan button is ${shown ? 'offered' : 'not offered, with the note instead'}`,
+      !!$(b.doc, '[data-act="scan"]') === shown && /On a computer, you can open the CBCT/.test(b.doc.getElementById('root').textContent) === !shown);
+  }
   const pc = boot({ desktop: true });
   toBone(pc, '36');
   const btn = $(pc.doc, '[data-act="scan"]');
