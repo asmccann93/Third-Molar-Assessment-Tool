@@ -638,14 +638,22 @@ section('Implants side by side, and the Southern Implants library');
     return V.implantGap(a, b).gap <= best + 0.01; }));
 
   const L = V.LIBRARY, all = L.lines.flatMap((l) => l.models.map((m) => ({ ...m, line: l.id })));
-  ok('the library is Southern Implants: Deep Conical INVERTA, External Hex, External Hex Co-Axis and MAX',
-    L.maker === 'Southern Implants' && L.lines.map((l) => l.name).join('|') === 'Deep Conical INVERTA|External Hex|External Hex Co-Axis|MAX');
+  const it = (line, code, n) => V.libraryItem(line, code, n);
+  ok('the library is Southern Implants: Deep Conical, Deep Conical INVERTA, External Hex, External Hex Co-Axis and MAX',
+    L.maker === 'Southern Implants' && L.lines.map((l) => l.name).join('|') === 'Deep Conical|Deep Conical INVERTA|External Hex|External Hex Co-Axis|MAX');
+  const dcc = it('dc', 'DCC40', 11);
+  ok('a DCC40 11 mm is drawn at its major diameter, 4.17 mm, not the nominal 4.0', dcc && dcc.dia === 4.17 && dcc.len === 11 && /Deep Conical Ø4\.0 parallel \(DCC\), 11 mm/.test(dcc.name));
+  ok('DCC30 comes only in 11, 13 and 15 mm, DCC40 from 6 mm', JSON.stringify(all.find((m) => m.code === 'DCC30').lengths) === '[11,13,15]' && all.find((m) => m.code === 'DCC40').lengths[0] === 6);
+  const dccAx = it('dc', 'DCC35-12D', 11);
+  ok('a DCC35 Co-Axis 11 mm is drawn at the long side of its angled platform, 11.5 mm', dccAx.len === 11.5 && dccAx.dia === 3.69 && dccAx.coAxis === 12);
+  ok('an IBS (nominal 3.75) is drawn at its 4.07 mm platform, the wider part', it('ext-hex', 'IBS', 10).dia === 4.07);
+  ok('no model is drawn narrower than its nominal size, except the reduced-platform Co-Axis ones the catalogue gives as 4.7 or 4.8',
+    all.every((m) => { const nominal = parseFloat(m.label.replace(/^Ø/, '')); return m.widest >= nominal || /^BAR/.test(m.code); }));
   ok('every model has lengths in order, a widest diameter, and an overall length for each nominal one it gives',
     all.every((m) => m.lengths.every((x, k) => k === 0 || x > m.lengths[k - 1]) && m.widest > 0 &&
       (!m.overall || (m.overall.length === m.lengths.length && m.overall.every((o, k) => o >= m.lengths[k])))));
-  const it = (line, code, n) => V.libraryItem(line, code, n);
   const ibt = it('co-axis', 'IBT12D', 10);
-  ok('a 10 mm IBT 12° Co-Axis is drawn and checked at 4.0 x 10.9 mm, its overall length', ibt.dia === 4 && ibt.len === 10.9 && ibt.coAxis === 12 && /10 mm \(10\.9 mm overall\)/.test(ibt.name));
+  ok('a 10 mm IBT 12° Co-Axis is drawn and checked at 4.07 x 10.9 mm, its widest diameter and overall length', ibt.dia === 4.07 && ibt.len === 10.9 && ibt.coAxis === 12 && /10 mm \(10\.9 mm overall\)/.test(ibt.name));
   const inv = it('dc-inverta', 'IV-DC35-45', 11.5);
   ok('a Deep Conical INVERTA Ø3.5–4.5 is drawn at its widest, 4.5 mm', inv.dia === 4.5 && inv.len === 11.5 && /Deep Conical INVERTA Ø3\.5–4\.5, 11\.5 mm/.test(inv.name));
   ok('MAX Ø9.0 comes in 7, 9 and 11 mm', JSON.stringify(all.find((m) => m.code === 'MAX-9').lengths) === '[7,9,11]' && it('max', 'MAX-9', 11).dia === 9);

@@ -249,8 +249,8 @@ try {
   await page.selectOption('#scan .sc-libline', 'co-axis');
   await page.selectOption('#scan .sc-libmodel', 'IBT12D');
   await page.selectOption('#scan .sc-liblen', '10');
-  ok('choosing it from the library puts its widest diameter and overall length into the form (4 x 10.9)',
-    await page.evaluate(() => window.answers.dia === '4' && window.answers.len === '10.9'));
+  ok('choosing it from the library puts its widest diameter and overall length into the form (4.07 x 10.9)',
+    await page.evaluate(() => window.answers.dia === '4.07' && window.answers.len === '10.9'));
   ok('and names it in the panel', /Southern Implants External Hex Co-Axis Ø4\.0, 12°, 10 mm \(10\.9 mm overall\)/.test(await page.textContent('#scan .sc-impname')));
   await page.fill('#scan .sc-len', '11'); await page.press('#scan .sc-len', 'Tab');
   ok('typing a size of its own drops the library name, as it is no longer that implant', (await page.textContent('#scan .sc-impname')).trim() === '');
@@ -264,26 +264,26 @@ try {
   const p1 = await pointAlong(onArch(-30, 28), 0);
   await clickAt('pano', p1);
   await page.click('[data-sc="imp-add"]');
-  ok('"Add another implant" makes implant 2, at the size of the one before', await state((S) => S.implants.length === 2 && S.active === 1 && S.implants[1].dia === 4 && S.implants[1].len === 10.9));
+  ok('"Add another implant" makes implant 2, at the size of the one before', await state((S) => S.implants.length === 2 && S.active === 1 && S.implants[1].dia === 4.07 && S.implants[1].len === 10.9));
   await page.selectOption('#scan .sc-liblen', '13');
   ok('and choosing a longer size for implant 2 changes implant 2, not the form', await state((S) => S.implants[1].len === 13.9) &&
     await page.evaluate(() => window.answers.len === '10.9'));
   await clickAt('pano', await pointAlong(onArch(-30, 28), 6));
   const tooClose = await page.textContent('#scan .sc-gaps');
-  ok('two 4.0 mm implants 6 mm apart along the arch: about 2 mm between them, flagged against 3.0', /Implants 1 and 2: (1\.[89]|2\.[0-2]) mm apart \(needs 3\.0 mm\)/.test(tooClose) &&
+  ok('two 4.07 mm implants 6 mm apart along the arch: about 1.9 mm between them, flagged against 3.0', /Implants 1 and 2: (1\.[7-9]|2\.[0-1]) mm apart \(needs 3\.0 mm\)/.test(tooClose) &&
     await page.evaluate(() => document.querySelector('#scan .sc-gaps li').classList.contains('bad')), tooClose);
   if (shots) await page.screenshot({ path: join(shots, 'viewer-two-implants.png') });
   await clickAt('pano', await pointAlong(onArch(-30, 28), 7.6));
   const spaced = await page.textContent('#scan .sc-gaps');
-  ok('moved to 7.6 mm apart: about 3.5 mm, and no longer flagged', /Implants 1 and 2: 3\.[3-7] mm apart/.test(spaced) &&
+  ok('moved to 7.6 mm apart: about 3.5 mm, and no longer flagged', /Implants 1 and 2: 3\.[2-7] mm apart/.test(spaced) &&
     await page.evaluate(() => document.querySelector('#scan .sc-gaps li').classList.contains('ok')), spaced);
   await page.click('[data-imp="0"]');
-  ok('choosing implant 1 makes it the one being edited, and the panel shows its size', await state((S) => S.active === 0) && await page.inputValue('#scan .sc-dia') === '4');
+  ok('choosing implant 1 makes it the one being edited, and the panel shows its size', await state((S) => S.active === 0) && await page.inputValue('#scan .sc-dia') === '4.07');
   await page.click('[data-imp="1"]'); await page.click('[data-sc="imp-remove"]');
   ok('"Remove this one" takes implant 2 away', await state((S) => S.implants.length === 1 && S.active === 0));
   await page.click('[data-sc="undo"]');
   ok('Undo on implant 1 takes away its position but not its size, which is the form\'s',
-    await state((S) => S.implants.length === 1 && S.implants[0].platform === null) && await page.evaluate(() => window.answers.dia === '4'));
+    await state((S) => S.implants.length === 1 && S.implants[0].platform === null) && await page.evaluate(() => window.answers.dia === '4.07'));
 
   ok('after the scan was chosen, the page made no request but for its own font files', after.length === 0 && posted.length === 0, after.concat(posted).join(', '));
   const text = await page.evaluate(() => document.body.innerText);

@@ -51,9 +51,10 @@ and drawn as a red line on the panoramic and axial views when short. The
 closest approach is taken anywhere along the two implants, with their ends
 rounded, so it is never more than the true gap (stricter than Tarnow's shoulder
 measure). Sizes can come from a Southern Implants library (`src/implant-library.js`:
-Deep Conical INVERTA, External Hex, External Hex Co-Axis, MAX, read from
-CAT-2069-05 and CAT-2020-12), each drawn at its widest diameter and overall
-length. The
+Deep Conical (DCT, DCC, DCR and their Co-Axis), Deep Conical INVERTA, External
+Hex, External Hex Co-Axis and MAX, read from CAT-2042-13, CAT-2069-05 and
+CAT-2020-12), each drawn at its widest diameter (the larger of the catalogue's
+major diameter and platform width) and overall length. The
 scan is read in the page and nothing of it leaves it: no file or folder name is
 shown, and closing the scan or starting again drops it. Proved so far on
 synthetic phantoms only. Next: real scans (ToothFairy), then the clinical
