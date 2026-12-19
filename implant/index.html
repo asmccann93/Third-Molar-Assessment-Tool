@@ -323,7 +323,7 @@
    Deliberately holds no patient identifiers, writes nothing to
    storage, and sends nothing anywhere.
    ============================================================ */
-var VERSION = "0.2.0-preview";
+var VERSION = "0.3.0-preview";
 
 /* ---------- Sites. Single teeth, FDI, third molars excluded. ---------- */
 var SITES = [17,16,15,14,13,12,11,21,22,23,24,25,26,27,47,46,45,44,43,42,41,31,32,33,34,35,36,37];
@@ -572,6 +572,25 @@ function fmt(x) { return r2(x).toFixed(2).replace(/(\.\d)0$/, "$1"); }
 function currentSite() { return answers.tooth ? siteInfo(answers.tooth) : null; }
 function applies(q, s) { return !q.when || (s && q.when(s)); }
 
+/* ---------- surgical and prosthodontic ratings. Following the ITI SAC
+   Classification (2nd edition) as far as the ITI has published it openly: a
+   case gets a surgical and a prosthodontic class, each modifying factor
+   belongs to a group, and a case with aesthetic risk, where the restoration
+   margin may show, is at least Advanced. The ITI's normative class tables are
+   not published openly, so the points within each rating are this tool's
+   own (confirmed 19 Dec 2026). General factors count in both ratings. ---------- */
+var GROUP = {
+  timing: "surgical", smile: "both", phenotype: "surgical", km: "surgical",
+  growth: "general", smoking: "general", diabetes: "general", antires: "general", rt: "general", immuno: "general",
+  anticoag: "general", perio: "general", oh: "general", maint: "general", brux: "prosthetic", expect: "general",
+  loop: "surgical", undercut: "surgical", sinus: "surgical", prevfail: "general", mouth: "general",
+  // the checks: every clearance is surgical except restorative space
+  md: "surgical", bl: "surgical", ht: "surgical", fd: "surgical", rest: "prosthetic"
+};
+var SAC_NOTE = "Separate surgical and prosthodontic ratings, with an aesthetic floor, follow the ITI SAC Classification (2nd edition) " +
+  "as far as the ITI has published it. The scoring is this tool’s own and is not the ITI classification; for that, use the ITI SAC Assessment Tool.";
+function bandOf(score) { return FIGURES.bands.filter(function (b) { return score <= b.max; })[0]; }
+
 /* ---------- the assessment: pure, so it can be tested without the page ---------- */
 function evaluate(a) {
   var s = a.tooth ? siteInfo(a.tooth) : null;
@@ -585,14 +604,14 @@ function evaluate(a) {
       var o = q.opts.filter(function (x) { return x.v === v; })[0];
       if (!o) return;
       if (o.unknown) out.unknown.push(q.label);
-      if (o.pts) { out.score += o.pts; out.reasons.push({ pts: o.pts, text: q.label + ": " + o.t }); }
+      if (o.pts) { out.score += o.pts; out.reasons.push({ pts: o.pts, text: q.label + ": " + o.t, group: GROUP[q.id] }); }
       if (o.hard) out.hard.push({ q: q.label, t: o.t, adv: o.adv });
       else if (o.adv) out.advisories.push({ q: q.label, t: o.t, adv: o.adv });
     });
   });
 
   if (!s) out.unknown.unshift("Which tooth is being replaced?");
-  if (s && s.aesthetic) { out.score += 2; out.reasons.push({ pts: 2, text: "Site in the aesthetic zone" }); }
+  if (s && s.aesthetic) { out.score += 2; out.reasons.push({ pts: 2, text: "Site in the aesthetic zone", group: "both" }); }
 
   var m = {};
   ["md", "bl", "ht", "fd", "rest", "dia", "len"].forEach(function (k) {
@@ -654,7 +673,7 @@ function evaluate(a) {
           : "The implant fits within " + s.limit.bone + "." });
     }
   }
-  out.checks.forEach(function (c) { if (!c.ok) { out.score += c.pts; out.reasons.push({ pts: c.pts, text: c.text }); } });
+  out.checks.forEach(function (c) { if (!c.ok) { out.score += c.pts; out.reasons.push({ pts: c.pts, text: c.text, group: GROUP[c.key] }); } });
 
   // An implant was proposed but a check it needs could not be made: say which,
   // and what it needed, so a missing check is never read as a passed one.
@@ -697,16 +716,37 @@ function evaluate(a) {
   }
   out.nerveUnchecked = out.nerveGaps.length > 0;
 
-  var band = FIGURES.bands.filter(function (b) { return out.score <= b.max; })[0];
+  // The two ratings. General factors, and the aesthetic zone and smile line,
+  // count in both; the rest count in their own. A site in the aesthetic zone is
+  // at least Advanced in both unless the smile line is low (the margin will
+  // not show); an unrecorded smile line does not lift the floor.
+  out.aestheticFloor = !!(s && s.aesthetic && a.smile !== "low");
+  ["surgical", "prosthetic"].forEach(function (g) {
+    var rs = out.reasons.filter(function (x) { return x.group === "general" || x.group === "both" || x.group === g; });
+    var sc = rs.reduce(function (t, x) { return t + x.pts; }, 0);
+    var band = bandOf(sc), floored = false;
+    if (out.aestheticFloor && band === FIGURES.bands[0]) { band = FIGURES.bands[1]; floored = true; }
+    out[g] = { score: sc, reasons: rs, band: band, label: band.label, floored: floored };
+  });
   // A proposed implant that reaches into a nerve clearance is not a case to
-  // rate: it is a plan to change. No score may call it straightforward.
+  // rate: it is a plan to change. No score may call it straightforward. The
+  // nerve checks are surgical, so an unmade one stops the surgical rating
+  // reading Straightforward.
   var breach = out.checks.filter(function (c) { return c.vital && !c.ok; });
   out.vitalBreach = breach.length > 0;
   out.breachTargets = breach.map(function (c) { return c.target; });
+  var higher = FIGURES.bands.indexOf(out.surgical.band) >= FIGURES.bands.indexOf(out.prosthetic.band) ? out.surgical.band : out.prosthetic.band;
   out.rating = out.hard.length ? "Outside routine placement"
     : (out.vitalBreach ? "Revise the proposed implant"
-      : (out.nerveUnchecked && band === FIGURES.bands[0] ? INCOMPLETE : band.label));
+      : (out.nerveUnchecked && out.surgical.band === FIGURES.bands[0] ? INCOMPLETE : higher.label));
   return out;
+}
+
+/* One line for both ratings, for the copied plan and the letter. */
+function ratingsLine(r) {
+  return "Surgical: " + r.surgical.label + " (score " + r.surgical.score + "); prosthodontic: " +
+    r.prosthetic.label + " (score " + r.prosthetic.score + ")" +
+    (r.aestheticFloor ? ". Both at least Advanced: aesthetic zone, restoration margin may show" : "");
 }
 var INCOMPLETE = "Incomplete: nerve clearance not checked";
 
@@ -850,7 +890,10 @@ function planText(r) {
   L.push("PREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE");
   if (r.site) L.push("Site: " + r.site.tooth + " — " + siteLine(r.site));
   else L.push("Site: not selected");
-  L.push("Complexity: " + r.rating + (r.hard.length ? "" : " (score " + r.score + ")"));
+  if (r.hard.length) L.push("Complexity: " + r.rating);
+  else if (r.rating === INCOMPLETE || r.vitalBreach) L.push("Complexity: " + r.rating + " (scores so far: surgical " +
+    r.surgical.score + ", prosthodontic " + r.prosthetic.score + ")");
+  else L.push(ratingsLine(r));
   r.hard.forEach(function (x) { L.push("OUTSIDE ROUTINE PLACEMENT: " + x.q + " — " + x.t + ". " + x.adv.action); });
   var m = r.measures;
   var took = Object.keys(MEASURE_NAMES).filter(function (k) { return m[k] !== null; });
@@ -870,6 +913,7 @@ function planText(r) {
     r.advisories.forEach(function (x) { L.push("  " + x.q + " — " + x.t + ". " + x.adv.action); });
   }
   if (r.unknown.length) L.push("Not recorded: " + r.unknown.join("; "));
+  L.push(SAC_NOTE);
   return L.join("\n");
 }
 
@@ -906,7 +950,9 @@ function letterText(r) {
     L.push("  Outside routine placement, because of:");
     r.hard.forEach(function (x) { L.push("    - " + x.q + ": " + x.t); });
   } else {
-    L.push("  Complexity: " + r.rating + " (score " + r.score + ")");
+    L.push("  " + (r.rating === INCOMPLETE || r.vitalBreach
+      ? "Complexity: " + r.rating + " (scores so far: surgical " + r.surgical.score + ", prosthodontic " + r.prosthetic.score + ")"
+      : ratingsLine(r)));
     r.reasons.forEach(function (x) { L.push("    - " + x.text); });
   }
   var found = r.advisories.filter(function (x) {
@@ -941,7 +987,7 @@ function letterText(r) {
   L.push("Telephone and email: " + BLANK);
   L.push("");
   L.push("Prepared with the Implant Case Assessment (oralsurgeryassess.com). The answers and measurements are the referring dentist's own; " +
-    "the summary supports, and does not replace, clinical judgement.");
+    "the summary supports, and does not replace, clinical judgement. " + SAC_NOTE);
   return L.join("\n");
 }
 
@@ -960,19 +1006,24 @@ function resultHTML() {
       esc(r.nerveGaps.map(function (g) { return g.name; }).join(" and ")) + (r.nerveGaps.length === 1 ? ' has' : ' have') +
       ' not been checked, so the case is not rated ' + esc(FIGURES.bands[0].label.toLowerCase()) + '. ' +
       esc(r.nerveGaps.map(function (g) { return g.what; }).join(". ")) + ' to make the check. ' +
-      'Complexity score so far ' + r.score + '.</div></div>';
+      'Complexity score so far: surgical ' + r.surgical.score + ', prosthodontic ' + r.prosthetic.score + '.</div></div>';
   } else if (r.vitalBreach) {
     out += '<div class="card alert"><p class="grade">Revise the proposed implant</p><div class="gradesub">As entered, the implant ' +
       'reaches into the clearance to ' + esc(r.breachTargets.join(" and ")) + '. Change the implant before rating the case. ' +
-      'Complexity score so far ' + r.score + '.</div></div>';
+      'Complexity score so far: surgical ' + r.surgical.score + ', prosthodontic ' + r.prosthetic.score + '.</div></div>';
   } else {
-    out += '<div class="card"><p class="grade">' + esc(r.rating) + '</p>' +
-      '<div class="gradesub">Complexity score ' + r.score + ' (bands: ' + esc(bandsText()) + ').</div>';
-    if (r.reasons.length) {
-      out += '<ul class="because">';
-      r.reasons.forEach(function (x) { out += '<li>' + esc(x.text) + ' <span class="pts">+' + x.pts + '</span></li>'; });
+    out += '<div class="card"><p class="grade">Surgical: ' + esc(r.surgical.label) + '</p>' +
+      '<p class="grade">Prosthodontic: ' + esc(r.prosthetic.label) + '</p>' +
+      '<div class="gradesub">Surgical score ' + r.surgical.score + ', prosthodontic score ' + r.prosthetic.score +
+      ' (bands: ' + esc(bandsText()) + ').' +
+      (r.aestheticFloor ? ' Both are at least Advanced: the site is in the aesthetic zone and the restoration margin may show.' : '') + '</div>';
+    [["surgical", "Surgical"], ["prosthetic", "Prosthodontic"]].forEach(function (g) {
+      var rs = r[g[0]].reasons;
+      if (!rs.length) return;
+      out += '<p class="setting"><strong>' + g[1] + '</strong></p><ul class="because">';
+      rs.forEach(function (x) { out += '<li>' + esc(x.text) + ' <span class="pts">+' + x.pts + '</span></li>'; });
       out += '</ul>';
-    }
+    });
     out += '</div>';
   }
 
@@ -1033,6 +1084,7 @@ function resultHTML() {
     '<button type="button" class="btn" data-act="restart">Start again</button></div>';
   out += '<div id="copy-fallback" class="noprint" hidden><p class="helper">Copying is not available in this browser. ' +
     'The text is below: select it and copy it by hand.</p><textarea id="plan-text" readonly rows="12" class="plantext"></textarea></div>';
+  out += '<p class="attrib">' + esc(SAC_NOTE) + '</p>';
   out += '<p class="attrib">Clearances used: ' + fmt(FIGURES.toothClearance) + ' mm to adjacent roots, ' + fmt(FIGURES.wallClearance) +
     ' mm of bone buccally and lingually (' + fmt(FIGURES.wallClearanceAesthetic) + ' mm in the aesthetic zone), ' + fmt(FIGURES.vitalClearance) +
     ' mm from the apex to a nerve, ' + fmt(FIGURES.loopClearance) + ' mm from a traced anterior loop or ' + fmt(FIGURES.foramenClearance) +
@@ -1149,7 +1201,7 @@ window.addEventListener("beforeunload", function (e) {
 });
 
 // For the test suite: the assessment logic, with no access to anything else.
-window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, letterText: letterText, FIGURES: FIGURES, SECTIONS: SECTIONS };
+window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, letterText: letterText, GROUP: GROUP, SAC_NOTE: SAC_NOTE, FIGURES: FIGURES, SECTIONS: SECTIONS };
 
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });

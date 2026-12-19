@@ -398,7 +398,10 @@ section('Clinical review of 19 December 2026: the confirmed figures');
   ok('at 44, an implant with the apex check made but no distance to the foramen is Incomplete', /Incomplete/.test(gap.rating), gap.rating);
   ok('and the unmade check is listed, with what it needs',
     gap.unknown.some((u) => /^Not checked: Implant to the mental foramen \(needs distance from the planned implant to the nerve/.test(u)), gap.unknown.slice(-2).join(' | '));
-  ok('at 33, the same applies, although height there is not limited by a nerve', /Incomplete/.test(ev({ tooth: 33, ht: '14', len: '10' }).rating));
+  ok('at 33 with a low smile line, the same applies, although height there is not limited by a nerve', /Incomplete/.test(ev({ tooth: 33, smile: 'low', ht: '14', len: '10' }).rating));
+  const at33 = ev({ tooth: 33, ht: '14', len: '10' });
+  ok('at 33 otherwise, the aesthetic floor already rates it Advanced, and the unmade foramen check is still listed',
+    at33.rating === 'Advanced' && at33.unknown.some((u) => /^Not checked: Implant to the mental foramen/.test(u)), at33.rating);
   ok('with both nerve checks made and passing, it is rated normally', ev({ tooth: 44, ht: '14', len: '10', loop: 'traced', fd: '3' }).rating === 'Straightforward');
   ok('at 36, no foramen check is asked for', !ev({ tooth: 36, ht: '14', len: '10' }).unknown.some((u) => /mental foramen/.test(u)));
   const t = L.planText(ev({ tooth: 44, loop: 'traced', fd: '3', ht: '14', len: '10' }));
@@ -474,6 +477,79 @@ section('Clinical review of 19 December 2026: the confirmed figures');
 }
 
 /* ------------------------------------------------------------------ */
+section('Surgical and prosthodontic ratings (ITI SAC structure, as published)');
+{
+  const { L } = boot();
+  const ev = (a) => L.evaluate(a);
+  // Every factor that can score belongs to a group, or it would count in neither rating.
+  const missing = [];
+  L.SECTIONS.forEach((s) => s.qs.forEach((q) => { if (q.opts && q.opts.some((o) => o.pts) && !L.GROUP[q.id]) missing.push(q.id); }));
+  ['md', 'bl', 'ht', 'fd', 'rest'].forEach((k) => { if (!L.GROUP[k]) missing.push(k); });
+  ok('every scoring question and every check belongs to a group', missing.length === 0, missing.join());
+  ok('the groups follow the ITI lists: general, surgical, prosthodontic, both',
+    L.GROUP.smoking === 'general' && L.GROUP.perio === 'general' && L.GROUP.prevfail === 'general' && L.GROUP.mouth === 'general' &&
+    L.GROUP.km === 'surgical' && L.GROUP.timing === 'surgical' && L.GROUP.sinus === 'surgical' && L.GROUP.ht === 'surgical' && L.GROUP.fd === 'surgical' &&
+    L.GROUP.brux === 'prosthetic' && L.GROUP.rest === 'prosthetic' && L.GROUP.smile === 'both');
+
+  let r = ev({ tooth: 36, smoking: 'heavy' });
+  ok('a general factor counts in both ratings', r.surgical.score === 2 && r.prosthetic.score === 2);
+  r = ev({ tooth: 36, km: 'none' });
+  ok('a surgical factor counts only in the surgical rating', r.surgical.score === 2 && r.prosthetic.score === 0);
+  r = ev({ tooth: 36, brux: 'yes' });
+  ok('a prosthodontic factor counts only in the prosthodontic rating', r.surgical.score === 0 && r.prosthetic.score === 2);
+  r = ev({ tooth: 36, rest: '5' });
+  ok('short restorative space is prosthodontic', r.surgical.score === 0 && r.prosthetic.score === 1);
+  r = ev({ tooth: 36, ht: '11', len: '10' });
+  ok('a failed bone check is surgical', r.surgical.score === 3 && r.prosthetic.score === 0);
+  r = ev({ tooth: 36, km: 'none', timing: 'present', perio: 'stable' });
+  ok('the bands apply to each rating: surgical 6 is Advanced, prosthodontic 2 is Straightforward',
+    r.surgical.label === 'Advanced' && r.prosthetic.label === 'Straightforward' && r.surgical.score === 6 && r.prosthetic.score === 2);
+  ok('the case rating is the higher of the two', r.rating === 'Advanced');
+  r = ev({ tooth: 36, brux: 'yes', rest: '5', smoking: 'heavy', mouth: 'yes' });
+  ok('and the prosthodontic rating can be the higher one', r.prosthetic.score === 6 && r.prosthetic.label === 'Advanced' && r.surgical.label === 'Straightforward' && r.rating === 'Advanced', JSON.stringify([r.surgical.score, r.prosthetic.score]));
+
+  // The aesthetic floor: at least Advanced where the restoration margin may show.
+  r = ev({ tooth: 11, smile: 'avg' });
+  ok('at 11 with an average smile line, both ratings are at least Advanced although the scores are 2',
+    r.surgical.label === 'Advanced' && r.prosthetic.label === 'Advanced' && r.surgical.score === 2 && r.surgical.floored && r.aestheticFloor);
+  r = ev({ tooth: 11 });
+  ok('an unrecorded smile line does not lift the floor', r.surgical.label === 'Advanced' && r.aestheticFloor);
+  r = ev({ tooth: 11, smile: 'low' });
+  ok('a low smile line (the margin will not show) lifts it: score 2 is Straightforward', r.surgical.label === 'Straightforward' && !r.aestheticFloor);
+  r = ev({ tooth: 42, smile: 'high' });
+  ok('the floor applies at lower incisors too (lower 33 to 43)', r.prosthetic.label === 'Advanced' && r.aestheticFloor);
+  r = ev({ tooth: 36 });
+  ok('and never at a posterior site', !r.aestheticFloor && r.surgical.label === 'Straightforward');
+  r = ev({ tooth: 11, smile: 'high', smoking: 'heavy', km: 'none', timing: 'present' });
+  ok('the floor never lowers a rating: a Complex score stays Complex', r.surgical.label === 'Complex' && !r.surgical.floored, r.surgical.score);
+
+  // Copied plan, letter and page.
+  const t = L.planText(ev({ tooth: 11, smile: 'avg' }));
+  ok('the copied plan gives both ratings and says why the floor applies',
+    /Surgical: Advanced \(score 2\); prosthodontic: Advanced \(score 2\)\. Both at least Advanced: aesthetic zone, restoration margin may show/.test(t), t);
+  ok('and carries the credit line, saying the scoring is not the ITI classification',
+    t.includes(L.SAC_NOTE) && /not the ITI classification/.test(L.SAC_NOTE) && /ITI SAC Classification \(2nd edition\)/.test(L.SAC_NOTE));
+  ok('the referral letter carries the credit line too', L.letterText(ev({ tooth: 36 })).includes(L.SAC_NOTE));
+  const hard = L.planText(ev({ tooth: 36, perio: 'active' }));
+  ok('an outside-routine case still says so instead of the ratings', /Complexity: Outside routine placement/.test(hard) && !/Surgical: /.test(hard));
+}
+{
+  const { win, doc } = boot();
+  const root = () => doc.getElementById('root').textContent;
+  const setTooth = (t) => { const sel = $(doc, '#tooth'); sel.value = t; sel.dispatchEvent(new win.Event('change', { bubbles: true })); };
+  click($(doc, '[data-act="begin"]'));
+  setTooth('36');
+  click($(doc, '[data-act="next"]'));
+  click($(doc, '[data-q="smoking"][data-v="heavy"]'));
+  click($(doc, '[data-q="brux"][data-v="yes"]'));
+  for (let i = 0; i < 3; i++) click($(doc, '[data-act="next"]'));
+  ok('the plan page shows both ratings, each with the findings that count in it',
+    /Surgical: Straightforward/.test(root()) && /Prosthodontic: Advanced/.test(root()) &&
+    /Surgical score 2, prosthodontic score 4/.test(root()), root().slice(0, 500));
+  ok('and the credit line, in the plan itself (not only in the letter)', [...doc.querySelectorAll('p.attrib')].some((p) => p.textContent.includes('follow the ITI SAC Classification (2nd edition) as far as the ITI has published it')));
+}
+
+/* ------------------------------------------------------------------ */
 section('Referral letter');
 {
   const { L } = boot();
@@ -487,7 +563,7 @@ section('Referral letter');
   ok('it names the tooth and the site', /replace 46 \(Lower posterior\. Height is limited by the inferior alveolar canal\)\./.test(t), (t.match(/I would be grateful.*/) || [''])[0]);
   ok('it leaves a line for the reason for referral', /\nReason for referral: _{20,}\n/.test(t));
   ok('it gives the rating and score, and each finding that scored',
-    /Complexity: (Straightforward|Advanced|Complex) \(score \d+\)/.test(t) && /- Smoking: Smokes 10 or more a day/.test(t) && /- Periodontal status: History of periodontitis, treated and stable/.test(t), t);
+    /Surgical: (Straightforward|Advanced|Complex) \(score \d+\); prosthodontic: (Straightforward|Advanced|Complex) \(score \d+\)/.test(t) && /- Smoking: Smokes 10 or more a day/.test(t) && /- Periodontal status: History of periodontitis, treated and stable/.test(t), t);
   ok('a finding with advice but no score is listed under other findings, once', /Other findings:\n {4}- Anticoagulant/.test(L.letterText(L.evaluate({ tooth: 46, anticoag: 'ac' }))));
   ok('a finding that scored is not listed twice', (t.match(/Smokes 10 or more a day/g) || []).length === 1);
   ok('it carries the measurements, as the referrer\'s own', /My measurements, from the CBCT and clinical examination:/.test(t) && /- Implant diameter: 4\.5 mm/.test(t));

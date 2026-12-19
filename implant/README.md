@@ -15,6 +15,16 @@ European guidance where it exists. The record of what each rests on is the
 citations. All figures live in `FIGURES` at the top of the script. The tool stays
 in preview, behind the gate, until the launch checklist below is done.
 
+**Two ratings, ITI SAC structure (v0.3.0-preview, 19 December 2026).** The case
+gets a surgical and a prosthodontic rating, each Straightforward, Advanced or
+Complex, following the ITI SAC Classification (2nd edition) as far as the ITI
+has published it openly: factors grouped general, surgical or prosthodontic
+(`GROUP`; general factors count in both), and a site in the aesthetic zone at
+least Advanced unless the smile line is low. The ITI's normative class tables
+are not published openly, so the points within each rating are the tool's own,
+and every output says so (`SAC_NOTE`). The plan page also builds a referral
+letter, with blank lines for the recipient and patient details.
+
 ## Files
 
 | File | What it is |
