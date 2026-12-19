@@ -65,9 +65,33 @@ page.on('pageerror', (e) => problems.push('page error: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/_vercel\/insights|404/.test(m.text())) problems.push('console: ' + m.text()); });
 
 try {
+  // The tooth chart on a phone: a tap on the middle of each tooth chooses that
+  // tooth. (Chrome nudges taps towards the likeliest target; with the teeth's
+  // own outlines as targets, taps on molars went to their neighbours.)
+  {
+    const phone = await browser.newPage({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    phone.on('pageerror', (e) => problems.push('page error (phone): ' + e.message));
+    await phone.goto(base + '/implant/');
+    await phone.tap('[data-act="begin"]');
+    const ids = await phone.evaluate(() => [...document.querySelectorAll('[data-tooth]')].map((g) => g.getAttribute('data-tooth')));
+    const wrong = [];
+    for (const t of ids) {
+      const c = await phone.evaluate((t) => { const s = document.querySelector(`[data-tooth="${t}"] + .tvis .shape`); s.scrollIntoView({ block: 'center' }); const r = s.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, t);
+      await phone.touchscreen.tap(c[0], c[1]);
+      const got = await phone.evaluate(() => window.answers.tooth);
+      if (got !== t) wrong.push(t + '→' + got);
+    }
+    ok('on a 360 px phone, a tap on the middle of each of the 28 teeth chooses that tooth', ids.length === 28 && wrong.length === 0, wrong.join(' '));
+    ok('and the chart fits the phone\'s width', await phone.evaluate(() => document.documentElement.scrollWidth) <= 360);
+    await phone.close();
+  }
   await page.goto(base + '/implant/');
   await page.click('[data-act="begin"]');
-  await page.selectOption('#tooth', '36');
+  await page.click('[data-for="41"] .shape');
+  const small = await page.evaluate(() => window.answers.tooth);
+  await page.click('[data-for="36"] .shape');
+  ok('the tooth chart answers a click on its smallest tooth (41) and on a molar (36)', small === '41' && await page.evaluate(() => window.answers.tooth) === '36' &&
+    await page.inputValue('#tooth') === '36');
   await page.click('[data-act="next"]'); await page.click('[data-act="next"]');
   await page.click('.rail button[data-step="3"]');
   ok('the Southern Implants list loads on the Implant step, from /implant/library.js under the page\'s CSP',

@@ -916,11 +916,51 @@ section('Tooth chart');
   const sel = $(b.doc, '#tooth'); sel.value = '21'; sel.dispatchEvent(new b.win.Event('change', { bubbles: true }));
   ok('choosing from the list lights the same tooth on the chart', b.doc.querySelector('[data-tooth="21"]').getAttribute('aria-pressed') === 'true' &&
     b.doc.querySelector('[data-tooth="46"]').getAttribute('aria-pressed') === 'false');
+  // Drawn as both arches seen from above.
+  const C = b.L.CHART, T = C.teeth;
+  ok('the arches are drawn as seen: patient\'s right on the left, upper arch above the lower, incisors at the front of each',
+    [11, 12, 13, 14, 15, 16, 17, 41, 42, 43, 44, 45, 46, 47].every((t) => T[t].x < 200) && [21, 27, 31, 37].every((t) => T[t].x > 200) &&
+    Math.max(...[11, 17, 21, 27].map((t) => T[t].y)) < Math.min(...[31, 37, 41, 47].map((t) => T[t].y)) &&
+    T[11].y < T[14].y && T[14].y < T[17].y && T[41].y > T[44].y && T[44].y > T[47].y);
+  const gaps = [1, 2, 3, 4].flatMap((q) => [1, 2, 3, 4, 5, 6, 7].map((n) => {
+    const a = T[q * 10 + n], c = T[q * 10 + n + 1]; return Math.hypot(a.x - c.x, a.y - c.y) - (a.w + c.w) / 2; }));
+  ok('each tooth is drawn at its own width, side by side along the arch: neighbours touch but do not overlap', Math.min(...gaps) > -1.5 && Math.max(...gaps) < 4, gaps.map((g) => g.toFixed(1)).join(' '));
+  ok('a molar is drawn wider than an incisor, as it is', T[36].w > 1.8 * T[31].w && T[16].w > T[11].w);
+  const offs = [...b.doc.querySelectorAll('.tchart .tooth-off')];
+  ok('third molars are drawn faded, hidden from screen readers, and cannot be chosen', offs.length === 4 && offs.every((g) => g.getAttribute('aria-hidden') === 'true' && !g.hasAttribute('data-tooth')));
+  ok('under the chart, the tooth chosen in words', /21 · upper left central incisor/.test(b.doc.querySelector('.tchart-sel').textContent));
+  click(b.doc.querySelector('[data-for="25"] .shape'));
+  ok('a click on the drawn tooth, not only on its target, chooses it (a mouse is never nudged)', b.win.eval('answers').tooth === '25');
+  click(b.doc.querySelector('[data-tooth="21"]'));
+  const boxes = teeth().map((r) => ({ t: r.dataset.tooth, x: +r.getAttribute('x'), y: +r.getAttribute('y'), w: +r.getAttribute('width'), h: +r.getAttribute('height') }));
+  const overlaps = []; boxes.forEach((a, i) => boxes.slice(i + 1).forEach((c) => { if (a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h) overlaps.push(a.t + '/' + c.t); }));
+  ok('no two teeth\'s tap targets overlap, so a tap cannot be nudged onto a neighbour', overlaps.length === 0, overlaps.join(' '));
+  ok('and each target sits inside its own tooth, around its centre', boxes.every((r) => { const g = T[r.t]; return Math.abs(r.x + r.w / 2 - g.x) < 0.2 && Math.abs(r.y + r.h / 2 - g.y) < 0.2 && r.w > 10 && r.h > 10; }));
+  // The keyboard: Tab reaches the chart once; the arrows move; Enter chooses.
+  ok('only one tooth is in the Tab order: the one chosen', teeth().filter((t) => t.getAttribute('tabindex') === '0').map((t) => t.dataset.tooth).join() === '21');
+  const key = (k) => b.doc.activeElement.dispatchEvent(new b.win.KeyboardEvent('keydown', { key: k, bubbles: true }));
+  b.doc.querySelector('[data-tooth="21"]').focus();
+  key('ArrowRight');
+  ok('the right arrow moves along the arch to the next tooth', b.doc.activeElement.dataset.tooth === '22' && b.win.eval('answers').tooth === '21');
+  key('ArrowLeft'); key('ArrowLeft');
+  ok('the left arrow crosses the midline (21 to 11)', b.doc.activeElement.dataset.tooth === '11');
+  key('End');
+  ok('End goes to the last tooth offered, skipping the third molar', b.doc.activeElement.dataset.tooth === '27');
+  key('ArrowRight');
+  ok('and goes no further', b.doc.activeElement.dataset.tooth === '27');
+  key('ArrowDown');
+  ok('the down arrow crosses to the same tooth in the lower arch (27 to 37)', b.doc.activeElement.dataset.tooth === '37');
+  ok('moving never chooses: the answer is still 21, and the focus carries the Tab stop', b.win.eval('answers').tooth === '21' &&
+    teeth().filter((t) => t.getAttribute('tabindex') === '0').map((t) => t.dataset.tooth).join() === '37');
+  key('Enter');
+  ok('Enter chooses the tooth with the focus, and the focus stays on it', b.win.eval('answers').tooth === '37' && b.doc.activeElement.dataset.tooth === '37');
+  key('Home'); key(' ');
+  ok('Space chooses too (Home went to 47)', b.win.eval('answers').tooth === '47');
   const rows = (id) => b.doc.querySelector(`[data-q="${id}"]`).parentNode.className;
   ok('short answers sit side by side; on a phone only a pair of very short ones does, never three that would wrap',
     / row/.test(rows('phenotype')) && !/all/.test(rows('phenotype')) && !/ row/.test(rows('timing')));
   ok('the chart is labelled by the question; the list keeps a label of its own',
-    b.doc.querySelector('.tchart').getAttribute('aria-labelledby') === 'tooth-q' && b.doc.querySelector('label[for="tooth"]').textContent === 'Or choose from the list');
+    b.doc.querySelector('.tchart svg').getAttribute('aria-labelledby') === 'tooth-q' && b.doc.querySelector('label[for="tooth"]').textContent === 'Or choose from the list');
 }
 
 section('Back, Forward and the step bar');

@@ -30,7 +30,7 @@ for (let run = 0; run < +(process.env.RUNS || 100); run++) {
   const click = (el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
   const act = () => {
     const r = rnd();
-    const btns = [...doc.querySelectorAll('#root button')];
+    const btns = [...doc.querySelectorAll('#root button, #root [data-tooth]')];
     if (r < 0.06) click(doc.querySelector('.rail button[data-step="3"]'));
     else if (r < 0.45 && btns.length) click(pickOne(btns));
     else if (r < 0.7) { const ins = [...doc.querySelectorAll('#root input[data-mm]')]; if (ins.length) { const el = pickOne(ins); el.focus(); el.value = pickOne(MMVALS); el.dispatchEvent(new win.Event('input', { bubbles: true })); } }

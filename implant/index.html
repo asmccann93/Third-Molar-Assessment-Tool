@@ -266,20 +266,32 @@
   .libonly{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--soft);margin:4px 0 0;}
   .libname{font-size:14px;margin:8px 0 0;color:var(--ink);}.libnote{margin:2px 0 6px;font-size:13px;}
   #impl-checks .checks{margin-top:4px;}
-  .tchart{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:4px 0 8px;max-width:640px;}
-  .tq-name{display:block;font-size:12.5px;color:var(--soft);margin:0 0 4px;}
-  .tq:nth-child(odd) .tq-name{text-align:right;}
-  .tq-row{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
-  .tooth{font-family:var(--mono);font-size:14px;min-height:44px;min-width:0;padding:0;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer;}
-  .tooth.az{background:#F3F6FC;border-style:dashed;}
-  .tooth:hover{border-color:var(--accent);}
-  .tooth[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);border-style:solid;color:#fff;font-weight:700;}
-  .tooth:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-  .tchart > .tq:nth-child(1), .tchart > .tq:nth-child(2){padding-bottom:10px;border-bottom:1.5px solid var(--line);}
-  .tchart-key{font-size:12.5px;color:var(--soft);margin:0 0 14px;display:flex;align-items:center;gap:8px;}
-  .tchart-key .tooth{display:inline-block;width:18px;min-height:18px;height:18px;cursor:default;}
+  .tchart{max-width:460px;margin:2px 0 4px;}
+  .tsvg{display:block;width:100%;height:auto;overflow:visible;-webkit-tap-highlight-color:transparent;}
+  .tsvg .gum path{fill:#FBEFF1;stroke:#FBEFF1;stroke-width:13;stroke-linejoin:round;}
+  .tsvg .gum-edge path{fill:#F2D9DE;stroke:#F2D9DE;stroke-width:16;stroke-linejoin:round;}
+  .tsvg .arch-name{font-family:var(--mono);font-size:11px;letter-spacing:.14em;fill:#9AABC6;text-anchor:middle;}
+  .tsvg .side-name{font-family:var(--sans);font-size:11.5px;fill:var(--soft);}
+  .tsvg .shape{fill:#fff;stroke:#9FB1CC;stroke-width:1.3;transition:fill .12s,stroke .12s;}
+  .tsvg .groove{fill:none;stroke:#D3DCEA;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;}
+  .tsvg .tvis{pointer-events:none;}
+  @media (hover:hover) and (pointer:fine){.tsvg .tvis .shape{pointer-events:visiblePainted;cursor:pointer;}.tsvg .tvis:hover .shape{fill:#E3ECFA;stroke:var(--accent);}}
+  .tsvg .num{font-family:var(--mono);font-size:10.5px;font-weight:600;fill:#3F5A8A;text-anchor:middle;pointer-events:none;}
+  .tsvg .tooth{fill:transparent;cursor:pointer;outline:none;}
+  .tsvg .tooth.az + .tvis .shape{fill:#EEF3FB;stroke-dasharray:3 2;}
+  .tsvg .tooth:hover + .tvis .shape{fill:#E3ECFA;stroke:var(--accent);}
+  .tsvg .tooth:focus-visible + .tvis .shape{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;}
+  .tsvg .tooth[aria-pressed="true"] + .tvis .shape{fill:var(--accent);stroke:#0F2F63;stroke-dasharray:none;}
+  .tsvg .tooth[aria-pressed="true"] + .tvis .groove{stroke:#5F84C4;}
+  .tsvg .tooth[aria-pressed="true"] + .tvis .num{fill:#fff;}
+  .tsvg .tooth-off .shape{fill:#F5F7FA;stroke:#D9E0EA;stroke-dasharray:2 2;}
+  .tsvg .tooth-off .groove{stroke:#E6EBF2;}.tsvg .tooth-off .num{fill:#B9C5D8;font-weight:400;}
+  .tchart-sel{font-size:15px;color:var(--ink);margin:2px 0 6px;min-height:1.5em;}
+  .tchart-key{font-size:12.5px;color:var(--soft);margin:0 0 14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
+  .tchart-key svg{width:18px;height:18px;}.tchart-key svg:nth-of-type(2){margin-left:10px;}
+  .tchart-key .key-az{fill:#EEF3FB;stroke:#9FB1CC;stroke-width:1.3;stroke-dasharray:3 2;}
+  .tchart-key .key-off{fill:#F5F7FA;stroke:#D9E0EA;stroke-width:1.3;stroke-dasharray:2 2;}
   .tchart-or{display:block;font-size:13px;color:var(--soft);margin:0 0 6px;}
-  @media (max-width:520px){.tchart{grid-template-columns:1fr;gap:10px;}.tq:nth-child(odd) .tq-name{text-align:left;}.tchart > .tq:nth-child(1){border-bottom:0;padding-bottom:0;}}
   .sel{font-family:var(--sans);font-size:16px;padding:11px 13px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:200px;}
   .sel:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
   .num{align-items:center;}
@@ -931,29 +943,156 @@ function questionHTML(q, s) {
   return out + '</div>';
 }
 
-/* The tooth chart: the four quadrants as the clinician faces the patient
-   (patient's right on the left), FDI numbers, third molars left out as in
-   SITES. Each tooth sets the list below it, so the list and the chart always
-   agree, and the list remains for anyone who prefers it. */
-var TOOTH_NAMES = ["", "central incisor", "lateral incisor", "canine", "first premolar", "second premolar", "first molar", "second molar"];
+/* The tooth chart: both arches seen from above, as if looking into the open
+   mouth (upper arch with the incisors at the top, lower arch with them at the
+   bottom; the patient's right on the left). Each tooth is drawn to its own
+   shape and to its typical size, set along an arch by its width. Third molars
+   are drawn faded and are not offered, as in SITES. Each tooth sets the list
+   below it, so the chart and the list always agree, and the list remains for
+   anyone who prefers it.
+
+   Keyboard: Tab reaches the chart once (the chosen tooth, or the first);
+   the arrow keys move along and between the arches; Enter or Space chooses.
+   Moving never chooses, because choosing another tooth clears the old site's
+   answers. */
+var TOOTH_NAMES = ["", "central incisor", "lateral incisor", "canine", "first premolar", "second premolar", "first molar", "second molar", "third molar"];
 function toothName(t) {
   var q = Math.floor(t / 10), n = t % 10;
   return (q <= 2 ? "upper " : "lower ") + (q === 1 || q === 4 ? "right " : "left ") + TOOTH_NAMES[n];
 }
-function toothChartHTML() {
-  var quads = [["Upper right", [17, 16, 15, 14, 13, 12, 11]], ["Upper left", [21, 22, 23, 24, 25, 26, 27]],
-    ["Lower right", [47, 46, 45, 44, 43, 42, 41]], ["Lower left", [31, 32, 33, 34, 35, 36, 37]]];
-  var out = '<div class="tchart" role="group" aria-labelledby="tooth-q">';
-  quads.forEach(function (qd) {
-    out += '<div class="tq"><span class="tq-name">' + qd[0] + '</span><div class="tq-row">';
-    qd[1].forEach(function (t) {
-      var on = String(answers.tooth) === String(t), az = siteInfo(t).aesthetic;
-      out += '<button type="button" class="tooth' + (az ? " az" : "") + '" data-tooth="' + t + '" aria-pressed="' + on + '" aria-label="' +
-        t + ", " + toothName(t) + (az ? ", aesthetic zone" : "") + '">' + t + '</button>';
-    });
-    out += '</div></div>';
+// The two rows as seen, left to right: for moving with the arrow keys.
+var CHART_ROWS = [[18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28],
+                  [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38]];
+var CHART = (function () {
+  // Typical crown sizes, mm: mesiodistal width (upper, lower) and buccolingual depth (upper, lower).
+  var MD = { 1: [8.5, 5.0], 2: [6.5, 5.5], 3: [7.5, 7.0], 4: [7.0, 7.0], 5: [6.5, 7.0], 6: [10.0, 11.0], 7: [9.0, 10.5], 8: [8.5, 10.0] };
+  var BL = { 1: [7.0, 6.0], 2: [6.5, 6.0], 3: [8.0, 7.5], 4: [9.0, 7.5], 5: [9.0, 8.0], 6: [11.0, 10.5], 7: [11.0, 10.0], 8: [10.0, 9.5] };
+  var W = 400, CX = 200, A = 152, B = 150, GAP = 1.2, TMAX = 1.66, k = 0, PLUMP = 1.12;
+  // The arch: half an ellipse, sampled by arc length from the midline.
+  var S = [0], TH = [0], N = 1200;
+  for (var i = 1; i <= N; i++) {
+    var t0 = TMAX * (i - 1) / N, t1 = TMAX * i / N;
+    S.push(S[i - 1] + Math.hypot(A * (Math.sin(t1) - Math.sin(t0)), B * (Math.cos(t1) - Math.cos(t0)))); TH.push(t1);
+  }
+  function thetaAt(len) { var j = 1; while (j < N && S[j] < len) j++; var f = (len - S[j - 1]) / (S[j] - S[j - 1] || 1); return TH[j - 1] + f * (TH[j] - TH[j - 1]); }
+  function r1(x) { return Math.round(x * 10) / 10; }
+  // An outline in the tooth's own frame: x along the arch, y across it, buccal at -y.
+  function outline(n, w, d) {
+    var p = n >= 6 ? 0.55 : n >= 4 ? 0.8 : n === 3 ? 1.15 : 0.62, pts = [];
+    for (var a = 0; a < 36; a++) {
+      var t = a / 36 * 2 * Math.PI, c = Math.cos(t), sn = Math.sin(t);
+      var x = (w / 2) * (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), p), y = (d / 2) * (sn < 0 ? -1 : 1) * Math.pow(Math.abs(sn), p);
+      if (n <= 2 && y > 0) x *= 1 - 0.3 * (y / (d / 2));           // incisors narrow to the cingulum
+      if (n === 3 && y < 0) y *= 1.08;                               // the canine's buccal bulge
+      pts.push(r1(x) + "," + r1(y));
+    }
+    return "M" + pts.join("L") + "Z";
+  }
+  // The detail inside: the occlusal table of a premolar or molar, the
+  // incisal edge of an incisor, the cusp ridges of a canine.
+  function grooves(n, w, d) {
+    if (n >= 4) return outline(5, w * 0.64, d * 0.56);
+    if (n === 3) return "M" + r1(-w * 0.3) + "," + r1(-d * 0.02) + "Q0," + r1(-d * 0.42) + " " + r1(w * 0.3) + "," + r1(-d * 0.02);
+    return "M" + r1(-w * 0.34) + "," + r1(-d * 0.2) + "Q0," + r1(-d * 0.3) + " " + r1(w * 0.34) + "," + r1(-d * 0.2);
+  }
+  // One scale for both arches, so the eight teeth of each side fill the arch.
+  [0, 1].forEach(function (jaw) {
+    var sum = 0; for (var n = 1; n <= 8; n++) sum += MD[n][jaw];
+    k = Math.max(k, sum / (S[N] - 8 * GAP));
   });
-  return out + '</div><p class="tchart-key"><span class="tooth az" aria-hidden="true"></span> Aesthetic zone. Third molars are not offered.</p>';
+  k = 1 / k;
+  // Each arch laid out about its own centre, then the two placed one above the
+  // other with room between them for the side labels, the view fitted to them.
+  var raw = {}, ext = [[Infinity, -Infinity], [Infinity, -Infinity]];
+  [0, 1].forEach(function (jaw) {
+    var s0 = GAP / 2;
+    for (var n = 1; n <= 8; n++) {
+      var w = MD[n][jaw] * k, d = BL[n][jaw] * k * PLUMP, mid = s0 + w / 2, th = thetaAt(mid);
+      s0 += w + GAP;
+      var x = A * Math.sin(th), y = B * Math.cos(th), ang = Math.atan2(B * Math.sin(th), A * Math.cos(th)) * 180 / Math.PI;
+      [1, -1].forEach(function (side) {            // side 1: the patient's left (right of the screen)
+        var q = jaw === 0 ? (side === 1 ? 2 : 1) : (side === 1 ? 3 : 4), t = q * 10 + n, py = jaw === 0 ? -y : y;
+        raw[t] = { jaw: jaw, n: n, side: side, w: w, d: d, x: CX + side * x, y: py, rot: side * (jaw === 0 ? ang : -ang) };
+        var r = Math.max(w, d) / 2 + 9;
+        ext[jaw][0] = Math.min(ext[jaw][0], py - r); ext[jaw][1] = Math.max(ext[jaw][1], py + r);
+      });
+    }
+  });
+  var UP = -ext[0][0] + 2, LOW = UP + ext[0][1] + 30 - ext[1][0], H = LOW + ext[1][1] + 2, teeth = {};
+  Object.keys(raw).forEach(function (t) {
+    var o = raw[t], px = r1(o.x), py = r1(o.y + (o.jaw === 0 ? UP : LOW));
+    teeth[t] = { x: px, y: py, w: o.w, d: o.d,
+      transform: "translate(" + px + " " + py + ") rotate(" + r1(o.rot) + ") scale(" + o.side + " " + (o.jaw === 0 ? 1 : -1) + ")",
+      path: outline(o.n, o.w, o.d), grooves: grooves(o.n, o.w, o.d) };
+  });
+  // The box that takes a tap (see toothChartHTML): as much of the tooth as
+  // it can cover with no two boxes overlapping. Each starts as the square
+  // inside the tooth that clears its neighbours, then grows across the arch,
+  // where the deep premolars and molars have room, wherever it stays clear.
+  var nb = function (fn) {
+    CHART_ROWS.forEach(function (row) { row.forEach(function (t, i) { fn(t, [row[i - 1], row[i + 1]].filter(Boolean)); }); });
+  };
+  nb(function (t, ns) {
+    var a = teeth[t], r = Math.min(a.w, a.d) / 2;
+    ns.forEach(function (u) { var b = teeth[u]; r = Math.min(r, Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / 2 - 0.5); });
+    a.hx = a.hy = r;
+    var th = Math.atan2(Math.sin(raw[t].rot * Math.PI / 180), Math.cos(raw[t].rot * Math.PI / 180));
+    a.ex = 0.85 * (Math.abs(a.w / 2 * Math.cos(th)) + Math.abs(a.d / 2 * Math.sin(th)));
+    a.ey = 0.85 * (Math.abs(a.w / 2 * Math.sin(th)) + Math.abs(a.d / 2 * Math.cos(th)));
+  });
+  nb(function (t, ns) {
+    var a = teeth[t];
+    if (a.ex > a.hx && ns.every(function (u) { var b = teeth[u]; return Math.abs(a.y - b.y) >= a.hy + b.hy + 0.5 || Math.abs(a.x - b.x) >= a.ex + b.hx + 0.5; })) a.hx = a.ex;
+    if (a.ey > a.hy && ns.every(function (u) { var b = teeth[u]; return Math.abs(a.x - b.x) >= a.hx + b.hx + 0.5 || Math.abs(a.y - b.y) >= a.ey + b.hy + 0.5; })) a.hy = a.ey;
+    a.hx = r1(a.hx); a.hy = r1(a.hy);
+  });
+  return { W: W, H: Math.round(H), UP: UP, LOW: LOW, B: B, MID: (UP + ext[0][1] + LOW + ext[1][0]) / 2, teeth: teeth };
+})();
+function r1c(x) { return Math.round(x * 10) / 10; }
+function toothChartHTML() {
+  var chosen = String(answers.tooth || ""), C = CHART;
+  var focusable = chosen && SITES.indexOf(+chosen) >= 0 ? chosen : "17";
+  var out = '<div class="tchart">' +
+    '<svg class="tsvg" viewBox="0 0 ' + C.W + ' ' + C.H + '" role="group" aria-labelledby="tooth-q" focusable="false">' +
+    // the gum: every tooth's outline, thickly stroked beneath the teeth, so it hugs them
+    '<g class="gum-edge">' + Object.keys(C.teeth).map(function (t) { return '<path transform="' + C.teeth[t].transform + '" d="' + C.teeth[t].path + '"/>'; }).join("") + '</g>' +
+    '<g class="gum">' + Object.keys(C.teeth).map(function (t) { return '<path transform="' + C.teeth[t].transform + '" d="' + C.teeth[t].path + '"/>'; }).join("") + '</g>' +
+    '<text class="arch-name" x="200" y="' + Math.round(C.UP - C.B + 78) + '" aria-hidden="true">UPPER</text>' +
+    '<text class="arch-name" x="200" y="' + Math.round(C.LOW + C.B - 70) + '" aria-hidden="true">LOWER</text>' +
+    '<text class="side-name" x="2" y="' + Math.round(C.MID + 4) + '" text-anchor="start" aria-hidden="true">Patient\u2019s right</text>' +
+    '<text class="side-name" x="398" y="' + Math.round(C.MID + 4) + '" text-anchor="end" aria-hidden="true">Patient\u2019s left</text>';
+  // In the order of the list: upper right, upper left, lower right, lower left; third molars faded.
+  [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28, 48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38].forEach(function (t) {
+    var g = C.teeth[t], offered = SITES.indexOf(t) >= 0, on = chosen === String(t), az = offered && siteInfo(t).aesthetic;
+    var shape = '<g transform="' + g.transform + '"><path class="shape" d="' + g.path + '"/><path class="groove" d="' + g.grooves + '"/></g>' +
+      '<text class="num" x="' + g.x + '" y="' + (g.y + 3.8) + '">' + t + '</text>';
+    if (!offered) { out += '<g class="tooth-off" aria-hidden="true">' + shape + '</g>'; return; }
+    // What takes the tap is a box inside the tooth, not the tooth's outline:
+    // Chrome on a touchscreen sends a tap to the target whose box best covers
+    // the finger, and the boxes of the rotated, touching outlines overlap, so
+    // taps on the molars went to their neighbours. No two boxes overlap.
+    // The drawing beside it follows its state. With a mouse, which is never
+    // nudged, the whole drawn tooth takes the click too (the CSS below turns
+    // that on only where the main pointer is fine).
+    out += '<rect class="tooth' + (az ? " az" : "") + '" data-tooth="' + t + '" x="' + r1c(g.x - g.hx) + '" y="' + r1c(g.y - g.hy) + '" width="' + r1c(2 * g.hx) + '" height="' + r1c(2 * g.hy) + '" rx="6"' +
+      '" role="button" tabindex="' + (String(t) === focusable ? "0" : "-1") + '" aria-pressed="' + on + '" aria-label="' + t + ", " + toothName(t) + (az ? ", aesthetic zone" : "") +
+      '"/><g class="tvis" data-for="' + t + '" aria-hidden="true">' + shape + '</g>';
+  });
+  out += '</svg></div>';
+  out += '<p class="tchart-sel" aria-hidden="true">' + (chosen ? '<strong>' + esc(chosen) + '</strong> \u00b7 ' + esc(toothName(+chosen)) : 'Tap the tooth being replaced.') + '</p>';
+  return out + '<p class="tchart-key"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="5" class="key-az"/></svg> Aesthetic zone ' +
+    '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="5" class="key-off"/></svg> Third molars, not offered</p>';
+}
+/* The arrow keys on the chart: along an arch, or across to the other one. */
+function chartMove(from, key) {
+  var r = CHART_ROWS[0].indexOf(from) >= 0 ? 0 : 1, row = CHART_ROWS[r], i = row.indexOf(from);
+  var step = function (j, d) { do { j += d; } while (j >= 0 && j < row.length && SITES.indexOf(row[j]) < 0); return j >= 0 && j < row.length ? row[j] : from; };
+  if (key === "ArrowRight") return step(i, 1);
+  if (key === "ArrowLeft") return step(i, -1);
+  if (key === "ArrowUp" || key === "ArrowDown") { var other = CHART_ROWS[1 - r][i]; return SITES.indexOf(other) >= 0 ? other : from; }
+  if (key === "Home") return step(-1, 1);
+  if (key === "End") return step(row.length, -1);
+  return from;
 }
 
 function siteLine(s) {
@@ -1496,14 +1635,32 @@ function copyByHand(text) {
 }
 
 /* ---------- events ---------- */
+// Through the list, so a change of tooth clears the old site exactly as it does there.
+function chooseTooth(t) {
+  var sel = document.getElementById("tooth");
+  if (sel) { sel.value = t; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+}
+
+document.addEventListener("keydown", function (e) {
+  var t = e.target;
+  if (!t || !t.getAttribute || !t.getAttribute("data-tooth")) return;
+  var from = +t.getAttribute("data-tooth");
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); t.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; }
+  var to = chartMove(from, e.key);
+  if (to === from && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].indexOf(e.key) < 0) return;
+  e.preventDefault();
+  var next = document.querySelector('#root [data-tooth="' + to + '"]');
+  if (!next) return;
+  document.querySelectorAll("#root [data-tooth]").forEach(function (g) { g.setAttribute("tabindex", g === next ? "0" : "-1"); });
+  next.focus();
+});
 document.addEventListener("click", function (e) {
-  var t = e.target.closest ? e.target.closest("button") : null;
+  var t = e.target.closest ? e.target.closest("button, [data-tooth], [data-for]") : null;
   if (!t) return;
+  if (t.dataset.for) { chooseTooth(t.dataset.for); return; }
   if (t.dataset.q) { answers[t.dataset.q] = t.dataset.v; render(); return; }
   if (t.dataset.tooth) {
-    // Through the list, so a change of tooth clears the old site exactly as it does there.
-    var sel = document.getElementById("tooth");
-    if (sel) { sel.value = t.dataset.tooth; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    chooseTooth(t.dataset.tooth);
     return;
   }
   var act = t.dataset.act;
@@ -1622,7 +1779,7 @@ window.addEventListener("beforeunload", function (e) {
 
 // For the test suite: the assessment logic, with no access to anything else.
 window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, letterText: letterText, GROUP: GROUP, SAC_NOTE: SAC_NOTE, FIGURES: FIGURES, SECTIONS: SECTIONS, scanFields: scanFields, scanHost: scanHost,
-  whatFits: whatFits, sizeFits: sizeFits, setLibrary: function (m) { libMod = m; render(); } };
+  whatFits: whatFits, sizeFits: sizeFits, CHART: CHART, chartMove: chartMove, setLibrary: function (m) { libMod = m; render(); } };
 
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });

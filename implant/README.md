@@ -45,10 +45,18 @@ section's questions are left (measurements, which may be blank, are not
 counted), or a tick. Short answers sit side by side on wider screens. The
 viewer's "Keys" button, or ?, lists the mouse actions and keys.
 
-**Tooth chart.** The site is chosen on a chart of the four quadrants as the
-clinician faces the patient (FDI numbers, aesthetic zone marked, third molars
-not offered), or from the list beneath it; a tap on the chart goes through the
-list, so a change of tooth clears the old site's answers the same way.
+**Tooth chart.** The site is chosen on a drawing of both arches seen from
+above, as if looking into the open mouth (patient's right on the left), each
+tooth drawn to its own shape and typical size and set along the arch by its
+width; aesthetic-zone teeth are marked, third molars drawn faded and not
+offered; the list stays beneath. A tap goes through the list, so a change of
+tooth clears the old site's answers the same way. What takes a tap is a box
+inside each tooth, sized so no two overlap: Chrome on a touchscreen nudges a
+tap towards the target whose box best covers the finger, and with the rotated
+outlines as targets it sent taps on molars to their neighbours. A mouse, never
+nudged, can click anywhere on the drawn tooth. Keyboard: one Tab stop, arrows
+move along and between the arches, Enter or Space chooses; moving never
+chooses. The Chrome suite taps the middle of every tooth on a 360 px phone.
 
 **Scan viewer screen (19 December 2026, not yet tried on a real scan).** On a
 computer, the Bone and space step offers "Measure on the scan". It loads
