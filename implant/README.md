@@ -28,7 +28,8 @@ letter, with blank lines for the recipient and patient details.
 **Scan viewer screen (19 December 2026, not yet tried on a real scan).** On a
 computer, the Bone and space step offers "Measure on the scan". It loads
 `viewer.js` and opens a full-screen viewer over the form: the clinician chooses
-the CBCT export (folder or single file), draws the arch on an axial slice, and
+the CBCT export (folder, zip of it, or single file; or drops the folder or zip
+on the viewer), draws the arch on an axial slice, and
 gets a panoramic and cross-sections cut along it (buccal on the left, flagged
 for checking when the arch is too straight to tell). A ruler measures between
 two clicked points on any one view, as a straight line in the patient (the
@@ -78,6 +79,7 @@ lead's comparison against CS 3D Imaging on his own computer.
 | `src/viewer-core.js` | Source of the viewer core: loads a DICOM series in the browser (a folder of slices, or one multi-frame file; uncompressed or lossless JPEG), cuts planes through it (axial, panoramic along a drawn arch, sections across it), converts image points to millimetres and back, and joins the clinician's canal points into a line. It never reads the scan for the clinician. |
 | `src/viewer-ui.js` | Source of the viewer screen: file picking, the three views, arch drawing, ruler, canal trace, grey controls. Talks to the page only through the `scanHost` object the page passes in (site, the boxes it may fill, fill). |
 | `src/viewer-deps.js` | The two libraries, imported once for the core and the screen. |
+| `src/zip-reader.js` | Reads a zipped export in the page: the central directory from the end, then each entry by `File.slice`, deflated ones through the browser's `DecompressionStream`; ZIP64; every entry checked against its CRC-32. Refuses encrypted, split and damaged archives with a reason. |
 | `src/implant-library.js` | Southern Implants lines, models and lengths from the manufacturer's catalogues, and how each is drawn (widest diameter, overall length). |
 | `src/viewer-entry.js` | Build entry. |
 

@@ -85,3 +85,45 @@ export function onArch(deg, z, r = CURVED.R) {
   const a = deg * Math.PI / 180;
   return [CURVED.C[0] + r * Math.sin(a), CURVED.C[1] - r * Math.cos(a), z];
 }
+
+/* A zip writer for the tests, written apart from the page's reader so the two
+   check each other. files: [{ name, bytes }]. Options: method (0 stored,
+   8 deflated, or another number written as is), zip64 (ZIP64 records and
+   extra fields even for small files), descriptor (sizes and CRC left out of
+   the local headers, as streaming zippers do), encrypt (the flag only),
+   comment, disk (the EOCD's disk number). Uses Node's own zlib.crc32. */
+export async function zipFiles(files, { method = 8, zip64 = false, descriptor = false, encrypt = false, comment = '', disk = 0 } = {}) {
+  const zlib = await import('node:zlib');
+  const parts = [], central = [];
+  let offset = 0;
+  const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
+  const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
+  const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
+  for (const f of files) {
+    const name = Buffer.from(f.name, 'utf8'), raw = Buffer.from(f.bytes);
+    const data = method === 8 ? zlib.deflateRawSync(raw) : raw;
+    const crc = zlib.crc32(raw), flags = (encrypt ? 1 : 0) | (descriptor ? 8 : 0) | 0x800;
+    const big = 0xffffffff;
+    const lx = zip64 ? Buffer.concat([u16(1), u16(16), u64(raw.length), u64(data.length)]) : Buffer.alloc(0);
+    const local = Buffer.concat([u32(0x04034b50), u16(zip64 ? 45 : 20), u16(flags), u16(method), u16(0), u16(0x21),
+      u32(descriptor ? 0 : crc), u32(descriptor ? 0 : zip64 ? big : data.length), u32(descriptor ? 0 : zip64 ? big : raw.length),
+      u16(name.length), u16(lx.length), name, lx]);
+    parts.push(local, data);
+    if (descriptor) parts.push(Buffer.concat([u32(0x08074b50), u32(crc), u32(data.length), u32(raw.length)]));
+    const cx = zip64 ? Buffer.concat([u16(0x5455), u16(5), Buffer.from([1, 0, 0, 0, 0]), u16(1), u16(24), u64(raw.length), u64(data.length), u64(offset)]) : Buffer.alloc(0);
+    central.push(Buffer.concat([u32(0x02014b50), u16(0x031e), u16(zip64 ? 45 : 20), u16(flags), u16(method), u16(0), u16(0x21),
+      u32(crc), u32(zip64 ? big : data.length), u32(zip64 ? big : raw.length), u16(name.length), u16(cx.length), u16(0),
+      u16(0), u16(0), u32(0), u32(zip64 ? big : offset), name, cx]));
+    offset += local.length + data.length + (descriptor ? 16 : 0);
+  }
+  const cd = Buffer.concat(central), cdOff = offset, tail = [];
+  if (zip64) {
+    const recAt = cdOff + cd.length;
+    tail.push(Buffer.concat([u32(0x06064b50), u64(44), u16(45), u16(45), u32(disk), u32(disk), u64(files.length), u64(files.length), u64(cd.length), u64(cdOff)]));
+    tail.push(Buffer.concat([u32(0x07064b50), u32(0), u64(recAt), u32(1)]));
+  }
+  const c = Buffer.from(comment, 'utf8');
+  tail.push(Buffer.concat([u32(0x06054b50), u16(zip64 ? 0xffff : disk), u16(zip64 ? 0xffff : disk), u16(zip64 ? 0xffff : files.length),
+    u16(zip64 ? 0xffff : files.length), u32(zip64 ? 0xffffffff : cd.length), u32(zip64 ? 0xffffffff : cdOff), u16(c.length), c]));
+  return new Uint8Array(Buffer.concat([...parts, cd, ...tail]));
+}

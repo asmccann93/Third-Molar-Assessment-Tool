@@ -20,7 +20,7 @@ import { readFileSync, writeFileSync, mkdtempSync, existsSync, statSync, mkdirSy
 import { tmpdir } from 'node:os';
 import { join, dirname, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { curvedPhantom, CURVED, onArch } from './phantom.mjs';
+import { curvedPhantom, CURVED, onArch, zipFiles } from './phantom.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), repo = join(here, '..');
 const shots = process.argv[2] || null;
@@ -35,6 +35,10 @@ const ok = (label, cond, detail = '') => { cond ? pass++ : fail++; console.log(`
 // The phantom, written to disk as a clinician's export folder would be.
 const dir = mkdtempSync(join(tmpdir(), 'phantom-'));
 const paths = curvedPhantom().map((bytes, k) => { const p = join(dir, 'IMG' + String(k + 1).padStart(4, '0')); writeFileSync(p, bytes); return p; });
+// The same slices zipped, in folders named as an export might name them, with a Mac's extras.
+const zipBytes = await zipFiles([...curvedPhantom().map((bytes, k) => ({ name: `Export/SURNAME FORENAME/IMG${String(k + 1).padStart(4, '0')}.dcm`, bytes })),
+  { name: '__MACOSX/Export/._IMG0001.dcm', bytes: new Uint8Array(120) }, { name: 'Export/.DS_Store', bytes: new Uint8Array(30) }]);
+const zipPath = join(dir, 'export.zip'); writeFileSync(zipPath, zipBytes);
 
 // The implant tool's headers, as Vercel would send them.
 const vercel = JSON.parse(readFileSync(join(repo, 'vercel.json'), 'utf8'));
@@ -373,6 +377,36 @@ try {
   ok('reopening the viewer keeps the scan, the arch and the canal', await state((S) => !!S.vol && S.archPts.length === 5 && S.canal.length === 3));
   await page.click('[data-sc="close"]');
   ok('Close the scan drops it', await state((S) => S.vol === null && S.archPts.length === 0 && S.canal.length === 0) && await page.isHidden('#scan'));
+
+  // A zipped export, chosen with the file button.
+  await page.click('[data-act="scan"]');
+  await page.setInputFiles('#scan .sc-files', zipPath);
+  await page.waitForSelector('#scan .sc-main:not([hidden])', { timeout: 30000 });
+  ok('a zip of the export opens through "Choose a file or zip": the same scan', /164 × 90 × 112 voxels/.test(await page.textContent('#scan .sc-dims')));
+  ok('the Mac\'s extra files and hidden files in the zip are passed over, not reported as set aside', (await page.textContent('#scan .sc-warn')).trim() === '');
+  ok('and no folder or file name from inside the zip is shown', !/SURNAME|FORENAME|IMG0|Export|export\.zip/.test(await page.evaluate(() => document.body.innerText)));
+  await page.click('[data-sc="close"]');
+
+  // Dropped onto the viewer.
+  const dropZip = (sel) => page.evaluate(async ([sel, b64]) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), dt = new DataTransfer();
+    dt.items.add(new File([bytes], 'export.zip'));
+    const el = document.querySelector(sel);
+    el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    const lit = document.getElementById('scan').classList.contains('sc-dropping');
+    const ev = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt });
+    el.dispatchEvent(ev);
+    return { lit, kept: ev.defaultPrevented };
+  }, [sel, Buffer.from(zipBytes).toString('base64')]);
+  await page.click('[data-act="scan"]');
+  const d1 = await dropZip('#scan .sc-open p');
+  await page.waitForSelector('#scan .sc-main:not([hidden])', { timeout: 30000 });
+  ok('dropping the zip on the opening screen lights the drop area and opens the scan', d1.lit && d1.kept && await state((S) => !!S.vol && S.vol.nz === 112));
+  await clickAt('axial', onArch(0, 20));
+  const d2 = await dropZip('#scan .sc-views, #scan .sc-main');
+  await page.waitForTimeout(200);
+  ok('a drop on a scan already open is kept from the browser and changes nothing', d2.kept && !d2.lit && await state((S) => S.archPts.length === 1));
+  await page.click('[data-sc="close"]');
 
   // Start again drops a loaded scan too.
   await page.click('[data-act="scan"]');

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { dicomSlice, curvedPhantom, CURVED, onArch } from './phantom.mjs';
+import { dicomSlice, curvedPhantom, CURVED, onArch, zipFiles } from './phantom.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, '../implant/index.html'), 'utf8');
@@ -757,9 +757,68 @@ section('Back, Forward and the step bar');
   ok('the Plan chip goes to the plan', b.win.eval('showResult') === true && /Plan/.test(b.doc.querySelector('.rail button[aria-current="step"]').textContent));
   await back();
   ok('and Back from the plan returns to the step before it', b.win.eval('showResult') === false && b.win.eval('step') === 0);
+  const dropped = (types) => { const e = new b.win.Event('drop', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'dataTransfer', { value: { types } }); b.doc.querySelector('#root').dispatchEvent(e); return e.defaultPrevented; };
+  ok('a file dropped on the form is kept from the browser, which would open it in place of the page', dropped(['Files']) && !dropped(['text/plain']));
   const len = b.win.history.length;
   click(b.doc.querySelector('.rail button[data-step="0"]'));
   ok('clicking the step you are already on adds no history entry', b.win.history.length === len && b.win.eval('step') === 0);
+}
+
+section('Zipped exports, and folders dropped on the viewer');
+{
+  const V = await import('data:text/javascript;base64,' + Buffer.from(viewerSrc).toString('base64'));
+  const slices = curvedPhantom();
+  const named = slices.map((bytes, k) => ({ name: `Export/SURNAME FORENAME/IMG${String(k + 1).padStart(4, '0')}.dcm`, bytes }));
+  const junk = [{ name: 'Export/', bytes: new Uint8Array(0) }, { name: '__MACOSX/Export/._IMG0001.dcm', bytes: new Uint8Array(200) },
+    { name: 'Export/.DS_Store', bytes: new Uint8Array(50) }, { name: 'Export/viewer/readme.txt', bytes: new TextEncoder().encode('read me') }];
+  const asFile = (bytes, name = 'scan.zip') => new File([bytes], name);
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const readAll = async (file) => { const es = await V.listZip(file); return Promise.all(es.map((e) => V.readEntry(file, e))); };
+  const err = async (fn) => { try { await fn(); return null; } catch (e) { return e; } };
+
+  const z = asFile(await zipFiles([...named, ...junk]));
+  const entries = await V.listZip(z).catch(() => []);
+  ok('the central directory lists every entry, folders and junk included', entries.length === named.length + junk.length);
+  const back = await Promise.all(entries.slice(0, named.length).map((e) => V.readEntry(z, e))).catch(() => []);
+  ok('each deflated slice comes back byte for byte', back.length === slices.length && back.every((b, k) => same(b, slices[k])));
+  let vol = null; try { vol = V.loadSeries(back, V.dicomParser); } catch (e) { /* reported below */ }
+  ok('and the slices from the zip build the same volume as the files', !!vol && vol.nx === 164 && vol.ny === 90 && vol.nz === 112);
+  ok('a zip is known by its first bytes even without .zip in its name', await V.isZip(asFile(await zipFiles(named.slice(0, 2)), 'export')) && !(await V.isZip(asFile(slices[0], 'IMG0001'))));
+
+  const variants = [['stored', { method: 0 }], ['ZIP64 (archives over 4 GB)', { zip64: true }], ['sizes in data descriptors (streamed zips)', { descriptor: true }],
+    ['a long archive comment', { comment: 'c'.repeat(5000) }], ['a comment holding the end-record\'s own signature', { comment: 'see PK\x05\x06 below' + ' '.repeat(40) }]];
+  for (const [label, opt] of variants) {
+    const f = asFile(await zipFiles(named.slice(0, 6), opt)), got = await readAll(f).catch((e) => e);
+    ok(`read the same: ${label}`, Array.isArray(got) && got.length === 6 && got.every((b, k) => same(b, slices[k])), got && got.message);
+  }
+  const crcOk = (await import('node:zlib')).crc32(slices[3]) === V.crc32(slices[3]);
+  ok('the page\'s CRC-32 agrees with Node\'s', crcOk);
+
+  const zipped = await zipFiles(named.slice(0, 3), { method: 0 });
+  const bad = zipped.slice(); bad[2000] ^= 0xff;
+  const e1 = await err(() => readAll(asFile(bad)));
+  ok('a damaged byte inside a slice is refused by its checksum, not loaded with wrong grey values', e1 instanceof V.ZipError && /checksum/.test(e1.message), e1 && e1.message);
+  const e2 = await err(() => V.listZip(asFile(zipped.slice(0, zipped.length - 60))));
+  ok('a zip cut short (an unfinished download) is refused, saying so', e2 instanceof V.ZipError && /incomplete/.test(e2.message), e2 && e2.message);
+  const e3 = await err(async () => readAll(asFile(await zipFiles(named.slice(0, 1), { encrypt: true }))));
+  ok('a password-protected zip is refused, with what to do', e3 instanceof V.ZipError && /password/.test(e3.message) && /Unzip it first/.test(e3.message));
+  const e4 = await err(async () => readAll(asFile(await zipFiles(named.slice(0, 1), { method: 12 }))));
+  ok('a compression the page cannot read is refused, with what to do', e4 instanceof V.ZipError && /compression/.test(e4.message));
+  const e5 = await err(async () => V.listZip(asFile(await zipFiles(named.slice(0, 1), { disk: 1 }))));
+  ok('one part of a split zip is refused, with what to do', e5 instanceof V.ZipError && /split/.test(e5.message));
+  const e6 = await err(() => V.listZip(asFile(slices[0], 'scan.zip')));
+  ok('a file called .zip that is not one is refused', e6 instanceof V.ZipError);
+
+  // A dropped folder: entries the browser gives in batches, folders inside folders.
+  const fileEntry = (name) => ({ isFile: true, isDirectory: false, file: (ok) => ok(new File([new Uint8Array(4)], name)) });
+  const dirEntry = (kids, batch = 2) => ({ isFile: false, isDirectory: true, createReader() {
+    let at = 0; return { readEntries(ok) { const b = kids.slice(at, at + batch); at += batch; setTimeout(() => ok(b), 0); } }; } });
+  const tree = dirEntry([fileEntry('a'), fileEntry('b'), dirEntry([fileEntry('c'), fileEntry('d'), fileEntry('e')]), fileEntry('f'), dirEntry([])]);
+  const dt = { items: [{ kind: 'file', webkitGetAsEntry: () => tree }], files: [] };
+  const got = (await V.filesFromDrop(dt)).map((f) => f.name).sort().join('');
+  ok('a dropped folder is walked to the bottom, through every batch the browser gives', got === 'abcdef', got);
+  const flat = { items: [{ kind: 'file', webkitGetAsEntry: () => null }], files: [new File([], 'x'), new File([], 'y')] };
+  ok('where the browser gives no folder entries, the dropped files themselves are used', (await V.filesFromDrop(flat)).length === 2);
 }
 
 section('CBCT viewer core, on a synthetic phantom');

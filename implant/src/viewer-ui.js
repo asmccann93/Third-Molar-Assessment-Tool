@@ -25,6 +25,7 @@ import {
   canalCrossing, autoWindow, zoomAbout, implantOnImage, implantOnPano, implantOnAxial, implantTilt, implantGap, archParam, archOffsetMm
 } from "./viewer-core.js";
 import { LIBRARY, libraryItem } from "./implant-library.js";
+import { isZip, listZip, readEntry, ZipError } from "./zip-reader.js";
 
 var ARCH_STEP = 0.2, SECTION_W = 30, VIEW_H = 40, SECTION_STEP = 0.1;
 // Cross-section magnifications. The image keeps its pixel count, so each step
@@ -101,12 +102,12 @@ function build() {
       '<button type="button" class="sc-btn" data-sc="close">Close the scan</button>' +
     '</div>' +
     '<div class="sc-open">' +
-      '<p>Choose the CBCT export: the folder of DICOM files, or a single DICOM file. ' +
+      '<p>Choose the CBCT export: the folder of DICOM files, a zip of it, or a single DICOM file. Or drop the folder or zip here. ' +
       'It is read here, in this page, and is not uploaded anywhere. Uncompressed and lossless JPEG exports are read, ' +
       'including the single file the Carestream CS 8100 3D writes.</p>' +
       '<div class="sc-row">' +
         '<button type="button" class="sc-btn primary" data-sc="pick-folder">Choose a folder</button>' +
-        '<button type="button" class="sc-btn" data-sc="pick-files">Choose a file</button>' +
+        '<button type="button" class="sc-btn" data-sc="pick-files">Choose a file or zip</button>' +
         '<input type="file" class="sc-folder" webkitdirectory multiple hidden>' +
         '<input type="file" class="sc-files" multiple hidden>' +
       '</div>' +
@@ -188,6 +189,9 @@ function build() {
   root.addEventListener("input", onInput);
   root.addEventListener("change", onChange);
   root.addEventListener("keydown", onKey);
+  root.addEventListener("dragover", onDragOver);
+  root.addEventListener("dragleave", function (e) { if (e.target === root || !root.contains(e.relatedTarget)) root.classList.remove("sc-dropping"); });
+  root.addEventListener("drop", onDrop);
   window.addEventListener("resize", function () { if (S && S.vol && !root.hidden) { layoutAll(); drawAll(); } });
 }
 
@@ -207,16 +211,37 @@ function updateSite() {
 }
 
 /* ---------- loading ---------- */
+// Hidden files, and the copies of resource forks macOS adds to a zip.
+var JUNK = /(^|\/)(__MACOSX\/|\.[^\/]*$)/;
+
+// What was chosen or dropped, as slices to read: files, and the entries of any zip.
+async function sources(list) {
+  var out = [];
+  for (var k = 0; k < list.length; k++) {
+    var f = list[k], path = f.webkitRelativePath || f.name || "";
+    if (await isZip(f)) {
+      status("Opening the zip…"); await pause();
+      (await listZip(f)).forEach(function (e) {
+        if (/\/$/.test(e.name) || JUNK.test(e.name) || NOT_SLICES.test(e.name) || !e.size) return;
+        out.push({ size: e.size, read: function () { return readEntry(f, e); }, zipped: true });
+      });
+    } else if (!NOT_SLICES.test(path) && !JUNK.test(path)) {
+      out.push({ size: f.size, read: (function (f) { return async function () { return new Uint8Array(await f.arrayBuffer()); }; })(f) });
+    }
+  }
+  return out;
+}
+
 async function readFiles(list) {
   if (S.busy) return;
-  var files = Array.prototype.filter.call(list, function (f) { return !NOT_SLICES.test(f.name); });
-  if (!files.length) { status("No files that could be DICOM slices were chosen.", true); return; }
   S.busy = true;
   try {
-    var bufs = [];
+    var files = await sources(list);
+    if (!files.length) { status("No files that could be DICOM slices were chosen.", true); return; }
+    var bufs = [], verb = files.some(function (f) { return f.zipped; }) ? "Unzipping " : "Reading ";
     for (var i = 0; i < files.length; i++) {
-      if (i % 20 === 0) { status("Reading " + (i + 1) + " of " + files.length + " files…"); await pause(); }
-      bufs.push(new Uint8Array(await files[i].arrayBuffer()));
+      if (i % 20 === 0) { status(verb + (i + 1) + " of " + files.length + " files…"); await pause(); }
+      bufs.push(await files[i].read());
     }
     status("Building the volume…"); await pause();
     var vol = loadSeries(bufs, dicomParser, Lossless);
@@ -239,10 +264,53 @@ async function readFiles(list) {
     layoutAll(); drawAll();
     var b = q('[data-sc-mode="arch"]'); if (b) b.focus();
   } catch (e) {
-    status(e instanceof ScanError ? e.message : "The scan could not be read. If it is a CBCT export, try exporting it again as uncompressed DICOM.", true);
+    status(e instanceof ScanError || e instanceof ZipError ? e.message : "The scan could not be read. If it is a CBCT export, try exporting it again as uncompressed DICOM.", true);
   } finally {
     S.busy = false;
   }
+}
+
+/* Dropping a folder, a zip or files onto the viewer. A drop anywhere on it is
+   kept from the browser, which would otherwise open the file in place of the
+   page and lose the assessment. It loads only on the opening screen. */
+function hasFiles(e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; }
+function onDragOver(e) {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  var can = !S.vol && !S.busy;
+  e.dataTransfer.dropEffect = can ? "copy" : "none";
+  root.classList.toggle("sc-dropping", can);
+}
+function onDrop(e) {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  root.classList.remove("sc-dropping");
+  if (S.vol || S.busy) return;
+  filesFromDrop(e.dataTransfer).then(readFiles, function () { status("The dropped folder could not be read. Try Choose a folder instead.", true); });
+}
+
+/* The files in a drop, walking into any folders. The entries must be taken
+   while the drop event is still running, so this is called straight from it. */
+export function filesFromDrop(dt) {
+  var items = dt.items ? Array.prototype.slice.call(dt.items) : [];
+  var entries = items.map(function (it) { return it.kind === "file" && it.webkitGetAsEntry ? it.webkitGetAsEntry() : null; });
+  if (!entries.length || entries.some(function (x) { return !x; })) return Promise.resolve(Array.prototype.slice.call(dt.files || []));
+  var out = [];
+  function walk(entry) {
+    if (entry.isFile) return new Promise(function (res, rej) { entry.file(function (f) { out.push(f); res(); }, rej); });
+    if (!entry.isDirectory) return Promise.resolve();
+    var reader = entry.createReader(), all = [];
+    // readEntries gives a folder's contents in batches, until an empty one.
+    return new Promise(function (res, rej) {
+      (function more() {
+        reader.readEntries(function (batch) {
+          if (!batch.length) Promise.all(all.map(walk)).then(res, rej);
+          else { all.push.apply(all, batch); more(); }
+        }, rej);
+      })();
+    });
+  }
+  return Promise.all(entries.map(walk)).then(function () { return out; });
 }
 function pause() { return new Promise(function (r) { setTimeout(r, 0); }); }
 
@@ -958,7 +1026,7 @@ var CSS =
   "#scan .sc-btn:disabled{opacity:.45;cursor:default;}" +
   "#scan .sc-mini{font:inherit;font-size:12.5px;padding:3px 8px;border-radius:5px;border:1px solid #33496D;background:#16263F;color:#C9D6EA;cursor:pointer;}" +
   "#scan .sc-mini-l{font-size:12.5px;color:#C9D6EA;}#scan select{font:inherit;font-size:12.5px;background:#16263F;color:#E6ECF5;border:1px solid #33496D;border-radius:5px;padding:2px 4px;}" +
-  "#scan .sc-open{max-width:640px;margin:48px auto;padding:0 18px;}#scan .sc-open p{color:#C9D6EA;}" +
+  "#scan .sc-open{max-width:640px;margin:48px auto;padding:18px;border:2px dashed transparent;border-radius:10px;}#scan.sc-dropping .sc-open{border-color:#4FC3F7;background:rgba(79,195,247,0.06);}#scan .sc-open p{color:#C9D6EA;}" +
   "#scan .sc-row{display:flex;gap:10px;margin:16px 0;}#scan .sc-status{min-height:1.5em;color:#C9D6EA;}#scan .sc-status.bad{color:#FFB4A8;}" +
   "#scan .sc-main{padding:12px 18px 24px;}" +
   "#scan .sc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;}#scan .sc-seg{display:flex;gap:4px;}" +

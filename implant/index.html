@@ -1292,6 +1292,13 @@ function go(next) {
   render();
   if (!same) history.pushState(viewState(), "");
 }
+// A file dropped on the form would make the browser open it in place of the
+// page, losing every answer; only the scan viewer takes dropped files.
+["dragover", "drop"].forEach(function (t) {
+  window.addEventListener(t, function (e) {
+    if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0) e.preventDefault();
+  });
+});
 window.addEventListener("popstate", function (e) {
   var st = e.state;
   if (!st || !st.implant) return;
