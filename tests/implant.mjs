@@ -60,7 +60,12 @@ section('Sites');
   ok('a lower premolar names the mental foramen', /mental foramen/.test(s45.limit.label) && s45.limit.vital);
   ok('an upper molar is limited by the sinus floor, which can be augmented', s26.limit.key === 'sinus' && !s26.limit.vital);
   ok('an upper incisor is in the aesthetic zone and limited by the nasal floor', s11.aesthetic && s11.limit.key === 'nasal');
-  ok('a lower incisor is not in the aesthetic zone', !s41.aesthetic && s41.limit.key === 'border');
+  ok('a lower incisor is in the aesthetic zone (lower 33 to 43, confirmed 19 Dec 2026)', s41.aesthetic && s41.limit.key === 'border');
+  ok('and a lower premolar is not', !s45.aesthetic && !L.siteInfo(34).aesthetic);
+  ok('upper 14 to 24 and lower 33 to 43 are the whole aesthetic zone',
+    [17,16,15,14,13,12,11,21,22,23,24,25,26,27,47,46,45,44,43,42,41,31,32,33,34,35,36,37].filter((t) => L.siteInfo(t).aesthetic).join() === '14,13,12,11,21,22,23,24,43,42,41,31,32,33');
+  ok('lower canine and premolars, and only they, are foramen sites',
+    [17,16,15,14,13,12,11,21,22,23,24,25,26,27,47,46,45,44,43,42,41,31,32,33,34,35,36,37].filter((t) => L.siteInfo(t).foramen).join() === '45,44,43,33,34,35');
 }
 
 section('Measurements');
@@ -75,7 +80,7 @@ section('Measurements');
 section('Clearance checks');
 {
   const { L } = boot();
-  const D = L.DRAFT;
+  const D = L.FIGURES;
   const check = (a, key) => L.evaluate(a).checks.find((c) => c.key === key);
 
   let c = check({ tooth: 36, ht: '12', len: '10' }, 'ht');
@@ -129,7 +134,7 @@ section('Rating');
 section('The figure shown never contradicts the verdict');
 {
   const { L } = boot();
-  const D = L.DRAFT;
+  const D = L.FIGURES;
   const check = (a, key) => L.evaluate(a).checks.find((c) => c.key === key);
   // Exact thresholds that floating point used to fail.
   ok('a 3.6 mm implant in a 6.6 mm gap has exactly 1.5 mm each side, and passes', check({ tooth: 36, md: '6.6', dia: '3.6' }, 'md').ok);
@@ -178,7 +183,7 @@ section('Nothing entered is silently ignored');
   ok('an invalid measurement is named in the copied plan', /Not used, not valid measurements: Space between the adjacent teeth/.test(t), t);
   const t2 = L.planText(L.evaluate({ tooth: 26, ht: '8' }));
   ok('the copied height names what it was measured to', /Available bone height, crest to the sinus floor: 8 mm/.test(t2), t2);
-  ok('and the copied plan says it came from a preview with draft figures', /PREVIEW: DRAFT FIGURES, NOT FOR CLINICAL USE/.test(t2));
+  ok('and the copied plan says it came from an unreleased preview', /PREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE/.test(t2));
   const border = L.evaluate({ tooth: 41, ht: '10', len: '11' }).checks.find((c) => c.key === 'ht');
   ok('a lower incisor reads "the bone above the inferior border"', /above the inferior border/.test(border.text), border.text);
   ok('the preview banner is not hidden when printing', !/@media print\{\.preview\{display:none/.test(html));
@@ -305,6 +310,169 @@ section('Keyboard focus survives an answer');
 }
 
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+section('Clinical review of 19 December 2026: the confirmed figures');
+{
+  const { L } = boot();
+  const D = L.FIGURES;
+  const ev = (a) => L.evaluate(a);
+  const check = (a, key) => ev(a).checks.find((c) => c.key === key);
+  const adviceFor = (a, q) => ev(a).advisories.find((x) => x.q.startsWith(q));
+
+  ok('the new figures are in the one list: 2.0 mm aesthetic wall, 2.0 mm to a traced loop, 5.0 mm to the foramen',
+    D.wallClearanceAesthetic === 2 && D.loopClearance === 2 && D.foramenClearance === 5 && D.wallClearance === 1.5);
+
+  // Site and patient factors.
+  ok('no keratinised mucosa scores 2, less than 2 mm still scores 1', ev({ tooth: 36, km: 'none' }).score === 2 && ev({ tooth: 36, km: 'narrow' }).score === 1);
+  ok('well-controlled diabetes no longer scores, and gives no advisory',
+    ev({ tooth: 36, diabetes: 'ctrl' }).score === 0 && !adviceFor({ tooth: 36, diabetes: 'ctrl' }, 'Diabetes'));
+  ok('poorly controlled diabetes still scores 2', ev({ tooth: 36, diabetes: 'poor' }).score === 2);
+  const ar = adviceFor({ tooth: 36, antires: 'osteo' }, 'Antiresorptive');
+  ok('antiresorptives for osteoporosis still score 2', ev({ tooth: 36, antires: 'osteo' }).score === 2);
+  ok('and the advice covers longer use, steroids, consent, recall and denosumab',
+    ar && /longer use/.test(ar.adv.risk) && /steroids/.test(ar.adv.risk) && /consent/.test(ar.adv.action) &&
+    /recall/.test(ar.adv.action) && /Do not stop denosumab without the prescriber/.test(ar.adv.action), ar && ar.adv.action);
+  ok('treated, stable periodontitis scores 2', ev({ tooth: 36, perio: 'stable' }).score === 2);
+  const act = ev({ tooth: 36, perio: 'active' });
+  ok('active periodontitis is outside routine, and names the stable endpoint',
+    act.rating === 'Outside routine placement' && /4 mm or less/.test(act.hard[0].adv.action) && /bleeding on probing/.test(act.hard[0].adv.action));
+  ok('poor oral hygiene scores 2, fair scores nothing', ev({ tooth: 36, oh: 'poor' }).score === 2 && ev({ tooth: 36, oh: 'fair' }).score === 0);
+  ok('the maintenance question is asked', L.SECTIONS.some((s) => s.qs.some((q) => q.id === 'maint')));
+  ok('not attending maintenance scores 2, with advice', ev({ tooth: 36, maint: 'no' }).score === 2 && !!adviceFor({ tooth: 36, maint: 'no' }, 'Will the patient attend'));
+  ok('and an unanswered maintenance question is listed as not recorded', ev({ tooth: 36 }).unknown.some((u) => /regular maintenance/.test(u)));
+  const br = adviceFor({ tooth: 36, brux: 'yes' }, 'Bruxism');
+  ok('bruxism scores 2, and the advice names implant failure', ev({ tooth: 36, brux: 'yes' }).score === 2 && /implant failure/.test(br.adv.risk));
+
+  // Bone, sinus and the two new questions.
+  const thick = ev({ tooth: 26, sinus: 'thick' });
+  ok('sinus mucosal thickening no longer scores, but its advice stays', thick.score === 0 && thick.advisories.some((x) => /Sinus/.test(x.q)));
+  const opq = ev({ tooth: 26, sinus: 'opaque' });
+  ok('an opacified sinus is outside routine, and says to treat the sinus first',
+    opq.rating === 'Outside routine placement' && /treat the sinus/.test(opq.hard[0].adv.action), opq.rating);
+  ok('one previous implant failure at the site scores 2, two or more score 3',
+    ev({ tooth: 36, prevfail: 'once' }).score === 2 && ev({ tooth: 36, prevfail: 'twice' }).score === 3);
+  ok('limited mouth opening scores 1 at a posterior site', ev({ tooth: 36, mouth: 'yes' }).score === 1);
+  ok('and is not asked at an anterior one', ev({ tooth: 31, mouth: 'yes' }).score === 2 &&   // 2 = the aesthetic zone alone
+    !L.SECTIONS.find((s) => s.id === 'bone').qs.find((q) => q.id === 'mouth').when(L.siteInfo(31)));
+
+  // Bone wall: 2.0 mm each side in the aesthetic zone, 1.5 mm elsewhere.
+  let c = check({ tooth: 11, bl: '8', dia: '4' }, 'bl');
+  ok('at 11, 2.0 mm of wall each side passes, and says it is the aesthetic zone figure', c.ok && /needs 2\.0 mm in the aesthetic zone/.test(c.text), c.text);
+  c = check({ tooth: 11, bl: '7.9', dia: '4' }, 'bl');
+  ok('at 11, 1.95 mm is flagged', !c.ok && /1\.95 mm/.test(c.text), c.text);
+  c = check({ tooth: 41, bl: '7.4', dia: '3.5' }, 'bl');
+  ok('at a lower incisor, 1.95 mm is flagged too', !c.ok, c.text);
+  c = check({ tooth: 36, bl: '7', dia: '4' }, 'bl');
+  ok('at 36, 1.5 mm still passes, against 1.5 mm', c.ok && /needs 1\.5 mm\)/.test(c.text), c.text);
+  const bad = [];
+  for (let g = 50; g <= 100; g++) for (let d = 30; d <= 55; d++) {
+    const bl = (g / 10).toFixed(1), dia = (d / 10).toFixed(1), r = check({ tooth: 21, bl, dia }, 'bl');
+    const shown = parseFloat(r.text.match(/(-?\d+(\.\d+)?) mm/)[1]);
+    if ((shown >= 2) !== r.ok) bad.push(`${bl}/${dia}: shows ${shown}, ${r.ok ? 'passes' : 'fails'}`);
+  }
+  ok('in the aesthetic zone, across every one-decimal case, the figure shown agrees with pass or fail', bad.length === 0, bad.slice(0, 3).join('; '));
+
+  // The mental foramen, sideways.
+  c = check({ tooth: 44, loop: 'traced', fd: '2' }, 'fd');
+  ok('at 44, 2.0 mm from a traced loop passes', c && c.ok, c && c.text);
+  c = check({ tooth: 44, loop: 'traced', fd: '1.99' }, 'fd');
+  ok('1.99 mm from a traced loop is flagged, shown as 1.99', c && !c.ok && /1\.99 mm/.test(c.text), c && c.text);
+  ok('and is a nerve breach: "Revise the proposed implant"', ev({ tooth: 44, loop: 'traced', fd: '1.99' }).rating === 'Revise the proposed implant');
+  c = check({ tooth: 44, loop: 'none', fd: '4.99' }, 'fd');
+  ok('with no loop seen, 4.99 mm from the foramen is flagged, and says why the wider margin applies',
+    c && !c.ok && /needs 5\.0 mm, as no loop was traced/.test(c.text), c && c.text);
+  ok('and 5.0 mm passes', check({ tooth: 44, loop: 'none', fd: '5' }, 'fd').ok);
+  ok('a loop not assessed gets the 5.0 mm margin, and is listed as not recorded',
+    !check({ tooth: 44, loop: 'na', fd: '4' }, 'fd').ok && ev({ tooth: 44, loop: 'na' }).unknown.some((u) => /Anterior loop/.test(u)));
+  ok('an unanswered loop question gets the 5.0 mm margin too', !check({ tooth: 34, fd: '3' }, 'fd').ok);
+  ok('4.996 mm is compared as shown (5.0), and passes', check({ tooth: 44, loop: 'none', fd: '4.996' }, 'fd').ok);
+  ok('at 33, a breach of the foramen margin is a nerve breach although height there is limited by the inferior border',
+    ev({ tooth: 33, loop: 'none', fd: '3' }).rating === 'Revise the proposed implant');
+  const away = ev({ tooth: 36, fd: '1' });
+  ok('away from the foramen, a distance to it is ignored: no check, not listed', !away.checks.some((x) => x.key === 'fd') && away.measures.fd === null);
+  const inv = ev({ tooth: 44, fd: '65' });
+  ok('an implausible distance makes no check and is reported', !inv.checks.some((x) => x.key === 'fd') && inv.invalid.includes('fd'));
+
+  // A proposed implant near the foramen needs the sideways check before it can be rated.
+  const gap = ev({ tooth: 44, ht: '14', len: '10', dia: '4' });
+  ok('at 44, an implant with the apex check made but no distance to the foramen is Incomplete', /Incomplete/.test(gap.rating), gap.rating);
+  ok('and the unmade check is listed, with what it needs',
+    gap.unknown.some((u) => /^Not checked: Implant to the mental foramen \(needs distance from the planned implant to the nerve/.test(u)), gap.unknown.slice(-2).join(' | '));
+  ok('at 33, the same applies, although height there is not limited by a nerve', /Incomplete/.test(ev({ tooth: 33, ht: '14', len: '10' }).rating));
+  ok('with both nerve checks made and passing, it is rated normally', ev({ tooth: 44, ht: '14', len: '10', loop: 'traced', fd: '3' }).rating === 'Straightforward');
+  ok('at 36, no foramen check is asked for', !ev({ tooth: 36, ht: '14', len: '10' }).unknown.some((u) => /mental foramen/.test(u)));
+  const t = L.planText(ev({ tooth: 44, loop: 'traced', fd: '3', ht: '14', len: '10' }));
+  ok('the copied plan carries the distance and the check', /Distance from the planned implant to the nerve \(loop or mental foramen\): 3 mm/.test(t) &&
+    /OK\s+Implant to the traced anterior loop: 3\.0 mm/.test(t), t);
+}
+{
+  const { win, doc } = boot();
+  const root = () => doc.getElementById('root').textContent;
+  const setTooth = (t) => { const sel = $(doc, '#tooth'); sel.value = t; sel.dispatchEvent(new win.Event('change', { bubbles: true })); };
+  const type = (id, v) => { const el = $(doc, '#in-' + id); el.value = v; el.dispatchEvent(new win.Event('input', { bubbles: true })); };
+  click($(doc, '[data-act="begin"]'));
+  setTooth('44');
+  click($(doc, '[data-act="next"]')); click($(doc, '[data-act="next"]'));
+  ok('at 44, the bone section asks about the anterior loop and the distance to the foramen', !!$(doc, '[data-q="loop"]') && !!$(doc, '#in-fd'));
+  ok('and about mouth opening and any previous failure', !!$(doc, '[data-q="mouth"]') && !!$(doc, '[data-q="prevfail"]'));
+  click($(doc, '[data-q="loop"][data-v="none"]'));
+  ok('choosing "not seen" shows the 5.0 mm advice at once', /at least 5\.0 mm from the foramen/.test(root()));
+  type('fd', '3'); click($(doc, '[data-q="prevfail"][data-v="once"]'));
+  click($(doc, '[data-act="next"]'));
+  type('len', '10');
+  click($(doc, '[data-act="next"]'));
+  ok('on the plan page, a 3 mm distance with no loop traced is "Revise the proposed implant", naming the mental foramen',
+    /Revise the proposed implant/.test(root()) && /reaches into the clearance to the mental foramen/.test(root()), root().slice(0, 400));
+  ok('the plan states every clearance it used, including the aesthetic zone and the foramen',
+    /2\.0 mm in the aesthetic zone/.test(root()) && /2\.0 mm from a traced anterior loop or 5\.0 mm from the mental foramen/.test(root()));
+  // Back to the site, change tooth: the loop, the distance and the failure history belong to 44.
+  for (let i = 0; i < 4; i++) click($(doc, '[data-act="back"]'));
+  setTooth('34');
+  click($(doc, '[data-act="next"]')); click($(doc, '[data-act="next"]'));
+  ok('changing the tooth clears the loop answer, the distance and the failure history',
+    !$(doc, '[data-q="loop"][aria-pressed="true"]') && $(doc, '#in-fd').value === '' && !$(doc, '[data-q="prevfail"][aria-pressed="true"]'));
+  for (let i = 0; i < 2; i++) click($(doc, '[data-act="back"]'));
+  setTooth('11');
+  click($(doc, '[data-act="next"]')); click($(doc, '[data-act="next"]'));
+  ok('at 11, neither the foramen questions nor mouth opening are asked', !$(doc, '[data-q="loop"]') && !$(doc, '#in-fd') && !$(doc, '[data-q="mouth"]'));
+  for (let i = 0; i < 2; i++) click($(doc, '[data-act="back"]'));
+  setTooth('36');
+  click($(doc, '[data-act="next"]')); click($(doc, '[data-act="next"]')); type('ht', '14');
+  click($(doc, '[data-act="next"]')); type('len', '10');
+  click($(doc, '[data-act="next"]'));
+  ok('at 36, with only the apex check needed and made, the plan is rated, not incomplete',
+    /Straightforward/.test(root()) && !/Incomplete/.test(root()), root().slice(0, 300));
+}
+{
+  const { win, doc } = boot();
+  const root = () => doc.getElementById('root').textContent;
+  const setTooth = (t) => { const sel = $(doc, '#tooth'); sel.value = t; sel.dispatchEvent(new win.Event('change', { bubbles: true })); };
+  const type = (id, v) => { const el = $(doc, '#in-' + id); el.value = v; el.dispatchEvent(new win.Event('input', { bubbles: true })); };
+  click($(doc, '[data-act="begin"]'));
+  setTooth('44');
+  click($(doc, '[data-act="next"]')); click($(doc, '[data-act="next"]'));
+  click($(doc, '[data-act="next"]'));
+  type('dia', '4'); type('len', '10');
+  click($(doc, '[data-act="next"]'));
+  // At 33 the height is limited by the inferior border, not a nerve: a breach of
+  // the foramen margin must name the foramen, not the border.
+  const b = boot();
+  const broot = () => b.doc.getElementById('root').textContent;
+  click($(b.doc, '[data-act="begin"]'));
+  { const sel = $(b.doc, '#tooth'); sel.value = '33'; sel.dispatchEvent(new b.win.Event('change', { bubbles: true })); }
+  click($(b.doc, '[data-act="next"]')); click($(b.doc, '[data-act="next"]'));
+  click($(b.doc, '[data-q="loop"][data-v="none"]'));
+  { const el = $(b.doc, '#in-fd'); el.value = '3'; el.dispatchEvent(new b.win.Event('input', { bubbles: true })); }
+  click($(b.doc, '[data-act="next"]')); click($(b.doc, '[data-act="next"]'));
+  ok('at 33, a foramen breach names the mental foramen, not the inferior border',
+    /reaches into the clearance to the mental foramen\./.test(broot()) && !/clearance to the inferior border/.test(broot()), broot().slice(0, 400));
+  ok('at 44 with neither nerve check made, the incomplete rating names both, and what to enter',
+    /Incomplete: nerve clearance not checked/.test(root()) &&
+    /the implant length against the distance to the mental foramen or canal and the distance from the implant to the mental foramen have not been checked/.test(root()) &&
+    /Enter the available bone height and the implant length\. Enter the distance from the planned implant to the nerve to make the check/.test(root()),
+    root().slice(0, 500));
+}
+
 section('CBCT viewer core, on a synthetic phantom');
 
 // A minimal DICOM writer: Explicit VR Little Endian, one slice per file.

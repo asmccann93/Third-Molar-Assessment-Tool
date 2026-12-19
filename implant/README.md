@@ -5,9 +5,15 @@ switcher bar as "Implant (preview)", but since 21 September 2026 it sits behind 
 same sign-in as AI Notes *and* an allow-list: `middleware.js` lets through only the
 initials named in the `IMPLANT_USERS` environment variable (`AM`). Anyone else who
 signs in gets a 403 page saying it is not available to them; if `IMPLANT_USERS` is
-unset, nobody gets in. It keeps no offline copy while gated. `noindex`, out of the
-sitemap, and every clinical figure in it is a draft awaiting the clinical lead's
-review. `site-check.js` (check 5, and 3e for the hub worker) enforces all of this.
+unset, nobody gets in. It keeps no offline copy while gated. `noindex` and out of the
+sitemap. `site-check.js` (check 5, and 3e for the hub worker) enforces all of this.
+
+**Clinical figures confirmed 19 December 2026.** The clinical lead reviewed every
+question, score, threshold and piece of advice (v0.2.0-preview), against US and
+European guidance where it exists. The record of what each rests on is the
+"Evidence basis" tab of the proposal doc; the tool's own advice text carries no
+citations. All figures live in `FIGURES` at the top of the script. The tool stays
+in preview, behind the gate, until the launch checklist below is done.
 
 ## Files
 
@@ -52,7 +58,7 @@ marker so it never does; the tests fail without it.
 
 ## Launch checklist
 
-1. Clinical content reviewed and signed off; `DRAFT` figures confirmed.
+1. ~~Clinical content reviewed and signed off; figures confirmed.~~ Done 19 December 2026.
 2. Take `/implant/` out of `RESTRICTED` in `middleware.js` (and out of its matcher, if it is to be public), delete `IMPLANT_USERS`, restore an offline `sw.js` with an `imp-` cache, and put `implant` back in the CI cache-bump loop (with its `viewer.js` rule).
 3. Remove the preview banner and the `robots` meta; add the og and twitter tags.
 4. Change the switcher label on every page from `Implant (preview)` to `Implant`

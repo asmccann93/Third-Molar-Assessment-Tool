@@ -288,7 +288,7 @@
   <a href="/implant/" aria-current="page">Implant (preview)</a>
   <a href="/ai-notes/">AI Notes</a>
 </nav>
-<div class="preview" role="note"><strong>Preview — not for clinical use.</strong> Every clinical figure and piece of advice in this tool is a draft awaiting review.</div>
+<div class="preview" role="note"><strong>Preview — not for clinical use.</strong> The clinical figures were confirmed on 19 December 2026, but the tool is still a draft and has not been released.</div>
 <div id="root"></div>
 <script>
 /* ============================================================
@@ -296,11 +296,12 @@
    Developed by Aiden McCann.
 
    PREVIEW. Listed in the bar and on the hub, but behind the passcode and
-   open only to the initials in IMPLANT_USERS (middleware.js), not indexed,
-   and every clinical figure in it is a DRAFT awaiting the clinical lead's
-   review. Nothing
-   here is to be used for a real patient until that review is done and
-   this banner is gone.
+   open only to the initials in IMPLANT_USERS (middleware.js), and not
+   indexed. Its clinical figures were reviewed and confirmed by the
+   clinical lead on 19 December 2026, against US and European guidance
+   where it exists (the record is the "Evidence basis" tab of the proposal
+   doc). Nothing here is to be used for a real patient until the tool is
+   launched and this banner is gone.
 
    A structured assessment for a single-tooth implant: the site, the
    patient, the measurements the clinician took from their own CBCT,
@@ -311,7 +312,7 @@
    Deliberately holds no patient identifiers, writes nothing to
    storage, and sends nothing anywhere.
    ============================================================ */
-var VERSION = "0.1.0-preview";
+var VERSION = "0.2.0-preview";
 
 /* ---------- Sites. Single teeth, FDI, third molars excluded. ---------- */
 var SITES = [17,16,15,14,13,12,11,21,22,23,24,25,26,27,47,46,45,44,43,42,41,31,32,33,34,35,36,37];
@@ -321,8 +322,11 @@ function siteInfo(t) {
   var q = Math.floor(t / 10), n = t % 10, upper = q === 1 || q === 2;
   var posterior = n >= 4;
   var info = { tooth: t, upper: upper, posterior: posterior };
-  // DRAFT: aesthetic zone = upper 14 to 24.
-  info.aesthetic = upper && n <= 4;
+  // Aesthetic zone = upper 14 to 24 and lower 33 to 43 (confirmed 19 Dec 2026).
+  info.aesthetic = upper ? n <= 4 : n <= 3;
+  // Lower canine and premolars sit near the mental foramen, where the nerve
+  // can loop forward of the foramen: these sites get a sideways check as well.
+  info.foramen = !upper && n >= 3 && n <= 5;
   // What limits available height at this site, and whether it is a structure
   // that must not be reached (a nerve) or one that can be augmented (a floor).
   // `bone` is how the bone between the crest and that structure is described.
@@ -333,12 +337,16 @@ function siteInfo(t) {
   return info;
 }
 
-/* ---------- DRAFT clinical figures. Every number the tool uses is here, in
-   one place, so the review is one list and a change is one line. ---------- */
-var DRAFT = {
+/* ---------- Clinical figures, confirmed by the clinical lead on 19 December
+   2026. Every number the tool uses is here, in one place, so a review is one
+   list and a change is one line. ---------- */
+var FIGURES = {
   toothClearance: 1.5,       // implant surface to adjacent root, each side, mm
   wallClearance: 1.5,        // bone remaining buccal and lingual, each side, mm (implant assumed centred)
+  wallClearanceAesthetic: 2.0, // the same, in the aesthetic zone, mm
   vitalClearance: 2.0,       // apex to a nerve, mm
+  loopClearance: 2.0,        // implant to a traced anterior loop of the mental nerve, mm
+  foramenClearance: 5.0,     // implant to the mental foramen when no loop was traced, mm
   restorativeMin: 7.0,       // crest to opposing tooth for a single crown, mm
   bands: [                   // complexity score -> rating
     { max: 3, label: "Straightforward" },
@@ -380,7 +388,7 @@ var SECTIONS = [
           { v: "narrow", t: "Less than 2 mm", pts: 1,
             adv: { risk: "A narrow band of keratinised mucosa makes cleaning around the implant harder and is associated with more soft-tissue problems.",
                    action: "Consider whether soft-tissue grafting is needed, and emphasise maintenance." } },
-          { v: "none", t: "None", pts: 1,
+          { v: "none", t: "None", pts: 2,
             adv: { risk: "No keratinised mucosa makes cleaning around the implant harder and is associated with more soft-tissue problems.",
                    action: "Consider whether soft-tissue grafting is needed, and emphasise maintenance." } } ] }
     ] },
@@ -403,15 +411,15 @@ var SECTIONS = [
                    action: "Advise stopping and consider deferring until the patient has; include the raised risk in the consent discussion." } } ] },
       { id: "diabetes", label: "Diabetes", opts: [
           { v: "none", t: "None" },
-          { v: "ctrl", t: "Well controlled", pts: 1 },
+          { v: "ctrl", t: "Well controlled" },
           { v: "poor", t: "Poorly controlled, or control unknown", pts: 2,
             adv: { risk: "Poor glycaemic control impairs healing and raises the risk of infection and failure.",
                    action: "Defer until control is established; liaise with the patient’s GP." } } ] },
       { id: "antires", label: "Antiresorptive or antiangiogenic drugs (bisphosphonates, denosumab, others)", opts: [
           { v: "none", t: "None, now or in the past" },
           { v: "osteo", t: "For osteoporosis", pts: 2,
-            adv: { risk: "Antiresorptive drugs carry a risk of medication-related osteonecrosis of the jaw after surgery.",
-                   action: "Assess the individual risk before planning, discuss it with the patient, and consider specialist advice." } },
+            adv: { risk: "Antiresorptive drugs carry a small risk of medication-related osteonecrosis of the jaw after implant surgery; it is higher with longer use or alongside steroids, and can appear late.",
+                   action: "Assess the individual risk, and cover it and early or late implant failure in the consent discussion; arrange long-term recall. Do not stop denosumab without the prescriber, as stopping can cause rebound vertebral fractures." } },
           { v: "cancer", t: "For cancer, or high dose", hard: true,
             adv: { risk: "At these doses the risk of osteonecrosis of the jaw after implant surgery is high.",
                    action: "Do not place in primary care. Refer for specialist assessment." } } ] },
@@ -436,22 +444,27 @@ var SECTIONS = [
                    action: "Plan bleeding management in line with current guidance, including local measures." } } ] },
       { id: "perio", label: "Periodontal status", opts: [
           { v: "healthy", t: "Healthy, no history of periodontitis" },
-          { v: "stable", t: "History of periodontitis, treated and stable", pts: 1,
+          { v: "stable", t: "History of periodontitis, treated and stable", pts: 2,
             adv: { risk: "A history of periodontitis raises the risk of peri-implantitis.",
                    action: "Include this in the consent discussion and arrange regular periodontal maintenance." } },
           { v: "active", t: "Active, untreated periodontitis", hard: true,
             adv: { risk: "Placing an implant into a mouth with active periodontitis puts it at high risk of peri-implantitis.",
-                   action: "Treat and stabilise the periodontitis before planning an implant." } } ] },
+                   action: "Treat the periodontitis to stability (pockets of 4 mm or less, no bleeding on probing) and establish supportive care before planning an implant." } } ] },
       { id: "oh", label: "Oral hygiene", opts: [
           { v: "good", t: "Good" },
           { v: "fair", t: "Fair" },
-          { v: "poor", t: "Poor", pts: 1,
+          { v: "poor", t: "Poor", pts: 2,
             adv: { risk: "Poor plaque control is a major risk for peri-implant disease.",
                    action: "Improve and demonstrate hygiene before committing to an implant." } } ] },
+      { id: "maint", label: "Will the patient attend regular maintenance (supportive peri-implant care)?", opts: [
+          { v: "yes", t: "Yes" },
+          { v: "no", t: "No, or unlikely", pts: 2,
+            adv: { risk: "Without regular maintenance, the risk of peri-implantitis rises.",
+                   action: "Agree a maintenance plan with the patient before committing to an implant, and record it." } } ] },
       { id: "brux", label: "Bruxism or heavy parafunction", opts: [
           { v: "no", t: "No" },
-          { v: "yes", t: "Yes", pts: 1,
-            adv: { risk: "Parafunction raises the risk of screw loosening, chipping and fracture.",
+          { v: "yes", t: "Yes", pts: 2,
+            adv: { risk: "Parafunction raises the risk of implant failure and of screw loosening, chipping and fracture.",
                    action: "Plan for protection, such as a night guard, and include mechanical complications in the consent discussion." } } ] },
       { id: "expect", label: "Patient expectations", opts: [
           { v: "realistic", t: "Realistic" },
@@ -466,6 +479,16 @@ var SECTIONS = [
       { id: "md", label: "Space between the adjacent teeth, at the crest", type: "mm" },
       { id: "bl", label: "Bone width, buccal to lingual, at the crest", type: "mm" },
       { id: "ht", label: "Available bone height, crest to ", type: "mm", limit: true },
+      { id: "loop", label: "Anterior loop of the mental nerve on the CBCT", when: function (s) { return s.foramen; }, opts: [
+          { v: "traced", t: "Seen and traced" },
+          { v: "none", t: "Not seen",
+            adv: { risk: "The nerve can loop forward of the mental foramen, and the loop is easily missed on the CBCT.",
+                   action: "Keep the implant at least " + fmt(FIGURES.foramenClearance) + " mm from the foramen." } },
+          { v: "na", t: "Not assessed", unknown: true,
+            adv: { risk: "The nerve can loop forward of the mental foramen.",
+                   action: "Check for a loop on the cross-sections; until then, keep the implant at least " + fmt(FIGURES.foramenClearance) + " mm from the foramen." } } ] },
+      { id: "fd", label: "Distance from the planned implant to the nearest point of the nerve: the end of the loop if traced, otherwise the mental foramen",
+        type: "mm", when: function (s) { return s.foramen; } },
       { id: "rest", label: "Restorative space, crest to opposing tooth", type: "mm" },
       { id: "undercut", label: "Lingual concavity or undercut", when: function (s) { return !s.upper; }, opts: [
           { v: "no", t: "None" },
@@ -474,12 +497,25 @@ var SECTIONS = [
                    action: "Plan the angle on the cross-section, not the ridge alone." } } ] },
       { id: "sinus", label: "Sinus appearance on the CBCT", when: function (s) { return s.limit.key === "sinus"; }, opts: [
           { v: "clear", t: "Clear" },
-          { v: "thick", t: "Mucosal thickening", pts: 1,
+          { v: "thick", t: "Mucosal thickening",
             adv: { risk: "Sinus pathology complicates any procedure near the sinus floor.",
                    action: "Assess the sinus before any augmentation, and consider ENT opinion if there are symptoms." } },
-          { v: "opaque", t: "Opacified, or fluid level", pts: 2,
+          { v: "opaque", t: "Opacified, or fluid level", hard: true,
             adv: { risk: "An opacified sinus suggests active disease.",
-                   action: "Investigate and treat the sinus before planning surgery near it." } } ] }
+                   action: "Investigate and treat the sinus before planning surgery near it." } } ] },
+      { id: "prevfail", label: "Has an implant failed at this site before?", opts: [
+          { v: "no", t: "No" },
+          { v: "once", t: "Once", pts: 2,
+            adv: { risk: "A replacement implant is less likely to survive than a first implant at the same site.",
+                   action: "Establish why the first one failed and address it before replanning, and include the lower success rate in the consent discussion." } },
+          { v: "twice", t: "Twice or more", pts: 3,
+            adv: { risk: "After two failures at a site, a further implant is considerably less likely to survive.",
+                   action: "Establish why they failed, consider alternatives to another implant, and include the lower success rate in the consent discussion." } } ] },
+      { id: "mouth", label: "Mouth opening limits posterior access", when: function (s) { return s.posterior; }, opts: [
+          { v: "no", t: "No" },
+          { v: "yes", t: "Yes", pts: 1,
+            adv: { risk: "Limited opening makes posterior access harder, particularly for guided surgery, where drills and sleeves need more room.",
+                   action: "Check access before choosing a guided approach." } } ] }
     ] },
 
   { id: "impl", title: "Proposed implant", chip: "Implant",
@@ -498,7 +534,7 @@ var siteCleared = false;  // show, once, that changing the tooth cleared the old
 /* Everything that belongs to one site rather than to the patient. A bone height
    measured to the canal is not a height to the sinus floor, and a phenotype seen
    at 46 is not the phenotype at 16: when the tooth changes, all of it goes. */
-var SITE_KEYS = ["timing", "smile", "phenotype", "km", "md", "bl", "ht", "rest", "undercut", "sinus", "dia", "len"];
+var SITE_KEYS = ["timing", "smile", "phenotype", "km", "md", "bl", "ht", "loop", "fd", "rest", "undercut", "sinus", "prevfail", "dia", "len"];
 
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
   return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -548,14 +584,16 @@ function evaluate(a) {
   if (s && s.aesthetic) { out.score += 2; out.reasons.push({ pts: 2, text: "Site in the aesthetic zone" }); }
 
   var m = {};
-  ["md", "bl", "ht", "rest", "dia", "len"].forEach(function (k) {
+  ["md", "bl", "ht", "fd", "rest", "dia", "len"].forEach(function (k) {
+    // The distance to the foramen means nothing at a site away from it.
+    if (k === "fd" && !(s && s.foramen)) { m[k] = null; return; }
     m[k] = mm(a[k]);
     if (m[k] !== null && isNaN(m[k])) { out.invalid.push(k); m[k] = null; }
   });
   out.measures = m;
 
-  if (m.rest !== null && m.rest < DRAFT.restorativeMin) {
-    out.checks.push({ ok: false, key: "rest", text: "Restorative space " + fmt(m.rest) + " mm is under " + fmt(DRAFT.restorativeMin) + " mm.", pts: 1 });
+  if (m.rest !== null && m.rest < FIGURES.restorativeMin) {
+    out.checks.push({ ok: false, key: "rest", text: "Restorative space " + fmt(m.rest) + " mm is under " + fmt(FIGURES.restorativeMin) + " mm.", pts: 1 });
   }
 
   // The proposed implant, against each measurement that was taken. A check is
@@ -563,23 +601,39 @@ function evaluate(a) {
   if (m.dia !== null) {
     if (m.md !== null) {
       var side = r2((m.md - m.dia) / 2);
-      out.checks.push({ ok: side >= DRAFT.toothClearance, key: "md", pts: 2,
-        text: "Clearance to each adjacent tooth: " + fmt(side) + " mm (needs " + fmt(DRAFT.toothClearance) + " mm)." +
-          (side < DRAFT.toothClearance ? " A narrower implant would be needed." : "") });
+      out.checks.push({ ok: side >= FIGURES.toothClearance, key: "md", pts: 2,
+        text: "Clearance to each adjacent tooth: " + fmt(side) + " mm (needs " + fmt(FIGURES.toothClearance) + " mm)." +
+          (side < FIGURES.toothClearance ? " A narrower implant would be needed." : "") });
     }
     if (m.bl !== null) {
       var wall = r2((m.bl - m.dia) / 2);
-      out.checks.push({ ok: wall >= DRAFT.wallClearance, key: "bl", pts: 2,
-        text: "Bone left buccally and lingually, implant centred: " + fmt(wall) + " mm each side (needs " + fmt(DRAFT.wallClearance) + " mm)." +
-          (wall < DRAFT.wallClearance ? " Grafting, or a narrower implant, would be needed." : "") });
+      var aes = !!(s && s.aesthetic);
+      var wallNeed = aes ? FIGURES.wallClearanceAesthetic : FIGURES.wallClearance;
+      out.checks.push({ ok: wall >= wallNeed, key: "bl", pts: 2,
+        text: "Bone left buccally and lingually, implant centred: " + fmt(wall) + " mm each side (needs " + fmt(wallNeed) + " mm" +
+          (aes ? " in the aesthetic zone" : "") + ")." +
+          (wall < wallNeed ? " Grafting, or a narrower implant, would be needed." : "") });
     }
+  }
+  // Sideways to the mental foramen, at lower canine and premolar sites. The
+  // tighter margin applies only to a loop the clinician has traced; an untraced
+  // or unassessed loop could be there, so the foramen gets the wider margin.
+  if (s && s.foramen && m.fd !== null) {
+    var traced = a.loop === "traced";
+    var fdNeed = traced ? FIGURES.loopClearance : FIGURES.foramenClearance;
+    var target = traced ? "the traced anterior loop" : "the mental foramen";
+    var fd = r2(m.fd);   // compared at the precision it is shown, like every clearance
+    out.checks.push({ ok: fd >= fdNeed, key: "fd", pts: 3, vital: true, target: target,
+      text: "Implant to " + target + ": " + fmt(fd) + " mm (needs " + fmt(fdNeed) + " mm" +
+        (traced ? "" : ", as no loop was traced") + ")." +
+        (fd < fdNeed ? " Move the implant further from the foramen." : "") });
   }
   if (m.len !== null && m.ht !== null && s) {
     if (s.limit.vital) {
       var spare = r2(m.ht - m.len);
-      out.checks.push({ ok: spare >= DRAFT.vitalClearance, key: "ht", pts: 3, vital: true,
-        text: "Apex to " + s.limit.label + ": " + fmt(spare) + " mm (needs " + fmt(DRAFT.vitalClearance) + " mm)." +
-          (spare < DRAFT.vitalClearance ? " Choose a shorter implant." : "") });
+      out.checks.push({ ok: spare >= FIGURES.vitalClearance, key: "ht", pts: 3, vital: true, target: s.limit.label,
+        text: "Apex to " + s.limit.label + ": " + fmt(spare) + " mm (needs " + fmt(FIGURES.vitalClearance) + " mm)." +
+          (spare < FIGURES.vitalClearance ? " Choose a shorter implant." : "") });
     } else {
       var over = r2(m.len - m.ht);
       out.checks.push({ ok: over <= 0, key: "ht", pts: over > 0 ? 3 : 0,
@@ -607,9 +661,11 @@ function evaluate(a) {
   if (proposed) {
     var htName = s ? (s.limit.vital ? "Apex to " + s.limit.label : "Implant length within " + s.limit.bone)
       : "Implant length against the bone height";
-    [{ key: "md", name: "Clearance to each adjacent tooth", keys: ["dia", "md"] },
+    var toCheck = [{ key: "md", name: "Clearance to each adjacent tooth", keys: ["dia", "md"] },
      { key: "bl", name: "Bone left buccally and lingually", keys: ["dia", "bl"] },
-     { key: "ht", name: htName, keys: ["len", "ht"] }].forEach(function (c) {
+     { key: "ht", name: htName, keys: ["len", "ht"] }];
+    if (s && s.foramen) toCheck.push({ key: "fd", name: "Implant to the mental foramen", keys: ["fd"] });
+    toCheck.forEach(function (c) {
       if (made(c.key)) return;
       var why = needs(c.keys);
       if (c.key === "ht" && !s) why.push("the tooth");
@@ -617,27 +673,38 @@ function evaluate(a) {
       out.unknown.push("Not checked: " + c.name + " (needs " + why.join(" and ") + ")");
     });
   }
-  // At a nerve site, the apex-to-nerve check is the one that decides whether
-  // the implant is safe. While it is unmade, the case is not straightforward:
-  // it is incomplete.
-  out.nerveUnchecked = !!(s && s.limit.vital && proposed && !made("ht"));
+  // At a nerve site, the nerve checks are the ones that decide whether the
+  // implant is safe: apex to the canal or foramen below it, and, near the
+  // mental foramen, the distance sideways to it. While one is unmade, the case
+  // is not straightforward: it is incomplete.
+  out.nerveGaps = [];
+  if (s && proposed) {
+    if (s.limit.vital && !made("ht")) out.nerveGaps.push({ name: "the implant length against the distance to " + s.limit.label,
+      what: "Enter the available bone height and the implant length" });
+    if (s.foramen && !made("fd")) out.nerveGaps.push({ name: "the distance from the implant to the mental foramen",
+      what: "Enter the distance from the planned implant to the nerve" });
+  }
+  out.nerveUnchecked = out.nerveGaps.length > 0;
 
-  var band = DRAFT.bands.filter(function (b) { return out.score <= b.max; })[0];
-  // A proposed implant that reaches into the nerve clearance is not a case to
+  var band = FIGURES.bands.filter(function (b) { return out.score <= b.max; })[0];
+  // A proposed implant that reaches into a nerve clearance is not a case to
   // rate: it is a plan to change. No score may call it straightforward.
-  out.vitalBreach = out.checks.some(function (c) { return c.vital && !c.ok; });
+  var breach = out.checks.filter(function (c) { return c.vital && !c.ok; });
+  out.vitalBreach = breach.length > 0;
+  out.breachTargets = breach.map(function (c) { return c.target; });
   out.rating = out.hard.length ? "Outside routine placement"
     : (out.vitalBreach ? "Revise the proposed implant"
-      : (out.nerveUnchecked && band === DRAFT.bands[0] ? INCOMPLETE : band.label));
+      : (out.nerveUnchecked && band === FIGURES.bands[0] ? INCOMPLETE : band.label));
   return out;
 }
 var INCOMPLETE = "Incomplete: nerve clearance not checked";
 
 var MEASURE_NAMES = { md: "Space between the adjacent teeth", bl: "Bone width", ht: "Available bone height",
+  fd: "Distance from the planned implant to the nerve (loop or mental foramen)",
   rest: "Restorative space", dia: "Implant diameter", len: "Implant length" };
 function bandsText() {
   var lo = 0;
-  return DRAFT.bands.map(function (b) {
+  return FIGURES.bands.map(function (b) {
     var t = b.max === Infinity ? lo + " or more " + b.label.toLowerCase()
       : (lo === b.max ? String(lo) : (lo === 0 ? "up to " + b.max : lo + " to " + b.max)) + " " + b.label.toLowerCase();
     lo = b.max + 1; return t;
@@ -769,7 +836,7 @@ function measureName(k, s) {
 function planText(r) {
   var L = [];
   L.push("IMPLANT CASE ASSESSMENT (v" + VERSION + ")");
-  L.push("PREVIEW: DRAFT FIGURES, NOT FOR CLINICAL USE");
+  L.push("PREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE");
   if (r.site) L.push("Site: " + r.site.tooth + " — " + siteLine(r.site));
   else L.push("Site: not selected");
   L.push("Complexity: " + r.rating + (r.hard.length ? "" : " (score " + r.score + ")"));
@@ -807,16 +874,17 @@ function resultHTML() {
     out += '</ul></div>';
   } else if (r.rating === INCOMPLETE) {
     out += '<div class="card warn"><p class="grade">' + esc(INCOMPLETE) + '</p><div class="gradesub">An implant was entered, but ' +
-      'its length has not been checked against the distance to ' + esc(r.site.limit.label) + ', so the case is not rated ' +
-      esc(DRAFT.bands[0].label.toLowerCase()) + '. Enter the available bone height and the implant length to make the check. ' +
+      esc(r.nerveGaps.map(function (g) { return g.name; }).join(" and ")) + (r.nerveGaps.length === 1 ? ' has' : ' have') +
+      ' not been checked, so the case is not rated ' + esc(FIGURES.bands[0].label.toLowerCase()) + '. ' +
+      esc(r.nerveGaps.map(function (g) { return g.what; }).join(". ")) + ' to make the check. ' +
       'Complexity score so far ' + r.score + '.</div></div>';
   } else if (r.vitalBreach) {
     out += '<div class="card alert"><p class="grade">Revise the proposed implant</p><div class="gradesub">As entered, the implant ' +
-      'reaches into the clearance to ' + esc(r.site.limit.label) + '. Change the implant before rating the case. ' +
+      'reaches into the clearance to ' + esc(r.breachTargets.join(" and ")) + '. Change the implant before rating the case. ' +
       'Complexity score so far ' + r.score + '.</div></div>';
   } else {
     out += '<div class="card"><p class="grade">' + esc(r.rating) + '</p>' +
-      '<div class="gradesub">Complexity score ' + r.score + ' (draft bands: ' + esc(bandsText()) + ').</div>';
+      '<div class="gradesub">Complexity score ' + r.score + ' (bands: ' + esc(bandsText()) + ').</div>';
     if (r.reasons.length) {
       out += '<ul class="because">';
       r.reasons.forEach(function (x) { out += '<li>' + esc(x.text) + ' <span class="pts">+' + x.pts + '</span></li>'; });
@@ -876,8 +944,10 @@ function resultHTML() {
     '<button type="button" class="btn" data-act="restart">Start again</button></div>';
   out += '<div id="copy-fallback" class="noprint" hidden><p class="helper">Copying is not available in this browser. ' +
     'The plan is below: select it and copy it by hand.</p><textarea id="plan-text" readonly rows="12" class="plantext"></textarea></div>';
-  out += '<p class="attrib">Draft clearances used: ' + fmt(DRAFT.toothClearance) + ' mm to adjacent roots, ' + fmt(DRAFT.wallClearance) +
-    ' mm of bone buccally and lingually, ' + fmt(DRAFT.vitalClearance) + ' mm from the apex to a nerve, ' + fmt(DRAFT.restorativeMin) +
+  out += '<p class="attrib">Clearances used: ' + fmt(FIGURES.toothClearance) + ' mm to adjacent roots, ' + fmt(FIGURES.wallClearance) +
+    ' mm of bone buccally and lingually (' + fmt(FIGURES.wallClearanceAesthetic) + ' mm in the aesthetic zone), ' + fmt(FIGURES.vitalClearance) +
+    ' mm from the apex to a nerve, ' + fmt(FIGURES.loopClearance) + ' mm from a traced anterior loop or ' + fmt(FIGURES.foramenClearance) +
+    ' mm from the mental foramen, ' + fmt(FIGURES.restorativeMin) +
     ' mm restorative space. This summary supports the treating clinician’s plan and does not replace it. It records no patient identifiers and stores nothing.</p>';
   return out;
 }
@@ -979,7 +1049,7 @@ window.addEventListener("beforeunload", function (e) {
 });
 
 // For the test suite: the assessment logic, with no access to anything else.
-window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, DRAFT: DRAFT, SECTIONS: SECTIONS };
+window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, FIGURES: FIGURES, SECTIONS: SECTIONS };
 
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
