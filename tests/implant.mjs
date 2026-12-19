@@ -730,6 +730,36 @@ section('Measure on the scan: the way in from the form');
   ok('at 11, 2.0 mm to the walls (aesthetic zone) and no apical margin (nasal floor is not a vital structure)', c11.wall === 2 && c11.apex === 0, JSON.stringify(c11));
 }
 
+section('Tooth chart');
+{
+  const b = boot({ desktop: true });
+  click($(b.doc, '[data-act="begin"]'));
+  const teeth = () => [...b.doc.querySelectorAll('.tchart .tooth')];
+  ok('the chart offers the same 28 teeth as the list, quadrants as the clinician faces the patient',
+    teeth().map((t) => t.dataset.tooth).join(' ') === '17 16 15 14 13 12 11 21 22 23 24 25 26 27 47 46 45 44 43 42 41 31 32 33 34 35 36 37' &&
+    [...b.doc.querySelectorAll('#tooth option')].slice(1).map((o) => o.value).sort().join() === teeth().map((t) => t.dataset.tooth).sort().join());
+  ok('each tooth is named for a screen reader, with the aesthetic zone said',
+    b.doc.querySelector('[data-tooth="36"]').getAttribute('aria-label') === '36, lower left first molar' &&
+    b.doc.querySelector('[data-tooth="12"]').getAttribute('aria-label') === '12, upper right lateral incisor, aesthetic zone');
+  ok('the aesthetic-zone teeth are marked: upper 14 to 24, lower 33 to 43',
+    teeth().filter((t) => t.classList.contains('az')).map((t) => t.dataset.tooth).sort().join(' ') === '11 12 13 14 21 22 23 24 31 32 33 41 42 43');
+  b.doc.querySelector('[data-tooth="36"]').focus();
+  click(b.doc.querySelector('[data-tooth="36"]'));
+  ok('a tap on 36 chooses it: the answer, the list and the chart all agree', b.win.eval('answers').tooth === '36' && $(b.doc, '#tooth').value === '36' &&
+    teeth().filter((t) => t.getAttribute('aria-pressed') === 'true').map((t) => t.dataset.tooth).join() === '36');
+  ok('and the site line follows', /Lower posterior. Height is limited by the inferior alveolar canal/.test(b.doc.querySelector('#root').textContent));
+  ok('keyboard focus stays on the tooth chosen', b.doc.activeElement && b.doc.activeElement.dataset.tooth === '36');
+  b.win.eval('answers.bl = "7.0"');
+  click(b.doc.querySelector('[data-tooth="46"]'));
+  ok('choosing another tooth on the chart clears the old site\'s answers, as the list does', b.win.eval('answers').tooth === '46' && b.win.eval('answers').bl === undefined &&
+    /cleared|changed/i.test(b.doc.querySelector('#root').textContent));
+  const sel = $(b.doc, '#tooth'); sel.value = '21'; sel.dispatchEvent(new b.win.Event('change', { bubbles: true }));
+  ok('choosing from the list lights the same tooth on the chart', b.doc.querySelector('[data-tooth="21"]').getAttribute('aria-pressed') === 'true' &&
+    b.doc.querySelector('[data-tooth="46"]').getAttribute('aria-pressed') === 'false');
+  ok('the chart is labelled by the question; the list keeps a label of its own',
+    b.doc.querySelector('.tchart').getAttribute('aria-labelledby') === 'tooth-q' && b.doc.querySelector('label[for="tooth"]').textContent === 'Or choose from the list');
+}
+
 section('Back, Forward and the step bar');
 {
   const b = boot({ desktop: true });

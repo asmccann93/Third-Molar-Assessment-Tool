@@ -25,6 +25,11 @@ are not published openly, so the points within each rating are the tool's own,
 and every output says so (`SAC_NOTE`). The plan page also builds a referral
 letter, with blank lines for the recipient and patient details.
 
+**Tooth chart.** The site is chosen on a chart of the four quadrants as the
+clinician faces the patient (FDI numbers, aesthetic zone marked, third molars
+not offered), or from the list beneath it; a tap on the chart goes through the
+list, so a change of tooth clears the old site's answers the same way.
+
 **Scan viewer screen (19 December 2026, not yet tried on a real scan).** On a
 computer, the Bone and space step offers "Measure on the scan". It loads
 `viewer.js` and opens a full-screen viewer over the form: the clinician chooses

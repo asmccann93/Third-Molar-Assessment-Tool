@@ -256,6 +256,20 @@
   /* Implant tool additions, on the same tokens as ASA. */
   .preview{background:#FDF9EF;border-bottom:1px solid #E8D5A8;color:#5A4300;font-size:13.5px;line-height:1.5;padding:9px clamp(16px,4vw,32px);}
   .preview strong{color:#3D2E00;}
+  .tchart{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:4px 0 8px;max-width:640px;}
+  .tq-name{display:block;font-size:12.5px;color:var(--soft);margin:0 0 4px;}
+  .tq:nth-child(odd) .tq-name{text-align:right;}
+  .tq-row{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .tooth{font-family:var(--mono);font-size:14px;min-height:44px;min-width:0;padding:0;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer;}
+  .tooth.az{background:#F3F6FC;border-style:dashed;}
+  .tooth:hover{border-color:var(--accent);}
+  .tooth[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);border-style:solid;color:#fff;font-weight:700;}
+  .tooth:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .tchart > .tq:nth-child(1), .tchart > .tq:nth-child(2){padding-bottom:10px;border-bottom:1.5px solid var(--line);}
+  .tchart-key{font-size:12.5px;color:var(--soft);margin:0 0 14px;display:flex;align-items:center;gap:8px;}
+  .tchart-key .tooth{display:inline-block;width:18px;min-height:18px;height:18px;cursor:default;}
+  .tchart-or{display:block;font-size:13px;color:var(--soft);margin:0 0 6px;}
+  @media (max-width:520px){.tchart{grid-template-columns:1fr;gap:10px;}.tq:nth-child(odd) .tq-name{text-align:left;}.tchart > .tq:nth-child(1){border-bottom:0;padding-bottom:0;}}
   .sel{font-family:var(--sans);font-size:16px;padding:11px 13px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:200px;}
   .sel:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
   .num{align-items:center;}
@@ -831,7 +845,8 @@ function railHTML() {
 function questionHTML(q, s) {
   var out = '<div class="field">';
   if (q.type === "tooth") {
-    out += '<label class="label" for="tooth">' + esc(q.label) + '</label>';
+    out += '<span class="label" id="tooth-q">' + esc(q.label) + '</span>' + toothChartHTML();
+    out += '<label class="tchart-or" for="tooth">Or choose from the list</label>';
     out += '<select id="tooth" class="sel"><option value="">Select tooth (FDI)</option>';
     SITES.forEach(function (t) {
       out += '<option value="' + t + '"' + (String(answers.tooth) === String(t) ? " selected" : "") + '>' + t + '</option>';
@@ -858,6 +873,31 @@ function questionHTML(q, s) {
     if (chosen && chosen.adv) out += advHTML(chosen.adv, chosen.hard);
   }
   return out + '</div>';
+}
+
+/* The tooth chart: the four quadrants as the clinician faces the patient
+   (patient's right on the left), FDI numbers, third molars left out as in
+   SITES. Each tooth sets the list below it, so the list and the chart always
+   agree, and the list remains for anyone who prefers it. */
+var TOOTH_NAMES = ["", "central incisor", "lateral incisor", "canine", "first premolar", "second premolar", "first molar", "second molar"];
+function toothName(t) {
+  var q = Math.floor(t / 10), n = t % 10;
+  return (q <= 2 ? "upper " : "lower ") + (q === 1 || q === 4 ? "right " : "left ") + TOOTH_NAMES[n];
+}
+function toothChartHTML() {
+  var quads = [["Upper right", [17, 16, 15, 14, 13, 12, 11]], ["Upper left", [21, 22, 23, 24, 25, 26, 27]],
+    ["Lower right", [47, 46, 45, 44, 43, 42, 41]], ["Lower left", [31, 32, 33, 34, 35, 36, 37]]];
+  var out = '<div class="tchart" role="group" aria-labelledby="tooth-q">';
+  quads.forEach(function (qd) {
+    out += '<div class="tq"><span class="tq-name">' + qd[0] + '</span><div class="tq-row">';
+    qd[1].forEach(function (t) {
+      var on = String(answers.tooth) === String(t), az = siteInfo(t).aesthetic;
+      out += '<button type="button" class="tooth' + (az ? " az" : "") + '" data-tooth="' + t + '" aria-pressed="' + on + '" aria-label="' +
+        t + ", " + toothName(t) + (az ? ", aesthetic zone" : "") + '">' + t + '</button>';
+    });
+    out += '</div></div>';
+  });
+  return out + '</div><p class="tchart-key"><span class="tooth az" aria-hidden="true"></span> Aesthetic zone. Third molars are not offered.</p>';
 }
 
 function siteLine(s) {
@@ -1185,6 +1225,7 @@ function focusKey() {
   var a = document.activeElement;
   if (!a || a === document.body) return null;
   if (a.dataset && a.dataset.q) return '[data-q="' + a.dataset.q + '"][data-v="' + a.dataset.v + '"]';
+  if (a.dataset && a.dataset.tooth) return '[data-tooth="' + a.dataset.tooth + '"]';
   if (a.id) return "#" + a.id;
   return null;
 }
@@ -1218,6 +1259,12 @@ document.addEventListener("click", function (e) {
   var t = e.target.closest ? e.target.closest("button") : null;
   if (!t) return;
   if (t.dataset.q) { answers[t.dataset.q] = t.dataset.v; render(); return; }
+  if (t.dataset.tooth) {
+    // Through the list, so a change of tooth clears the old site exactly as it does there.
+    var sel = document.getElementById("tooth");
+    if (sel) { sel.value = t.dataset.tooth; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    return;
+  }
   var act = t.dataset.act;
   if (act === "begin" || act === "next" || act === "back" || act === "restart" || act === "goto") siteCleared = false;
   if (act === "begin") go({ started: true, step: 0, result: false });
