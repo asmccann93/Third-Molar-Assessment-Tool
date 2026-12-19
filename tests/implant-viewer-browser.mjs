@@ -285,6 +285,73 @@ try {
   ok('Undo on implant 1 takes away its position but not its size, which is the form\'s',
     await state((S) => S.implants.length === 1 && S.implants[0].platform === null) && await page.evaluate(() => window.answers.dia === '4.07'));
 
+  // Dragging: what each mode placed can be moved by its grip.
+  const dragFrom = async (view, from, to) => {
+    const [x0, y0] = await at(view, from), [x1, y1] = await at(view, to);
+    await page.mouse.move(x0, y0); await page.mouse.down();
+    await page.mouse.move(x1, y1, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(30);
+  };
+  const sOf = (p) => page.evaluate(async (p) => { const V = await import('/implant/viewer.js'); return V.archParam(window.__implantScan.state().arch, p).s; }, p);
+  const gap3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  await setRange('#scan .sc-pos', sFront);
+  await page.click('[data-sc-mode="ruler"]');
+  await clickAt('section', onArch(0, 25, R + half + 1.5));
+  await clickAt('section', onArch(0, 25, R - half));
+  const wide = await state((S) => S.ruler.dist);
+  await dragFrom('section', onArch(0, 25, R + half + 1.5), onArch(0, 25, R + half));
+  const dragged = await state((S) => ({ n: S.ruler.pts.length, d: S.ruler.dist }));
+  ok('a measurement end can be dragged: 8.5 mm becomes the 7.0 mm ridge (within 0.15), with no new point from the drag',
+    Math.abs(wide - 8.5) < 0.15 && dragged.n === 2 && Math.abs(dragged.d - 7) < 0.15, `${wide} → ${JSON.stringify(dragged)}`);
+  ok('and the reading follows', /(6\.9|7\.0|7\.1) mm/.test(await page.textContent('#scan .sc-reading')));
+  await page.click('[data-sc="clear"]');
+
+  await page.click('[data-sc-mode="canal"]');
+  const canalWas = await state((S) => S.canal[1].slice());
+  await dragFrom('section', onArch(0, 15, R - canalLingual), onArch(0, 17, R - canalLingual));
+  const canalNow = await state((S) => ({ n: S.canal.length, p: S.canal[1].slice() }));
+  ok('a canal point can be dragged on its section (2 mm up), and nothing is added', canalNow.n === 3 && Math.abs(canalNow.p[2] - canalWas[2] - 2) < 0.2, JSON.stringify(canalNow));
+  await dragFrom('section', onArch(0, 17, R - canalLingual), onArch(0, 15, R - canalLingual));
+  ok('and dragged back', await state((S) => Math.abs(S.canal[1][2] - 15) < 0.2));
+
+  await page.click('[data-sc-mode="implant"]');
+  await clickAt('section', onArch(0, 30));
+  await dragFrom('section', onArch(0, 30), onArch(0, 28, R - 1));
+  const moved = await state((S) => ({ p: S.implants[0].platform, axis: S.implants[0].axis, angled: S.implants[0].angled }));
+  ok('the implant\'s platform can be dragged on the section, and it keeps its angle', gap3(moved.p, onArch(0, 28, R - 1)) < 0.2 && Math.abs(moved.axis[2] + 1) < 1e-9 && !moved.angled, JSON.stringify(moved));
+  const apexAt = onArch(0, 28 - 10.9, R - 1), apexTo = onArch(0, 28 - 10.9, R - 2);
+  await dragFrom('section', apexAt, onArch(0, 31, R - 1));
+  ok('dragging the apex above the platform is refused, and it stays upright', await state((S) => Math.abs(S.implants[0].axis[2] + 1) < 1e-9));
+  await dragFrom('section', apexAt, apexTo);
+  const tilt2 = await page.evaluate(async () => { const V = await import('/implant/viewer.js'), S = window.__implantScan.state(); return V.implantTilt({ axis: S.implants[0].axis }, S.frame.up); });
+  ok('its apex can be dragged to angle it (1 mm over 10.9 mm: 5.2°)', Math.abs(tilt2 - Math.atan(1 / 10.9) * 180 / Math.PI) < 0.6, tilt2.toFixed(2));
+  const pWas = await state((S) => S.implants[0].platform.slice()), sWas = await sOf(pWas);
+  await dragFrom('pano', pWas, await pointAlong(pWas, 5));
+  const pNow = await state((S) => S.implants[0].platform.slice()), sNow2 = await sOf(pNow);
+  const depths = await page.evaluate(async ([a, b]) => { const V = await import('/implant/viewer.js'), S = window.__implantScan.state(); return [V.archParam(S.arch, a).depth, V.archParam(S.arch, b).depth]; }, [pWas, pNow]);
+  ok('on the panoramic it drags along the arch (5 mm), keeping its place across the ridge', Math.abs(sNow2 - sWas - 5) < 0.3 && Math.abs(depths[0] - depths[1]) < 0.05, `${(sNow2 - sWas).toFixed(2)}, ${depths.map((d) => d.toFixed(3))}`);
+  ok('and the cross-section follows it there', Math.abs(await state((S) => S.s) - sNow2) < 0.3);
+  await page.click('[data-sc="undo"]');
+
+  await page.click('[data-sc-mode="arch"]');
+  const archWas = await state((S) => S.archPts[3].slice());
+  await setRange('#scan .sc-slice', 40);
+  const [hx, hy] = await at('axial', onArch(35, 20)); await page.mouse.move(hx, hy);
+  ok('over a point that can be dragged, the pointer becomes a hand', await page.evaluate(() => window.__implantScan.views().axial.canvas.style.cursor === 'grab'));
+  const archTo = [...onArch(35, 20, R + 1.5).slice(0, 2), archWas[2]];
+  await dragFrom('axial', onArch(35, 20), archTo);
+  const archNow = await state((S) => ({ n: S.archPts.length, p: S.archPts[3].slice(), order: S.archOrder.length }));
+  const throughIt = await page.evaluate(async (p) => { const V = await import('/implant/viewer.js'); return Math.abs(V.archParam(window.__implantScan.state().arch, p).depth); }, archNow.p);
+  ok('an arch point can be dragged on the axial view, at its own height whatever slice is shown; the arch is redrawn through it, and no point is added',
+    archNow.n === 5 && archNow.order === 5 && gap3(archNow.p, archTo) < 0.3 && throughIt < 0.05, JSON.stringify(archNow) + ' ' + throughIt);
+  ok('letting go redraws the panoramic and the section along the new arch', await page.evaluate(() => {
+    const S = window.__implantScan.state(), vs = window.__implantScan.views(); return vs.pano.img.arch === S.arch && vs.section.img.plane.startsWith(S.archVersion + '|'); }));
+  ok('the canal is kept when the arch moves', await state((S) => S.canal.length === 3 && S.path.length > 3));
+  await dragFrom('axial', archTo, archWas);
+  await setRange('#scan .sc-slice', 20);
+  await page.mouse.move(10, 10);
+  if (shots) await page.screenshot({ path: join(shots, 'viewer-dragged.png') });
+
   ok('after the scan was chosen, the page made no request but for its own font files', after.length === 0 && posted.length === 0, after.concat(posted).join(', '));
   const text = await page.evaluate(() => document.body.innerText);
   ok('nothing identifying from the files is on the screen (name, ID, birth date, file names)', !/SENTINEL|19000101|IMG0/.test(text));

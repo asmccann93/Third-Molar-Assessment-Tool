@@ -22,7 +22,7 @@ import { dicomParser, Lossless } from "./viewer-deps.js";
 import {
   ScanError, loadSeries, imageToMm, distanceMm, toGrey, scanFrame, axialSlice, mmToImage,
   archCurve, archInsert, archPointMm, buccalSide, panoramic, panoToMm, panoFromMm, sectionAt, canalPath,
-  canalCrossing, autoWindow, zoomAbout, implantOnImage, implantOnPano, implantOnAxial, implantTilt, implantGap
+  canalCrossing, autoWindow, zoomAbout, implantOnImage, implantOnPano, implantOnAxial, implantTilt, implantGap, archParam, archOffsetMm
 } from "./viewer-core.js";
 import { LIBRARY, libraryItem } from "./implant-library.js";
 
@@ -177,7 +177,11 @@ function build() {
   ["axial", "section", "pano"].forEach(function (k) {
     var fig = q('[data-view="' + k + '"]'), canvas = fig.querySelector("canvas");
     views[k] = { name: k, fig: fig, box: fig.querySelector(".sc-box"), canvas: canvas, img: null, off: null, scale: 1, cssW: 0, cssH: 0 };
-    canvas.addEventListener("click", function (e) { onCanvasClick(k, e); });
+    canvas.addEventListener("click", function (e) { if (dragJustEnded) { dragJustEnded = false; return; } onCanvasClick(k, e); });
+    canvas.addEventListener("pointerdown", function (e) { onPointerDown(k, e); });
+    canvas.addEventListener("pointermove", function (e) { onPointerMove(k, e); });
+    canvas.addEventListener("pointerup", function (e) { onPointerUp(k, e); });
+    canvas.addEventListener("pointercancel", function (e) { onPointerUp(k, e, true); });
     if (k === "section") canvas.addEventListener("wheel", onSectionWheel, { passive: false });
   });
   root.addEventListener("click", onClick);
@@ -459,14 +463,129 @@ function hint(text) {
   if (!t) {
     if (S.mode === "arch") t = S.archPts.length < 2
       ? "Move the slice to the middle of the ridge, then click along the middle of the ridge on the axial view, a point every tooth or so, end to end. The panoramic and cross-sections follow the curve you draw."
-      : "Click the panoramic to choose where the cross-section is cut, or use the slider under it. Clicks on the axial view add to the arch.";
-    else if (S.mode === "ruler") t = "Click two points on any view. A third click starts a new measurement. To place points more finely, zoom the cross-section with the mouse wheel, or + and −; a measurement on it survives the zoom.";
+      : "Click the panoramic to choose where the cross-section is cut, or use the slider under it. Clicks on the axial view add to the arch; drag a point to move it.";
+    else if (S.mode === "ruler") t = "Click two points on any view. A third click starts a new measurement; drag either end to adjust it. To place points more finely, zoom the cross-section with the mouse wheel, or + and −; a measurement on it survives the zoom.";
     else if (S.mode === "implant") t = !dimsOf(S.active)
       ? "Give implant " + (S.active + 1) + " a size in the panel first: from the library, or a diameter and length."
-      : "Implant " + (S.active + 1) + ": click the cross-section where the middle of the platform goes; it is drawn upright. Click again below it to angle it along that line. A click on the panoramic places it there, upright, and brings up that section.";
-    else t = "Click the middle of the canal on the cross-section. Do it on sections along its course, closest at the implant site. The line between your points is an estimate: measure to the canal you can see, not to the line.";
+      : "Implant " + (S.active + 1) + ": click the cross-section where the middle of the platform goes; it is drawn upright. Click again below it to angle it along that line. A click on the panoramic places it there, upright, and brings up that section. Drag the white grips to move it or change its angle; on the panoramic, drag it along the arch.";
+    else t = "Click the middle of the canal on the cross-section. Do it on sections along its course, closest at the implant site; drag a point to adjust it. The line between your points is an estimate: measure to the canal you can see, not to the line.";
   }
   q(".sc-hint").textContent = t;
+}
+
+/* ---------- dragging ----------
+   In each mode, what that mode placed can be dragged: arch points on the axial
+   view, the ends of a measurement, canal points on the section, and the active
+   implant's platform and apex. A press that does not move is still a click; a
+   drag never also counts as one. */
+var drag = null, dragJustEnded = false, HIT = 9, DRAG_START = 3;
+
+function eventPixel(k, e) {
+  var v = views[k], rect = v.canvas.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top,
+    i: (e.clientX - rect.left) / v.scale - 0.5, j: (e.clientY - rect.top) / v.scale - 0.5 };
+}
+function mmAt(k, i, j) { var img = views[k].img; return k === "pano" ? panoToMm(img, i, j) : imageToMm(img, i, j); }
+function cssOf(k, p) {
+  var v = views[k], m = k === "pano" ? panoFromMm(v.img, p) : mmToImage(v.img, p);
+  return { c: toCss(v, m.i, m.j), off: m.off || 0 };
+}
+// The things that can be dragged on view k now, each with how to move it.
+function handles(k) {
+  var out = [], v = views[k];
+  if (!v.img) return out;
+  if (S.mode === "arch" && k === "axial") {
+    S.archPts.forEach(function (p, n) {
+      out.push({ at: cssOf(k, p).c, move: function (q) {
+        // keep the point's own height, so the arch does not tilt
+        var up = S.frame.up, dh = (p[0] - q[0]) * up[0] + (p[1] - q[1]) * up[1] + (p[2] - q[2]) * up[2];
+        var np = [q[0] + up[0] * dh, q[1] + up[1] * dh, q[2] + up[2] * dh], old = S.archPts[n];
+        S.archPts[n] = np;
+        S.archOrder = S.archOrder.map(function (x) { return x === old ? np : x; });
+        p = np;
+        try { S.arch = archCurve(S.frame, S.archPts, ARCH_STEP); } catch (err) { /* keep the last good curve */ }
+      }, done: function () { cutPlanning(); layoutAll(); drawAll(); } });
+    });
+  }
+  if (S.mode === "ruler" && S.ruler && S.ruler.view === k && S.ruler.pts.length === 2) {
+    S.ruler.pts.forEach(function (p, n) {
+      out.push({ at: toCss(v, S.ruler.px[n][0], S.ruler.px[n][1]), move: function (q, i, j) {
+        S.ruler.pts[n] = q; S.ruler.px[n] = [i, j];
+        S.ruler.dist = distanceMm(S.ruler.pts[0], S.ruler.pts[1]); showReading();
+      } });
+    });
+  }
+  if (S.mode === "canal" && k === "section") {
+    S.canal.forEach(function (p, n) {
+      var c = cssOf(k, p);
+      if (Math.abs(c.off) >= SECTION_STEP) return;
+      out.push({ at: c.c, move: function (q) {
+        S.canal[n] = q; S.path = S.canal.length >= 2 ? canalPath(S.arch, S.canal) : S.canal.slice();
+      } });
+    });
+  }
+  var it = S.implants[S.active], imp = implantAt(S.active);
+  if (S.mode === "implant" && imp && (k === "section" || k === "pano")) {
+    var apex = [imp.platform[0] + imp.axis[0] * imp.length, imp.platform[1] + imp.axis[1] * imp.length, imp.platform[2] + imp.axis[2] * imp.length];
+    if (k === "section") {
+      var pc = cssOf(k, imp.platform), ac = cssOf(k, apex), plane = v.img.plane;
+      if (Math.abs(pc.off) < 0.5) {
+        out.push({ at: pc.c, move: function (q) {
+          // the whole implant moves, keeping its angle
+          it.platform = q; it.plane = plane; showImplant();
+        } });
+      }
+      if (Math.abs(pc.off) < 0.5 && Math.abs(ac.off) < 0.5) {
+        out.push({ at: ac.c, move: function (q) {
+          var d = [q[0] - it.platform[0], q[1] - it.platform[1], q[2] - it.platform[2]], l = Math.hypot(d[0], d[1], d[2]);
+          var down = S.frame.up.map(function (c) { return -c; });
+          if (!(l >= 1) || (d[0] * down[0] + d[1] * down[1] + d[2] * down[2]) / l < Math.cos(45 * Math.PI / 180)) return;
+          it.axis = [d[0] / l, d[1] / l, d[2] / l]; it.angled = true; it.plane = plane; showImplant();
+        } });
+      }
+    } else {
+      // along the arch and up or down, keeping its distance across the arch
+      var depth = archParam(S.arch, imp.platform).depth;
+      out.push({ at: cssOf(k, imp.platform).c, move: function (q, i, j) {
+        var qp = archParam(S.arch, q);
+        it.platform = archOffsetMm(S.arch, qp.s, qp.h, depth); it.plane = null; showImplant();
+      }, done: function () { moveSection(archParam(S.arch, it.platform).s); } });
+    }
+  }
+  return out;
+}
+function hitHandle(k, x, y) {
+  var best = null, bd = HIT;
+  handles(k).forEach(function (h) { var d = Math.hypot(h.at[0] - x, h.at[1] - y); if (d <= bd) { bd = d; best = h; } });
+  return best;
+}
+function onPointerDown(k, e) {
+  if (!S || !S.vol || !views[k].img || e.button !== 0) return;
+  var px = eventPixel(k, e), h = hitHandle(k, px.x, px.y);
+  if (h) drag = { k: k, h: h, x0: px.x, y0: px.y, moving: false, id: e.pointerId };
+}
+function onPointerMove(k, e) {
+  var px = eventPixel(k, e), v = views[k];
+  if (!drag) { if (S && S.vol && v.img) v.canvas.style.cursor = hitHandle(k, px.x, px.y) ? "grab" : "crosshair"; return; }
+  if (drag.k !== k || e.pointerId !== drag.id) return;
+  if (!drag.moving) {
+    if (Math.hypot(px.x - drag.x0, px.y - drag.y0) < DRAG_START) return;
+    drag.moving = true;
+    try { v.canvas.setPointerCapture(e.pointerId); } catch (err) { /* not every browser */ }
+    v.canvas.style.cursor = "grabbing";
+  }
+  var i = Math.max(-0.5, Math.min(v.img.w - 0.5, px.i)), j = Math.max(-0.5, Math.min(v.img.h - 0.5, px.j));
+  drag.h.move(mmAt(k, i, j), i, j);
+  drawAll();
+}
+function onPointerUp(k, e, cancelled) {
+  if (!drag || drag.k !== k) return;
+  var d = drag; drag = null;
+  views[k].canvas.style.cursor = "crosshair";
+  if (!d.moving) return;            // a press without a move: the click handler deals with it
+  dragJustEnded = !cancelled;
+  if (d.h.done) d.h.done(); else drawAll();
+  if (dragJustEnded) setTimeout(function () { dragJustEnded = false; }, 0);
 }
 
 function onCanvasClick(k, e) {
@@ -621,6 +740,17 @@ function drawImplant(k, v, ctx) {
       tag = [e.i - e.rx, e.j - e.ry];
     }
     if (tag && S.implants.length > 1) { var tc = toCss(v, tag[0], tag[1]); label(ctx, String(n + 1), tc[0] - 14, tc[1] - 20, col); }
+    // the grips for dragging: the platform, and on the section the apex
+    if (active && S.mode === "implant" && (k === "section" || k === "pano")) {
+      var grips = [imp.platform];
+      if (k === "section") grips.push([imp.platform[0] + imp.axis[0] * imp.length, imp.platform[1] + imp.axis[1] * imp.length, imp.platform[2] + imp.axis[2] * imp.length]);
+      grips.forEach(function (g) {
+        var m = k === "pano" ? panoFromMm(v.img, g) : mmToImage(v.img, g);
+        if (k === "section" && (Math.abs(m.off) >= 0.5 || Math.abs(mmToImage(v.img, imp.platform).off) >= 0.5)) return;
+        var c = toCss(v, m.i, m.j);
+        ctx.beginPath(); ctx.arc(c[0], c[1], 5, 0, 2 * Math.PI); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1.5;
+      });
+    }
   });
   // where two implants come closer than the gap needs, a line between the nearest points
   if (k === "pano" || k === "axial") implantGaps().forEach(function (g) {

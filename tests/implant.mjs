@@ -1354,6 +1354,9 @@ section('Planning views on a curved arch: arch, panoramic, sections, canal trace
   const sw = V.sectionAt(vol, arch, sAt(0), 17.5, 24, 34, 0.1, -side.sign);
   ok('swapping the sides puts buccal on the right', V.mmToImage(sw, onArch(0, 15, R - canalLingual)).i < sw.w / 2 - 0.5 - 9);
 
+  ok('archOffsetMm undoes archParam: arc length (within 0.02 mm), height and distance across the arch all come back',
+    [[10, 18, 2.5], [40, 25, -3], [arch.length - 5, 12, 0]].every(([s0, h0, d0]) => {
+      const q = V.archParam(arch, V.archOffsetMm(arch, s0, h0, d0)); return Math.abs(q.s - s0) < 0.02 && Math.abs(q.h - h0) < 1e-9 && Math.abs(q.depth - d0) < 1e-3; }));
   const pano = V.panoramic(vol, arch, 17.5, 36, 0);
   const iFront = V.panoFromMm(pano, onArch(0, 20)).i, prow = (z) => pano.h / 2 - 0.5 - (z - 17.5) / pano.step;
   ok('the panoramic is one column per arch sample, with square pixels', pano.w === arch.pts.length && pano.step === arch.step);

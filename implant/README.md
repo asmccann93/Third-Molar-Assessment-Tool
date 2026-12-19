@@ -54,7 +54,15 @@ measure). Sizes can come from a Southern Implants library (`src/implant-library.
 Deep Conical (DCT, DCC, DCR and their Co-Axis), Deep Conical INVERTA, External
 Hex, External Hex Co-Axis and MAX, read from CAT-2042-13, CAT-2069-05 and
 CAT-2020-12), each drawn at its widest diameter (the larger of the catalogue's
-major diameter and platform width) and overall length. The
+major diameter and platform width) and overall length. Whatever the current
+mode placed can be dragged to adjust it: arch points (each keeps its own
+height; the panoramic and section are recut on letting go), the ends of a
+measurement, canal points on their own section, and the active implant's
+platform and apex on the section (the apex within the same 45° of upright) or
+its platform along the arch on the panoramic (keeping its place across the
+ridge). A drag never also counts as a click. The browser's Back closes the
+viewer, keeping the scan; on the form, Back and Forward move between steps,
+and the step bar's chips jump to any step. The
 scan is read in the page and nothing of it leaves it: no file or folder name is
 shown, and closing the scan or starting again drops it. Proved so far on
 synthetic phantoms only. Next: real scans (ToothFairy), then the clinical

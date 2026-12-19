@@ -729,6 +729,13 @@ export function archParam(arch, p) {
   var at = archAt(arch, s), r2 = [q[0]-at.p[0], q[1]-at.p[1]];
   return { s: s, depth: -at.t[1]*r2[0] + at.t[0]*r2[1], h: dot(p, f.up) };
 }
+/* The point at arc length s and height h, `depth` mm across the arch along
+   the normal [-t1, t0]: the inverse of archParam. */
+export function archOffsetMm(arch, s, h, depth) {
+  var at = archAt(arch, s);
+  return toPatient(arch.frame, at.p[0] - at.t[1] * depth, at.p[1] + at.t[0] * depth, h);
+}
+
 export function panoFromMm(img, p) {
   var q = archParam(img.arch, p);
   return { i: q.s / img.step, j: img.h / 2 - 0.5 - (q.h - img.centreH) / img.step, depth: q.depth };
