@@ -112,6 +112,17 @@ jobs:
           npm install jsdom@30.1.3 playwright-core@1.66.1 --no-save --silent
           CHROME="$(command -v google-chrome || command -v google-chrome-stable)" node tests/implant-viewer-browser.mjs
 
+      # The implant page loads two built files, viewer.js and library.js, made
+      # from implant/src by esbuild. Rebuilt here with the same versions, they
+      # must come out byte for byte as committed: otherwise a source change
+      # went out without its build, or the build was edited by hand.
+      - name: Implant built files match their sources
+        run: |
+          npm install jsdom@30.1.3 esbuild@0.28.2 dicom-parser@1.8.21 jpeg-lossless-decoder-js@2.1.2 --no-save --silent
+          npx esbuild implant/src/viewer-entry.js --bundle --format=esm --platform=browser --minify --legal-comments=inline --outfile=implant/viewer.js --log-level=warning
+          npx esbuild implant/src/implant-library.js --bundle --format=esm --platform=browser --minify --legal-comments=inline --outfile=implant/library.js --log-level=warning
+          git diff --exit-code --stat -- implant/viewer.js implant/library.js
+
       # The sedation pre-assessment form. It had no behavioural cover at all
       # until 15 Nov 2026 — only the URL check further down — which is a poor
       # position from which to restructure a clinical form.
@@ -266,7 +277,7 @@ jobs:
               echo "ok    $p  $code"
             fi
           done
-          for p in "/implant/" "/implant/viewer.js" "/ai-notes/admin/" "/api/users"; do
+          for p in "/implant/" "/implant/viewer.js" "/implant/library.js" "/ai-notes/admin/" "/api/users"; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$p")
             if [ "$code" = "401" ]; then
               echo "ok    $p  401"

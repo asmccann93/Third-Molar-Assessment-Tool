@@ -67,6 +67,15 @@ section('Preview status and the promise to store nothing');
   ok('and has no way to send anything anywhere', sends.length === 0, sends.join(', '));
 }
 
+section('The opening page');
+{
+  const b = boot();
+  const cover = b.doc.querySelector('#root').textContent;
+  ok('it says the scan can be measured here on a computer, and typed on a phone', /On a computer, you can open the CBCT export here/.test(cover) && /On a phone, type them/.test(cover));
+  ok('it no longer says the tool does not read images, and says nothing reads the scan for you', !/does not read images/.test(cover) && /Nothing reads the scan for you/.test(cover));
+  ok('and that a scan is never uploaded', /never uploaded/.test(cover));
+}
+
 section('Sites');
 {
   const { L } = boot();
@@ -559,8 +568,12 @@ section('Surgical and prosthodontic ratings (ITI SAC structure, as published)');
   click($(doc, '[data-q="brux"][data-v="yes"]'));
   for (let i = 0; i < 3; i++) click($(doc, '[data-act="next"]'));
   ok('the plan page shows both ratings, each with the findings that count in it',
-    /Surgical: Straightforward/.test(root()) && /Prosthodontic: Advanced/.test(root()) &&
-    /Surgical score 2, prosthodontic score 4/.test(root()), root().slice(0, 500));
+    /Surgical: Straightforward, score 2/.test(root()) && /Prosthodontic: Advanced, score 4/.test(root()), root().slice(0, 500));
+  const tiles = [...doc.querySelectorAll('.tile')];
+  ok('as two tiles, coloured by band: Straightforward green, Advanced amber', tiles.length === 2 && tiles[0].classList.contains('b0') && tiles[1].classList.contains('b1'));
+  ok('each finding gives its points in words, not a bare "+2"', /Smoking: Smokes 10 or more a day 2 points/.test(root()) && !/\+2/.test(doc.querySelector('.card').textContent));
+  const r2 = win.__implant.evaluate({ tooth: '36', timing: 'present' });
+  ok('a question that ends in "?" takes no colon after it', r2.reasons.some((x) => /^Where is the site in its healing\? Tooth still present/.test(x.text)) && !r2.reasons.some((x) => /\?:/.test(x.text)));
   ok('and the credit line, in the plan itself (not only in the letter)', [...doc.querySelectorAll('p.attrib')].some((p) => p.textContent.includes('follow the ITI SAC Classification (2nd edition) as far as the ITI has published it')));
 }
 
@@ -728,6 +741,146 @@ section('Measure on the scan: the way in from the form');
   const b11 = boot({ desktop: true }); toBone(b11, '11');
   const c11 = b11.L.scanHost.clearances();
   ok('at 11, 2.0 mm to the walls (aesthetic zone) and no apical margin (nasal floor is not a vital structure)', c11.wall === 2 && c11.apex === 0, JSON.stringify(c11));
+}
+
+section('What fits, the library on the form, and where each figure came from');
+{
+  const libSrc = readFileSync(join(here, '../implant/library.js'), 'utf8');
+  const Lib = await import('data:text/javascript;base64,' + Buffer.from(libSrc).toString('base64'));
+  const b = boot({ desktop: true });
+  const A = () => b.win.eval('answers');
+  const typeIn = (id, v) => { const el = $(b.doc, '#in-' + id); el.focus(); el.value = v; el.dispatchEvent(new b.win.Event('input', { bubbles: true })); };
+  click($(b.doc, '[data-act="begin"]'));
+  click(b.doc.querySelector('[data-tooth="36"]'));
+  click(b.doc.querySelector('.rail button[data-step="2"]'));
+  ok('on Bone and space, before any measurement, the box says what to enter', /Enter the space between the teeth or the bone width and the available bone height to see what fits/.test($(b.doc, '#fits').textContent));
+  typeIn('md', '8'); typeIn('bl', '7.05'); typeIn('ht', '12.55');
+  const fits = $(b.doc, '#fits').textContent;
+  ok('as the measurements are typed, it shows the widest and longest implant the clearances allow',
+    /diameter up to 4\.0 mm \(the bone width less 1\.5 mm each side\); length up to 10\.5 mm \(the height to the inferior alveolar canal less 2\.0 mm\)/.test(fits), fits);
+  ok('rounded down, never up: 7.05 less 3.0 is shown as 4.0, and 12.55 less 2.0 as 10.5', b.L.whatFits(A()).dia === 4 && b.L.whatFits(A()).len === 10.5);
+  ok('the box updates in place: the cursor stays in the box being typed in', b.doc.activeElement && b.doc.activeElement.id === 'in-ht');
+  ok('a size shown as fitting passes the plan\'s own checks', b.L.sizeFits(4.0, 10.5) && !b.L.sizeFits(4.1, 10.5) && !b.L.sizeFits(4.0, 10.6));
+  const tight = b.L.whatFits({ tooth: '11', md: '9', bl: '7', ht: '15' });
+  ok('in the aesthetic zone the wall clearance is 2.0 mm, and the narrower limit is named', tight.dia === 3 && /bone width less 2\.0 mm/.test(tight.by[0]));
+  const sinus = b.L.whatFits({ tooth: '26', md: '10', bl: '9', ht: '6' });
+  ok('under the sinus the length is the bone height, without a sinus lift', sinus.len === 6 && /without a sinus lift/.test(sinus.lenBy));
+  const both = b.L.whatFits({ tooth: '36', md: '7', bl: '7' });
+  ok('when both limits are equal, both are named', both.by.length === 2);
+  ok('nothing fits is said as such, not as a negative size', /no diameter/.test((() => { const c = boot(); c.win.eval('answers.tooth = "36"; answers.md = "2.5"'); return c.win.eval('whatFitsHTML()'); })()));
+
+  click($(b.doc, '[data-act="next"]'));
+  ok('the Implant step shows the same box at the top', /diameter up to 4\.0 mm/.test($(b.doc, '#fits').textContent));
+  ok('without the library loaded, the sizes are typed as before', !$(b.doc, '#lib-line') && !!$(b.doc, '#in-dia'));
+  b.L.setLibrary(Lib);
+  const sel = (id, v) => { const el = $(b.doc, '#' + id); el.value = v; el.dispatchEvent(new b.win.Event('change', { bubbles: true })); };
+  sel('lib-line', 'dc');
+  const models = [...b.doc.querySelectorAll('#lib-model option')].map((o) => o.value).filter(Boolean);
+  ok('with the library loaded, only models with a size that fits are offered (no Ø4.0: it is 4.12 mm at its widest)',
+    models.includes('DCT35') && !models.includes('DCT40') && !models.includes('DCC30'), models.join(' '));
+  sel('lib-model', 'DCT35');
+  const lens = [...b.doc.querySelectorAll('#lib-len option')].map((o) => o.value).filter(Boolean);
+  ok('and only the lengths that fit (8 and 9 mm under a 10.5 mm limit)', lens.join() === '8,9', lens.join());
+  sel('lib-len', '9');
+  ok('choosing one fills the boxes with its widest diameter and overall length', A().dia === '3.64' && A().len === '9' && $(b.doc, '#in-dia').value === '3.64');
+  ok('and names it under the picker', /Southern Implants Deep Conical Ø3\.5 tapered, 9 mm: checked at its widest, 3\.64 mm/.test($(b.doc, '.libname').textContent));
+  ok('the checks on it show under the boxes, as on the plan', $(b.doc, '#impl-checks').querySelectorAll('li.ok').length === 3);
+  const all = $(b.doc, '#lib-all'); all.checked = true; all.dispatchEvent(new b.win.Event('change', { bubbles: true }));
+  ok('"Show sizes that do not fit too" lists every length, marking those that do not fit',
+    [...b.doc.querySelectorAll('#lib-len option')].some((o) => /11 mm · does not fit/.test(o.textContent)));
+  typeIn('len', '11');
+  ok('typing a longer length flags the canal at once, under the boxes', /Apex to the inferior alveolar canal: 1\.55 mm \(needs 2\.0 mm\)/.test($(b.doc, "#impl-checks").textContent) &&
+    $(b.doc, '#impl-checks li.flag') !== null);
+
+  // The plan, and the copied text: the implant named only while its size stands.
+  typeIn('len', '9');
+  click($(b.doc, '[data-act="next"]'));
+  const page = b.doc.querySelector('#root').textContent, text = b.L.planText(b.L.evaluate(A()));
+  ok('the plan names the implant chosen from the library', /Implant: Southern Implants Deep Conical Ø3\.5 tapered, 9 mm, checked at its widest diameter and overall length/.test(page) &&
+    /Implant: Southern Implants Deep Conical Ø3\.5 tapered, 9 mm/.test(text));
+  ok('and so does the referral letter', /The implant I had in mind: Southern Implants Deep Conical/.test(b.L.letterText(b.L.evaluate(A()))));
+  b.win.eval('answers.dia = "3.7"');
+  ok('once its size is changed by hand, it is no longer named', !/Southern Implants/.test(b.L.planText(b.L.evaluate(A()))));
+
+  // Measured on the scan in this tool.
+  const c = boot({ desktop: true });
+  c.win.eval('answers.tooth = "36"');
+  c.L.scanHost.fill('bl', '6.8'); c.L.scanHost.fill('ht', '12.1');
+  c.win.eval('answers.ht = "12"');
+  const t2 = c.L.planText(c.L.evaluate(c.win.eval('answers')));
+  ok('a measurement the ruler put in the form is marked as measured on the scan in this tool', /Bone width: 6\.8 mm \(measured on the scan in this tool\)/.test(t2), t2);
+  ok('one changed by hand afterwards is not', /inferior alveolar canal: 12 mm\n/.test(t2 + '\n') && !/12 mm \(measured on the scan/.test(t2));
+  c.L.scanHost.nameImplant('Southern Implants MAX Ø6.0, 7 mm', 6, 7);
+  c.win.eval('answers.dia = "6"; answers.len = "7"');
+  ok('the viewer can name the implant for the plan too', /Implant: Southern Implants MAX Ø6\.0, 7 mm/.test(c.L.planText(c.L.evaluate(c.win.eval('answers')))));
+  click($(c.doc, '[data-act="begin"]'));
+  const s2 = $(c.doc, '#tooth'); s2.value = '46'; s2.dispatchEvent(new c.win.Event('change', { bubbles: true }));
+  ok('a change of tooth clears where the measurements came from and the implant\'s name', c.win.eval('answers._scan === undefined && answers.implName === undefined'));
+}
+
+section('From the plan straight to the question');
+{
+  const b = boot({ desktop: true });
+  click($(b.doc, '[data-act="begin"]'));
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const fixes = () => [...b.doc.querySelectorAll('button.fix')];
+  const toothFix = fixes().find((f) => f.dataset.focus === '.tchart .tooth');
+  ok('with nothing answered, the plan offers a link to choose the tooth', !!toothFix);
+  click(toothFix);
+  ok('it opens the Site step with the cursor on the tooth chart', b.win.eval('step') === 0 && b.win.eval('showResult') === false && b.doc.activeElement.classList.contains('tooth'));
+  click(b.doc.querySelector('[data-tooth="36"]'));
+  b.win.eval('answers.md = "8"; answers.bl = "6.5"; answers.ht = "11"; answers.dia = "4.1"; answers.len = "10"; answers.rest = "ten"');
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const flagged = [...b.doc.querySelectorAll('.checks li.flag')];
+  ok('a failed check carries links to change the implant or check the measurement',
+    flagged.length >= 1 && flagged.every((li) => /Change the implant/.test(li.textContent) && /Check the measurement/.test(li.textContent)));
+  const okLinks = [...b.doc.querySelectorAll('.checks li.ok button.fix')];
+  ok('a passed check carries none', b.doc.querySelectorAll('.checks li.ok').length >= 1 && okLinks.length === 0);
+  const apex = flagged.find((li) => /Apex/.test(li.textContent));
+  click([...apex.querySelectorAll('button.fix')].find((f) => /Change the implant/.test(f.textContent)));
+  ok('"Change the implant" on the canal check lands in the implant length box', b.win.eval('SECTIONS[step].id') === 'impl' && b.doc.activeElement.id === 'in-len');
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const wall = [...b.doc.querySelectorAll('.checks li.flag')].find((li) => /Bone left/.test(li.textContent));
+  click([...wall.querySelectorAll('button.fix')].find((f) => /Check the measurement/.test(f.textContent)));
+  ok('"Check the measurement" on the bone-wall check lands in the bone width box', b.win.eval('SECTIONS[step].id') === 'bone' && b.doc.activeElement.id === 'in-bl');
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const bad = fixes().find((f) => /Correct restorative space/.test(f.textContent));
+  ok('a measurement that is not valid links to its box', !!bad && bad.dataset.focus === '#in-rest');
+  const smoke = [...b.doc.querySelectorAll('.flaglist li')].find((li) => /^Smoking/.test(li.textContent));
+  click(smoke.querySelector('button.fix'));
+  ok('a question not answered links to it: Patient factors, cursor on its first answer', b.win.eval('SECTIONS[step].id') === 'pt' && b.doc.activeElement.dataset.q === 'smoking');
+  click(b.doc.querySelector('[data-q="smoking"][data-v="never"]') || b.doc.querySelector('[data-q="smoking"]'));
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  b.win.eval('delete answers.len');
+  click(b.doc.querySelector('.rail button[data-step="1"]')); click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const nc = [...b.doc.querySelectorAll('.flaglist li')].find((li) => /^Not checked: Apex/.test(li.textContent));
+  ok('a check not made links to the figure it lacked (here the implant length)', !!nc && nc.querySelector('button.fix').dataset.focus === '#in-len', nc && nc.textContent);
+  ok('the links are not printed, and not in the copied plan', fixes().every((f) => f.classList.contains('noprint')) && !/Change the implant|Answer it|Enter it/.test(b.L.planText(b.L.evaluate(b.win.eval('answers')))));
+}
+
+section('Progress on the step bar');
+{
+  const b = boot({ desktop: true });
+  click($(b.doc, '[data-act="begin"]'));
+  const chip = (i) => b.doc.querySelector(`.rail button[data-step="${i}"]`);
+  const nPt = b.L.SECTIONS[1].qs.filter((q) => !q.type).length;
+  ok('each step shows how many of its questions are left, and says so to a screen reader',
+    chip(1).querySelector('.left').textContent === String(nPt) && chip(1).querySelector('.vh').textContent === `, ${nPt} questions left`,
+    chip(1).textContent + ' / ' + nPt);
+  click(b.doc.querySelector('[data-tooth="36"]'));
+  const siteLeft = +chip(0).querySelector('.left').textContent;
+  click(b.doc.querySelector('[data-q="timing"]'));
+  ok('answering one counts it down at once', +chip(0).querySelector('.left').textContent === siteLeft - 1);
+  b.L.SECTIONS[0].qs.forEach((q) => { if (!q.type) { const o = b.doc.querySelector(`[data-q="${q.id}"]`); if (o) click(o); } });
+  ok('a section with every question answered shows a tick and "complete"', !!chip(0).querySelector('.mark') && /, complete/.test(chip(0).textContent));
+  ok('questions that do not apply to this site are not counted (no smile line at 36)', !chip(0).querySelector('.left'));
+  const boneQs = b.L.SECTIONS[2].qs.filter((q) => !q.type && (!q.when || q.when(b.L.siteInfo(36)))).length;
+  ok('measurements, which may be left blank, are not counted: Bone and space shows only its unanswered questions', chip(2).querySelector('.left').textContent === String(boneQs), chip(2).textContent + ' vs ' + boneQs);
+  ok('the implant step, which is optional, shows no count', !chip(3).querySelector('.left') && !chip(3).querySelector('.mark'));
+  click(chip(3));
+  const typeIn = (id, v) => { const el = $(b.doc, '#in-' + id); el.focus(); el.value = v; el.dispatchEvent(new b.win.Event('input', { bubbles: true })); };
+  typeIn('dia', '4'); typeIn('len', '10');
+  ok('and a tick once a diameter and length are typed, without the cursor leaving the box', !!b.doc.querySelector('.rail button[data-step="3"] .mark') && b.doc.activeElement.id === 'in-len');
 }
 
 section('Tooth chart');

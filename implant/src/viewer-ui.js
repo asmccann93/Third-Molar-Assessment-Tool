@@ -98,9 +98,24 @@ function build() {
       '<h2 id="sc-title">Measure on the scan <span class="sc-site"></span></h2>' +
       '<span class="sc-private">Read on this computer. Nothing is uploaded or kept.</span>' +
       '<span class="sc-dims"></span><span class="sc-gap"></span>' +
+      '<button type="button" class="sc-btn" data-sc="keys" aria-expanded="false" aria-controls="sc-keys" title="Keys and mouse (?)">Keys</button>' +
       '<button type="button" class="sc-btn" data-sc="back">Back to the form</button>' +
       '<button type="button" class="sc-btn" data-sc="close">Close the scan</button>' +
     '</div>' +
+    '<div class="sc-keys" id="sc-keys" role="dialog" aria-labelledby="sc-keys-h" hidden>' +
+      '<div class="sc-keyshead"><h3 id="sc-keys-h">Keys and mouse</h3><button type="button" class="sc-mini" data-sc="keys-close">Close</button></div>' +
+      '<dl>' +
+        '<dt>Click</dt><dd>Place a point for the step you are on</dd>' +
+        '<dt>Drag a point</dt><dd>Move it; a hand shows over anything that can be dragged</dd>' +
+        '<dt>Wheel, over the axial view</dt><dd>Move the slice up or down</dd>' +
+        '<dt>Wheel, over the panoramic</dt><dd>Move the cross-section along the arch</dd>' +
+        '<dt>Wheel, over the cross-section</dt><dd>Zoom, about the pointer</dd>' +
+        '<dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Move the cross-section 0.5 mm along the arch</dd>' +
+        '<dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Move the axial slice</dd>' +
+        '<dt><kbd>+</kbd> <kbd>&minus;</kbd></dt><dd>Zoom the cross-section in or out</dd>' +
+        '<dt><kbd>Esc</kbd></dt><dd>Back to the form (the scan stays open)</dd>' +
+        '<dt><kbd>?</kbd></dt><dd>Show or hide this list</dd>' +
+      '</dl></div>' +
     '<div class="sc-open">' +
       '<p>Choose the CBCT export: the folder of DICOM files, a zip of it, or a single DICOM file. Or drop the folder or zip here. ' +
       'It is read here, in this page, and is not uploaded anywhere. Uncompressed and lossless JPEG exports are read, ' +
@@ -797,6 +812,8 @@ function setActiveSize(dia, len, name) {
   var it = S.implants[S.active];
   if (S.active === 0) {
     if (!host.setImplant || !host.setImplant("dia", String(dia)) || !host.setImplant("len", String(len))) return false;
+    // the plan names it, for as long as the form keeps this size
+    if (host.nameImplant) host.nameImplant(name || "", dia, len);
   } else { it.dia = dia; it.len = len; }
   it.name = name || ""; it.nameDia = dia; it.nameLen = len;
   return true;
@@ -972,6 +989,8 @@ function onClick(e) {
     return;
   }
   var a = t.dataset.sc;
+  if (a === "keys") { showKeys(q(".sc-keys").hidden); return; }
+  if (a === "keys-close") { showKeys(false); return; }
   if (a === "back") hide();
   else if (a === "close") closeScan();
   else if (a === "pick-folder") q(".sc-folder").click();
@@ -1063,9 +1082,15 @@ function regrey() {
   drawAll();
 }
 
+function showKeys(on) {
+  var k = q(".sc-keys"), btn = q('[data-sc="keys"]');
+  k.hidden = !on; btn.setAttribute("aria-expanded", on ? "true" : "false");
+  (on ? q('[data-sc="keys-close"]') : btn).focus();
+}
 function onKey(e) {
-  if (e.key === "Escape") { e.preventDefault(); hide(); return; }
+  if (e.key === "Escape") { e.preventDefault(); if (!q(".sc-keys").hidden) showKeys(false); else hide(); return; }
   var tag = e.target.tagName;
+  if (e.key === "?" && tag !== "INPUT" && tag !== "SELECT") { e.preventDefault(); showKeys(q(".sc-keys").hidden); return; }
   if (!S || !S.vol || tag === "INPUT" || tag === "SELECT") return;
   if (e.key === "+" || e.key === "=") { e.preventDefault(); stepZoom(1); return; }
   if (e.key === "-" || e.key === "_") { e.preventDefault(); stepZoom(-1); return; }
@@ -1093,6 +1118,10 @@ var CSS =
   "#scan .sc-mini-l{font-size:12.5px;color:#C9D6EA;}#scan select{font:inherit;font-size:12.5px;background:#16263F;color:#E6ECF5;border:1px solid #33496D;border-radius:5px;padding:2px 4px;}" +
   "#scan .sc-num{display:inline-block;min-width:1.4em;height:1.4em;line-height:1.4em;margin-right:6px;border-radius:50%;background:#22324D;color:#C9D6EA;font-size:12px;text-align:center;}" +
   "#scan .sc-step.done .sc-num{background:#2E7D4F;color:#fff;}#scan .sc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}" +
+  "#scan .sc-keys{position:fixed;top:64px;right:18px;z-index:5;width:min(440px,calc(100vw - 36px));background:#0F1D33;border:1px solid #33496D;border-radius:10px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);}" +
+  "#scan .sc-keys[hidden]{display:none;}#scan .sc-keyshead{display:flex;align-items:center;justify-content:space-between;}#scan .sc-keys h3{margin:0;font-size:15px;color:#fff;}" +
+  "#scan .sc-keys dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0 0;font-size:13px;}#scan .sc-keys dt{color:#C9D6EA;font-weight:600;white-space:nowrap;}#scan .sc-keys dd{margin:0;color:#E6ECF5;}" +
+  "#scan kbd{font-family:var(--mono,monospace);font-size:12px;border:1px solid #33496D;border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#16263F;}" +
   "#scan .sc-open{max-width:640px;margin:48px auto;padding:18px;border:2px dashed transparent;border-radius:10px;}#scan.sc-dropping .sc-open{border-color:#4FC3F7;background:rgba(79,195,247,0.06);}#scan .sc-open p{color:#C9D6EA;}" +
   "#scan .sc-row{display:flex;gap:10px;margin:16px 0;}#scan .sc-status{min-height:1.5em;color:#C9D6EA;}#scan .sc-status.bad{color:#FFB4A8;}" +
   "#scan .sc-main{padding:12px 18px 24px;}" +

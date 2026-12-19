@@ -87,6 +87,8 @@
   .field:first-of-type{border-top:none;padding-top:0;margin-top:20px;}
   .label{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:10px;display:block;line-height:1.45;}
   .opts{display:flex;flex-direction:column;gap:8px;}
+  .opts.all{display:grid;grid-template-columns:repeat(var(--n),1fr);}
+  @media (min-width:600px){.opts.row{display:grid;grid-template-columns:repeat(var(--n),1fr);}}
   .opt{display:flex;align-items:center;gap:11px;text-align:left;font-family:var(--sans);font-size:15px;
     padding:13px 15px;border-radius:8px;cursor:pointer;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);width:100%;line-height:1.4;}
   .opt:hover{background:var(--tint-soft);border-color:var(--chip-line);}
@@ -114,6 +116,8 @@
   .rail button:hover{border-color:var(--chip-line);}
   .rail button.on{background:var(--accent);color:#fff;border-color:var(--accent);}
   .rail button.done{background:var(--tint);color:var(--soft);border-color:var(--chip-line);}
+  .rail .mark{margin-left:5px;color:#2E7D4F;font-weight:700;}.rail button.on .mark{color:#BFF0CF;}
+  .rail .left{display:inline-block;margin-left:5px;min-width:15px;padding:0 4px;border-radius:999px;background:#FFE7B3;color:#7A4B00;font-weight:700;text-align:center;}
 
   .card{border:1.5px solid var(--chip-line);background:var(--tint-soft);border-radius:12px;padding:20px;margin:20px 0;}
   .card.alert{border-color:#E9C2C2;background:var(--alert-bg);}
@@ -256,6 +260,12 @@
   /* Implant tool additions, on the same tokens as ASA. */
   .preview{background:#FDF9EF;border-bottom:1px solid #E8D5A8;color:#5A4300;font-size:13.5px;line-height:1.5;padding:9px clamp(16px,4vw,32px);}
   .preview strong{color:#3D2E00;}
+  .fits{margin:6px 0 18px;padding:12px 14px;border-radius:8px;background:var(--tint-soft);border:1px solid var(--chip-line);font-size:14.5px;color:var(--ink);}
+  .fits:empty{display:none;}
+  .lib{margin:0 0 18px;}.librow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;}.librow .sel{min-width:0;flex:1 1 160px;}
+  .libonly{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--soft);margin:4px 0 0;}
+  .libname{font-size:14px;margin:8px 0 0;color:var(--ink);}.libnote{margin:2px 0 6px;font-size:13px;}
+  #impl-checks .checks{margin-top:4px;}
   .tchart{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:4px 0 8px;max-width:640px;}
   .tq-name{display:block;font-size:12.5px;color:var(--soft);margin:0 0 4px;}
   .tq:nth-child(odd) .tq-name{text-align:right;}
@@ -283,8 +293,20 @@
   .adv p{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink);}
   .adv p + p{margin-top:6px;color:var(--soft);}
   .adv.hard{border-left-color:var(--clay);background:var(--alert-bg);}
-  .pts{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:6px;}
+  .pts{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:6px;white-space:nowrap;}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px;}
+  .tile{border-radius:10px;padding:12px 14px;border:1.5px solid;display:flex;flex-direction:column;gap:2px;}
+  .tile-k{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;}
+  .tile-v{font-family:var(--serif);font-size:28px;line-height:1.15;}
+  .tile-s{font-size:13px;opacity:.85;}
+  .tile.b0{background:#E8F5EC;border-color:#9ED3AE;color:#1D5E33;}
+  .tile.b1{background:#FFF4E0;border-color:#F0C674;color:#7A4B00;}
+  .tile.b2{background:#FDE9E7;border-color:#F1A59C;color:#8C1D12;}
+  @media (max-width:420px){.tiles{grid-template-columns:1fr;}.tile-v{font-size:24px;}}
   .checks{list-style:none;margin:10px 0 0;padding:0;}
+  .fix{font:inherit;font-size:13.5px;font-weight:600;color:var(--accent);background:none;border:0;padding:2px 4px;margin-left:4px;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+  .fix:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px;}
   .checks li{font-size:15px;line-height:1.55;padding:8px 0 8px 28px;position:relative;border-bottom:1px solid #EEF2F8;}
   .checks li:before{position:absolute;left:0;top:8px;font-family:var(--mono);font-size:12px;font-weight:600;}
   .checks li.ok:before{content:"OK";color:#1C6B3A;}
@@ -607,6 +629,9 @@ var GROUP = {
 };
 var SAC_NOTE = "Separate surgical and prosthodontic ratings, with an aesthetic floor, follow the ITI SAC Classification (2nd edition) " +
   "as far as the ITI has published it. The scoring is this tool’s own and is not the ITI classification; for that, use the ITI SAC Assessment Tool.";
+/* A question and its answer as one line. A question ends in its own "?", so
+   it takes no colon after it. */
+function qa(label, t) { return /\?$/.test(label) ? label + " " + t : label + ": " + t; }
 function bandOf(score) { return FIGURES.bands.filter(function (b) { return score <= b.max; })[0]; }
 
 /* ---------- the assessment: pure, so it can be tested without the page ---------- */
@@ -622,7 +647,7 @@ function evaluate(a) {
       var o = q.opts.filter(function (x) { return x.v === v; })[0];
       if (!o) return;
       if (o.unknown) out.unknown.push(q.label);
-      if (o.pts) { out.score += o.pts; out.reasons.push({ pts: o.pts, text: q.label + ": " + o.t, group: GROUP[q.id] }); }
+      if (o.pts) { out.score += o.pts; out.reasons.push({ pts: o.pts, text: qa(q.label, o.t), group: GROUP[q.id] }); }
       if (o.hard) out.hard.push({ q: q.label, t: o.t, adv: o.adv });
       else if (o.adv) out.advisories.push({ q: q.label, t: o.t, adv: o.adv });
     });
@@ -817,13 +842,16 @@ function headerHTML() {
 
 function coverHTML() {
   return headerHTML() +
-    '<p class="lede">A structured assessment for a <strong>single-tooth implant</strong>: the site, the patient, the ' +
-      'measurements you took from your CBCT, and an optional check of the implant you have in mind. It ends in a plan ' +
-      'summary to copy into your notes.</p>' +
-    '<div class="infobox"><p>It does not read images. Every measurement is yours; the tool records it and checks it ' +
-      'against the clearances set out in the summary.</p></div>' +
+    '<p class="lede">A structured assessment for a <strong>single-tooth implant</strong>: the site, the patient, your ' +
+      'CBCT measurements, and an optional check of the implant you have in mind. It ends in a plan summary to copy into ' +
+      'your notes, and a referral letter.</p>' +
+    '<div class="infobox"><p><strong>Measure on the scan.</strong> On a computer, you can open the CBCT export here and take ' +
+      'the measurements on it with a ruler, then try implants from the Southern Implants library on the cross-section. ' +
+      'Or type the measurements you took in your own software. On a phone, type them.</p></div>' +
+    '<div class="infobox"><p>Nothing reads the scan for you. Every measurement is yours: two points you place, or a figure ' +
+      'you type. The tool records it and checks it against the clearances set out in the summary.</p></div>' +
     '<div class="infobox"><p>Nothing is saved. This tool holds no patient identifiers, stores nothing on the device, and ' +
-      'sends nothing anywhere.</p></div>' +
+      'sends nothing anywhere. A scan you open is read on your computer, never uploaded, and dropped when you close it.</p></div>' +
     '<div class="nav" style="border-top:none;padding-top:0;">' +
       '<button type="button" class="btn primary" data-act="begin">Begin assessment</button></div>' +
     '<p class="disclaim">This tool supports the treating clinician’s assessment and does not replace it, a full ' +
@@ -832,11 +860,31 @@ function coverHTML() {
 
 /* The step bar. Each chip is a button: any step, or the plan, is one click away,
    so a correction never means pressing Back through every step between. */
+/* How many questions in a section are still unanswered: the ones the plan
+   would list as not recorded (the tooth, and every question with set answers
+   that applies to this site). Measurements may be left blank, so they are not
+   counted; the optional implant section shows a tick once a size is given. */
+function sectionLeft(sec) {
+  var s = currentSite(), n = 0;
+  sec.qs.forEach(function (q) {
+    if (!applies(q, s)) return;
+    if (q.type === "tooth") { if (!answers.tooth) n++; }
+    else if (!q.type && answers[q.id] === undefined) n++;
+  });
+  return n;
+}
+function sectionDone(sec) {
+  if (sec.id === "impl") { var d = mm(answers.dia), l = mm(answers.len); return d !== null && l !== null && !isNaN(d) && !isNaN(l); }
+  return sectionLeft(sec) === 0;
+}
 function railHTML() {
   var out = '<nav class="rail noprint" aria-label="Steps">';
   SECTIONS.forEach(function (s, i) {
     var on = i === step && !showResult, cls = on ? "on" : (i < step || showResult ? "done" : "");
-    out += '<button type="button" class="' + cls + '" data-act="goto" data-step="' + i + '"' + (on ? ' aria-current="step"' : "") + '>' + esc(s.chip) + '</button>';
+    var left = s.id === "impl" ? 0 : sectionLeft(s), done = sectionDone(s);
+    var mark = done ? '<span class="mark" aria-hidden="true">\u2713</span><span class="vh">, complete</span>'
+      : (left ? '<span class="left" aria-hidden="true">' + left + '</span><span class="vh">, ' + left + (left === 1 ? ' question' : ' questions') + ' left</span>' : "");
+    out += '<button type="button" class="' + cls + '" data-act="goto" data-step="' + i + '"' + (on ? ' aria-current="step"' : "") + '>' + esc(s.chip) + mark + '</button>';
   });
   return out + '<button type="button" class="' + (showResult ? "on" : "") + '" data-act="goto" data-step="plan"' +
     (showResult ? ' aria-current="step"' : "") + '>Plan</button></nav>';
@@ -862,7 +910,13 @@ function questionHTML(q, s) {
       'autocomplete="off" placeholder="mm" value="' + esc(val) + '" aria-describedby="err-' + q.id + '" /><span class="unit">mm</span></div>';
     out += '<div class="err" id="err-' + q.id + '">' + (bad ? MM_ERROR : "") + '</div>';
   } else {
-    out += '<span class="label">' + esc(q.label) + '</span><div class="opts">';
+    // Short answers sit side by side, so a section is not three screens of
+    // stacked rows; long ones stay stacked, so none wraps into a narrow column.
+    var longest = Math.max.apply(null, q.opts.map(function (o) { return o.t.length; }));
+    var n = q.opts.length, fits = n === 2 ? longest <= 34 : n === 3 ? longest <= 22 : n === 4 && longest <= 14;
+    var row = fits ? (longest <= 14 && n <= 3 ? " row all" : " row") : "";
+    out += '<span class="label" id="lab-' + esc(q.id) + '">' + esc(q.label) + '</span>' +
+      '<div class="opts' + row + '" role="group" aria-labelledby="lab-' + esc(q.id) + '" style="--n:' + q.opts.length + '">';
     q.opts.forEach(function (o) {
       var on = answers[q.id] === o.v;
       out += '<button type="button" class="opt" aria-pressed="' + (on ? "true" : "false") +
@@ -919,11 +973,133 @@ function sectionHTML() {
   if (sec.id === "site" && siteCleared) out += '<div class="card warn" role="status"><p class="setting">The tooth changed, so the site ' +
     'findings, measurements and proposed implant recorded for the previous tooth were cleared. They do not apply to this one.</p></div>';
   if (sec.id === "bone") out += scanBoxHTML();
-  sec.qs.forEach(function (q) { if (applies(q, s)) out += questionHTML(q, s); });
+  if (sec.id === "impl") out += '<div class="fits" id="fits" role="status" aria-live="polite">' + whatFitsHTML() + '</div><div id="lib-box">' + libraryHTML() + '</div>';
+  sec.qs.forEach(function (q) {
+    if (!applies(q, s)) return;
+    out += questionHTML(q, s);
+    if (sec.id === "bone" && q.id === "rest") out += '<div class="fits" id="fits" role="status" aria-live="polite">' + whatFitsHTML() + '</div>';
+  });
+  if (sec.id === "impl") out += '<div id="impl-checks" aria-live="polite">' + liveChecksHTML() + '</div>';
   out += '<div class="nav noprint">';
   if (step > 0) out += '<button type="button" class="btn" data-act="back">Back</button>';
   out += '<button type="button" class="btn primary" data-act="next">' + (step === SECTIONS.length - 1 ? "See the plan" : "Continue") + '</button></div>';
   return out;
+}
+
+/* Where a measurement came from: the ruler in the scan viewer put it there,
+   and it has not been changed since. */
+function fromScan(k) { return !!(answers._scan && answers._scan[k] !== undefined && String(answers[k]) === answers._scan[k]); }
+function measureText(k, r) { return measureName(k, r.site) + ": " + r.measures[k] + " mm" + (fromScan(k) ? " (measured on the scan in this tool)" : ""); }
+/* The implant by name, when it was chosen from the library and its size has
+   not been changed since. */
+function implantNamed() {
+  return answers.implName && answers.implSize === String(answers.dia) + "|" + String(answers.len) ? answers.implName : "";
+}
+
+/* ---------- What fits: the widest and longest implant the clearances allow,
+   from the same figures the checks use, rounded DOWN to 0.1 mm so a size shown
+   here always passes the check. Nothing here is a recommendation: it is the
+   arithmetic of the clinician's own measurements and clearances. ---------- */
+function floor1(x) { return Math.floor(x * 10 + 1e-9) / 10; }
+function whatFits(a) {
+  var s = a.tooth ? siteInfo(a.tooth) : null, n = function (k) { var x = mm(a[k]); return x === null || isNaN(x) ? null : x; };
+  var md = n("md"), bl = n("bl"), ht = n("ht"), out = { dia: null, len: null, by: [], lenBy: "", need: [] };
+  var wallNeed = s && s.aesthetic ? FIGURES.wallClearanceAesthetic : FIGURES.wallClearance;
+  var lims = [];
+  if (md !== null) lims.push({ v: md - 2 * FIGURES.toothClearance, t: "the space between the teeth less " + fmt(FIGURES.toothClearance) + " mm each side" });
+  if (bl !== null) lims.push({ v: bl - 2 * wallNeed, t: "the bone width less " + fmt(wallNeed) + " mm each side" });
+  if (lims.length) {
+    var lo = Math.min.apply(null, lims.map(function (x) { return x.v; }));
+    out.dia = floor1(lo);
+    out.by = lims.filter(function (x) { return x.v === lo; }).map(function (x) { return x.t; });
+  } else out.need.push("the space between the teeth or the bone width");
+  if (ht !== null && s) {
+    if (s.limit.vital) { out.len = floor1(ht - FIGURES.vitalClearance); out.lenBy = "the height to " + s.limit.label + " less " + fmt(FIGURES.vitalClearance) + " mm"; }
+    else { out.len = floor1(ht); out.lenBy = "the height of " + s.limit.bone + (s.limit.key === "sinus" ? ", without a sinus lift" : ""); }
+  } else out.need.push(s ? "the available bone height" : "the tooth and the available bone height");
+  return out;
+}
+function whatFitsHTML() {
+  var f = whatFits(answers), parts = [];
+  if (f.dia !== null) parts.push(f.dia > 0 ? "diameter up to <strong>" + fmt(f.dia) + " mm</strong> (" + esc(f.by.join("; ")) + ")"
+    : "<strong>no diameter</strong> fits (" + esc(f.by.join("; ")) + ")");
+  if (f.len !== null) parts.push(f.len > 0 ? "length up to <strong>" + fmt(f.len) + " mm</strong> (" + esc(f.lenBy) + ")"
+    : "<strong>no length</strong> fits (" + esc(f.lenBy) + ")");
+  var body = parts.length ? "Within your clearances: " + parts.join("; ") + "." : "";
+  if (f.need.length) body += (body ? " " : "") + "Enter " + esc(f.need.join(" and ")) + " to see " + (parts.length ? "the rest." : "what fits.");
+  return body;
+}
+/* Whether a size passes every size check that can be made now. */
+function sizeFits(dia, len) {
+  var r = evaluate(Object.assign({}, answers, { dia: String(dia), len: String(len) }));
+  return r.checks.filter(function (c) { return c.key === "md" || c.key === "bl" || c.key === "ht"; }).every(function (c) { return c.ok; });
+}
+/* The checks on the implant as typed, under the boxes. */
+function liveChecksHTML() {
+  var r = evaluate(answers), cs = r.checks.filter(function (c) { return c.key === "md" || c.key === "bl" || c.key === "ht"; });
+  if (!cs.length) return "";
+  return '<ul class="checks">' + cs.map(function (c) { return '<li class="' + (c.ok ? "ok" : "flag") + '">' + esc(c.text) + '</li>'; }).join("") + '</ul>';
+}
+
+/* ---------- The Southern Implants library, on the Implant step. It loads
+   from /implant/library.js (the viewer's own list); until it has, or if it
+   cannot, the sizes are typed as before. ---------- */
+var libMod = null, pick = { line: "", model: "", all: false };
+function loadLibrary() {
+  if (libMod) return;
+  try {
+    import("/implant/library.js").then(function (m) { libMod = m; if (started && !showResult && SECTIONS[step].id === "impl") render(); }, function () {});
+  } catch (e) { /* typed sizes still work */ }
+}
+function libraryHTML() {
+  if (!libMod) return "";
+  var L = libMod.LIBRARY, line = L.lines.filter(function (l) { return l.id === pick.line; })[0];
+  var f = whatFits(answers), known = f.dia !== null || f.len !== null, only = known && !pick.all;
+  var fitting = function (mdl) { return mdl.lengths.filter(function (len) { var it = libMod.libraryItem(line.id, mdl.code, len); return !only || sizeFits(it.dia, it.len); }); };
+  var out = '<div class="lib"><span class="label" id="lib-q">Choose from the ' + esc(L.maker) + ' library, or type the size below</span>' +
+    '<p class="helper libnote">Each implant is checked at its widest diameter and overall length, which can be over its nominal size: a Deep Conical Ø4.0 tapered is 4.12 mm wide.</p><div class="librow">' +
+    '<select id="lib-line" class="sel" aria-label="Implant line"><option value="">Line</option>' +
+    L.lines.map(function (l) { return '<option value="' + l.id + '"' + (l.id === pick.line ? " selected" : "") + '>' + esc(l.name) + '</option>'; }).join("") + '</select>';
+  if (line) {
+    var models = line.models.filter(function (mdl) { return fitting(mdl).length; });
+    out += '<select id="lib-model" class="sel" aria-label="Model"><option value="">' + (models.length ? "Model" : "None fit") + '</option>' +
+      models.map(function (mdl) {
+        var none = known && !mdl.lengths.some(function (len) { var it = libMod.libraryItem(line.id, mdl.code, len); return sizeFits(it.dia, it.len); });
+        return '<option value="' + mdl.code + '"' + (mdl.code === pick.model ? " selected" : "") + '>' + esc(mdl.label) + (none ? " · none fit" : "") + '</option>';
+      }).join("") + '</select>';
+    var mdl = models.filter(function (x) { return x.code === pick.model; })[0];
+    if (mdl) {
+      var named = implantNamed();
+      out += '<select id="lib-len" class="sel" aria-label="Length"><option value="">Length</option>' +
+        fitting(mdl).map(function (len) {
+          var it = libMod.libraryItem(line.id, mdl.code, len);
+          return '<option value="' + len + '"' + (named && named === it.name ? " selected" : "") + '>' + len + ' mm' + (mdl.overall ? " (" + it.len + " overall)" : "") +
+            (known && !sizeFits(it.dia, it.len) ? " · does not fit" : "") + '</option>';
+        }).join("") + '</select>';
+    }
+  }
+  out += '</div>';
+  if (known) out += '<label class="libonly"><input type="checkbox" id="lib-all"' + (pick.all ? " checked" : "") + '> Show sizes that do not fit too</label>';
+  else out += '<p class="helper">Enter the measurements on the Bone step and only the sizes that fit are offered.</p>';
+  var nm = implantNamed();
+  if (nm) out += '<p class="libname">' + esc(nm) + ': checked at its widest, ' + esc(answers.dia) + ' mm, and ' + esc(answers.len) + ' mm long.</p>';
+  return out + '</div>';
+}
+function chooseFromLibrary(len) {
+  var it = libMod && libMod.libraryItem(pick.line, pick.model, len);
+  if (!it) return;
+  answers.dia = String(it.dia); answers.len = String(it.len);
+  answers.implName = it.name; answers.implSize = answers.dia + "|" + answers.len;
+  render();
+}
+/* After typing in a box: update what fits, the checks and the library, in
+   place, so the cursor stays where it is. */
+function refreshLive() {
+  var rail = document.querySelector("#root nav.rail");
+  if (rail) rail.outerHTML = railHTML();
+  var f = document.getElementById("fits"); if (f) f.innerHTML = whatFitsHTML();
+  var c = document.getElementById("impl-checks"); if (c) c.innerHTML = liveChecksHTML();
+  var l = document.getElementById("lib-box"); if (l) l.innerHTML = libraryHTML();
 }
 
 /* The height is only meaningful with the structure it was measured to. */
@@ -947,8 +1123,9 @@ function planText(r) {
   var took = Object.keys(MEASURE_NAMES).filter(function (k) { return m[k] !== null; });
   if (took.length) {
     L.push("Measurements (clinician, from CBCT and clinical):");
-    took.forEach(function (k) { L.push("  " + measureName(k, r.site) + ": " + m[k] + " mm"); });
+    took.forEach(function (k) { L.push("  " + measureText(k, r)); });
   }
+  if (implantNamed()) L.push("Implant: " + implantNamed() + ", checked at its widest diameter and overall length");
   if (r.invalid.length) {
     L.push("Not used, not valid measurements: " + r.invalid.map(function (k) { return measureName(k, r.site); }).join("; "));
   }
@@ -996,7 +1173,7 @@ function letterText(r) {
   L.push("My assessment (Implant Case Assessment, v" + VERSION + "):");
   if (r.hard.length) {
     L.push("  Outside routine placement, because of:");
-    r.hard.forEach(function (x) { L.push("    - " + x.q + ": " + x.t); });
+    r.hard.forEach(function (x) { L.push("    - " + qa(x.q, x.t)); });
   } else {
     L.push("  " + (r.rating === INCOMPLETE || r.vitalBreach
       ? "Complexity: " + r.rating + " (scores so far: surgical " + r.surgical.score + ", prosthodontic " + r.prosthetic.score + ")"
@@ -1004,18 +1181,19 @@ function letterText(r) {
     r.reasons.forEach(function (x) { L.push("    - " + x.text); });
   }
   var found = r.advisories.filter(function (x) {
-    return !r.reasons.some(function (y) { return y.text === x.q + ": " + x.t; });
+    return !r.reasons.some(function (y) { return y.text === qa(x.q, x.t); });
   });
   if (found.length) {
     L.push("  Other findings:");
-    found.forEach(function (x) { L.push("    - " + x.q + ": " + x.t); });
+    found.forEach(function (x) { L.push("    - " + qa(x.q, x.t)); });
   }
   var m = r.measures;
   var took = Object.keys(MEASURE_NAMES).filter(function (k) { return m[k] !== null; });
   if (took.length) {
     L.push("  My measurements, from the CBCT and clinical examination:");
-    took.forEach(function (k) { L.push("    - " + measureName(k, r.site) + ": " + m[k] + " mm"); });
+    took.forEach(function (k) { L.push("    - " + measureText(k, r)); });
   }
+  if (implantNamed()) L.push("  The implant I had in mind: " + implantNamed());
   if (r.checks.length) {
     L.push("  Checks against the implant I had in mind:");
     r.checks.forEach(function (c) { L.push("    - " + (c.ok ? "OK: " : "FLAG: ") + c.text); });
@@ -1039,6 +1217,34 @@ function letterText(r) {
   return L.join("\n");
 }
 
+/* ---------- Links from the plan to the question that needs an answer or a
+   change: the step opens and the cursor lands on the question. ---------- */
+function sectionOf(id) { for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].id === id) return i; return 0; }
+function fieldAt(k) {
+  if (k === "tooth") return { step: 0, focus: ".tchart .tooth" };
+  if (k === "dia" || k === "len") return { step: sectionOf("impl"), focus: "#in-" + k };
+  if (MEASURE_NAMES[k]) return { step: sectionOf("bone"), focus: "#in-" + k };
+  for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].qs.some(function (q) { return q.id === k; })) return { step: i, focus: '[data-q="' + k + '"]' };
+  return null;
+}
+function fixLink(text, k) {
+  var at = fieldAt(k);
+  return at ? ' <button type="button" class="fix noprint" data-act="fix" data-step="' + at.step + '" data-focus="' + esc(at.focus) + '">' + esc(text) + '</button>' : "";
+}
+// The question each "not recorded" line is about: by its label, or, for a
+// check not made, the first figure it lacked.
+var CHECK_NEEDS = { md: ["dia", "md"], bl: ["dia", "bl"], ht: ["len", "ht"], fd: ["fd"] };
+function unknownKey(r, text, n) {
+  if (text === "Which tooth is being replaced?") return "tooth";
+  if (text.indexOf("Not checked: ") === 0) {
+    var key = r.notChecked[n], need = (CHECK_NEEDS[key] || []).filter(function (k) { return r.measures[k] === null; })[0];
+    return need || (key === "ht" && !r.site ? "tooth" : null);
+  }
+  var id = null;
+  SECTIONS.forEach(function (sec) { sec.qs.forEach(function (q) { if (q.label === text) id = q.id; }); });
+  return id;
+}
+
 function resultHTML() {
   var r = evaluate(answers);
   var out = headerHTML() + railHTML();
@@ -1060,16 +1266,18 @@ function resultHTML() {
       'reaches into the clearance to ' + esc(r.breachTargets.join(" and ")) + '. Change the implant before rating the case. ' +
       'Complexity score so far: surgical ' + r.surgical.score + ', prosthodontic ' + r.prosthetic.score + '.</div></div>';
   } else {
-    out += '<div class="card"><p class="grade">Surgical: ' + esc(r.surgical.label) + '</p>' +
-      '<p class="grade">Prosthodontic: ' + esc(r.prosthetic.label) + '</p>' +
-      '<div class="gradesub">Surgical score ' + r.surgical.score + ', prosthodontic score ' + r.prosthetic.score +
-      ' (bands: ' + esc(bandsText()) + ').' +
+    var tile = function (name, g) {
+      return '<div class="tile b' + FIGURES.bands.indexOf(g.band) + '"><span class="tile-k">' + name + '<span class="vh">: </span></span>' +
+        '<span class="tile-v">' + esc(g.label) + '</span><span class="tile-s"><span class="vh">, </span>score ' + g.score + (g.floored ? ', raised: aesthetic zone' : '') + '</span></div>';
+    };
+    out += '<div class="card"><div class="tiles">' + tile("Surgical", r.surgical) + tile("Prosthodontic", r.prosthetic) + '</div>' +
+      '<div class="gradesub">Bands: ' + esc(bandsText()) + '.' +
       (r.aestheticFloor ? ' Both are at least Advanced: the site is in the aesthetic zone and the restoration margin may show.' : '') + '</div>';
     [["surgical", "Surgical"], ["prosthetic", "Prosthodontic"]].forEach(function (g) {
       var rs = r[g[0]].reasons;
       if (!rs.length) return;
       out += '<p class="setting"><strong>' + g[1] + '</strong></p><ul class="because">';
-      rs.forEach(function (x) { out += '<li>' + esc(x.text) + ' <span class="pts">+' + x.pts + '</span></li>'; });
+      rs.forEach(function (x) { out += '<li>' + esc(x.text) + ' <span class="pts">' + x.pts + (x.pts === 1 ? ' point' : ' points') + '</span></li>'; });
       out += '</ul>';
     });
     out += '</div>';
@@ -1082,27 +1290,41 @@ function resultHTML() {
   if (r.invalid.length) {
     out += '<div class="card warn"><p class="setting"><strong>Not used:</strong> ' +
       esc(r.invalid.map(function (k) { return measureName(k, r.site) + ' ("' + answers[k] + '")'; }).join("; ")) +
-      '. These are not valid measurements, so nothing was checked against them. Go back and correct them.</p></div>';
+      '. These are not valid measurements, so nothing was checked against them.' +
+      r.invalid.map(function (k) { return fixLink("Correct " + measureName(k, r.site).toLowerCase(), k); }).join("") + '</p></div>';
   }
   if (r.unknown.length) {
     out += '<div class="card warn"><p class="setting"><strong>' + r.unknown.length + ' item' + (r.unknown.length === 1 ? ' was' : 's were') +
       ' not recorded.</strong> The rating reflects only what was recorded.</p><ul class="flaglist">';
-    r.unknown.forEach(function (u) { out += '<li>' + esc(u) + '</li>'; });
+    var nc = 0;
+    r.unknown.forEach(function (u) {
+      var k = unknownKey(r, u, u.indexOf("Not checked: ") === 0 ? nc++ : -1);
+      out += '<li>' + esc(u) + (k ? fixLink(MEASURE_NAMES[k] || k === "dia" ? "Enter it" : "Answer it", k) : "") + '</li>';
+    });
     out += '</ul></div>';
   }
 
   var took = Object.keys(MEASURE_NAMES).filter(function (k) { return r.measures[k] !== null; });
   if (took.length) {
     out += '<h3 class="block">Measurements recorded</h3><ul class="flaglist">';
-    took.forEach(function (k) { out += '<li>' + esc(measureName(k, r.site)) + ': ' + esc(String(r.measures[k])) + ' mm</li>'; });
+    took.forEach(function (k) { out += '<li>' + esc(measureText(k, r)) + '</li>'; });
     out += '</ul>';
+    if (implantNamed()) out += '<p class="setting">Implant: ' + esc(implantNamed()) + ', checked at its widest diameter and overall length.</p>';
   }
 
   out += '<h3 class="block">Checks against the proposed implant</h3>';
   if (!r.checks.length) out += '<p class="helper">No proposed implant, or no measurements to check it against.</p>';
   else {
     out += '<ul class="checks">';
-    r.checks.forEach(function (c) { out += '<li class="' + (c.ok ? "ok" : "flag") + '">' + esc(c.text) + '</li>'; });
+    r.checks.forEach(function (c) {
+      var links = "";
+      if (!c.ok) {
+        if (c.key === "md" || c.key === "bl") links = fixLink("Change the implant", "dia") + fixLink("Check the measurement", c.key);
+        else if (c.key === "ht") links = fixLink("Change the implant", "len") + fixLink("Check the measurement", "ht");
+        else links = fixLink("Check the measurement", c.key);
+      }
+      out += '<li class="' + (c.ok ? "ok" : "flag") + '">' + esc(c.text) + links + '</li>';
+    });
     out += '</ul>';
   }
 
@@ -1170,7 +1392,13 @@ var scanHost = {
   values: function () { return answers; },
   fill: function (k, v) {
     if (!scanFields().some(function (f) { return f.k === k; })) return;
-    answers[k] = String(v); render();
+    answers[k] = String(v);
+    (answers._scan = answers._scan || {})[k] = String(v);
+    render();
+  },
+  nameImplant: function (name, dia, len) {
+    if (name) { answers.implName = name; answers.implSize = String(dia) + "|" + String(len); }
+    else { delete answers.implName; delete answers.implSize; }
   },
   onClose: function () {
     // Closed by its own button or Escape: take its history entry off too, so the
@@ -1270,6 +1498,12 @@ document.addEventListener("click", function (e) {
   if (act === "begin") go({ started: true, step: 0, result: false });
   else if (act === "next") go(step === SECTIONS.length - 1 ? { started: true, step: step, result: true } : { started: true, step: step + 1, result: false });
   else if (act === "back") go(showResult ? { started: true, step: SECTIONS.length - 1, result: false } : { started: true, step: Math.max(0, step - 1), result: false });
+  else if (act === "fix") {
+    siteCleared = false;
+    go({ started: true, step: +t.dataset.step, result: false });
+    var to = document.querySelector("#root " + t.dataset.focus + '[aria-pressed="true"]') || document.querySelector("#root " + t.dataset.focus);
+    if (to) { to.focus({ preventScroll: true }); if (to.scrollIntoView) to.scrollIntoView({ block: "center" }); }
+  }
   else if (act === "goto") go(t.dataset.step === "plan" ? { started: true, step: step, result: true } : { started: true, step: +t.dataset.step, result: false });
   else if (act === "restart") { if (scanMod) scanMod.closeScan(); answers = {}; go({ started: false, step: 0, result: false }); }
   else if (act === "scan") { openScan(); }
@@ -1297,6 +1531,10 @@ document.addEventListener("click", function (e) {
 });
 
 document.addEventListener("change", function (e) {
+  if (e.target.id === "lib-line") { pick.line = e.target.value; pick.model = ""; refreshLive(); var m = document.getElementById("lib-model"); if (m) m.focus(); return; }
+  if (e.target.id === "lib-model") { pick.model = e.target.value; refreshLive(); var l = document.getElementById("lib-len"); if (l) l.focus(); return; }
+  if (e.target.id === "lib-len") { if (e.target.value) chooseFromLibrary(parseFloat(e.target.value)); return; }
+  if (e.target.id === "lib-all") { pick.all = e.target.checked; refreshLive(); var a = document.getElementById("lib-all"); if (a) a.focus(); return; }
   if (e.target.id === "tooth") {
     var before = answers.tooth, after = e.target.value || undefined;
     if (after === before) return;
@@ -1306,6 +1544,7 @@ document.addEventListener("change", function (e) {
     if (before !== undefined) {
       var had = SITE_KEYS.some(function (k) { return answers[k] !== undefined && answers[k] !== ""; });
       SITE_KEYS.forEach(function (k) { delete answers[k]; });
+      delete answers._scan; delete answers.implName; delete answers.implSize;
       siteCleared = had;
     }
     // And no answer survives to a question the new site does not ask.
@@ -1321,6 +1560,7 @@ document.addEventListener("input", function (e) {
   answers[k] = e.target.value;
   var err = document.getElementById("err-" + k);
   if (err) err.textContent = e.target.value !== "" && isNaN(mm(e.target.value)) ? MM_ERROR : "";
+  refreshLive();
 });
 
 /* ---------- the browser's Back and Forward ----------
@@ -1357,6 +1597,7 @@ window.addEventListener("popstate", function (e) {
 });
 
 render();
+loadLibrary();
 history.replaceState(viewState(), "");
 
 /* Nothing is stored, so leaving discards the assessment. Warn while one is in progress. */
@@ -1367,7 +1608,8 @@ window.addEventListener("beforeunload", function (e) {
 });
 
 // For the test suite: the assessment logic, with no access to anything else.
-window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, letterText: letterText, GROUP: GROUP, SAC_NOTE: SAC_NOTE, FIGURES: FIGURES, SECTIONS: SECTIONS, scanFields: scanFields, scanHost: scanHost };
+window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, letterText: letterText, GROUP: GROUP, SAC_NOTE: SAC_NOTE, FIGURES: FIGURES, SECTIONS: SECTIONS, scanFields: scanFields, scanHost: scanHost,
+  whatFits: whatFits, sizeFits: sizeFits, setLibrary: function (m) { libMod = m; render(); } };
 
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });

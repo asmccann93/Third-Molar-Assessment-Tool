@@ -25,6 +25,26 @@ are not published openly, so the points within each rating are the tool's own,
 and every output says so (`SAC_NOTE`). The plan page also builds a referral
 letter, with blank lines for the recipient and patient details.
 
+**What fits, and the library on the form.** On Bone and space and on the
+Implant step, a line under the measurements gives the widest diameter and
+longest length the clearances allow (`whatFits`: the same figures as the
+checks, rounded down to 0.1 mm, so a size it shows always passes). The Implant
+step offers the Southern Implants library (`library.js`, built from
+`src/implant-library.js`, the viewer's own list), offering only the models and
+lengths that pass every size check, each at its widest diameter and overall
+length; the checks on the chosen or typed size show under the boxes as it is
+typed. The plan, the copied text and the letter name a library implant while
+its size stands, and mark each measurement the scan viewer's ruler put in the
+form and that has not been changed since ("measured on the scan in this tool").
+
+**Plan.** The two ratings are coloured tiles (green, amber, red by band);
+findings give their points in words. A failed check links to the implant box
+and to the measurement; each item not recorded links to its question, and a
+check not made to the figure it lacked. The step bar shows how many of each
+section's questions are left (measurements, which may be blank, are not
+counted), or a tick. Short answers sit side by side on wider screens. The
+viewer's "Keys" button, or ?, lists the mouse actions and keys.
+
 **Tooth chart.** The site is chosen on a chart of the four quadrants as the
 clinician faces the patient (FDI numbers, aesthetic zone marked, third molars
 not offered), or from the list beneath it; a tap on the chart goes through the
@@ -87,12 +107,13 @@ lead's comparison against CS 3D Imaging on his own computer.
 | `index.html` | The assessment. Self-contained, no build step, like ASA. |
 | `sw.js` | Network-only while the tool is gated: caches nothing, and deletes the `imp-` caches the earlier offline worker left behind. It must not declare a `CACHE` (site-check refuses one). Give it back its cache only when the gate comes off. |
 | `viewer.js` | CBCT viewer core plus dicom-parser and a lossless JPEG decoder, built from `src/`. Loaded only when a scan is opened. |
+| `library.js` | The Southern Implants library alone, built from `src/implant-library.js`, for the form's Implant step on any device. CI rebuilds both built files and fails if either differs from what is committed. |
 | `src/viewer-core.js` | Source of the viewer core: loads a DICOM series in the browser (a folder of slices, or one multi-frame file; uncompressed or lossless JPEG), cuts planes through it (axial, panoramic along a drawn arch, sections across it), converts image points to millimetres and back, and joins the clinician's canal points into a line. It never reads the scan for the clinician. |
 | `src/viewer-ui.js` | Source of the viewer screen: file picking, the three views, arch drawing, ruler, canal trace, grey controls. Talks to the page only through the `scanHost` object the page passes in (site, the boxes it may fill, fill). |
 | `src/viewer-deps.js` | The two libraries, imported once for the core and the screen. |
 | `src/zip-reader.js` | Reads a zipped export in the page: the central directory from the end, then each entry by `File.slice`, deflated ones through the browser's `DecompressionStream`; ZIP64; every entry checked against its CRC-32. Refuses encrypted, split and damaged archives with a reason. |
 | `src/implant-library.js` | Southern Implants lines, models and lengths from the manufacturer's catalogues, and how each is drawn (widest diameter, overall length). |
-| `src/viewer-entry.js` | Build entry. |
+| `src/viewer-entry.js` | Build entry. Build both files with esbuild 0.28.2: `npx esbuild implant/src/viewer-entry.js --bundle --format=esm --platform=browser --minify --legal-comments=inline --outfile=implant/viewer.js`, and the same for `src/implant-library.js` to `implant/library.js`. |
 
 ## Building `viewer.js`
 

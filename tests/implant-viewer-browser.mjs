@@ -69,6 +69,10 @@ try {
   await page.click('[data-act="begin"]');
   await page.selectOption('#tooth', '36');
   await page.click('[data-act="next"]'); await page.click('[data-act="next"]');
+  await page.click('.rail button[data-step="3"]');
+  ok('the Southern Implants list loads on the Implant step, from /implant/library.js under the page\'s CSP',
+    await page.waitForSelector('#lib-line', { timeout: 5000 }).then(() => true, () => false) && requests.some((u) => u.endsWith('/implant/library.js')));
+  await page.click('.rail button[data-step="2"]');
   await page.click('[data-act="scan"]');
   await page.waitForSelector('#scan:not([hidden])');
   ok('the viewer opens over the form, from /implant/viewer.js', requests.some((u) => u.endsWith('/implant/viewer.js')));
@@ -80,6 +84,15 @@ try {
   const dims = await page.textContent('#scan .sc-dims');
   ok('the screen shows the scan\'s size and voxel spacing', /164 × 90 × 112 voxels/.test(dims) && /0\.3 × 0\.3 × 0\.3 mm/.test(dims), dims);
 
+  await page.click('[data-sc="keys"]');
+  ok('"Keys" lists the mouse actions and keys', await page.isVisible('#sc-keys') && /Wheel, over the panoramic/.test(await page.textContent('#sc-keys')) &&
+    await page.evaluate(() => document.activeElement.dataset.sc === 'keys-close'));
+  await page.keyboard.press('Escape');
+  ok('Esc closes the list first, leaving the viewer open', await page.isHidden('#sc-keys') && await page.isVisible('#scan .sc-main'));
+  await page.keyboard.press('?');
+  const byKey = await page.isVisible('#sc-keys');
+  await page.keyboard.press('?');
+  ok('? shows and hides it', byKey && await page.isHidden('#sc-keys'));
   const stepText = () => page.evaluate(() => [...document.querySelectorAll('#scan .sc-step')].map((b) => b.textContent));
   ok('the four modes are numbered steps, in working order: arch, canal, ruler, implants',
     JSON.stringify(await stepText()) === JSON.stringify(['1Draw the arch', '2Trace the canal', '3Ruler', '4Place implants']), JSON.stringify(await stepText()));
@@ -281,6 +294,7 @@ try {
   ok('choosing it from the library puts its widest diameter and overall length into the form (4.07 x 10.9)',
     await page.evaluate(() => window.answers.dia === '4.07' && window.answers.len === '10.9'));
   ok('and names it in the panel', /Southern Implants External Hex Co-Axis Ø4\.0, 12°, 10 mm \(10\.9 mm overall\)/.test(await page.textContent('#scan .sc-impname')));
+  ok('and the form\'s plan names it too', await page.evaluate(() => /Implant: Southern Implants External Hex Co-Axis Ø4\.0, 12°, 10 mm/.test(window.__implant.planText(window.__implant.evaluate(window.answers)))));
   await page.fill('#scan .sc-len', '11'); await page.press('#scan .sc-len', 'Tab');
   ok('typing a size of its own drops the library name, as it is no longer that implant', (await page.textContent('#scan .sc-impname')).trim() === '');
   await page.selectOption('#scan .sc-liblen', '10');
