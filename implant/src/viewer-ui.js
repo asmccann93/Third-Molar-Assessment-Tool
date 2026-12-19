@@ -22,10 +22,13 @@ import { dicomParser, Lossless } from "./viewer-deps.js";
 import {
   ScanError, loadSeries, imageToMm, distanceMm, toGrey, scanFrame, axialSlice, mmToImage,
   archCurve, archInsert, archPointMm, buccalSide, panoramic, panoToMm, panoFromMm, sectionAt, canalPath,
-  canalCrossing, autoWindow
+  canalCrossing, autoWindow, zoomAbout
 } from "./viewer-core.js";
 
 var ARCH_STEP = 0.2, SECTION_W = 30, VIEW_H = 40, SECTION_STEP = 0.1;
+// Cross-section magnifications. The image keeps its pixel count, so each step
+// in makes the pixels finer in the patient as well as bigger on screen.
+var ZOOMS = [1, 1.5, 2, 3, 4];
 // Files no CBCT export uses for its slices; skipped unread, so a folder that
 // carries the vendor's own viewer program does not have to be held in memory.
 var NOT_SLICES = /\.(exe|dll|ini|txt|html?|js|css|jpe?g|png|gif|bmp|pdf|xml|json|zip|msi|inf|ico|cab|db|lnk|bat|cmd|sys|dat|log)$/i;
@@ -35,7 +38,8 @@ var host = null, root = null, S = null, views = {};
 function fresh() {
   return {
     vol: null, frame: null, win: null, auto: null, h: 0, archPts: [], archOrder: [], arch: null, side: 1, sideSure: true,
-    s: 0, offset: 0, slab: 10, mode: "arch", canal: [], path: [], ruler: null, filled: {}, busy: false
+    s: 0, offset: 0, slab: 10, mode: "arch", canal: [], path: [], ruler: null, filled: {}, busy: false,
+    zoom: 1, across: 0, up: 0, archVersion: 0
   };
 }
 
@@ -126,7 +130,12 @@ function build() {
           '<div class="sc-box"><canvas aria-label="Cross-section"></canvas></div>' +
           '<div class="sc-under"><button type="button" class="sc-mini" data-sc="prev" aria-label="Move the section 1 mm towards the patient\'s right">&#9664;</button>' +
           '<input type="range" class="sc-pos" min="0" max="1" step="0.1" aria-label="Position of the cross-section along the arch">' +
-          '<button type="button" class="sc-mini" data-sc="next" aria-label="Move the section 1 mm towards the patient\'s left">&#9654;</button></div></figure>' +
+          '<button type="button" class="sc-mini" data-sc="next" aria-label="Move the section 1 mm towards the patient\'s left">&#9654;</button>' +
+          '<span class="sc-zoom" role="group" aria-label="Zoom the cross-section">' +
+          '<button type="button" class="sc-mini" data-sc="zoom-out" aria-label="Zoom out">&minus;</button>' +
+          '<span class="sc-zoomval" aria-live="polite">1×</span>' +
+          '<button type="button" class="sc-mini" data-sc="zoom-in" aria-label="Zoom in">+</button>' +
+          '<button type="button" class="sc-mini" data-sc="zoom-reset">Fit</button></span></div></figure>' +
         '<aside class="sc-measure" aria-label="Ruler">' +
           '<h3>Ruler</h3><p class="sc-reading" aria-live="polite">No measurement yet.</p>' +
           '<p class="sc-note">The straight line between the two points, in the patient. Zoom does not change it.</p>' +
@@ -149,6 +158,7 @@ function build() {
     var fig = q('[data-view="' + k + '"]'), canvas = fig.querySelector("canvas");
     views[k] = { name: k, fig: fig, box: fig.querySelector(".sc-box"), canvas: canvas, img: null, off: null, scale: 1, cssW: 0, cssH: 0 };
     canvas.addEventListener("click", function (e) { onCanvasClick(k, e); });
+    if (k === "section") canvas.addEventListener("wheel", onSectionWheel, { passive: false });
   });
   root.addEventListener("click", onClick);
   root.addEventListener("input", onInput);
@@ -227,6 +237,7 @@ function cutPlanning() {
     q(".sc-pos").disabled = true;
     return;
   }
+  S.archVersion++;
   try { S.arch = archCurve(S.frame, S.archPts, ARCH_STEP); }
   catch (e) { S.arch = null; hint(e instanceof ScanError ? e.message : "The arch could not be drawn."); return; }
   var bs = buccalSide(S.arch);
@@ -242,8 +253,11 @@ function cutPlanning() {
 
 function cutSection() {
   if (!S.arch) return;
-  setImage("section", sectionAt(S.vol, S.arch, S.s, centreH(), SECTION_W, VIEW_H, SECTION_STEP, S.side));
+  var img = sectionAt(S.vol, S.arch, S.s, centreH() + S.up, SECTION_W / S.zoom, VIEW_H / S.zoom, SECTION_STEP / S.zoom, S.side, S.across);
+  img.plane = S.archVersion + "|" + img.s + "|" + img.side;
+  setImage("section", img);
   q(".sc-cap-section").textContent = "· " + S.s.toFixed(1) + " mm along the arch";
+  q(".sc-zoomval").textContent = (+S.zoom.toFixed(2)) + "×";
   var side = q(".sc-side");
   side.hidden = S.sideSure;
   side.textContent = "Check the sides: the arch you drew is nearly straight, so buccal (B) is a guess. Swap them if it is wrong.";
@@ -252,7 +266,14 @@ function cutSection() {
 function setImage(k, img) {
   var v = views[k];
   v.img = img;
-  if (S.ruler && S.ruler.view === k) S.ruler = null, showReading();
+  if (S.ruler && S.ruler.view === k) {
+    // Zooming or panning a section leaves its plane where it was, so a
+    // measurement on it stands, redrawn for the new window. Anything else, a
+    // new slice or a section somewhere else, ends it.
+    if (k === "section" && img && S.ruler.plane && S.ruler.plane === img.plane) {
+      S.ruler.px = S.ruler.pts.map(function (p) { var m = mmToImage(img, p); return [m.i, m.j]; });
+    } else { S.ruler = null; showReading(); }
+  }
   if (!img) { v.off = null; v.canvas.width = 0; v.canvas.height = 0; return; }
   greyInto(v);
 }
@@ -380,11 +401,13 @@ function drawSectionOverlay(v, ctx) {
 }
 
 function drawScaleBar(v, ctx) {
-  var len = 10 / v.img.step * v.scale, x = 10, y = v.cssH - 14;
-  if (len > v.cssW * 0.6) return;
+  // the longest of 10, 5, 2 or 1 mm that fits in 40% of the view's width
+  var mm = [10, 5, 2, 1].filter(function (m) { return m / v.img.step * v.scale <= v.cssW * 0.4; })[0];
+  if (!mm) return;
+  var len = mm / v.img.step * v.scale, x = 10, y = v.cssH - 14;
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
   polyline(ctx, [[x, y - 4], [x, y], [x + len, y], [x + len, y - 4]]);
-  ctx.lineWidth = 1.5; label(ctx, "10 mm", x + len + 6, y - 9, "#fff");
+  ctx.lineWidth = 1.5; label(ctx, mm + " mm", x + len + 6, y - 9, "#fff");
 }
 
 function drawRuler(v, ctx) {
@@ -412,7 +435,7 @@ function hint(text) {
     if (S.mode === "arch") t = S.archPts.length < 2
       ? "Move the slice to the middle of the ridge, then click along the middle of the ridge on the axial view, a point every tooth or so, end to end. The panoramic and cross-sections follow the curve you draw."
       : "Click the panoramic to choose where the cross-section is cut, or use the slider under it. Clicks on the axial view add to the arch.";
-    else if (S.mode === "ruler") t = "Click two points on any view. A third click starts a new measurement.";
+    else if (S.mode === "ruler") t = "Click two points on any view. A third click starts a new measurement. To place points more finely, zoom the cross-section with the mouse wheel, or + and −; a measurement on it survives the zoom.";
     else t = "Click the middle of the canal on the cross-section. Do it on sections along its course, closest at the implant site. The line between your points is an estimate: measure to the canal you can see, not to the line.";
   }
   q(".sc-hint").textContent = t;
@@ -440,7 +463,7 @@ function onCanvasClick(k, e) {
     return;
   }
   // ruler
-  if (!S.ruler || S.ruler.view !== k || S.ruler.pts.length === 2) S.ruler = { view: k, img: v.img, pts: [p], px: [[i, j]], dist: null };
+  if (!S.ruler || S.ruler.view !== k || S.ruler.pts.length === 2) S.ruler = { view: k, plane: v.img.plane || null, pts: [p], px: [[i, j]], dist: null };
   else { S.ruler.pts.push(p); S.ruler.px.push([i, j]); S.ruler.dist = distanceMm(S.ruler.pts[0], S.ruler.pts[1]); }
   showReading();
   drawAll();
@@ -451,6 +474,36 @@ function moveSection(s) {
   S.s = Math.max(0, Math.min(S.arch.length, s));
   q(".sc-pos").value = S.s;
   cutSection(); layoutAll(); drawAll();
+}
+
+/* Zoom the cross-section to z, keeping the patient point at fractional pixel
+   (i, j) of the current image under the same place on screen. */
+function zoomSection(z, i, j) {
+  var img = views.section.img;
+  if (!img || !S.arch) return;
+  z = Math.max(ZOOMS[0], Math.min(ZOOMS[ZOOMS.length - 1], z));
+  if (i === undefined) { i = img.w / 2 - 0.5; j = img.h / 2 - 0.5; }
+  var fx = (i + 0.5) / img.w - 0.5, fy = 0.5 - (j + 0.5) / img.h;
+  // the point's own offsets from the unzoomed window's centre
+  var pa = S.across + fx * img.w * img.step, pu = S.up + fy * img.h * img.step;
+  var W = SECTION_W / z, H = VIEW_H / z, c = zoomAbout(pa, pu, fx, fy, W, H);
+  S.zoom = z;
+  S.across = z === 1 ? 0 : Math.max(-SECTION_W / 2, Math.min(SECTION_W / 2, c.across));
+  S.up = z === 1 ? 0 : Math.max(-VIEW_H / 2, Math.min(VIEW_H / 2, c.up));
+  cutSection(); layoutAll(); drawAll();
+}
+function stepZoom(dir) {
+  // the next level up or down from wherever the wheel has left the zoom
+  var next = dir > 0 ? ZOOMS.filter(function (z) { return z > S.zoom + 1e-9; })[0]
+                     : ZOOMS.filter(function (z) { return z < S.zoom - 1e-9; }).pop();
+  if (next !== undefined) zoomSection(next);
+}
+function onSectionWheel(e) {
+  var v = views.section;
+  if (!v.img || !S.arch) return;
+  e.preventDefault();
+  var r = v.canvas.getBoundingClientRect();
+  zoomSection(S.zoom * (e.deltaY < 0 ? 1.25 : 0.8), (e.clientX - r.left) / v.scale - 0.5, (e.clientY - r.top) / v.scale - 0.5);
 }
 
 function fmt(x) { return (Math.round(x * 10) / 10).toFixed(1); }
@@ -495,6 +548,9 @@ function onClick(e) {
   else if (a === "pick-folder") q(".sc-folder").click();
   else if (a === "pick-files") q(".sc-files").click();
   else if (a === "swap") { if (!S.arch) return; S.swapped = !S.swapped; S.side = -S.side; S.sideSure = true; cutSection(); layoutAll(); drawAll(); }
+  else if (a === "zoom-in") stepZoom(1);
+  else if (a === "zoom-out") stepZoom(-1);
+  else if (a === "zoom-reset") zoomSection(1);
   else if (a === "prev") moveSection(S.s - 1);
   else if (a === "next") moveSection(S.s + 1);
   else if (a === "up" || a === "down") { S.offset += a === "up" ? 5 : -5; cutPlanning(); layoutAll(); drawAll(); }
@@ -511,7 +567,7 @@ function onClick(e) {
   else if (a === "clear") {
     if (S.mode === "canal") { S.canal = []; S.path = []; drawAll(); }
     else if (S.mode === "ruler") { S.ruler = null; showReading(); drawAll(); }
-    else { S.archPts = []; S.archOrder = []; S.s = 0; S.offset = 0; S.swapped = false; cutPlanning(); layoutAll(); drawAll(); hint(); }
+    else { S.archPts = []; S.archOrder = []; S.s = 0; S.offset = 0; S.swapped = false; S.zoom = 1; S.across = 0; S.up = 0; cutPlanning(); layoutAll(); drawAll(); hint(); }
   }
   else if (a === "grey-reset") { q(".sc-bright").value = 500; q(".sc-contrast").value = 500; regrey(); }
 }
@@ -542,6 +598,8 @@ function onKey(e) {
   if (e.key === "Escape") { e.preventDefault(); hide(); return; }
   var tag = e.target.tagName;
   if (!S || !S.vol || tag === "INPUT" || tag === "SELECT") return;
+  if (e.key === "+" || e.key === "=") { e.preventDefault(); stepZoom(1); return; }
+  if (e.key === "-" || e.key === "_") { e.preventDefault(); stepZoom(-1); return; }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); moveSection(S.s + (e.key === "ArrowLeft" ? -0.5 : 0.5)); }
   else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
     e.preventDefault();
@@ -578,6 +636,7 @@ var CSS =
   "#scan .sc-box{display:flex;justify-content:center;align-items:center;min-height:120px;}#scan canvas{display:block;}" +
   "#scan .sc-under{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;color:#9FB4D6;}#scan .sc-under input{flex:1;}" +
   "#scan .sc-side{margin:0 0 6px;font-size:12.5px;color:#FFD27A;}" +
+  "#scan .sc-zoom{display:inline-flex;align-items:center;gap:4px;margin-left:6px;}#scan .sc-zoomval{font-family:var(--mono,monospace);min-width:2.6em;text-align:center;color:#E6ECF5;}" +
   "#scan .sc-measure{background:#0F1D33;border:1px solid #22324D;border-radius:8px;padding:12px 14px;}" +
   "#scan .sc-measure h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9FB4D6;margin:12px 0 6px;font-weight:600;}#scan .sc-measure h3:first-child{margin-top:0;}" +
   "#scan .sc-reading{font-size:15px;margin:0;}#scan .sc-reading strong{font-family:var(--mono,monospace);font-size:22px;color:#B9FF8A;}" +

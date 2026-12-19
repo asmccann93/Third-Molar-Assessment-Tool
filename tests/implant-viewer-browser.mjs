@@ -135,6 +135,46 @@ try {
   ok('"Bone width" puts the reading into the form', await page.evaluate(() => window.answers.bl) === (Math.round(width * 10) / 10).toFixed(1));
   if (shots) await page.screenshot({ path: join(shots, 'viewer-ruler.png') });
 
+  // Zoom. The wheel zooms about the cursor: the point under it stays under it.
+  const under = (x, y) => page.evaluate(async ([x, y]) => {
+    const V = await import('/implant/viewer.js'), v = window.__implantScan.views().section, r = v.canvas.getBoundingClientRect();
+    return V.imageToMm(v.img, (x - r.left) / v.scale - 0.5, (y - r.top) / v.scale - 0.5);
+  }, [x, y]);
+  const [ex, ey] = await at('section', onArch(0, 25, R + half));
+  const before3d = await under(ex, ey);
+  await page.mouse.move(ex, ey);
+  await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(50);
+  const after3d = await under(ex, ey), zoomNow = await state((S) => S.zoom);
+  const drift = Math.hypot(...before3d.map((x, k) => x - after3d[k]));
+  ok('the mouse wheel zooms the cross-section about the cursor (the point under it moves less than 0.05 mm)', zoomNow > 1.2 && drift < 0.05, `zoom ${zoomNow}, drift ${drift.toFixed(3)}`);
+  await page.click('[data-sc="zoom-reset"]');
+  for (let k = 0; k < 3; k++) await page.click('[data-sc="zoom-in"]');
+  ok('the + button steps the zoom to 3×, and the caption says so', await state((S) => S.zoom) === 3 && (await page.textContent('#scan .sc-zoomval')).trim() === '3×');
+  ok('at 3× the section is cut three times finer, not just enlarged', await page.evaluate(() => Math.abs(window.__implantScan.views().section.img.step - 0.1 / 3) < 1e-9));
+  await page.click('[data-sc-mode="ruler"]');
+  await clickAt('section', onArch(0, 25, R + half));
+  await clickAt('section', onArch(0, 25, R - half));
+  const width3 = await state((S) => S.ruler && S.ruler.dist);
+  ok('at 3× the ruler reads the 7.0 mm ridge to within 0.05 mm', width3 !== null && Math.abs(width3 - 7) <= 0.05, String(width3));
+  // A measurement begun zoomed in and finished at the full view still stands.
+  await clickAt('section', onArch(0, 25, R + half));
+  await page.click('[data-sc="zoom-reset"]');
+  const kept = await state((S) => S.ruler && S.ruler.pts.length);
+  await clickAt('section', onArch(0, 25, R - half));
+  const across = await state((S) => S.ruler && S.ruler.dist);
+  ok('a measurement started at 3× and finished at the full view keeps its first point', kept === 1 && Math.abs(across - 7) <= 0.1, `${kept}, ${across}`);
+  if (shots) {
+    for (let k = 0; k < 2; k++) await page.click('[data-sc="zoom-in"]');
+    await page.screenshot({ path: join(shots, 'viewer-zoom.png') });
+    await page.click('[data-sc="zoom-reset"]');
+  }
+  ok('moving to another section ends a measurement on the old one', await (async () => {
+    await clickAt('section', onArch(0, 25, R)); await page.click('[data-sc="next"]');
+    return await state((S) => S.ruler === null); })());
+  await page.click('[data-sc="prev"]');
+  await setRange('#scan .sc-pos', sFront);
+
   // Ruler: crest to the roof of the canal, straight down over the canal.
   await clickAt('section', onArch(0, 30, R - canalLingual));
   await clickAt('section', onArch(0, 16.5, R - canalLingual));

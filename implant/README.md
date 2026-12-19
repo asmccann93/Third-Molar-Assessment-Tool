@@ -31,7 +31,9 @@ computer, the Bone and space step offers "Measure on the scan". It loads
 the CBCT export (folder or single file), draws the arch on an axial slice, and
 gets a panoramic and cross-sections cut along it (buccal on the left, flagged
 for checking when the arch is too straight to tell). A ruler measures between
-two clicked points on any one view, as a straight line in the patient, and its
+two clicked points on any one view, as a straight line in the patient (the
+cross-section zooms to 4×, by mouse wheel about the cursor or by buttons, and
+re-cuts finer as it does; a measurement on it survives the zoom), and its
 reading can be put into any of the site's measurement boxes; the boxes stay
 editable. The canal can be traced by clicking its centre on cross-sections; the
 line between the points is drawn as an estimate and is never measured to. The

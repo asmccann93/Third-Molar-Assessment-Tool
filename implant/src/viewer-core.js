@@ -737,12 +737,24 @@ export function panoFromMm(img, p) {
 /* The section across the arch at arc length s, buccal on the left. `side` is
    buccalSide(arch).sign, or its opposite once the clinician has swapped it.
    Columns run buccal to lingual; rows run up the patient. */
-export function sectionAt(vol, arch, s, centreH, widthMm, heightMm, step, side) {
+export function sectionAt(vol, arch, s, centreH, widthMm, heightMm, step, side, shiftMm) {
   var f = arch.frame, at = archAt(arch, s), sg = side < 0 ? -1 : 1;
   var buccal = unit(add(scale(f.u, -at.t[1] * sg), scale(f.v, at.t[0] * sg)));
-  var img = reslice(vol, toPatient(f, at.p[0], at.p[1], centreH), scale(buccal, -1), f.up, widthMm, heightMm, step);
+  // shiftMm moves the window across the arch, lingually if positive: the same
+  // plane, seen off-centre, which is what zooming in on one side needs.
+  var centre = add(toPatient(f, at.p[0], at.p[1], centreH), scale(buccal, -(shiftMm || 0)));
+  var img = reslice(vol, centre, scale(buccal, -1), f.up, widthMm, heightMm, step);
   img.kind = "section"; img.s = at.s; img.side = sg;
   return img;
+}
+
+/* Zooming a view about a point: the new window's centre, in the window's own
+   offsets (across, up), so that the point under the cursor stays under it.
+   (fx, fy) is where the cursor sits in the window, each -0.5 to 0.5 from the
+   middle, x rightwards and y upwards; (pa, pu) the point's own offsets; W and
+   H the new window's size in mm. */
+export function zoomAbout(pa, pu, fx, fy, W, H) {
+  return { across: pa - fx * W, up: pu - fy * H };
 }
 
 /* The canal as drawn: a smooth curve through the points the clinician placed,

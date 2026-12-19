@@ -1220,6 +1220,23 @@ section('Planning views on a curved arch: arch, panoramic, sections, canal trace
     ok(`at ${deg}°: two points placed on the section 13.5 mm apart in the patient measure 13.5 mm`,
       Math.abs(V.distanceMm(V.imageToMm(sec, canal.i, row(30)), V.imageToMm(sec, canal.i, row(16.5))) - 13.5) < 1e-9);
   }
+  // Zoom: the same plane, cut off-centre and finer.
+  const s0 = V.sectionAt(vol, arch, sAt(0), 17.5, 24, 34, 0.1, side.sign);
+  const shifted = V.sectionAt(vol, arch, sAt(0), 17.5, 24, 34, 0.1, side.sign, 3);
+  ok('a section moved 3 mm across the arch is the same plane, its centre 3 mm lingual',
+    Math.abs(V.mmToImage(s0, shifted.centre).off) < 1e-9 && Math.abs(V.mmToImage(s0, shifted.centre).i - (s0.w / 2 - 0.5) - 30) < 1e-6);
+  {
+    const pt = onArch(0, 25, R + 3.5);              // the buccal edge of the ridge, 5 mm below the crest
+    const m = V.mmToImage(s0, pt), fx = (m.i + 0.5) / s0.w - 0.5, fy = 0.5 - (m.j + 0.5) / s0.h;
+    const c = V.zoomAbout(fx * 24, fy * 34, fx, fy, 24 / 3, 34 / 3);
+    const z3 = V.sectionAt(vol, arch, sAt(0), 17.5 + c.up, 8, 34 / 3, 0.1 / 3, side.sign, c.across);
+    const m3 = V.mmToImage(z3, pt);
+    ok('zooming 3× about a point keeps that point at the same place in the view',
+      Math.abs((m3.i + 0.5) / z3.w - 0.5 - fx) < 1e-6 && Math.abs(0.5 - (m3.j + 0.5) / z3.h - fy) < 1e-6, JSON.stringify({ fx, fy, m3 }));
+    const row = z3.h / 2 - 0.5 - (25 - 17.5 - c.up) / z3.step;
+    const w3 = sampleLine(V.imageToMm(z3, 0, row), V.imageToMm(z3, z3.w - 1, row), 100);
+    ok('and the zoomed section still shows the buccal edge where it is', w3.length >= 1 && near(V.imageToMm(z3, 0, row).map((x, k) => x + (V.imageToMm(z3, z3.w - 1, row)[k] - x) * w3[0] / V.distanceMm(V.imageToMm(z3, 0, row), V.imageToMm(z3, z3.w - 1, row))), pt, 0.1));
+  }
   const sw = V.sectionAt(vol, arch, sAt(0), 17.5, 24, 34, 0.1, -side.sign);
   ok('swapping the sides puts buccal on the right', V.mmToImage(sw, onArch(0, 15, R - canalLingual)).i < sw.w / 2 - 0.5 - 9);
 
