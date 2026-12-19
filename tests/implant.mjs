@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
+import { dicomSlice, curvedPhantom, CURVED, onArch } from './phantom.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, '../implant/index.html'), 'utf8');
@@ -23,12 +24,13 @@ const ok = (label, cond, detail = '') => {
 const section = (t) => console.log(`\n${t}\n${'-'.repeat(t.length)}`);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-function boot() {
+function boot({ desktop = false } = {}) {
   const dom = new JSDOM(html, {
     runScripts: 'dangerously', pretendToBeVisual: true,
     url: 'https://oralsurgeryassess.com/implant/',
     beforeParse(win) {
       win.scrollTo = () => {};
+      if (desktop) win.matchMedia = (q) => ({ matches: /min-width: 900px/.test(q) && /pointer: fine/.test(q), media: q });
       win.__copied = null;
       win.navigator.clipboard = { writeText: async (t) => { win.__copied = t; } };
       win.print = () => {};
@@ -609,51 +611,44 @@ section('Referral letter');
   ok('and an ordinary print of the plan leaves the letter out', /<details id="letter" class="letter noprint">/.test(html));
 }
 
-section('CBCT viewer core, on a synthetic phantom');
-
-// A minimal DICOM writer: Explicit VR Little Endian, one slice per file.
-function dicomSlice({ rows, cols, ipp, iop, ps, raw, slope, intercept, instance, extra = {}, ts = '1.2.840.10008.1.2.1', bare = false, bits = 16, samples = 1, seriesUid = '1.2.3.999' }) {
-  const chunks = [];
-  const enc = new TextEncoder();
-  const el = (group, elem, vr, value) => {
-    let bytes;
-    if (value instanceof Uint8Array) bytes = value;
-    else if (vr === 'US') { bytes = new Uint8Array(2); new DataView(bytes.buffer).setUint16(0, value, true); }
-    else if (vr === 'UL') { bytes = new Uint8Array(4); new DataView(bytes.buffer).setUint32(0, value, true); }
-    else { bytes = enc.encode(String(value)); if (bytes.length % 2) bytes = Uint8Array.from([...bytes, vr === 'UI' ? 0 : 32]); }
-    if (bare && group !== 2) {
-      // implicit VR: tag, then a 4-byte length, no VR
-      const head = new Uint8Array(8), dv = new DataView(head.buffer);
-      dv.setUint16(0, group, true); dv.setUint16(2, elem, true); dv.setUint32(4, bytes.length, true);
-      return [head, bytes];
-    }
-    const long = ['OB', 'OW', 'UN', 'SQ', 'UT'].includes(vr);
-    const head = new Uint8Array(long ? 12 : 8), dv = new DataView(head.buffer);
-    dv.setUint16(0, group, true); dv.setUint16(2, elem, true);
-    head[4] = vr.charCodeAt(0); head[5] = vr.charCodeAt(1);
-    if (long) dv.setUint32(8, bytes.length, true); else dv.setUint16(6, bytes.length, true);
-    return [head, bytes];
+section('Measure on the scan: the way in from the form');
+{
+  const toBone = (b, tooth) => {
+    click($(b.doc, '[data-act="begin"]'));
+    const sel = $(b.doc, '#tooth'); sel.value = tooth; sel.dispatchEvent(new b.win.Event('change', { bubbles: true }));
+    click($(b.doc, '[data-act="next"]')); click($(b.doc, '[data-act="next"]'));
   };
-  const meta = [el(2, 1, 'OB', Uint8Array.from([0, 1])), el(2, 2, 'UI', '1.2.840.10008.5.1.4.1.1.2'),
-    el(2, 3, 'UI', '1.2.3.' + instance), el(2, 0x10, 'UI', ts)].flat();
-  const metaLen = meta.reduce((n, b) => n + b.length, 0);
-  if (!bare) chunks.push(new Uint8Array(128), enc.encode('DICM'), ...el(2, 0, 'UL', metaLen), ...meta);
-  const ds = [
-    [8, 0x16, 'UI', '1.2.840.10008.5.1.4.1.1.2'], [8, 0x60, 'CS', 'CT'],
-    [0x10, 0x10, 'PN', 'SENTINEL^MUST-NOT-DISPLAY'], [0x10, 0x20, 'LO', 'SENTINEL-ID'], [0x10, 0x30, 'DA', '19000101'],
-    [0x20, 0x0e, 'UI', seriesUid], [0x20, 0x13, 'IS', String(instance)],
-    [0x20, 0x32, 'DS', ipp.join('\\')], [0x20, 0x37, 'DS', iop.join('\\')],
-    ...(extra.frames ? [[0x28, 0x08, 'IS', String(extra.frames)]] : []),
-    [0x28, 0x02, 'US', samples], [0x28, 0x04, 'CS', samples === 3 ? 'RGB' : 'MONOCHROME2'], [0x28, 0x10, 'US', rows], [0x28, 0x11, 'US', cols],
-    [0x28, 0x30, 'DS', ps.join('\\')], [0x28, 0x100, 'US', bits], [0x28, 0x101, 'US', bits], [0x28, 0x102, 'US', bits - 1], [0x28, 0x103, 'US', bits === 16 ? 1 : 0],
-    [0x28, 0x1052, 'DS', String(intercept)], [0x28, 0x1053, 'DS', String(slope)],
-    [0x7fe0, 0x10, 'OW', new Uint8Array(raw.buffer)]
-  ];
-  ds.forEach(([g, e, vr, v]) => chunks.push(...el(g, e, vr, v)));
-  const total = chunks.reduce((n, b) => n + b.length, 0), out = new Uint8Array(total);
-  let o = 0; chunks.forEach((b) => { out.set(b, o); o += b.length; });
-  return out;
+  const phone = boot();
+  toBone(phone, '36');
+  ok('on a phone or tablet there is no scan button, only a note that a computer can do it',
+    !$(phone.doc, '[data-act="scan"]') && /On a computer, you can open the CBCT/.test(phone.doc.getElementById('root').textContent));
+  const pc = boot({ desktop: true });
+  toBone(pc, '36');
+  const btn = $(pc.doc, '[data-act="scan"]');
+  ok('on a computer, the Bone and space step offers to measure on the scan', !!btn && /Measure on the scan/.test(btn.textContent));
+  ok('and says the scan is not uploaded', /not uploaded/.test(pc.doc.getElementById('root').textContent));
+  ok('the viewer is not loaded until asked for', !/viewer\.js/.test([...pc.doc.scripts].map((x) => x.src).join(' ')));
+  ok('the page loads it by an absolute path, so /implant without the slash works too', /import\("\/implant\/viewer\.js"\)/.test(html));
+  click(btn);
+  await tick(50);
+  ok('if the viewer cannot load, the clinician is told, and the button works again',
+    /could not be loaded/.test(pc.doc.getElementById('root').textContent) && $(pc.doc, '[data-act="scan"]') && !$(pc.doc, '[data-act="scan"]').disabled);
+  const keys = (t) => { const b = boot(); toBone(b, t); return b.L.scanFields(); };
+  const f36 = keys('36');
+  ok('at 36 the ruler can fill space, width, height to the canal, and restorative space',
+    f36.map((f) => f.k).join() === 'md,bl,ht,rest' && /inferior alveolar canal/.test(f36.find((f) => f.k === 'ht').label));
+  const f44 = keys('44');
+  ok('at 44 it can also fill the distance to the nerve', f44.map((f) => f.k).join() === 'md,bl,ht,fd,rest');
+  ok('at 16 the height is named to the sinus floor', /sinus floor/.test(keys('16').find((f) => f.k === 'ht').label));
+  pc.L.scanHost.fill('bl', '7.0');
+  ok('a reading put into a box appears on the form', $(pc.doc, '#in-bl').value === '7.0' && pc.L.evaluate(pc.win.eval('answers')).measures.bl === 7);
+  pc.L.scanHost.fill('dia', '4.1');
+  ok('the ruler cannot fill a box outside Bone and space, such as the implant diameter', pc.win.eval('answers').dia === undefined);
+  pc.L.scanHost.fill('fd', '6.0');
+  ok('nor a box the site does not ask (distance to the foramen at 36)', pc.win.eval('answers').fd === undefined);
 }
+
+section('CBCT viewer core, on a synthetic phantom');
 
 // The phantom: a 7.0 mm wide ridge of bone (1200) from z 5 to 30, running at 30
 // degrees to the scanner's x axis, with a canal (0) of radius 1.5 centred at z 15.
@@ -1145,6 +1140,143 @@ section('Review of 25 September: checks not made, stored bits, orientation, dama
   // A header claiming a volume too big to hold is refused with a reason.
   const huge = load([dicomMulti({ rows: 4, cols: 4, lossless: true, claim: { rows: 65535, cols: 65535 }, frames: three(new Uint16Array(16).fill(1000)), ps: [0.5, 0.5] })]);
   ok('a volume over the size limit is refused with a plain reason, not a crash', huge instanceof V.ScanError && /too large for the viewer/.test(huge.message), huge && (huge.message || 'loaded'));
+}
+
+section('Planning views on a curved arch: arch, panoramic, sections, canal trace');
+{
+  const V = await import('data:text/javascript;base64,' + Buffer.from(viewerSrc).toString('base64'));
+  const vol = V.loadSeries(curvedPhantom(), V.dicomParser);
+  const F = V.scanFrame(vol);
+  const { R, C, canalLingual } = CURVED;
+  const sampleLine = (a, b, thr) => {   // where the grey value crosses thr, along a straight line, in mm from a
+    const L = V.distanceMm(a, b), n = Math.round(L / 0.01), out = [];
+    let prev = V.sampleMm(vol, a) >= thr;
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, v = V.sampleMm(vol, a.map((x, k) => x + (b[k] - x) * t)) >= thr;
+      if (v !== prev) out.push(t * L);
+      prev = v;
+    }
+    return out;
+  };
+  const near = (a, b, tol) => V.distanceMm(a, b) <= tol;
+
+  ok("the frame puts the patient's left on the right of the screen, anterior at the top", F.u[0] > 0.99 && F.v[1] < -0.99 && F.up[2] > 0.99);
+
+  const ax = V.axialSlice(vol, F, 20, 700);
+  const front = V.mmToImage(ax, onArch(0, 20)), right = V.mmToImage(ax, onArch(-70, 20));
+  ok("on the axial view the front of the arch is at the top, and the patient's right on the left",
+    front.j < ax.h * 0.25 && right.i < ax.w * 0.25 && Math.abs(front.off) < 1e-9, JSON.stringify({ front, right, w: ax.w, h: ax.h }));
+  ok('the axial view shows bone on the ridge and air inside the arch',
+    ax.data[Math.round(front.i) + ax.w * Math.round(front.j)] > 1000 && V.sampleMm(vol, [0, 5, 20]) < -900);
+  ok('a pixel on the axial view converts back to the same millimetres', near(V.imageToMm(ax, front.i, front.j), onArch(0, 20), 1e-9));
+
+  // The clinician clicks five points along the ridge on the slice at z 20, starting at the patient's left.
+  const clicks = [70, 35, 0, -35, -70].map((d) => onArch(d, 20));
+  const arch = V.archCurve(F, clicks, 0.2);
+  const trueLen = R * 140 * Math.PI / 180;
+  const radius = (p2) => Math.hypot(p2[0] - C[0], -p2[1] - C[1]);   // (a, b) = (x, -y)
+  ok("the arch runs from the patient's right, whichever end the clicks started from", V.archAt(arch, 0).p[0] < -15);
+  ok('the arch passes through every clicked point (within 0.05 mm)', clicks.every((c) => Math.abs(V.archParam(arch, c).depth) < 0.05));
+  ok('between the clicks it stays on the ridge centre (within 0.2 mm), from only five clicks round 140°', arch.pts.every((p) => Math.abs(radius(p) - R) < 0.2),
+    Math.max(...arch.pts.map((p) => Math.abs(radius(p) - R))).toFixed(3));
+  const tanErr = (i) => { const p = arch.pts[i], r = radius(p), rad = [(p[0] - C[0]) / r, (p[1] + C[1]) / r];
+    return Math.asin(Math.min(1, Math.abs(arch.tan[i][0] * rad[0] + arch.tan[i][1] * rad[1]))) * 180 / Math.PI; };
+  const worstTan = Math.max(...arch.pts.map((_, i) => tanErr(i)));
+  ok('and its direction is within 5° of the ridge everywhere, ends included (a 7 mm ridge then reads under 7.03)', worstTan < 5, worstTan.toFixed(2) + '°');
+  ok('its length is right (within 1%)', Math.abs(arch.length - trueLen) / trueLen < 0.01, arch.length.toFixed(2) + ' vs ' + trueLen.toFixed(2));
+  // A point added later between two others goes between them, not on the end.
+  let pts = [onArch(-70, 20), onArch(70, 20)];
+  pts = V.archInsert(F, pts, onArch(0, 20));
+  pts = V.archInsert(F, pts, onArch(-35, 20));
+  pts = V.archInsert(F, pts, onArch(35, 20));
+  pts = V.archInsert(F, pts, onArch(78, 20));
+  pts = V.archInsert(F, pts, onArch(-78, 20));
+  const degOf = (p) => Math.round(Math.atan2(p[0] - C[0], -(p[1] - C[1])) * 180 / Math.PI);
+  ok('a point clicked later goes where it belongs on the arch: between two others, or beyond an end',
+    pts.map(degOf).join() === '-78,-70,-35,0,35,70,78', pts.map(degOf).join());
+  const back = V.archCurve(F, clicks.slice().reverse(), 0.2);
+  ok('clicking the same points in the other order gives the same arch', near([...V.archAt(back, 17).p, 0], [...V.archAt(arch, 17).p, 0], 1e-6));
+  const side = V.buccalSide(arch);
+  const at = V.archAt(arch, arch.length * 0.3), bdir = [-at.t[1] * side.sign, at.t[0] * side.sign];
+  ok('buccal is found on the outside of the arch, and the finding is sure', side.sure &&
+    radius([at.p[0] + bdir[0], at.p[1] + bdir[1]]) > R + 0.9, JSON.stringify(side));
+
+  const sAt = (deg) => V.archParam(arch, onArch(deg, 20)).s;
+  for (const deg of [-55, 0, 50]) {
+    const sec = V.sectionAt(vol, arch, sAt(deg), 17.5, 24, 34, 0.1, side.sign);
+    const canal = V.mmToImage(sec, onArch(deg, 15, R - canalLingual));
+    ok(`at ${deg}°: the section is square to the arch (the canal centre lies in its plane)`, Math.abs(canal.off) < 0.05, canal.off.toFixed(3));
+    const row = (z) => sec.h / 2 - 0.5 - (z - 17.5) / sec.step;
+    const a = V.imageToMm(sec, 0, row(25)), b = V.imageToMm(sec, sec.w - 1, row(25));
+    const w = sampleLine(a, b, 100);
+    ok(`at ${deg}°: ridge width across the section reads 7.0 mm (within 0.1)`, w.length === 2 && Math.abs(w[1] - w[0] - 7) < 0.1, JSON.stringify(w.map((x) => x.toFixed(3))));
+    // the ridge's middle on the section, in pixels from its left edge
+    const mid = w.length === 2 ? (w[0] + w[1]) / 2 / sec.step : NaN;
+    ok(`at ${deg}°: buccal is on the left (the canal shows 1.0 mm right of the ridge's middle)`,
+      Math.abs((canal.i - mid) * sec.step - canalLingual) < 0.1, ((canal.i - mid) * sec.step).toFixed(3));
+    const top = V.imageToMm(sec, canal.i, row(34)), bottom = V.imageToMm(sec, canal.i, row(10));
+    const crest = sampleLine(top, bottom, 100)[0], roof = sampleLine(top, bottom, 600)[1];
+    ok(`at ${deg}°: crest to canal, straight down the section, reads 13.5 mm (within 0.1)`, Math.abs(roof - crest - 13.5) < 0.1, (roof - crest).toFixed(3));
+    ok(`at ${deg}°: two points placed on the section 13.5 mm apart in the patient measure 13.5 mm`,
+      Math.abs(V.distanceMm(V.imageToMm(sec, canal.i, row(30)), V.imageToMm(sec, canal.i, row(16.5))) - 13.5) < 1e-9);
+  }
+  const sw = V.sectionAt(vol, arch, sAt(0), 17.5, 24, 34, 0.1, -side.sign);
+  ok('swapping the sides puts buccal on the right', V.mmToImage(sw, onArch(0, 15, R - canalLingual)).i < sw.w / 2 - 0.5 - 9);
+
+  const pano = V.panoramic(vol, arch, 17.5, 36, 0);
+  const iFront = V.panoFromMm(pano, onArch(0, 20)).i, prow = (z) => pano.h / 2 - 0.5 - (z - 17.5) / pano.step;
+  ok('the panoramic is one column per arch sample, with square pixels', pano.w === arch.pts.length && pano.step === arch.step);
+  ok('a point clicked on the panoramic lies on the arch line', [0, 40, 120, pano.w - 1].every((i) => {
+    const q = V.archParam(arch, V.panoToMm(pano, i, 30)); return Math.abs(q.depth) < 1e-6; }));
+  ok('panoramic pixels and millimetres convert both ways', [[5, 7], [100.3, 60.6], [200, 150]].every(([i, j]) => {
+    const m = V.panoFromMm(pano, V.panoToMm(pano, i, j)); return Math.abs(m.i - i) < 1e-6 && Math.abs(m.j - j) < 1e-6; }));
+  ok('two points straight down the panoramic, 13.5 mm apart in the patient, measure 13.5 mm',
+    Math.abs(V.distanceMm(V.panoToMm(pano, iFront, prow(30)), V.panoToMm(pano, iFront, prow(16.5))) - 13.5) < 1e-9);
+  ok('the panoramic shows bone below the crest and air above it',
+    pano.data[Math.round(iFront) + pano.w * Math.round(prow(28))] > 1000 && pano.data[Math.round(iFront) + pano.w * Math.round(prow(32))] < -900);
+  const slab = V.panoramic(vol, arch, 17.5, 36, 10);
+  const sv = slab.data[Math.round(iFront) + slab.w * Math.round(prow(25))];
+  ok('a 10 mm slab averages across the 7 mm ridge, as a panoramic radiograph does', sv > 400 && sv < 700, sv.toFixed(0));
+  const secF = V.sectionAt(vol, arch, Math.round(iFront) * pano.step, 17.5, 24, 34, 0.1, side.sign);
+  ok('the section at a panoramic column passes through that column, at the same heights',
+    near(V.imageToMm(secF, secF.w / 2 - 0.5, secF.h / 2 - 0.5 - (25 - 17.5) / secF.step), V.panoToMm(pano, Math.round(iFront), prow(25)), 1e-6));
+
+  // Canal trace: the clinician clicks the canal centre on five sections.
+  // Clicked out of order, as a clinician might: the path sorts them along the arch.
+  const clicked = [0, 60, -30, 30, -60].map((d) => {
+    const sec = V.sectionAt(vol, arch, sAt(d), 17.5, 24, 34, 0.1, side.sign), m = V.mmToImage(sec, onArch(d, 15, R - canalLingual));
+    return V.imageToMm(sec, m.i, m.j);
+  });
+  const trace = V.canalPath(arch, clicked);
+  ok('the drawn canal passes through every point placed, in order along the arch',
+    clicked.every((c) => trace.some((p) => V.distanceMm(p, c) < 1e-9)) &&
+    trace.every((p, k) => k === 0 || V.archParam(arch, p).s >= V.archParam(arch, trace[k - 1]).s - 1e-6));
+  ok('and has no gap wider than 0.5 mm', trace.every((p, k) => k === 0 || V.distanceMm(p, trace[k - 1]) < 0.5));
+  for (const deg of [-45, 15, 52]) {
+    const sec = V.sectionAt(vol, arch, sAt(deg), 17.5, 24, 34, 0.1, side.sign), x = V.canalCrossing(trace, sec);
+    ok(`the traced canal is shown where the canal is on a section between the clicks (${deg}°, within 0.2 mm)`,
+      x && near(x.p, onArch(deg, 15, R - canalLingual), 0.2), x ? V.distanceMm(x.p, onArch(deg, 15, R - canalLingual)).toFixed(3) : 'none');
+  }
+  const high = V.sectionAt(vol, arch, sAt(15), 40, 24, 10, 0.1, side.sign);
+  ok('a crossing above or below the section\'s window is not drawn on it', V.canalCrossing(trace, high) === null);
+  const beyond = V.sectionAt(vol, arch, sAt(75), 17.5, 24, 34, 0.1, side.sign);
+  ok('and is not shown on a section beyond the traced length', V.canalCrossing(trace, beyond) === null);
+  ok('a traced point projects onto the panoramic at its height, and lingual of the arch line', (() => {
+    const m = V.panoFromMm(pano, clicked[0]); return Math.abs(m.j - prow(15)) < 0.01 && Math.abs(Math.abs(m.depth) - canalLingual) < 0.05; })());
+
+  const short = V.archCurve(F, [onArch(-10, 20), onArch(10, 20)], 0.2), ss = V.buccalSide(short);
+  ok('on a short straight arch the buccal side is a guess, flagged as one, and the guess is anterior', !ss.sure &&
+    V.mmToImage(V.sectionAt(vol, short, short.length / 2, 17.5, 24, 34, 0.1, ss.sign), onArch(0, 15, R - canalLingual)).i > 120 - 0.5);
+  const refusedArch = (pts) => { try { V.archCurve(F, pts, 0.2); return 'drew'; } catch (e) { return e instanceof V.ScanError ? e.message : 'crashed: ' + e.message; } };
+  ok('an arch from one point is refused, saying what to do', /at least two points/.test(refusedArch([onArch(0, 20)])));
+  ok('and so is one from two clicks on the same spot', /at least two points/.test(refusedArch([onArch(0, 20), onArch(0, 20)])));
+  let nf = 'drew'; try { V.scanFrame({ ...vol, zDir: [1, 0, 0], xDir: [0, 1, 0], yDir: [0, 0, -1] }); } catch (e) { nf = e instanceof V.ScanError ? e.message : 'crashed'; }
+  ok('a scan whose slices are not axial is refused for the planning views', /not axial/.test(nf), nf);
+  const win = V.autoWindow(vol);
+  ok('the starting grey window spans air to bone', win.level - win.width / 2 <= -900 && win.level + win.width / 2 >= 1100, JSON.stringify(win));
+  const ramp = new Int16Array(30001).map((_, k) => -1000 + Math.floor(k / 10));
+  const rw = V.autoWindow({ hu: ramp });
+  ok('and runs from the 1st to the 99.5th centile of the scan\'s values', Math.abs(rw.level - rw.width / 2 - (-970)) <= 5 && Math.abs(rw.level + rw.width / 2 - 1985) <= 5, JSON.stringify(rw));
 }
 
 console.log(`\n${'='.repeat(46)}\n  ${pass} passed, ${fail} failed\n${'='.repeat(46)}\n`);

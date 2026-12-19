@@ -1,0 +1,209 @@
+// tests/implant-viewer-browser.mjs — the scan viewer screen, in Chrome.
+//
+//   npm install playwright-core --no-save
+//   CHROME=/path/to/chrome node tests/implant-viewer-browser.mjs [shots-dir]
+//
+// Serves the site locally with the implant tool's own headers from
+// vercel.json (so the page's Content-Security-Policy is in force), opens the
+// curved synthetic phantom through the page's own file picker, and works the
+// screen as a clinician would: draws the arch on the axial view, measures the
+// ridge and the bone above the canal with the ruler, puts both readings into
+// the form, and traces the canal. Each click is placed at the screen position
+// of a known point of the phantom; the readings must come out right.
+//
+// It also checks the privacy promises: once the scan is chosen the page makes
+// no network request at all, and nothing identifying from the files reaches
+// the screen. Not run in CI (it needs Chrome); run it before pushing changes
+// to the viewer.
+import { createServer } from 'node:http';
+import { readFileSync, writeFileSync, mkdtempSync, existsSync, statSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, extname, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { curvedPhantom, CURVED, onArch } from './phantom.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url)), repo = join(here, '..');
+const shots = process.argv[2] || null;
+if (shots) mkdirSync(shots, { recursive: true });
+let chromium;
+try { ({ chromium } = await import('playwright-core')); }
+catch { ({ chromium } = await import('/home/claude/render/node_modules/playwright-core/index.mjs')); }
+
+let pass = 0, fail = 0;
+const ok = (label, cond, detail = '') => { cond ? pass++ : fail++; console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${label}${!cond && detail ? '  — ' + detail : ''}`); };
+
+// The phantom, written to disk as a clinician's export folder would be.
+const dir = mkdtempSync(join(tmpdir(), 'phantom-'));
+const paths = curvedPhantom().map((bytes, k) => { const p = join(dir, 'IMG' + String(k + 1).padStart(4, '0')); writeFileSync(p, bytes); return p; });
+
+// The implant tool's headers, as Vercel would send them.
+const vercel = JSON.parse(readFileSync(join(repo, 'vercel.json'), 'utf8'));
+const implantHeaders = (vercel.headers.find((h) => h.source === '/implant/:path*') || { headers: [] }).headers;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const server = createServer((req, res) => {
+  let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (path.endsWith('/')) path += 'index.html';
+  const file = normalize(join(repo, path));
+  if (!file.startsWith(repo) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+  const h = { 'content-type': TYPES[extname(file)] || 'application/octet-stream' };
+  if (path.startsWith('/implant/')) implantHeaders.forEach((x) => { h[x.key] = x.value; });
+  res.writeHead(200, h); res.end(readFileSync(file));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const requests = [], problems = [];
+const posted = [];
+page.on('request', (r) => { requests.push(r.url()); if (r.method() !== 'GET' || r.postData()) posted.push(r.method() + ' ' + r.url()); });
+page.on('pageerror', (e) => problems.push('page error: ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error' && !/_vercel\/insights|404/.test(m.text())) problems.push('console: ' + m.text()); });
+
+try {
+  await page.goto(base + '/implant/');
+  await page.click('[data-act="begin"]');
+  await page.selectOption('#tooth', '36');
+  await page.click('[data-act="next"]'); await page.click('[data-act="next"]');
+  await page.click('[data-act="scan"]');
+  await page.waitForSelector('#scan:not([hidden])');
+  ok('the viewer opens over the form, from /implant/viewer.js', requests.some((u) => u.endsWith('/implant/viewer.js')));
+
+  const before = requests.length;
+  await page.setInputFiles('#scan .sc-files', paths);
+  await page.waitForSelector('#scan .sc-main:not([hidden])', { timeout: 30000 });
+  ok('the phantom loads through the page\'s own file picker', await page.isVisible('#scan .sc-main'));
+  const dims = await page.textContent('#scan .sc-dims');
+  ok('the screen shows the scan\'s size and voxel spacing', /164 × 90 × 112 voxels/.test(dims) && /0\.3 × 0\.3 × 0\.3 mm/.test(dims), dims);
+
+  // In the page: the screen position of a point in patient mm, on a view.
+  const at = (view, p) => page.evaluate(async ([view, p]) => {
+    const V = await import('/implant/viewer.js');
+    const v = window.__implantScan.views()[view];
+    v.canvas.scrollIntoView({ block: 'nearest' });
+    const r = v.canvas.getBoundingClientRect();
+    const m = view === 'pano' ? V.panoFromMm(v.img, p) : V.mmToImage(v.img, p);
+    return [r.left + (m.i + 0.5) * v.scale, r.top + (m.j + 0.5) * v.scale];
+  }, [view, p]);
+  const clickAt = async (view, p) => { const [x, y] = await at(view, p); await page.mouse.click(x, y); };
+  const state = (fn) => page.evaluate(`(${fn})(window.__implantScan.state())`);
+  const setRange = (sel, v) => page.evaluate(([sel, v]) => { const el = document.querySelector(sel); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, [sel, v]);
+
+  await setRange('#scan .sc-slice', 20);
+  // Clicked in no particular order, then the last one undone and clicked again.
+  for (const d of [-70, 70, 0, -35, 35]) await clickAt('axial', onArch(d, 20));
+  await page.click('[data-sc="undo"]');
+  const afterUndo = await state((S) => S.archPts.length);
+  await clickAt('axial', onArch(35, 20));
+  ok('five clicks on the axial view draw the arch, and the panoramic and section appear',
+    await state((S) => S.archPts.length === 5 && !!S.arch) && await page.evaluate(() => window.__implantScan.views().pano.canvas.width > 0 && window.__implantScan.views().section.canvas.width > 0));
+  ok('Undo takes off the point clicked last', afterUndo === 4);
+  const placed = await state((S) => S.archPts.map((p) => p.slice()));
+  const order = [-70, -35, 0, 35, 70];
+  const offBy = Math.max(...placed.map((p, k) => Math.hypot(p[0] - onArch(order[k], 20)[0], p[1] - onArch(order[k], 20)[1])));
+  ok('each arch point lands where it was clicked, in order round the arch whatever the click order (within 0.25 mm)', offBy < 0.25, offBy.toFixed(3));
+
+  // Choose the section at the front of the arch by clicking the panoramic.
+  await clickAt('pano', onArch(0, 20));
+  const sFront = await page.evaluate(async (p) => { const V = await import('/implant/viewer.js'); return V.archParam(window.__implantScan.state().arch, p).s; }, onArch(0, 20));
+  const sNow = await state((S) => S.s);
+  ok('a click on the panoramic moves the section there', Math.abs(sNow - sFront) < 0.5, sNow + ' vs ' + sFront);
+  await setRange('#scan .sc-pos', sFront);
+  const side = await page.isHidden('#scan .sc-side');
+  ok('on a curved arch the buccal side is not flagged as a guess', side);
+
+  if (shots) await page.screenshot({ path: join(shots, 'viewer-arch.png') });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(100);
+  const fits = await page.evaluate(() => ['axial', 'section', 'pano'].every((k) => {
+    const r = window.__implantScan.views()[k].canvas.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height > 100; }));
+  ok('on a 1366 x 768 laptop screen all three views are in sight without scrolling', fits);
+  if (shots) await page.screenshot({ path: join(shots, 'viewer-laptop.png') });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.waitForTimeout(100);
+
+  // Ruler: ridge width at 5 mm below the crest.
+  await page.click('[data-sc-mode="ruler"]');
+  const { R, half, canalLingual } = CURVED;
+  await clickAt('section', onArch(0, 25, R + half));
+  await clickAt('section', onArch(0, 25, R - half));
+  const width = await state((S) => S.ruler && S.ruler.dist);
+  ok('the ruler reads the 7.0 mm ridge as 7.0 (within 0.1)', width !== null && Math.abs(width - 7) <= 0.1, String(width));
+  const reading = await page.textContent('#scan .sc-reading');
+  ok('and shows it to one decimal place', /7\.0 mm|6\.9 mm|7\.1 mm/.test(reading), reading);
+  await page.click('[data-sc-use="bl"]');
+  ok('"Bone width" puts the reading into the form', await page.evaluate(() => window.answers.bl) === (Math.round(width * 10) / 10).toFixed(1));
+  if (shots) await page.screenshot({ path: join(shots, 'viewer-ruler.png') });
+
+  // Ruler: crest to the roof of the canal, straight down over the canal.
+  await clickAt('section', onArch(0, 30, R - canalLingual));
+  await clickAt('section', onArch(0, 16.5, R - canalLingual));
+  const height = await state((S) => S.ruler && S.ruler.dist);
+  ok('crest to canal roof reads 13.5 mm (within 0.1)', height !== null && Math.abs(height - 13.5) <= 0.1, String(height));
+  const heightBtn = await page.textContent('[data-sc-use="ht"]');
+  ok('the height button names the structure it is measured to', /inferior alveolar canal/.test(heightBtn), heightBtn);
+  await page.click('[data-sc-use="ht"]');
+  ok('and puts the reading into the form', await page.evaluate(() => window.answers.ht) === (Math.round(height * 10) / 10).toFixed(1));
+  ok('the panel lists what is now in the form', /from the ruler/.test(await page.textContent('#scan .sc-form')));
+
+  // A measurement started on one view and finished on another starts afresh.
+  await clickAt('section', onArch(0, 25, R));
+  await clickAt('pano', onArch(10, 25));
+  const rs = await state((S) => S.ruler && { view: S.ruler.view, n: S.ruler.pts.length });
+  ok('a second point on a different view starts a new measurement, never a cross-view distance', rs && rs.view === 'pano' && rs.n === 1, JSON.stringify(rs));
+  await page.click('[data-sc="clear"]');
+
+  // Canal: the clinician clicks the canal centre on three sections.
+  await page.click('[data-sc-mode="canal"]');
+  for (const d of [-40, 0, 40]) {
+    const s = await page.evaluate(async (p) => { const V = await import('/implant/viewer.js'); return V.archParam(window.__implantScan.state().arch, p).s; }, onArch(d, 20));
+    await setRange('#scan .sc-pos', s);
+    await clickAt('section', onArch(d, 15, R - canalLingual));
+  }
+  const s20 = await page.evaluate(async (p) => { const V = await import('/implant/viewer.js'); return V.archParam(window.__implantScan.state().arch, p).s; }, onArch(20, 20));
+  await setRange('#scan .sc-pos', s20);
+  const shown = await page.evaluate(async () => {
+    const V = await import('/implant/viewer.js'), S = window.__implantScan.state(), img = window.__implantScan.views().section.img;
+    const x = V.canalCrossing(S.path, img); return x && x.p;
+  });
+  const truth = onArch(20, 15, R - canalLingual);
+  const miss = shown ? Math.hypot(shown[0] - truth[0], shown[1] - truth[1], shown[2] - truth[2]) : Infinity;
+  ok('three canal points; on a section between them the traced canal is drawn on the canal (within 0.3 mm)', miss < 0.3, miss.toFixed(3));
+  await clickAt('axial', onArch(0, 20));
+  ok('a canal click off the cross-section is refused with a reason', /on the cross-section/.test(await page.textContent('#scan .sc-hint')) && await state((S) => S.canal.length === 3));
+  if (shots) await page.screenshot({ path: join(shots, 'viewer-canal.png') });
+
+  // The only requests allowed after the scan is chosen are the site's own
+  // font files, fetched the first time the screen uses a typeface: plain GETs
+  // that carry nothing. Anything else fails.
+  const after = requests.slice(before).filter((u) => !/^http:\/\/127\.0\.0\.1:\d+\/fonts\/[\w-]+\.woff2$/.test(u));
+  ok('after the scan was chosen, the page made no request but for its own font files', after.length === 0 && posted.length === 0, after.concat(posted).join(', '));
+  const text = await page.evaluate(() => document.body.innerText);
+  ok('nothing identifying from the files is on the screen (name, ID, birth date, file names)', !/SENTINEL|19000101|IMG0/.test(text));
+
+  await page.click('[data-sc="back"]');
+  ok('Back to the form shows the two readings in their boxes',
+    await page.inputValue('#in-bl') === (Math.round(width * 10) / 10).toFixed(1) && await page.inputValue('#in-ht') === (Math.round(height * 10) / 10).toFixed(1));
+  await page.click('[data-act="scan"]');
+  ok('reopening the viewer keeps the scan, the arch and the canal', await state((S) => !!S.vol && S.archPts.length === 5 && S.canal.length === 3));
+  await page.click('[data-sc="close"]');
+  ok('Close the scan drops it', await state((S) => S.vol === null && S.archPts.length === 0 && S.canal.length === 0) && await page.isHidden('#scan'));
+
+  // Start again drops a loaded scan too.
+  await page.click('[data-act="scan"]');
+  await page.setInputFiles('#scan .sc-files', paths.slice(0, 20));
+  await page.waitForSelector('#scan .sc-main:not([hidden])', { timeout: 30000 });
+  await page.click('[data-sc="back"]');
+  await page.click('[data-act="next"]'); await page.click('[data-act="next"]');
+  page.once('dialog', (d) => d.accept());
+  await page.click('[data-act="restart"]');
+  ok('Start again drops the scan', await state((S) => S.vol === null));
+  ok('no errors in the page, and nothing blocked by its Content-Security-Policy', problems.length === 0, problems.join(' | '));
+} catch (e) {
+  ok('the run completed', false, e.stack || e.message);
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(`\n${'='.repeat(46)}\n  ${pass} passed, ${fail} failed\n${'='.repeat(46)}\n`);
+process.exit(fail ? 1 : 0);

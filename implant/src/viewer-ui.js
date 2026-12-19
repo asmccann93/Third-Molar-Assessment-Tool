@@ -1,0 +1,590 @@
+/* ==========================================================================
+   Implant tool — the scan viewer screen.  oralsurgeryassess.com/implant/
+   Developed by Aiden McCann.
+
+   Opens over the assessment when the clinician asks to measure on a scan.
+   Axial view, an arch the clinician draws, the panoramic and cross-sections
+   cut along it, a canal trace, and a ruler whose reading can be put into the
+   assessment's measurement boxes.
+
+   Deliberately:
+   - the scan is read from the clinician's own disk and never leaves the page:
+     no request is made with it, and nothing of it is stored. Closing the scan
+     drops it;
+   - nothing identifying is shown. The core reads no identifying tag, and this
+     screen shows no file or folder name either, since exports are often named
+     after the patient;
+   - every measurement is two points the clinician placed. The canal line is
+     the clinician's points joined up, and is labelled an estimate between
+     them.
+   ========================================================================== */
+import { dicomParser, Lossless } from "./viewer-deps.js";
+import {
+  ScanError, loadSeries, imageToMm, distanceMm, toGrey, scanFrame, axialSlice, mmToImage,
+  archCurve, archInsert, archPointMm, buccalSide, panoramic, panoToMm, panoFromMm, sectionAt, canalPath,
+  canalCrossing, autoWindow
+} from "./viewer-core.js";
+
+var ARCH_STEP = 0.2, SECTION_W = 30, VIEW_H = 40, SECTION_STEP = 0.1;
+// Files no CBCT export uses for its slices; skipped unread, so a folder that
+// carries the vendor's own viewer program does not have to be held in memory.
+var NOT_SLICES = /\.(exe|dll|ini|txt|html?|js|css|jpe?g|png|gif|bmp|pdf|xml|json|zip|msi|inf|ico|cab|db|lnk|bat|cmd|sys|dat|log)$/i;
+
+var host = null, root = null, S = null, views = {};
+
+function fresh() {
+  return {
+    vol: null, frame: null, win: null, auto: null, h: 0, archPts: [], archOrder: [], arch: null, side: 1, sideSure: true,
+    s: 0, offset: 0, slab: 10, mode: "arch", canal: [], path: [], ruler: null, filled: {}, busy: false
+  };
+}
+
+/* ---------- public ---------- */
+export function openViewer(h) {
+  host = h;
+  if (!root) build();
+  if (!S) S = fresh();
+  root.hidden = false;
+  document.documentElement.classList.add("sc-lock");
+  refreshFields();
+  updateSite();
+  if (S.vol) { layoutAll(); drawAll(); }
+  var first = root.querySelector(S.vol ? '[data-sc-mode="' + S.mode + '"]' : '[data-sc="pick-folder"]');
+  if (first) first.focus();
+}
+
+/* Drop the scan: the volume, every image cut from it, and the canvases. */
+export function closeScan() {
+  S = fresh();
+  if (!root) return;
+  Object.keys(views).forEach(function (k) {
+    var v = views[k]; v.img = null; v.off = null;
+    v.canvas.width = 0; v.canvas.height = 0;
+  });
+  root.querySelectorAll('input[type="file"]').forEach(function (i) { i.value = ""; });
+  q(".sc-open").hidden = false; q(".sc-main").hidden = true;
+  status(""); q(".sc-warn").innerHTML = ""; q(".sc-dims").textContent = "";
+  hide();
+}
+
+// For the browser test only: the state, which holds nothing identifying.
+if (typeof window !== "undefined") window.__implantScan = { state: function () { return S; }, views: function () { return views; } };
+
+/* ---------- building the screen ---------- */
+function q(sel) { return root.querySelector(sel); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+function build() {
+  var style = document.createElement("style");
+  style.textContent = CSS;
+  document.head.appendChild(style);
+  root = document.createElement("div");
+  root.id = "scan"; root.className = "noprint"; root.hidden = true;
+  root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-labelledby", "sc-title");
+  root.innerHTML =
+    '<div class="sc-bar">' +
+      '<h2 id="sc-title">Measure on the scan <span class="sc-site"></span></h2>' +
+      '<span class="sc-private">Read on this computer. Nothing is uploaded or kept.</span>' +
+      '<span class="sc-dims"></span><span class="sc-gap"></span>' +
+      '<button type="button" class="sc-btn" data-sc="back">Back to the form</button>' +
+      '<button type="button" class="sc-btn" data-sc="close">Close the scan</button>' +
+    '</div>' +
+    '<div class="sc-open">' +
+      '<p>Choose the CBCT export: the folder of DICOM files, or a single DICOM file. ' +
+      'It is read here, in this page, and is not uploaded anywhere. Uncompressed and lossless JPEG exports are read, ' +
+      'including the single file the Carestream CS 8100 3D writes.</p>' +
+      '<div class="sc-row">' +
+        '<button type="button" class="sc-btn primary" data-sc="pick-folder">Choose a folder</button>' +
+        '<button type="button" class="sc-btn" data-sc="pick-files">Choose a file</button>' +
+        '<input type="file" class="sc-folder" webkitdirectory multiple hidden>' +
+        '<input type="file" class="sc-files" multiple hidden>' +
+      '</div>' +
+      '<p class="sc-status" role="status" aria-live="polite"></p>' +
+    '</div>' +
+    '<div class="sc-main" hidden>' +
+      '<div class="sc-tools">' +
+        '<div class="sc-seg" role="group" aria-label="What a click does">' +
+          '<button type="button" class="sc-btn" data-sc-mode="arch" aria-pressed="true">Draw the arch</button>' +
+          '<button type="button" class="sc-btn" data-sc-mode="ruler" aria-pressed="false">Ruler</button>' +
+          '<button type="button" class="sc-btn" data-sc-mode="canal" aria-pressed="false">Trace the canal</button>' +
+        '</div>' +
+        '<button type="button" class="sc-btn" data-sc="undo">Undo last point</button>' +
+        '<button type="button" class="sc-btn" data-sc="clear">Clear</button>' +
+        '<span class="sc-gap"></span>' +
+        '<label class="sc-slide">Brightness <input type="range" class="sc-bright" min="0" max="1000" value="500"></label>' +
+        '<label class="sc-slide">Contrast <input type="range" class="sc-contrast" min="0" max="1000" value="500"></label>' +
+        '<button type="button" class="sc-btn" data-sc="grey-reset">Reset grey</button>' +
+      '</div>' +
+      '<p class="sc-hint" role="status" aria-live="polite"></p>' +
+      '<div class="sc-grid">' +
+        '<figure class="sc-view" data-view="axial"><figcaption>Axial <span class="sc-cap-axial"></span></figcaption>' +
+          '<div class="sc-box"><canvas aria-label="Axial view"></canvas></div>' +
+          '<label class="sc-under">Slice <input type="range" class="sc-slice" min="0" max="1" step="any"></label></figure>' +
+        '<figure class="sc-view" data-view="section"><figcaption>Cross-section <span class="sc-cap-section"></span> ' +
+          '<button type="button" class="sc-mini" data-sc="swap">Swap buccal and lingual</button></figcaption>' +
+          '<p class="sc-side" hidden></p>' +
+          '<div class="sc-box"><canvas aria-label="Cross-section"></canvas></div>' +
+          '<div class="sc-under"><button type="button" class="sc-mini" data-sc="prev" aria-label="Move the section 1 mm towards the patient\'s right">&#9664;</button>' +
+          '<input type="range" class="sc-pos" min="0" max="1" step="0.1" aria-label="Position of the cross-section along the arch">' +
+          '<button type="button" class="sc-mini" data-sc="next" aria-label="Move the section 1 mm towards the patient\'s left">&#9654;</button></div></figure>' +
+        '<aside class="sc-measure" aria-label="Ruler">' +
+          '<h3>Ruler</h3><p class="sc-reading" aria-live="polite">No measurement yet.</p>' +
+          '<p class="sc-note">The straight line between the two points, in the patient. Zoom does not change it.</p>' +
+          '<h3>Use the reading as</h3><div class="sc-use"></div><p class="sc-done" role="status" aria-live="polite"></p>' +
+          '<h3>In the assessment</h3><dl class="sc-form"></dl>' +
+          '<p class="sc-note">You can still type or correct any box on the form.</p>' +
+        '</aside>' +
+        '<figure class="sc-view sc-wide" data-view="pano"><figcaption>Panoramic, along the arch you drew <span class="sc-cap-pano"></span> ' +
+          '<label class="sc-mini-l">Thickness <select class="sc-slab"><option value="0">Thin</option><option value="5">5 mm</option>' +
+          '<option value="10" selected>10 mm</option><option value="20">20 mm</option></select></label> ' +
+          '<button type="button" class="sc-mini" data-sc="up">Move views up 5 mm</button> ' +
+          '<button type="button" class="sc-mini" data-sc="down">Move views down 5 mm</button></figcaption>' +
+          '<div class="sc-box"><canvas aria-label="Panoramic view"></canvas></div></figure>' +
+      '</div>' +
+      '<ul class="sc-warn"></ul>' +
+    '</div>';
+  document.body.appendChild(root);
+
+  ["axial", "section", "pano"].forEach(function (k) {
+    var fig = q('[data-view="' + k + '"]'), canvas = fig.querySelector("canvas");
+    views[k] = { name: k, fig: fig, box: fig.querySelector(".sc-box"), canvas: canvas, img: null, off: null, scale: 1, cssW: 0, cssH: 0 };
+    canvas.addEventListener("click", function (e) { onCanvasClick(k, e); });
+  });
+  root.addEventListener("click", onClick);
+  root.addEventListener("input", onInput);
+  root.addEventListener("change", onChange);
+  root.addEventListener("keydown", onKey);
+  window.addEventListener("resize", function () { if (S && S.vol && !root.hidden) { layoutAll(); drawAll(); } });
+}
+
+function hide() {
+  if (!root) return;
+  var was = !root.hidden;
+  root.hidden = true;
+  document.documentElement.classList.remove("sc-lock");
+  if (was && host && host.onClose) host.onClose();
+}
+
+function status(t, bad) { var el = q(".sc-status"); el.textContent = t; el.classList.toggle("bad", !!bad); }
+
+function updateSite() {
+  var site = host && host.site ? host.site() : "";
+  q(".sc-site").textContent = site ? "· site " + site : "";
+}
+
+/* ---------- loading ---------- */
+async function readFiles(list) {
+  if (S.busy) return;
+  var files = Array.prototype.filter.call(list, function (f) { return !NOT_SLICES.test(f.name); });
+  if (!files.length) { status("No files that could be DICOM slices were chosen.", true); return; }
+  S.busy = true;
+  try {
+    var bufs = [];
+    for (var i = 0; i < files.length; i++) {
+      if (i % 20 === 0) { status("Reading " + (i + 1) + " of " + files.length + " files…"); await pause(); }
+      bufs.push(new Uint8Array(await files[i].arrayBuffer()));
+    }
+    status("Building the volume…"); await pause();
+    var vol = loadSeries(bufs, dicomParser, Lossless);
+    bufs = null;
+    var frame = scanFrame(vol);
+    var keep = S.filled;
+    S = fresh(); S.filled = keep;
+    S.vol = vol; S.frame = frame; S.auto = autoWindow(vol); S.win = { level: S.auto.level, width: S.auto.width };
+    S.h = (frame.hMin + frame.hMax) / 2;
+    status("");
+    q(".sc-open").hidden = true; q(".sc-main").hidden = false;
+    q(".sc-dims").textContent = vol.nx + " × " + vol.ny + " × " + vol.nz + " voxels, " +
+      vol.spacing.map(function (x) { return +x.toFixed(3); }).join(" × ") + " mm";
+    q(".sc-warn").innerHTML = vol.warnings.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("");
+    var sl = q(".sc-slice");
+    sl.min = frame.hMin; sl.max = frame.hMax; sl.step = frame.hStep; sl.value = S.h;
+    q(".sc-bright").value = 500; q(".sc-contrast").value = 500;
+    setMode("arch");
+    cutAxial(); cutPlanning();
+    layoutAll(); drawAll();
+    var b = q('[data-sc-mode="arch"]'); if (b) b.focus();
+  } catch (e) {
+    status(e instanceof ScanError ? e.message : "The scan could not be read. If it is a CBCT export, try exporting it again as uncompressed DICOM.", true);
+  } finally {
+    S.busy = false;
+  }
+}
+function pause() { return new Promise(function (r) { setTimeout(r, 0); }); }
+
+/* ---------- cutting images ---------- */
+function centreH() { return (S.arch ? S.arch.h0 : S.h) + S.offset; }
+
+function cutAxial() {
+  setImage("axial", axialSlice(S.vol, S.frame, S.h, 600));
+  q(".sc-cap-axial").textContent = "· height " + S.h.toFixed(1) + " mm";
+}
+
+function cutPlanning() {
+  if (S.archPts.length < 2) {
+    S.arch = null; setImage("pano", null); setImage("section", null);
+    q(".sc-cap-pano").textContent = ""; q(".sc-cap-section").textContent = ""; q(".sc-side").hidden = true;
+    q(".sc-pos").disabled = true;
+    return;
+  }
+  try { S.arch = archCurve(S.frame, S.archPts, ARCH_STEP); }
+  catch (e) { S.arch = null; hint(e instanceof ScanError ? e.message : "The arch could not be drawn."); return; }
+  var bs = buccalSide(S.arch);
+  S.side = S.swapped ? -bs.sign : bs.sign; S.sideSure = bs.sure;
+  S.s = Math.max(0, Math.min(S.arch.length, S.s || S.arch.length / 2));
+  var pos = q(".sc-pos");
+  pos.disabled = false; pos.max = S.arch.length; pos.value = S.s;
+  S.path = S.canal.length >= 2 ? canalPath(S.arch, S.canal) : S.canal.slice();
+  setImage("pano", panoramic(S.vol, S.arch, centreH(), VIEW_H, S.slab));
+  q(".sc-cap-pano").textContent = "· patient's right on the left";
+  cutSection();
+}
+
+function cutSection() {
+  if (!S.arch) return;
+  setImage("section", sectionAt(S.vol, S.arch, S.s, centreH(), SECTION_W, VIEW_H, SECTION_STEP, S.side));
+  q(".sc-cap-section").textContent = "· " + S.s.toFixed(1) + " mm along the arch";
+  var side = q(".sc-side");
+  side.hidden = S.sideSure;
+  side.textContent = "Check the sides: the arch you drew is nearly straight, so buccal (B) is a guess. Swap them if it is wrong.";
+}
+
+function setImage(k, img) {
+  var v = views[k];
+  v.img = img;
+  if (S.ruler && S.ruler.view === k) S.ruler = null, showReading();
+  if (!img) { v.off = null; v.canvas.width = 0; v.canvas.height = 0; return; }
+  greyInto(v);
+}
+
+function greyInto(v) {
+  if (!v.img) return;
+  var off = v.off && v.off.width === v.img.w && v.off.height === v.img.h ? v.off : document.createElement("canvas");
+  off.width = v.img.w; off.height = v.img.h;
+  var c = off.getContext("2d"), id = c.createImageData(v.img.w, v.img.h);
+  id.data.set(toGrey(v.img, S.win.level, S.win.width));
+  c.putImageData(id, 0, 0);
+  v.off = off;
+}
+
+/* ---------- layout and drawing ---------- */
+function layoutAll() {
+  // Sized to the room left below the toolbar, so that all three views are in
+  // sight at once on a laptop screen. 150 px is the captions, the sliders,
+  // the padding and the gap between the rows.
+  var vh = window.innerHeight || 800, grid = q(".sc-grid");
+  var room = Math.max(360, vh - (grid.getBoundingClientRect().top - root.getBoundingClientRect().top) - 150);
+  fit(views.axial, views.axial.box.clientWidth, Math.max(200, room * 0.64));
+  fit(views.section, views.section.box.clientWidth, Math.max(200, room * 0.64));
+  fit(views.pano, views.pano.box.clientWidth, Math.max(120, room * 0.36));
+}
+function fit(v, bw, bh) {
+  if (!v.img) return;
+  var dpr = window.devicePixelRatio || 1;
+  v.scale = Math.max(0.05, Math.min(bw / v.img.w, bh / v.img.h));
+  v.cssW = v.img.w * v.scale; v.cssH = v.img.h * v.scale;
+  v.canvas.style.width = v.cssW + "px"; v.canvas.style.height = v.cssH + "px";
+  v.canvas.width = Math.max(1, Math.round(v.cssW * dpr)); v.canvas.height = Math.max(1, Math.round(v.cssH * dpr));
+}
+// image pixel (fractional, centre at integer) <-> css px on the canvas
+function toCss(v, i, j) { return [(i + 0.5) * v.scale, (j + 0.5) * v.scale]; }
+
+function drawAll() { ["axial", "section", "pano"].forEach(draw); }
+
+function draw(k) {
+  var v = views[k];
+  if (!v.img || !v.off) return;
+  var ctx = v.canvas.getContext("2d"), dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.clearRect(0, 0, v.cssW, v.cssH);
+  ctx.drawImage(v.off, 0, 0, v.cssW, v.cssH);
+  ctx.lineWidth = 1.5; ctx.font = "600 13px 'IBM Plex Sans', system-ui, sans-serif"; ctx.textBaseline = "top";
+
+  if (k === "axial") drawAxialOverlay(v, ctx);
+  if (k === "pano") drawPanoOverlay(v, ctx);
+  if (k === "section") drawSectionOverlay(v, ctx);
+  drawScaleBar(v, ctx);
+  if (S.ruler && S.ruler.view === k) drawRuler(v, ctx);
+}
+
+var C_ARCH = "#4FC3F7", C_CUT = "#FFB300", C_CANAL = "#FFEB3B", C_RULER = "#76FF03";
+
+function polyline(ctx, pts) {
+  ctx.beginPath();
+  pts.forEach(function (p, n) { if (n) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+  ctx.stroke();
+}
+function dot(ctx, p, r, fill) { ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 2 * Math.PI); ctx.fillStyle = fill; ctx.fill(); }
+function label(ctx, text, x, y, colour) {
+  ctx.fillStyle = "rgba(0,0,0,0.6)"; var w = ctx.measureText(text).width;
+  ctx.fillRect(x - 3, y - 2, w + 6, 18); ctx.fillStyle = colour; ctx.fillText(text, x, y);
+}
+
+function drawAxialOverlay(v, ctx) {
+  var img = v.img, at = function (p) { var m = mmToImage(img, p); return toCss(v, m.i, m.j); };
+  if (S.arch) {
+    var line = [];
+    for (var s = 0; s <= S.arch.length; s += 0.5) line.push(at(archPointMm(S.arch, s, S.h)));
+    line.push(at(archPointMm(S.arch, S.arch.length, S.h)));
+    ctx.strokeStyle = C_ARCH; polyline(ctx, line);
+    var sec = views.section.img;
+    if (sec) {
+      var c = archPointMm(S.arch, S.s, S.h), half = SECTION_W / 2;
+      var bEnd = [c[0] - sec.u[0] * half, c[1] - sec.u[1] * half, c[2] - sec.u[2] * half];
+      var lEnd = [c[0] + sec.u[0] * half, c[1] + sec.u[1] * half, c[2] + sec.u[2] * half];
+      ctx.strokeStyle = C_CUT; ctx.lineWidth = 2; polyline(ctx, [at(bEnd), at(lEnd)]); ctx.lineWidth = 1.5;
+      var be = at(bEnd);
+      label(ctx, "B", Math.max(4, Math.min(v.cssW - 16, be[0] - 6)), Math.max(24, Math.min(v.cssH - 20, be[1] - 8)), C_CUT);
+    }
+  }
+  S.archPts.forEach(function (p) { dot(ctx, at(p), 4, C_ARCH); });
+  if (S.path.length) {
+    ctx.strokeStyle = C_CANAL; ctx.setLineDash([5, 4]); polyline(ctx, S.path.map(at)); ctx.setLineDash([]);
+    S.canal.forEach(function (p) { dot(ctx, at(p), 3, C_CANAL); });
+  }
+  label(ctx, "R", 6, v.cssH / 2 - 8, "#fff"); label(ctx, "L", v.cssW - 16, v.cssH / 2 - 8, "#fff");
+  label(ctx, "Anterior at top", 6, 4, "#fff");
+}
+
+function drawPanoOverlay(v, ctx) {
+  var img = v.img, at = function (p) { var m = panoFromMm(img, p); return toCss(v, m.i, m.j); };
+  if (views.section.img) {
+    var x = (S.s / img.step + 0.5) * v.scale;
+    ctx.strokeStyle = C_CUT; ctx.lineWidth = 2; polyline(ctx, [[x, 0], [x, v.cssH]]); ctx.lineWidth = 1.5;
+  }
+  if (S.path.length) {
+    ctx.strokeStyle = C_CANAL; ctx.setLineDash([5, 4]); polyline(ctx, S.path.map(at)); ctx.setLineDash([]);
+    S.canal.forEach(function (p) { dot(ctx, at(p), 3, C_CANAL); });
+  }
+  label(ctx, "R", 6, 4, "#fff"); label(ctx, "L", v.cssW - 16, 4, "#fff");
+}
+
+function drawSectionOverlay(v, ctx) {
+  var img = v.img;
+  label(ctx, "B", 6, 4, C_CUT); label(ctx, "L", v.cssW - 16, 4, C_CUT);
+  if (S.path.length >= 2) {
+    var x = canalCrossing(S.path, img);
+    if (x) {
+      var p = toCss(v, x.i, x.j), r = 1.2 / img.step * v.scale;
+      ctx.strokeStyle = C_CANAL; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+      label(ctx, "traced canal (estimate)", Math.min(p[0] + r + 4, v.cssW - 150), p[1] - 8, C_CANAL);
+    }
+  }
+  // canal points placed on this very section
+  S.canal.forEach(function (p) {
+    var m = mmToImage(img, p);
+    if (Math.abs(m.off) < SECTION_STEP) dot(ctx, toCss(v, m.i, m.j), 3, C_CANAL);
+  });
+}
+
+function drawScaleBar(v, ctx) {
+  var len = 10 / v.img.step * v.scale, x = 10, y = v.cssH - 14;
+  if (len > v.cssW * 0.6) return;
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+  polyline(ctx, [[x, y - 4], [x, y], [x + len, y], [x + len, y - 4]]);
+  ctx.lineWidth = 1.5; label(ctx, "10 mm", x + len + 6, y - 9, "#fff");
+}
+
+function drawRuler(v, ctx) {
+  var r = S.ruler, pts = r.px.map(function (m) { return toCss(v, m[0], m[1]); });
+  ctx.strokeStyle = C_RULER; ctx.lineWidth = 2;
+  if (pts.length === 2) polyline(ctx, pts);
+  pts.forEach(function (p) {
+    ctx.beginPath(); ctx.moveTo(p[0] - 6, p[1]); ctx.lineTo(p[0] + 6, p[1]); ctx.moveTo(p[0], p[1] - 6); ctx.lineTo(p[0], p[1] + 6); ctx.stroke();
+  });
+  ctx.lineWidth = 1.5;
+  if (pts.length === 2) label(ctx, fmt(r.dist) + " mm", (pts[0][0] + pts[1][0]) / 2 + 8, (pts[0][1] + pts[1][1]) / 2 - 8, C_RULER);
+}
+
+/* ---------- interaction ---------- */
+function setMode(m) {
+  S.mode = m;
+  root.querySelectorAll("[data-sc-mode]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.scMode === m ? "true" : "false"); });
+  root.querySelectorAll(".sc-view canvas").forEach(function (c) { c.style.cursor = "crosshair"; });
+  hint();
+}
+
+function hint(text) {
+  var t = text;
+  if (!t) {
+    if (S.mode === "arch") t = S.archPts.length < 2
+      ? "Move the slice to the middle of the ridge, then click along the middle of the ridge on the axial view, a point every tooth or so, end to end. The panoramic and cross-sections follow the curve you draw."
+      : "Click the panoramic to choose where the cross-section is cut, or use the slider under it. Clicks on the axial view add to the arch.";
+    else if (S.mode === "ruler") t = "Click two points on any view. A third click starts a new measurement.";
+    else t = "Click the middle of the canal on the cross-section. Do it on sections along its course, closest at the implant site. The line between your points is an estimate: measure to the canal you can see, not to the line.";
+  }
+  q(".sc-hint").textContent = t;
+}
+
+function onCanvasClick(k, e) {
+  var v = views[k];
+  if (!v.img || !S.vol) return;
+  var rect = v.canvas.getBoundingClientRect();
+  var i = (e.clientX - rect.left) / v.scale - 0.5, j = (e.clientY - rect.top) / v.scale - 0.5;
+  if (i < -0.5 || j < -0.5 || i > v.img.w - 0.5 || j > v.img.h - 0.5) return;
+  var p = k === "pano" ? panoToMm(v.img, i, j) : imageToMm(v.img, i, j);
+
+  if (S.mode === "arch") {
+    if (k === "axial") { S.archPts = archInsert(S.frame, S.archPts, p); S.archOrder.push(p); cutPlanning(); layoutAll(); drawAll(); hint(); }
+    else if (k === "pano") { moveSection(i * v.img.step); }
+    else hint("In this mode, click the axial view to add to the arch, or the panoramic to choose the section.");
+    return;
+  }
+  if (S.mode === "canal") {
+    if (k !== "section") { hint("Place canal points on the cross-section, where you can see the canal."); return; }
+    S.canal.push(p);
+    S.path = S.canal.length >= 2 ? canalPath(S.arch, S.canal) : S.canal.slice();
+    drawAll(); hint();
+    return;
+  }
+  // ruler
+  if (!S.ruler || S.ruler.view !== k || S.ruler.pts.length === 2) S.ruler = { view: k, img: v.img, pts: [p], px: [[i, j]], dist: null };
+  else { S.ruler.pts.push(p); S.ruler.px.push([i, j]); S.ruler.dist = distanceMm(S.ruler.pts[0], S.ruler.pts[1]); }
+  showReading();
+  drawAll();
+}
+
+function moveSection(s) {
+  if (!S.arch) return;
+  S.s = Math.max(0, Math.min(S.arch.length, s));
+  q(".sc-pos").value = S.s;
+  cutSection(); layoutAll(); drawAll();
+}
+
+function fmt(x) { return (Math.round(x * 10) / 10).toFixed(1); }
+
+function showReading() {
+  var r = S.ruler, el = q(".sc-reading");
+  if (!r) el.textContent = "No measurement yet.";
+  else if (r.pts.length < 2) el.textContent = "First point placed. Click the second.";
+  else el.innerHTML = '<strong>' + fmt(r.dist) + ' mm</strong> on the ' + ({ axial: "axial view", section: "cross-section", pano: "panoramic" })[r.view];
+  root.querySelectorAll("[data-sc-use]").forEach(function (b) { b.disabled = !(r && r.pts.length === 2); });
+}
+
+function refreshFields() {
+  var fields = host && host.fields ? host.fields() : [], vals = host && host.values ? host.values() : {};
+  q(".sc-use").innerHTML = fields.map(function (f) {
+    return '<button type="button" class="sc-btn sc-usebtn" data-sc-use="' + esc(f.k) + '" disabled>' + esc(f.label) + '</button>';
+  }).join("");
+  q(".sc-form").innerHTML = fields.map(function (f) {
+    var v = vals[f.k];
+    return '<dt>' + esc(f.label) + '</dt><dd>' + (v !== undefined && v !== "" ? esc(v) + " mm" +
+      (S && S.filled[f.k] === v ? '<span class="sc-tag">from the ruler</span>' : "") : "—") + '</dd>';
+  }).join("");
+  if (S) showReading();
+}
+
+function onClick(e) {
+  var t = e.target.closest("button");
+  if (!t || !root.contains(t)) return;
+  if (t.dataset.scMode) { setMode(t.dataset.scMode); return; }
+  if (t.dataset.scUse) {
+    if (!S.ruler || S.ruler.pts.length < 2) return;
+    var val = fmt(S.ruler.dist);
+    host.fill(t.dataset.scUse, val);
+    S.filled[t.dataset.scUse] = val;
+    refreshFields();
+    q(".sc-done").textContent = t.textContent + " set to " + val + " mm.";
+    return;
+  }
+  var a = t.dataset.sc;
+  if (a === "back") hide();
+  else if (a === "close") closeScan();
+  else if (a === "pick-folder") q(".sc-folder").click();
+  else if (a === "pick-files") q(".sc-files").click();
+  else if (a === "swap") { if (!S.arch) return; S.swapped = !S.swapped; S.side = -S.side; S.sideSure = true; cutSection(); layoutAll(); drawAll(); }
+  else if (a === "prev") moveSection(S.s - 1);
+  else if (a === "next") moveSection(S.s + 1);
+  else if (a === "up" || a === "down") { S.offset += a === "up" ? 5 : -5; cutPlanning(); layoutAll(); drawAll(); }
+  else if (a === "undo") {
+    if (S.mode === "canal") { S.canal.pop(); S.path = S.canal.length >= 2 ? canalPath(S.arch, S.canal) : S.canal.slice(); drawAll(); }
+    else if (S.mode === "ruler") { S.ruler = null; showReading(); drawAll(); }
+    else {
+      // the point clicked last, wherever it went in the arch
+      var last = S.archOrder.pop();
+      S.archPts = S.archPts.filter(function (x) { return x !== last; });
+      cutPlanning(); layoutAll(); drawAll(); hint();
+    }
+  }
+  else if (a === "clear") {
+    if (S.mode === "canal") { S.canal = []; S.path = []; drawAll(); }
+    else if (S.mode === "ruler") { S.ruler = null; showReading(); drawAll(); }
+    else { S.archPts = []; S.archOrder = []; S.s = 0; S.offset = 0; S.swapped = false; cutPlanning(); layoutAll(); drawAll(); hint(); }
+  }
+  else if (a === "grey-reset") { q(".sc-bright").value = 500; q(".sc-contrast").value = 500; regrey(); }
+}
+
+function onInput(e) {
+  var t = e.target;
+  if (t.classList.contains("sc-slice")) { S.h = +t.value; cutAxial(); layoutAll(); draw("axial"); }
+  else if (t.classList.contains("sc-pos")) moveSection(+t.value);
+  else if (t.classList.contains("sc-bright") || t.classList.contains("sc-contrast")) regrey();
+}
+
+function onChange(e) {
+  var t = e.target;
+  if (t.classList.contains("sc-folder") || t.classList.contains("sc-files")) { if (t.files && t.files.length) readFiles(t.files); }
+  else if (t.classList.contains("sc-slab")) { S.slab = +t.value; if (S.arch) { setImage("pano", panoramic(S.vol, S.arch, centreH(), VIEW_H, S.slab)); layoutAll(); draw("pano"); } }
+}
+
+function regrey() {
+  if (!S.auto) return;
+  var b = +q(".sc-bright").value / 1000, c = +q(".sc-contrast").value / 1000;
+  // brighter = lower level; more contrast = narrower window
+  S.win = { level: S.auto.level + (0.5 - b) * S.auto.width, width: S.auto.width * Math.pow(4, 0.5 - c) };
+  Object.keys(views).forEach(function (k) { greyInto(views[k]); });
+  drawAll();
+}
+
+function onKey(e) {
+  if (e.key === "Escape") { e.preventDefault(); hide(); return; }
+  var tag = e.target.tagName;
+  if (!S || !S.vol || tag === "INPUT" || tag === "SELECT") return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); moveSection(S.s + (e.key === "ArrowLeft" ? -0.5 : 0.5)); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    e.preventDefault();
+    var sl = q(".sc-slice"), h = Math.max(S.frame.hMin, Math.min(S.frame.hMax, S.h + (e.key === "ArrowUp" ? 1 : -1) * S.frame.hStep));
+    sl.value = h; S.h = h; cutAxial(); layoutAll(); draw("axial");
+  }
+}
+
+var CSS =
+  "html.sc-lock,html.sc-lock body{overflow:hidden;}" +
+  "#scan{position:fixed;inset:0;z-index:200;background:#0B1424;color:#E6ECF5;overflow:auto;font-family:var(--sans,system-ui,sans-serif);font-size:14px;line-height:1.45;}" +
+  "#scan[hidden]{display:none;}" +
+  "#scan .sc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 18px;background:#0F1D33;border-bottom:1px solid #22324D;position:sticky;top:0;z-index:2;}" +
+  "#scan h2{font-size:16px;margin:0;font-weight:600;color:#fff;}#scan .sc-site{color:#9FB4D6;font-weight:500;}" +
+  "#scan .sc-private{font-size:12.5px;color:#9FE0B0;}#scan .sc-dims{font-family:var(--mono,monospace);font-size:12px;color:#9FB4D6;}" +
+  "#scan .sc-gap{flex:1;}" +
+  "#scan .sc-btn{font:inherit;font-weight:600;padding:7px 12px;border-radius:6px;border:1px solid #33496D;background:#16263F;color:#E6ECF5;cursor:pointer;}" +
+  "#scan .sc-btn:hover{background:#1D3253;}#scan .sc-btn:focus-visible,#scan .sc-mini:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px;}" +
+  "#scan .sc-btn.primary{background:#2F6BD6;border-color:#2F6BD6;color:#fff;}" +
+  "#scan .sc-btn[aria-pressed=true]{background:#2F6BD6;border-color:#2F6BD6;color:#fff;}" +
+  "#scan .sc-btn:disabled{opacity:.45;cursor:default;}" +
+  "#scan .sc-mini{font:inherit;font-size:12.5px;padding:3px 8px;border-radius:5px;border:1px solid #33496D;background:#16263F;color:#C9D6EA;cursor:pointer;}" +
+  "#scan .sc-mini-l{font-size:12.5px;color:#C9D6EA;}#scan select{font:inherit;font-size:12.5px;background:#16263F;color:#E6ECF5;border:1px solid #33496D;border-radius:5px;padding:2px 4px;}" +
+  "#scan .sc-open{max-width:640px;margin:48px auto;padding:0 18px;}#scan .sc-open p{color:#C9D6EA;}" +
+  "#scan .sc-row{display:flex;gap:10px;margin:16px 0;}#scan .sc-status{min-height:1.5em;color:#C9D6EA;}#scan .sc-status.bad{color:#FFB4A8;}" +
+  "#scan .sc-main{padding:12px 18px 24px;}" +
+  "#scan .sc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;}#scan .sc-seg{display:flex;gap:4px;}" +
+  "#scan .sc-slide{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#C9D6EA;}#scan .sc-slide input{width:110px;}" +
+  "#scan .sc-hint{margin:8px 0 10px;color:#DCE6F5;min-height:2.9em;max-width:1100px;}" +
+  "#scan .sc-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr) 290px;grid-template-areas:'ax se me' 'pa pa me';gap:14px;align-items:start;}" +
+  "#scan [data-view=axial]{grid-area:ax;}#scan [data-view=section]{grid-area:se;}#scan [data-view=pano]{grid-area:pa;}#scan .sc-measure{grid-area:me;}" +
+  "#scan .sc-view{margin:0;background:#050A14;border:1px solid #22324D;border-radius:8px;padding:8px;}" +
+  "#scan figcaption{font-size:12.5px;color:#9FB4D6;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;}" +
+  "#scan .sc-box{display:flex;justify-content:center;align-items:center;min-height:120px;}#scan canvas{display:block;}" +
+  "#scan .sc-under{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;color:#9FB4D6;}#scan .sc-under input{flex:1;}" +
+  "#scan .sc-side{margin:0 0 6px;font-size:12.5px;color:#FFD27A;}" +
+  "#scan .sc-measure{background:#0F1D33;border:1px solid #22324D;border-radius:8px;padding:12px 14px;}" +
+  "#scan .sc-measure h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9FB4D6;margin:12px 0 6px;font-weight:600;}#scan .sc-measure h3:first-child{margin-top:0;}" +
+  "#scan .sc-reading{font-size:15px;margin:0;}#scan .sc-reading strong{font-family:var(--mono,monospace);font-size:22px;color:#B9FF8A;}" +
+  "#scan .sc-note{font-size:12px;color:#8EA3C4;margin:6px 0 0;}" +
+  "#scan .sc-use{display:flex;flex-direction:column;gap:6px;}#scan .sc-usebtn{text-align:left;font-weight:500;font-size:13px;}" +
+  "#scan .sc-done{font-size:12.5px;color:#9FE0B0;min-height:1.2em;margin:6px 0 0;}" +
+  "#scan dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12.5px;}#scan dt{color:#C9D6EA;}#scan dd{margin:0;font-family:var(--mono,monospace);text-align:right;white-space:nowrap;}#scan .sc-tag{display:block;font-family:var(--sans,sans-serif);font-size:11px;color:#9FE0B0;}" +
+  "#scan .sc-warn{margin:12px 0 0;padding-left:18px;color:#FFD27A;font-size:12.5px;}" +
+  "@media (max-width:1100px){#scan .sc-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'ax se' 'pa pa' 'me me';}}" +
+  "@media print{#scan{display:none !important;}}";

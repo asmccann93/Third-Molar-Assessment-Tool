@@ -25,6 +25,21 @@ are not published openly, so the points within each rating are the tool's own,
 and every output says so (`SAC_NOTE`). The plan page also builds a referral
 letter, with blank lines for the recipient and patient details.
 
+**Scan viewer screen (19 December 2026, not yet tried on a real scan).** On a
+computer, the Bone and space step offers "Measure on the scan". It loads
+`viewer.js` and opens a full-screen viewer over the form: the clinician chooses
+the CBCT export (folder or single file), draws the arch on an axial slice, and
+gets a panoramic and cross-sections cut along it (buccal on the left, flagged
+for checking when the arch is too straight to tell). A ruler measures between
+two clicked points on any one view, as a straight line in the patient, and its
+reading can be put into any of the site's measurement boxes; the boxes stay
+editable. The canal can be traced by clicking its centre on cross-sections; the
+line between the points is drawn as an estimate and is never measured to. The
+scan is read in the page and nothing of it leaves it: no file or folder name is
+shown, and closing the scan or starting again drops it. Proved so far on
+synthetic phantoms only. Next: real scans (ToothFairy), then the clinical
+lead's comparison against CS 3D Imaging on his own computer.
+
 ## Files
 
 | File | What it is |
@@ -32,7 +47,9 @@ letter, with blank lines for the recipient and patient details.
 | `index.html` | The assessment. Self-contained, no build step, like ASA. |
 | `sw.js` | Network-only while the tool is gated: caches nothing, and deletes the `imp-` caches the earlier offline worker left behind. It must not declare a `CACHE` (site-check refuses one). Give it back its cache only when the gate comes off. |
 | `viewer.js` | CBCT viewer core plus dicom-parser and a lossless JPEG decoder, built from `src/`. Loaded only when a scan is opened. |
-| `src/viewer-core.js` | Source of the viewer core: loads a DICOM series in the browser (a folder of slices, or one multi-frame file; uncompressed or lossless JPEG), cuts planes through it, converts image points to millimetres. It never reads the scan for the clinician. |
+| `src/viewer-core.js` | Source of the viewer core: loads a DICOM series in the browser (a folder of slices, or one multi-frame file; uncompressed or lossless JPEG), cuts planes through it (axial, panoramic along a drawn arch, sections across it), converts image points to millimetres and back, and joins the clinician's canal points into a line. It never reads the scan for the clinician. |
+| `src/viewer-ui.js` | Source of the viewer screen: file picking, the three views, arch drawing, ruler, canal trace, grey controls. Talks to the page only through the `scanHost` object the page passes in (site, the boxes it may fill, fill). |
+| `src/viewer-deps.js` | The two libraries, imported once for the core and the screen. |
 | `src/viewer-entry.js` | Build entry. |
 
 ## Building `viewer.js`
@@ -43,7 +60,8 @@ npx esbuild implant/src/viewer-entry.js --bundle --format=esm --platform=browser
   --minify --legal-comments=inline --outfile=implant/viewer.js
 ```
 
-Then bump `CACHE` in `sw.js` and run `node tests/implant.mjs`.
+Then run `node tests/implant.mjs` and the Chrome check below. (While the tool
+is gated, `sw.js` caches nothing, so there is no cache to bump.)
 
 ## Tests
 
@@ -52,8 +70,26 @@ builds a synthetic CBCT phantom with known geometry and measures it through
 `viewer.js`: a 7.0 mm ridge at 30° to the scanner axes and a canal 13.5 mm
 below the crest. The same phantom is also written as one multi-frame file,
 uncompressed and as lossless JPEG (by an encoder in the test, written from
-T.81), laid out as the Carestream CS 8100 3D exports. No scan of any person is
-used or needed.
+T.81), laid out as the Carestream CS 8100 3D exports. A second, curved
+phantom (`tests/phantom.mjs`: a 7.0 mm ridge round a 20 mm arch, a canal 1.0 mm
+lingual of its middle) proves the planning views: the arch through five clicks,
+sections square to it with buccal on the left, ridge width and crest-to-canal
+height read through them, the panoramic's pixel-to-millimetre mapping, and the
+canal line between clicked points. No scan of any person is used or needed.
+
+`tests/implant-viewer-browser.mjs` works the viewer screen in Chrome (CI runs it
+on the runner's Chrome): the page served with the tool's real headers and CSP,
+the curved phantom chosen through the page's own file picker, the arch drawn by
+clicks, the ridge and the bone over the canal measured with the ruler and put
+into the form, the canal traced. It fails if, once the scan is chosen, the page
+makes any request other than for the site's own font files, if anything
+identifying from the files reaches the screen, or if the three views do not fit
+a 1366 x 768 screen.
+
+```
+npm install playwright-core@1.66.1 --no-save
+CHROME=/path/to/chrome node tests/implant-viewer-browser.mjs [screenshot-folder]
+```
 
 ## Third-party
 
@@ -75,3 +111,4 @@ marker so it never does; the tests fail without it.
    (hub, four tools, AI Notes, 404 and the implant page itself), and drop the
    `Preview` tag from the hub card.
 5. Move the entry from `PREVIEW` to `TOOLS` in `site-check.js`; add it to `sitemap.xml`. It is already on the hub; in the CI canary, move it from the must-stay-shut step to the must-stay-open one, and drop the `Sign-in required` tag from the hub card.
+6. Scan viewer: opened and measured on real scans (ToothFairy, then the clinical lead's own CS 8100 exports on his computer), and three sites compared against CS 3D Imaging, agreeing within 0.2 mm. Until then the viewer is not to be relied on for any measurement.

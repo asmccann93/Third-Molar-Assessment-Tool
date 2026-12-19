@@ -93,6 +93,18 @@ jobs:
       - name: Implant tool, in jsdom, and the viewer on a phantom
         run: node tests/implant.mjs
 
+      # The scan viewer screen, in the runner's own Chrome: the curved phantom
+      # opened through the page's file picker with the tool's real CSP, the
+      # arch drawn, the ridge and the bone over the canal measured with the
+      # ruler, and the privacy promises held to: no request once the scan is
+      # chosen (bar the site's own fonts), nothing identifying on screen.
+      # Both packages pinned, and installed together so jsdom stays for the
+      # steps after this one.
+      - name: Implant scan viewer, in Chrome, on the phantom
+        run: |
+          npm install jsdom@30.1.3 playwright-core@1.66.1 --no-save --silent
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable)" node tests/implant-viewer-browser.mjs
+
       # The sedation pre-assessment form. It had no behavioural cover at all
       # until 15 Nov 2026 — only the URL check further down — which is a poor
       # position from which to restructure a clinical form.

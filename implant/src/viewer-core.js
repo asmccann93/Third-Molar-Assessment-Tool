@@ -496,3 +496,293 @@ export function toGrey(img, level, width) {
   }
   return out;
 }
+
+/* ==========================================================================
+   Planning views: the scan's frame, the arch, the panoramic, sections along
+   the arch, and the clinician's canal trace.
+
+   The same rule holds here as above: nothing reads the scan. The arch is the
+   points the clinician clicked, the canal is the points the clinician clicked,
+   and every measurement is still two points the clinician placed. These
+   functions only decide where the planes go and convert between screen pixels
+   and patient millimetres.
+
+   Pixel convention, shared with reslice() and imageToMm(): pixel (i, j) has
+   its centre at integer i, j. A click at canvas position (x, y), in image
+   pixels, is the fractional pixel (x - 0.5, y - 0.5).
+   ========================================================================== */
+function add(a, b) { return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
+function scale(a, k) { return [a[0]*k, a[1]*k, a[2]*k]; }
+
+var NOT_AXIAL = "This scan's slices are not axial, so the planning views cannot be cut from it. Export it again as an axial series.";
+
+/* The scan's planning frame. `up` is the patient's up (towards the head). The
+   axial view is drawn in the radiological convention, whatever order the
+   scanner stored the rows and columns in: the patient's left on the right of
+   the screen (`u`, DICOM +x) and anterior at the top (`v`, DICOM -y).
+   (u, v, up) are orthonormal, so a point is u*a + v*b + up*h. */
+export function scanFrame(vol) {
+  var zz = vol.zDir[2];
+  if (!(Math.abs(zz) >= 0.9)) throw new ScanError(NOT_AXIAL);
+  var up = vol.zDir.map(function (c) { return (zz > 0 ? c : -c) || 0; });
+  var u = unit(sub([1, 0, 0], scale(up, up[0])));
+  var v = cross(u, up);
+  var e = [(vol.nx - 1) * vol.spacing[0], (vol.ny - 1) * vol.spacing[1], (vol.nz - 1) * vol.spacing[2]];
+  var r = { u: [Infinity, -Infinity], v: [Infinity, -Infinity], h: [Infinity, -Infinity] };
+  for (var c = 0; c < 8; c++) {
+    var p = add(add(add(vol.origin, scale(vol.xDir, c & 1 ? e[0] : 0)), scale(vol.yDir, c & 2 ? e[1] : 0)), scale(vol.zDir, c & 4 ? e[2] : 0));
+    [["u", u], ["v", v], ["h", up]].forEach(function (ax) {
+      var d = dot(p, ax[1]);
+      r[ax[0]][0] = Math.min(r[ax[0]][0], d); r[ax[0]][1] = Math.max(r[ax[0]][1], d);
+    });
+  }
+  return {
+    up: up, u: u, v: v,
+    uMin: r.u[0], uMax: r.u[1], vMin: r.v[0], vMax: r.v[1], hMin: r.h[0], hMax: r.h[1],
+    inPlane: Math.min(vol.spacing[0], vol.spacing[1]),
+    // the height of one slice, for the slice slider
+    hStep: vol.spacing[2] * Math.abs(zz)
+  };
+}
+function toPatient(f, a, b, h) { return add(add(scale(f.u, a), scale(f.v, b)), scale(f.up, h)); }
+
+/* The axial view at height h (patient mm along `up`), the whole field of view,
+   at most maxPx pixels across. */
+export function axialSlice(vol, f, h, maxPx) {
+  var W = f.uMax - f.uMin, H = f.vMax - f.vMin;
+  if (!(W > 0) || !(H > 0)) throw new ScanError("This scan has no width to draw.");
+  var step = Math.max(f.inPlane, Math.max(W, H) / (maxPx || 700));
+  var img = reslice(vol, toPatient(f, (f.uMin + f.uMax) / 2, (f.vMin + f.vMax) / 2, h), f.u, f.v, W, H, step);
+  img.kind = "axial"; img.height = h;
+  return img;
+}
+
+/* Patient mm -> fractional pixel on any resliced image, and how far the point
+   lies off the image's plane. The inverse of imageToMm(). */
+export function mmToImage(img, p) {
+  var d = sub(p, img.centre);
+  return {
+    i: dot(d, img.u) / img.step + img.w / 2 - 0.5,
+    j: img.h / 2 - 0.5 - dot(d, img.v) / img.step,
+    off: dot(d, cross(img.u, img.v))
+  };
+}
+
+/* Centripetal Catmull-Rom through points of any dimension, `per` samples per
+   span. It passes through every point and does not loop or overshoot between
+   close ones. The ends: a point beyond each end continues the curve through
+   the last three points (a straight line if there are only two). A plain
+   reflection straightens the last span, and a section there would cut the
+   ridge obliquely and read it wider than it is. */
+function spline(P, per) {
+  var m = P.length, dim = P[0].length;
+  var lin = function (a, b, w) { var o = []; for (var d = 0; d < dim; d++) o.push(a[d] + (b[d] - a[d]) * w); return o; };
+  var dist = function (a, b) { var t = 0; for (var d = 0; d < dim; d++) t += (b[d] - a[d]) * (b[d] - a[d]); return Math.sqrt(t); };
+  var beyond = function (a, b, c) {
+    var o = []; for (var d = 0; d < dim; d++) o.push(c ? 3*a[d] - 3*b[d] + c[d] : 2*a[d] - b[d]); return o;
+  };
+  var ext = [beyond(P[0], P[1], P[2])].concat(P, [beyond(P[m-1], P[m-2], P[m-3])]);
+  var out = [P[0].slice()];
+  for (var k = 1; k < ext.length - 2; k++) {
+    var p0 = ext[k-1], p1 = ext[k], p2 = ext[k+1], p3 = ext[k+2];
+    var t0 = 0, t1 = t0 + Math.max(Math.sqrt(dist(p0, p1)), 1e-6), t2 = t1 + Math.max(Math.sqrt(dist(p1, p2)), 1e-6),
+        t3 = t2 + Math.max(Math.sqrt(dist(p2, p3)), 1e-6);
+    for (var n = 1; n <= per; n++) {
+      var t = t1 + (t2 - t1) * n / per;
+      var A1 = lin(p0, p1, (t - t0) / (t1 - t0)), A2 = lin(p1, p2, (t - t1) / (t2 - t1)), A3 = lin(p2, p3, (t - t2) / (t3 - t2));
+      var B1 = lin(A1, A2, (t - t0) / (t2 - t0)), B2 = lin(A2, A3, (t - t1) / (t3 - t1));
+      out.push(lin(B1, B2, (t - t1) / (t2 - t1)));
+    }
+  }
+  return out;
+}
+
+/* The arch: a smooth curve through the points the clinician clicked on an
+   axial slice, resampled every `step` mm along its length. It lies at the
+   height of the first point. It always runs from the patient's right to the
+   patient's left, whichever end the clinician started from, so the panoramic
+   reads like a panoramic radiograph. Centripetal Catmull-Rom: it passes
+   through every point, and does not loop or overshoot between close points. */
+export function archCurve(f, points, step) {
+  if (!(step > 0)) throw new ScanError("archCurve: step must be positive");
+  var P = [];
+  (points || []).forEach(function (p) {
+    var q = [dot(p, f.u), dot(p, f.v)], last = P[P.length - 1];
+    if (!last || Math.hypot(q[0] - last[0], q[1] - last[1]) >= 0.5) P.push(q);
+  });
+  if (P.length < 2) throw new ScanError("Place at least two points along the arch, apart from each other.");
+  if (P[0][0] > P[P.length - 1][0]) P.reverse();
+  var h0 = dot(points[0], f.up);
+
+  var dense = spline(P, 200);
+  // resample at equal arc length
+  var cum = [0];
+  for (var d = 1; d < dense.length; d++) cum.push(cum[d-1] + Math.hypot(dense[d][0]-dense[d-1][0], dense[d][1]-dense[d-1][1]));
+  var length = cum[cum.length - 1], pts = [], seg = 1;
+  for (var s = 0; s <= length + 1e-9; s += step) {
+    while (seg < cum.length - 1 && cum[seg] < s) seg++;
+    var span = cum[seg] - cum[seg-1], w = span > 0 ? (s - cum[seg-1]) / span : 0;
+    pts.push([dense[seg-1][0] + (dense[seg][0]-dense[seg-1][0])*w, dense[seg-1][1] + (dense[seg][1]-dense[seg-1][1])*w]);
+  }
+  if (pts.length < 2) throw new ScanError("The arch is too short. Place the points further apart.");
+  var tan = pts.map(function (p, i) {
+    var a = pts[Math.max(0, i-1)], b = pts[Math.min(pts.length-1, i+1)], l = Math.hypot(b[0]-a[0], b[1]-a[1]);
+    return [(b[0]-a[0])/l, (b[1]-a[1])/l];
+  });
+  return { frame: f, h0: h0, step: step, pts: pts, tan: tan, length: (pts.length - 1) * step, clicked: P };
+}
+
+/* Adds a clicked point to the arch's points where it belongs: in the place
+   that lengthens the line through them least. A point beyond either end goes
+   on that end; a point clicked later between two others goes between them,
+   rather than on the end, where it would fold the curve back on itself.
+   Returns a new array. */
+export function archInsert(f, points, p) {
+  var out = points.slice();
+  if (out.length < 2) { out.push(p); return out; }
+  var d = function (a, b) { return Math.hypot(dot(sub(a, b), f.u), dot(sub(a, b), f.v)); };
+  var best = 0, cost = Infinity;
+  for (var k = 0; k <= out.length; k++) {
+    var c = k === 0 ? d(p, out[0]) : k === out.length ? d(out[k-1], p) : d(out[k-1], p) + d(p, out[k]) - d(out[k-1], out[k]);
+    if (c < cost - 1e-9) { cost = c; best = k; }
+  }
+  out.splice(best, 0, p);
+  return out;
+}
+
+/* Point and direction on the arch at arc length s (clamped to the arch). */
+export function archAt(arch, s) {
+  var fi = Math.max(0, Math.min(arch.pts.length - 1, s / arch.step));
+  var i0 = Math.min(Math.floor(fi), arch.pts.length - 2), w = fi - i0;
+  var a = arch.pts[i0], b = arch.pts[i0+1], ta = arch.tan[i0], tb = arch.tan[i0+1];
+  var t = [ta[0]*(1-w) + tb[0]*w, ta[1]*(1-w) + tb[1]*w], l = Math.hypot(t[0], t[1]);
+  return { p: [a[0]*(1-w) + b[0]*w, a[1]*(1-w) + b[1]*w], t: [t[0]/l, t[1]/l], s: fi * arch.step };
+}
+
+/* The arch at arc length s, as a point in patient mm at height h. */
+export function archPointMm(arch, s, h) {
+  var at = archAt(arch, s);
+  return toPatient(arch.frame, at.p[0], at.p[1], h);
+}
+
+/* Which side of the arch is buccal. The normal [-t1, t0] falls on the same
+   side of the curve all along it; `sign` turns it to face buccal, which is
+   the convex side, away from the inside of the arch. On a nearly straight
+   arch there is no convex side to go by: `sure` is false, the guess is
+   anterior, and the clinician is asked to check it. */
+export function buccalSide(arch) {
+  var pts = arch.pts, n = pts.length, c = [0, 0];
+  pts.forEach(function (p) { c[0] += p[0] / n; c[1] += p[1] / n; });
+  var out = 0, ant = 0;
+  pts.forEach(function (p, i) {
+    var nr = [-arch.tan[i][1], arch.tan[i][0]];
+    out += nr[0]*(p[0]-c[0]) + nr[1]*(p[1]-c[1]); ant += nr[1];
+  });
+  var a = pts[0], b = pts[n-1], ch = Math.hypot(b[0]-a[0], b[1]-a[1]), sag = 0;
+  pts.forEach(function (p) {
+    var d = ch > 0 ? Math.abs((b[0]-a[0])*(a[1]-p[1]) - (a[0]-p[0])*(b[1]-a[1])) / ch : Math.hypot(p[0]-a[0], p[1]-a[1]);
+    sag = Math.max(sag, d);
+  });
+  if (sag >= 2) return { sign: out >= 0 ? 1 : -1, sure: true };
+  return { sign: ant >= 0 ? 1 : -1, sure: false };
+}
+
+/* The panoramic: a curved surface standing on the arch, unrolled. Column i is
+   the arch at s = i * step; rows run up the patient. `slabMm` averages a band
+   that thick across the arch, as a panoramic radiograph does; 0 is the bare
+   surface. A point clicked on it is taken on the arch line itself. */
+export function panoramic(vol, arch, centreH, heightMm, slabMm) {
+  var f = arch.frame, step = arch.step, w = arch.pts.length, h = Math.round(heightMm / step);
+  if (!(h > 0)) throw new ScanError("panoramic: height must be positive");
+  var ns = slabMm > 0 ? Math.max(2, Math.round(slabMm / 0.5)) + 1 : 1, offs = [];
+  for (var k = 0; k < ns; k++) offs.push(ns === 1 ? 0 : -slabMm / 2 + slabMm * k / (ns - 1));
+  var data = new Float32Array(w * h);
+  for (var i = 0; i < w; i++) {
+    var p = arch.pts[i], nr = [-arch.tan[i][1], arch.tan[i][0]];
+    for (var j = 0; j < h; j++) {
+      var hh = centreH + (h / 2 - j - 0.5) * step, acc = 0;
+      for (var o = 0; o < ns; o++) acc += sampleMm(vol, toPatient(f, p[0] + nr[0]*offs[o], p[1] + nr[1]*offs[o], hh));
+      data[i + w * j] = acc / ns;
+    }
+  }
+  return { kind: "pano", w: w, h: h, step: step, data: data, arch: arch, centreH: centreH, slab: slabMm || 0 };
+}
+export function panoToMm(img, i, j) {
+  var at = archAt(img.arch, i * img.step);
+  return toPatient(img.arch.frame, at.p[0], at.p[1], img.centreH + (img.h / 2 - j - 0.5) * img.step);
+}
+
+/* Where a point lies relative to the arch: arc length s, the distance across
+   the arch (`depth`, positive towards the normal [-t1, t0]), and its height. */
+export function archParam(arch, p) {
+  var f = arch.frame, q = [dot(p, f.u), dot(p, f.v)], P = arch.pts, best = 0, bd = Infinity;
+  P.forEach(function (a, i) { var d = Math.hypot(q[0]-a[0], q[1]-a[1]); if (d < bd) { bd = d; best = i; } });
+  // the nearest point on the two spans either side of the nearest sample
+  var s = best * arch.step, sd = bd;
+  [best - 1, best].forEach(function (k) {
+    if (k < 0 || k >= P.length - 1) return;
+    var a = P[k], b = P[k+1], ab = [b[0]-a[0], b[1]-a[1]], l2 = ab[0]*ab[0] + ab[1]*ab[1];
+    var t = l2 > 0 ? Math.max(0, Math.min(1, ((q[0]-a[0])*ab[0] + (q[1]-a[1])*ab[1]) / l2)) : 0;
+    var d = Math.hypot(q[0] - a[0] - ab[0]*t, q[1] - a[1] - ab[1]*t);
+    if (d < sd) { sd = d; s = (k + t) * arch.step; }
+  });
+  var at = archAt(arch, s), r2 = [q[0]-at.p[0], q[1]-at.p[1]];
+  return { s: s, depth: -at.t[1]*r2[0] + at.t[0]*r2[1], h: dot(p, f.up) };
+}
+export function panoFromMm(img, p) {
+  var q = archParam(img.arch, p);
+  return { i: q.s / img.step, j: img.h / 2 - 0.5 - (q.h - img.centreH) / img.step, depth: q.depth };
+}
+
+/* The section across the arch at arc length s, buccal on the left. `side` is
+   buccalSide(arch).sign, or its opposite once the clinician has swapped it.
+   Columns run buccal to lingual; rows run up the patient. */
+export function sectionAt(vol, arch, s, centreH, widthMm, heightMm, step, side) {
+  var f = arch.frame, at = archAt(arch, s), sg = side < 0 ? -1 : 1;
+  var buccal = unit(add(scale(f.u, -at.t[1] * sg), scale(f.v, at.t[0] * sg)));
+  var img = reslice(vol, toPatient(f, at.p[0], at.p[1], centreH), scale(buccal, -1), f.up, widthMm, heightMm, step);
+  img.kind = "section"; img.s = at.s; img.side = sg;
+  return img;
+}
+
+/* The canal as drawn: a smooth curve through the points the clinician placed,
+   in order along the arch, sampled about every 0.25 mm. Between the points it
+   is an estimate, and the screen says so. */
+export function canalPath(arch, points) {
+  var P = points.map(function (p) { return { p: p, s: archParam(arch, p).s }; })
+    .sort(function (a, b) { return a.s - b.s; }).map(function (x) { return x.p; });
+  var kept = [];
+  P.forEach(function (p) { if (!kept.length || len(sub(p, kept[kept.length - 1])) >= 0.2) kept.push(p); });
+  if (kept.length < 2) return kept.slice();
+  var longest = 0;
+  for (var k = 1; k < kept.length; k++) longest = Math.max(longest, len(sub(kept[k], kept[k-1])));
+  return spline(kept, Math.max(4, Math.ceil(longest / 0.25)));
+}
+
+/* Where the clinician's canal trace crosses an image's plane: the crossing
+   nearest the image centre that falls inside the image, or null. `points`
+   is the path from canalPath(). */
+export function canalCrossing(points, img) {
+  var nrm = cross(img.u, img.v), best = null, bestD = Infinity;
+  for (var k = 0; k < points.length - 1; k++) {
+    var da = dot(sub(points[k], img.centre), nrm), db = dot(sub(points[k+1], img.centre), nrm);
+    if (da === db || da * db > 0) continue;
+    var t = da / (da - db), q = add(points[k], scale(sub(points[k+1], points[k]), t)), m = mmToImage(img, q);
+    if (m.i < -0.5 || m.j < -0.5 || m.i > img.w - 0.5 || m.j > img.h - 0.5) continue;
+    var dc = len(sub(q, img.centre));
+    if (dc < bestD) { bestD = dc; best = { i: m.i, j: m.j, p: q }; }
+  }
+  return best;
+}
+
+/* A starting window for the grey scale, from the scan's own values: the 1st
+   to the 99.5th centile. CBCT grey values are not calibrated Hounsfield
+   units, so no fixed window suits every scanner. */
+export function autoWindow(vol) {
+  var hu = vol.hu, n = hu.length, k = Math.max(1, Math.floor(n / 200000)), s = [];
+  for (var i = 0; i < n; i += k) s.push(hu[i]);
+  s.sort(function (a, b) { return a - b; });
+  var lo = s[Math.floor(s.length * 0.01)], hi = s[Math.min(s.length - 1, Math.floor(s.length * 0.995))];
+  if (!(hi > lo)) hi = lo + 1;
+  return { level: (lo + hi) / 2, width: hi - lo };
+}

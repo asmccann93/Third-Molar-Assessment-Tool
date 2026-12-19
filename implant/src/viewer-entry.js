@@ -22,6 +22,6 @@
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
    THE SOFTWARE.
 */
-export { default as dicomParser } from 'dicom-parser';
-export { Decoder as Lossless } from 'jpeg-lossless-decoder-js';
+export { dicomParser, Lossless } from './viewer-deps.js';
 export * from './viewer-core.js';
+export { openViewer, closeScan } from './viewer-ui.js';
