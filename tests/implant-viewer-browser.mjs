@@ -217,6 +217,42 @@ try {
   // font files, fetched the first time the screen uses a typeface: plain GETs
   // that carry nothing. Anything else fails.
   const after = requests.slice(before).filter((u) => !/^http:\/\/127\.0\.0\.1:\d+\/fonts\/[\w-]+\.woff2$/.test(u));
+  // The planned implant.
+  await page.click('[data-sc-mode="implant"]');
+  ok('with no implant size in the form, placing one asks for the size first', /diameter and length in the panel first/.test(await page.textContent('#scan .sc-hint')));
+  await clickAt('section', onArch(20, 30));
+  ok('and a click on the section places nothing until the size is given', await state((S) => S.implant === null));
+  await page.fill('#scan .sc-dia', '4.1'); await page.press('#scan .sc-dia', 'Tab');
+  await page.fill('#scan .sc-len', '10'); await page.press('#scan .sc-len', 'Tab');
+  ok('the sizes typed in the panel go into the form', await page.evaluate(() => window.answers.dia === '4.1' && window.answers.len === '10'));
+  await page.fill('#scan .sc-len', 'ten'); await page.press('#scan .sc-len', 'Tab');
+  ok('a size that is not a measurement is refused, and the form keeps 10', await page.evaluate(() => window.answers.len === '10') &&
+    /not a measurement/.test(await page.textContent('#scan .sc-impread')));
+  await page.fill('#scan .sc-len', '10'); await page.press('#scan .sc-len', 'Tab');
+  await clickAt('section', onArch(20, 30));
+  ok('one click on the section places it upright, platform where clicked', await state((S) => S.implant && !S.implant.angled && Math.abs(S.implant.axis[2] + 1) < 1e-9));
+  await clickAt('section', onArch(20, 34));
+  ok('a click above the platform does not angle it, and says why', await state((S) => !S.implant.angled) && /below the platform/.test(await page.textContent('#scan .sc-hint')));
+  await clickAt('section', onArch(20, 20, R - 1));
+  const tilt = await page.evaluate(async () => { const V = await import('/implant/viewer.js'), S = window.__implantScan.state(); return V.implantTilt(S.implant, S.frame.up); });
+  ok('a click below angles it along that line (1 mm lingual over 10 mm: 5.7°)', await state((S) => S.implant.angled) && Math.abs(tilt - Math.atan(1 / 10) * 180 / Math.PI) < 0.6, tilt.toFixed(2));
+  ok('the panel gives its size and angle', /4\.1 × 10\.0 mm, [56]° from upright/.test(await page.textContent('#scan .sc-impread')), await page.textContent('#scan .sc-impread'));
+  const drawn = await page.evaluate(async () => {
+    const V = await import('/implant/viewer.js'), S = window.__implantScan.state(), vs = window.__implantScan.views();
+    const imp = { platform: S.implant.platform, axis: S.implant.axis, diameter: 4.1, length: 10 };
+    return { sec: !!V.implantOnImage(imp, vs.section.img), pano: V.implantOnPano(imp, vs.pano.img).length > 0, ax: !!V.implantOnAxial(imp, vs.axial.img, S.h, S.frame.up) };
+  });
+  ok('it is drawn on the section, the panoramic and the axial slice through it', drawn.sec && drawn.pano && drawn.ax, JSON.stringify(drawn));
+  if (shots) await page.screenshot({ path: join(shots, 'viewer-implant.png') });
+  await clickAt('pano', onArch(-30, 28));
+  const fromPano = await page.evaluate(async (p) => {
+    const V = await import('/implant/viewer.js'), S = window.__implantScan.state();
+    return { upright: !S.implant.angled && Math.abs(S.implant.axis[2] + 1) < 1e-9, s: S.s, want: V.archParam(S.arch, p).s };
+  }, onArch(-30, 28));
+  ok('a click on the panoramic places it there upright and brings up that section', fromPano.upright && Math.abs(fromPano.s - fromPano.want) < 0.3, JSON.stringify(fromPano));
+  await page.click('[data-sc="undo"]');
+  ok('Undo in this mode takes the implant away', await state((S) => S.implant === null));
+
   ok('after the scan was chosen, the page made no request but for its own font files', after.length === 0 && posted.length === 0, after.concat(posted).join(', '));
   const text = await page.evaluate(() => document.body.innerText);
   ok('nothing identifying from the files is on the screen (name, ID, birth date, file names)', !/SENTINEL|19000101|IMG0/.test(text));

@@ -646,6 +646,19 @@ section('Measure on the scan: the way in from the form');
   ok('the ruler cannot fill a box outside Bone and space, such as the implant diameter', pc.win.eval('answers').dia === undefined);
   pc.L.scanHost.fill('fd', '6.0');
   ok('nor a box the site does not ask (distance to the foramen at 36)', pc.win.eval('answers').fd === undefined);
+  const H = pc.L.scanHost;
+  ok('the viewer reads the planned implant from the form, empty boxes as nothing', JSON.stringify(H.implant()) === '{"dia":null,"len":null}');
+  ok('and sets it: a valid size goes into the form', H.setImplant('dia', '4.1') === true && H.setImplant('len', '10') === true &&
+    pc.win.eval('answers').dia === '4.1' && JSON.stringify(H.implant()) === '{"dia":4.1,"len":10}');
+  ok('an invalid size is refused and the box left as it was', H.setImplant('len', '10-12') === false && pc.win.eval('answers').len === '10');
+  ok('an empty box clears it', H.setImplant('len', '') === true && pc.win.eval('answers').len === undefined);
+  ok('only the two implant boxes can be set this way', H.setImplant('bl', '9') === false && pc.win.eval('answers').bl === '7.0');
+  const c36 = H.clearances();
+  ok('at 36 the drawing uses 1.5 mm to the walls and teeth, and 2.0 mm beyond the apex to the canal',
+    c36.wall === 1.5 && c36.tooth === 1.5 && c36.apex === 2 && /inferior alveolar canal/.test(c36.apexLabel), JSON.stringify(c36));
+  const b11 = boot({ desktop: true }); toBone(b11, '11');
+  const c11 = b11.L.scanHost.clearances();
+  ok('at 11, 2.0 mm to the walls (aesthetic zone) and no apical margin (nasal floor is not a vital structure)', c11.wall === 2 && c11.apex === 0, JSON.stringify(c11));
 }
 
 section('CBCT viewer core, on a synthetic phantom');
@@ -1280,6 +1293,46 @@ section('Planning views on a curved arch: arch, panoramic, sections, canal trace
   ok('and is not shown on a section beyond the traced length', V.canalCrossing(trace, beyond) === null);
   ok('a traced point projects onto the panoramic at its height, and lingual of the arch line', (() => {
     const m = V.panoFromMm(pano, clicked[0]); return Math.abs(m.j - prow(15)) < 0.01 && Math.abs(Math.abs(m.depth) - canalLingual) < 0.05; })());
+
+  // The planned implant: 4.0 x 10 mm, platform on the crest at the front of the arch.
+  {
+    const imp = { platform: onArch(0, 30), axis: [0, 0, -1], diameter: 4, length: 10 };
+    const bbox = (poly, img) => {
+      const mmPts = poly.map(([i, j]) => V.imageToMm(img, i, j)), cols = poly.map(([i]) => i);
+      return { w: (Math.max(...cols) - Math.min(...cols)) * img.step, top: Math.max(...mmPts.map((p) => p[2])), bottom: Math.min(...mmPts.map((p) => p[2])) };
+    };
+    const sec = V.sectionAt(vol, arch, sAt(0), 17.5, 24, 34, 0.1, side.sign);
+    const o = V.implantOnImage(imp, sec), b = bbox(o, sec);
+    ok('on its own section the implant is drawn 4.0 mm wide and 10 mm long, from the platform down', o &&
+      Math.abs(b.w - 4) < 0.01 && Math.abs(b.top - 30) < 1e-6 && Math.abs(b.bottom - 20) < 1e-6, JSON.stringify(b));
+    const env = bbox(V.implantOnImage(imp, sec, { side: 1.5, apex: 2 }), sec);
+    ok('its clearance envelope is 1.5 mm wider each side and 2 mm longer at the apex', Math.abs(env.w - 7) < 0.01 && Math.abs(env.bottom - 18) < 1e-6, JSON.stringify(env));
+    const off = V.sectionAt(vol, arch, sAt(0) + 1.5, 17.5, 24, 34, 0.1, side.sign);
+    const bo = bbox(V.implantOnImage(imp, off), off);
+    ok('on a section 1.5 mm along the arch it is drawn as the narrower slice the plane cuts (2.65 mm)', Math.abs(bo.w - 2 * Math.sqrt(4 - 1.5 * 1.5)) < 0.05, bo.w.toFixed(3));
+    ok('and on a section 2.5 mm away, where the plane misses it, not at all',
+      V.implantOnImage(imp, V.sectionAt(vol, arch, sAt(0) + 2.5, 17.5, 24, 34, 0.1, side.sign)) === null);
+    // Tilted 10 degrees lingually, in the plane of its section.
+    const lingual = sec.u, tilt = 10 * Math.PI / 180;
+    const timp = { ...imp, axis: [lingual[0] * Math.sin(tilt), lingual[1] * Math.sin(tilt), -Math.cos(tilt)] };
+    const tpoly = V.implantOnImage(timp, sec), apexMm = V.imageToMm(sec, ...tpoly[Math.floor(tpoly.length / 2) - 1]);
+    const apexTrue = timp.platform.map((x, k) => x + timp.axis[k] * 10);
+    ok('tilted 10° lingually, its apex is drawn 1.7 mm lingual and its angle reads 10°',
+      Math.abs(V.implantTilt(timp, F.up) - 10) < 1e-9 &&
+      Math.abs(V.mmToImage(sec, apexTrue).i - V.mmToImage(sec, imp.platform).i - 10 * Math.sin(tilt) / 0.1) < 1e-6 &&
+      Math.abs(V.distanceMm(apexMm, apexTrue) - 2) < 0.05);
+    const pp = V.implantOnPano(imp, pano), cols = pp.map((x) => x[0]), rows = pp.map((x) => x[1]);
+    ok('on the panoramic it spans 4.0 mm along the arch and 10 mm down from the crest',
+      Math.abs((Math.max(...cols) - Math.min(...cols)) * pano.step - 4) < 0.01 &&
+      Math.abs((Math.max(...rows) - Math.min(...rows)) * pano.step - 10) < 0.01 && Math.abs(Math.min(...rows) - prow(30)) < 1e-6);
+    const axl = V.axialSlice(vol, F, 25, 700), c = V.implantOnAxial(imp, axl, 25, F.up), want = V.mmToImage(axl, onArch(0, 25));
+    ok('on an axial slice through it, a circle of its radius where it is', c && Math.abs(c.i - want.i) < 1e-6 && Math.abs(c.j - want.j) < 1e-6 &&
+      Math.abs(c.rx * axl.step - 2) < 1e-9 && Math.abs(c.ry * axl.step - 2) < 1e-9);
+    const ct = V.implantOnAxial(timp, axl, 25, F.up);
+    ok('tilted, an ellipse stretched by 1/cos 10°', ct && Math.abs(ct.rx / ct.ry - 1 / Math.cos(tilt)) < 1e-9);
+    ok('and nothing on a slice above the platform or below the apex',
+      V.implantOnAxial(imp, axl, 31, F.up) === null && V.implantOnAxial(imp, axl, 19, F.up) === null);
+  }
 
   const short = V.archCurve(F, [onArch(-10, 20), onArch(10, 20)], 0.2), ss = V.buccalSide(short);
   ok('on a short straight arch the buccal side is a guess, flagged as one, and the guess is anterior', !ss.sure &&

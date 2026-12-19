@@ -22,7 +22,7 @@ import { dicomParser, Lossless } from "./viewer-deps.js";
 import {
   ScanError, loadSeries, imageToMm, distanceMm, toGrey, scanFrame, axialSlice, mmToImage,
   archCurve, archInsert, archPointMm, buccalSide, panoramic, panoToMm, panoFromMm, sectionAt, canalPath,
-  canalCrossing, autoWindow, zoomAbout
+  canalCrossing, autoWindow, zoomAbout, implantOnImage, implantOnPano, implantOnAxial, implantTilt
 } from "./viewer-core.js";
 
 var ARCH_STEP = 0.2, SECTION_W = 30, VIEW_H = 40, SECTION_STEP = 0.1;
@@ -39,7 +39,7 @@ function fresh() {
   return {
     vol: null, frame: null, win: null, auto: null, h: 0, archPts: [], archOrder: [], arch: null, side: 1, sideSure: true,
     s: 0, offset: 0, slab: 10, mode: "arch", canal: [], path: [], ruler: null, filled: {}, busy: false,
-    zoom: 1, across: 0, up: 0, archVersion: 0
+    zoom: 1, across: 0, up: 0, archVersion: 0, implant: null
   };
 }
 
@@ -111,6 +111,7 @@ function build() {
           '<button type="button" class="sc-btn" data-sc-mode="arch" aria-pressed="true">Draw the arch</button>' +
           '<button type="button" class="sc-btn" data-sc-mode="ruler" aria-pressed="false">Ruler</button>' +
           '<button type="button" class="sc-btn" data-sc-mode="canal" aria-pressed="false">Trace the canal</button>' +
+          '<button type="button" class="sc-btn" data-sc-mode="implant" aria-pressed="false">Place the implant</button>' +
         '</div>' +
         '<button type="button" class="sc-btn" data-sc="undo">Undo last point</button>' +
         '<button type="button" class="sc-btn" data-sc="clear">Clear</button>' +
@@ -141,6 +142,11 @@ function build() {
           '<p class="sc-note">The straight line between the two points, in the patient. Zoom does not change it.</p>' +
           '<h3>Use the reading as</h3><div class="sc-use"></div><p class="sc-done" role="status" aria-live="polite"></p>' +
           '<h3>In the assessment</h3><dl class="sc-form"></dl>' +
+          '<h3>Planned implant</h3>' +
+          '<div class="sc-imp"><label>Diameter <input class="sc-dia" inputmode="decimal" autocomplete="off" aria-describedby="sc-imp-note"> mm</label>' +
+          '<label>Length <input class="sc-len" inputmode="decimal" autocomplete="off" aria-describedby="sc-imp-note"> mm</label></div>' +
+          '<p class="sc-impread" aria-live="polite"></p>' +
+          '<p class="sc-note" id="sc-imp-note">These are the form\'s implant boxes. Dashed lines show the clearances the tool checks; the drawing measures nothing, so check them with the ruler.</p>' +
           '<p class="sc-note">You can still type or correct any box on the form.</p>' +
         '</aside>' +
         '<figure class="sc-view sc-wide" data-view="pano"><figcaption>Panoramic, along the arch you drew <span class="sc-cap-pano"></span> ' +
@@ -298,6 +304,10 @@ function layoutAll() {
   fit(views.axial, views.axial.box.clientWidth, Math.max(200, room * 0.64));
   fit(views.section, views.section.box.clientWidth, Math.max(200, room * 0.64));
   fit(views.pano, views.pano.box.clientWidth, Math.max(120, room * 0.36));
+  // The panel spans both rows; held to their height (and scrolling inside
+  // itself if it must), so a long panel never pushes the panoramic down.
+  var panel = q(".sc-measure"), wide = window.matchMedia && window.matchMedia("(min-width: 1101px)").matches;
+  panel.style.maxHeight = wide ? Math.max(300, Math.max(views.axial.fig.offsetHeight, views.section.fig.offsetHeight) + 14 + views.pano.fig.offsetHeight) + "px" : "";
 }
 function fit(v, bw, bh) {
   if (!v.img) return;
@@ -325,6 +335,7 @@ function draw(k) {
   if (k === "axial") drawAxialOverlay(v, ctx);
   if (k === "pano") drawPanoOverlay(v, ctx);
   if (k === "section") drawSectionOverlay(v, ctx);
+  drawImplant(k, v, ctx);
   drawScaleBar(v, ctx);
   if (S.ruler && S.ruler.view === k) drawRuler(v, ctx);
 }
@@ -436,6 +447,9 @@ function hint(text) {
       ? "Move the slice to the middle of the ridge, then click along the middle of the ridge on the axial view, a point every tooth or so, end to end. The panoramic and cross-sections follow the curve you draw."
       : "Click the panoramic to choose where the cross-section is cut, or use the slider under it. Clicks on the axial view add to the arch.";
     else if (S.mode === "ruler") t = "Click two points on any view. A third click starts a new measurement. To place points more finely, zoom the cross-section with the mouse wheel, or + and −; a measurement on it survives the zoom.";
+    else if (S.mode === "implant") t = !implantDims()
+      ? "Enter the implant's diameter and length in the panel first."
+      : "Click the cross-section where the middle of the platform goes; the implant is drawn upright. Click again below it to angle it along that line. A click on the panoramic places it there, upright, and brings up that section.";
     else t = "Click the middle of the canal on the cross-section. Do it on sections along its course, closest at the implant site. The line between your points is an estimate: measure to the canal you can see, not to the line.";
   }
   q(".sc-hint").textContent = t;
@@ -455,6 +469,7 @@ function onCanvasClick(k, e) {
     else hint("In this mode, click the axial view to add to the arch, or the panoramic to choose the section.");
     return;
   }
+  if (S.mode === "implant") { placeImplant(k, p, i, v); return; }
   if (S.mode === "canal") {
     if (k !== "section") { hint("Place canal points on the cross-section, where you can see the canal."); return; }
     S.canal.push(p);
@@ -467,6 +482,79 @@ function onCanvasClick(k, e) {
   else { S.ruler.pts.push(p); S.ruler.px.push([i, j]); S.ruler.dist = distanceMm(S.ruler.pts[0], S.ruler.pts[1]); }
   showReading();
   drawAll();
+}
+
+/* ---------- the planned implant ---------- */
+function implantDims() {
+  var d = host && host.implant ? host.implant() : null;
+  return d && d.dia > 0 && d.len > 0 ? d : null;
+}
+// The implant as drawn now: the position the clinician gave it, the size in the form.
+function currentImplant() {
+  var d = implantDims();
+  if (!S.implant || !d) return null;
+  return { platform: S.implant.platform, axis: S.implant.axis, diameter: d.dia, length: d.len };
+}
+function clearances() {
+  return host && host.clearances ? host.clearances() : { wall: 1.5, tooth: 1.5, apex: 0, apexLabel: "" };
+}
+function placeImplant(k, p, i, v) {
+  if (!implantDims()) { hint(); return; }
+  var down = S.frame.up.map(function (c) { return -c; });
+  if (k === "pano") {
+    S.implant = { platform: p, axis: down, angled: false };
+    moveSection(i * v.img.step);
+  } else if (k === "section") {
+    if (!S.implant || S.implant.angled || S.implant.plane !== v.img.plane) {
+      S.implant = { platform: p, axis: down, angled: false, plane: v.img.plane };
+    } else {
+      var d = [p[0] - S.implant.platform[0], p[1] - S.implant.platform[1], p[2] - S.implant.platform[2]];
+      var l = Math.hypot(d[0], d[1], d[2]);
+      var cosUp = l > 0 ? (d[0] * down[0] + d[1] * down[1] + d[2] * down[2]) / l : 0;
+      if (!(l >= 1) || cosUp < Math.cos(45 * Math.PI / 180)) {
+        hint("Click at least 1 mm below the platform, within 45° of upright, to set the angle. Or click elsewhere on another section to start again.");
+        return;
+      }
+      S.implant = { platform: S.implant.platform, axis: [d[0] / l, d[1] / l, d[2] / l], angled: true, plane: v.img.plane };
+    }
+  } else { hint("Place the implant on the cross-section or the panoramic."); return; }
+  hint(); showImplant(); drawAll();
+}
+function showImplant() {
+  var el = q(".sc-impread"), imp = currentImplant();
+  if (!el) return;
+  if (!imp) { el.textContent = S.implant ? "Enter both sizes to see it." : "Not placed yet."; return; }
+  var c = clearances();
+  el.textContent = fmt(imp.diameter) + " × " + fmt(imp.length) + " mm, " + Math.round(implantTilt(imp, S.frame.up)) +
+    "° from upright. Dashed: " + fmt(c.wall) + " mm to the bone walls" + (c.apex ? ", " + fmt(c.apex) + " mm beyond the apex to " + c.apexLabel : "") +
+    "; on the panoramic, " + fmt(c.tooth) + " mm to the teeth either side.";
+}
+function fillPoly(ctx, v, poly, stroke, fill, dash) {
+  if (!poly || poly.length < 3) return;
+  ctx.beginPath();
+  poly.forEach(function (pt, n) { var c = toCss(v, pt[0], pt[1]); if (n) ctx.lineTo(c[0], c[1]); else ctx.moveTo(c[0], c[1]); });
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  ctx.setLineDash(dash || []); ctx.strokeStyle = stroke; ctx.stroke(); ctx.setLineDash([]);
+}
+var C_IMP = "#FF8A65";
+function drawImplant(k, v, ctx) {
+  var imp = currentImplant();
+  if (!imp) return;
+  var c = clearances();
+  if (k === "section") {
+    fillPoly(ctx, v, implantOnImage(imp, v.img, { side: c.wall, apex: c.apex }), C_IMP, null, [6, 4]);
+    fillPoly(ctx, v, implantOnImage(imp, v.img), C_IMP, "rgba(255,138,101,0.28)");
+  } else if (k === "pano") {
+    fillPoly(ctx, v, implantOnPano(imp, v.img, { side: c.tooth, apex: c.apex }), C_IMP, null, [6, 4]);
+    fillPoly(ctx, v, implantOnPano(imp, v.img), C_IMP, "rgba(255,138,101,0.28)");
+  } else if (k === "axial") {
+    var e = implantOnAxial(imp, v.img, S.h, S.frame.up);
+    if (!e) return;
+    var ctr = toCss(v, e.i, e.j);
+    ctx.beginPath(); ctx.ellipse(ctr[0], ctr[1], e.rx * v.scale, e.ry * v.scale, e.rot, 0, 2 * Math.PI);
+    ctx.fillStyle = "rgba(255,138,101,0.28)"; ctx.fill(); ctx.strokeStyle = C_IMP; ctx.stroke();
+  }
 }
 
 function moveSection(s) {
@@ -526,7 +614,11 @@ function refreshFields() {
     return '<dt>' + esc(f.label) + '</dt><dd>' + (v !== undefined && v !== "" ? esc(v) + " mm" +
       (S && S.filled[f.k] === v ? '<span class="sc-tag">from the ruler</span>' : "") : "—") + '</dd>';
   }).join("");
-  if (S) showReading();
+  var d = host && host.implant ? host.implant() : {};
+  var di = q(".sc-dia"), li = q(".sc-len");
+  if (document.activeElement !== di) di.value = vals.dia || "";
+  if (document.activeElement !== li) li.value = vals.len || "";
+  if (S) { showReading(); showImplant(); }
 }
 
 function onClick(e) {
@@ -555,7 +647,8 @@ function onClick(e) {
   else if (a === "next") moveSection(S.s + 1);
   else if (a === "up" || a === "down") { S.offset += a === "up" ? 5 : -5; cutPlanning(); layoutAll(); drawAll(); }
   else if (a === "undo") {
-    if (S.mode === "canal") { S.canal.pop(); S.path = S.canal.length >= 2 ? canalPath(S.arch, S.canal) : S.canal.slice(); drawAll(); }
+    if (S.mode === "implant") { S.implant = null; showImplant(); drawAll(); }
+    else if (S.mode === "canal") { S.canal.pop(); S.path = S.canal.length >= 2 ? canalPath(S.arch, S.canal) : S.canal.slice(); drawAll(); }
     else if (S.mode === "ruler") { S.ruler = null; showReading(); drawAll(); }
     else {
       // the point clicked last, wherever it went in the arch
@@ -565,7 +658,8 @@ function onClick(e) {
     }
   }
   else if (a === "clear") {
-    if (S.mode === "canal") { S.canal = []; S.path = []; drawAll(); }
+    if (S.mode === "implant") { S.implant = null; showImplant(); drawAll(); }
+    else if (S.mode === "canal") { S.canal = []; S.path = []; drawAll(); }
     else if (S.mode === "ruler") { S.ruler = null; showReading(); drawAll(); }
     else { S.archPts = []; S.archOrder = []; S.s = 0; S.offset = 0; S.swapped = false; S.zoom = 1; S.across = 0; S.up = 0; cutPlanning(); layoutAll(); drawAll(); hint(); }
   }
@@ -582,6 +676,12 @@ function onInput(e) {
 function onChange(e) {
   var t = e.target;
   if (t.classList.contains("sc-folder") || t.classList.contains("sc-files")) { if (t.files && t.files.length) readFiles(t.files); }
+  else if (t.classList.contains("sc-dia") || t.classList.contains("sc-len")) {
+    var k = t.classList.contains("sc-dia") ? "dia" : "len";
+    var ok = host.setImplant ? host.setImplant(k, t.value.trim()) : false;
+    if (!ok) { q(".sc-impread").textContent = "That is not a measurement in millimetres."; return; }
+    refreshFields(); hint(); drawAll();
+  }
   else if (t.classList.contains("sc-slab")) { S.slab = +t.value; if (S.arch) { setImage("pano", panoramic(S.vol, S.arch, centreH(), VIEW_H, S.slab)); layoutAll(); draw("pano"); } }
 }
 
@@ -637,12 +737,14 @@ var CSS =
   "#scan .sc-under{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;color:#9FB4D6;}#scan .sc-under input{flex:1;}" +
   "#scan .sc-side{margin:0 0 6px;font-size:12.5px;color:#FFD27A;}" +
   "#scan .sc-zoom{display:inline-flex;align-items:center;gap:4px;margin-left:6px;}#scan .sc-zoomval{font-family:var(--mono,monospace);min-width:2.6em;text-align:center;color:#E6ECF5;}" +
-  "#scan .sc-measure{background:#0F1D33;border:1px solid #22324D;border-radius:8px;padding:12px 14px;}" +
+  "#scan .sc-measure{background:#0F1D33;border:1px solid #22324D;border-radius:8px;padding:12px 14px;overflow-y:auto;}" +
   "#scan .sc-measure h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9FB4D6;margin:12px 0 6px;font-weight:600;}#scan .sc-measure h3:first-child{margin-top:0;}" +
   "#scan .sc-reading{font-size:15px;margin:0;}#scan .sc-reading strong{font-family:var(--mono,monospace);font-size:22px;color:#B9FF8A;}" +
   "#scan .sc-note{font-size:12px;color:#8EA3C4;margin:6px 0 0;}" +
   "#scan .sc-use{display:flex;flex-direction:column;gap:6px;}#scan .sc-usebtn{text-align:left;font-weight:500;font-size:13px;}" +
   "#scan .sc-done{font-size:12.5px;color:#9FE0B0;min-height:1.2em;margin:6px 0 0;}" +
+  "#scan .sc-imp{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#C9D6EA;}#scan .sc-imp input{width:4.2em;font:inherit;font-family:var(--mono,monospace);background:#16263F;color:#E6ECF5;border:1px solid #33496D;border-radius:5px;padding:3px 6px;}" +
+  "#scan .sc-impread{font-size:12.5px;margin:6px 0 0;color:#FFCCBC;}" +
   "#scan dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12.5px;}#scan dt{color:#C9D6EA;}#scan dd{margin:0;font-family:var(--mono,monospace);text-align:right;white-space:nowrap;}#scan .sc-tag{display:block;font-family:var(--sans,sans-serif);font-size:11px;color:#9FE0B0;}" +
   "#scan .sc-warn{margin:12px 0 0;padding-left:18px;color:#FFD27A;font-size:12.5px;}" +
   "@media (max-width:1100px){#scan .sc-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'ax se' 'pa pa' 'me me';}}" +

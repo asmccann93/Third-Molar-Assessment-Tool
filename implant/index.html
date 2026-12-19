@@ -1124,7 +1124,25 @@ var scanHost = {
     if (!scanFields().some(function (f) { return f.k === k; })) return;
     answers[k] = String(v); render();
   },
-  onClose: function () { render(); var b = document.getElementById("scan-open"); if (b) b.focus(); }
+  onClose: function () { render(); var b = document.getElementById("scan-open"); if (b) b.focus(); },
+  // The planned implant's size, from the form's own boxes, and the clearances
+  // the plan checks it against at this site.
+  implant: function () {
+    var d = mm(answers.dia), l = mm(answers.len);
+    return { dia: d === null || isNaN(d) ? null : d, len: l === null || isNaN(l) ? null : l };
+  },
+  setImplant: function (k, v) {
+    if (k !== "dia" && k !== "len") return false;
+    var x = mm(v);
+    if (x !== null && isNaN(x)) return false;
+    if (x === null) delete answers[k]; else answers[k] = String(v);
+    render(); return true;
+  },
+  clearances: function () {
+    var s = currentSite();
+    return { wall: s && s.aesthetic ? FIGURES.wallClearanceAesthetic : FIGURES.wallClearance,
+      tooth: FIGURES.toothClearance, apex: s && s.limit.vital ? FIGURES.vitalClearance : 0, apexLabel: s ? s.limit.label : "" };
+  }
 };
 function openScan() {
   if (scanMod) { scanMod.openViewer(scanHost); return; }

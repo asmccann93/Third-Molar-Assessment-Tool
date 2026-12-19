@@ -37,6 +37,13 @@ re-cuts finer as it does; a measurement on it survives the zoom), and its
 reading can be put into any of the site's measurement boxes; the boxes stay
 editable. The canal can be traced by clicking its centre on cross-sections; the
 line between the points is drawn as an estimate and is never measured to. The
+planned implant can be placed (platform by one click on the section or the
+panoramic, angle by a second click below it), at the size in the form's own
+diameter and length boxes, which the panel also edits. It is drawn on all
+three views with the plan's clearances dashed round it: wall clearance on the
+section (2.0 mm in the aesthetic zone), tooth clearance on the panoramic, and
+the vital clearance beyond the apex where the limit is the canal. The drawing
+measures nothing; the clinician checks it with the ruler. The
 scan is read in the page and nothing of it leaves it: no file or folder name is
 shown, and closing the scan or starting again drops it. Proved so far on
 synthetic phantoms only. Next: real scans (ToothFairy), then the clinical

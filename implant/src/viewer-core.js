@@ -798,3 +798,72 @@ export function autoWindow(vol) {
   if (!(hi > lo)) hi = lo + 1;
   return { level: (lo + hi) / 2, width: hi - lo };
 }
+
+/* ---------- The planned implant ----------
+   A cylinder the clinician places: platform centre `platform` (patient mm),
+   unit `axis` pointing towards the apex, `diameter` and `length` in mm. The
+   functions below only draw it on the views, with an optional clearance
+   envelope around it. Nothing here measures the implant against the anatomy:
+   the clinician does that with the ruler, and the form's checks run on the
+   clinician's own measurements. */
+
+/* The implant's outline on a section or axial-type plane, as a polygon in
+   fractional pixels, or null where the plane misses it. Exact on the plane the
+   implant was placed on (its axis lies in it) and on planes parallel to that;
+   close enough on the slightly turned sections either side along a curve.
+   `grow` = { side, apex } enlarges the cylinder by `side` mm all round and
+   lengthens it by `apex` mm beyond the apex, for drawing a clearance envelope. */
+export function implantOnImage(imp, img, grow) {
+  var g = grow || {}, r = imp.diameter / 2 + (g.side || 0), L = imp.length + (g.apex || 0);
+  var n = cross(img.u, img.v), an = dot(imp.axis, n);
+  var ap = sub(imp.axis, scale(n, an)), apl = len(ap);
+  if (apl < 1e-6) return null;              // axis square to the plane: not this function's case
+  ap = scale(ap, 1 / apl);
+  var perp = cross(n, ap), left = [], right = [], N = 60;
+  for (var k = 0; k <= N; k++) {
+    var t = L * k / N, c = add(imp.platform, scale(imp.axis, t));
+    var e = dot(sub(c, img.centre), n);
+    if (Math.abs(e) >= r) { if (left.length) break; else continue; }
+    var w = Math.sqrt(r * r - e * e), q = sub(c, scale(n, e));
+    var a = mmToImage(img, add(q, scale(perp, w))), b = mmToImage(img, sub(q, scale(perp, w)));
+    left.push([a.i, a.j]); right.push([b.i, b.j]);
+  }
+  if (left.length < 2) return null;
+  return left.concat(right.reverse());
+}
+
+/* On the panoramic: the axis traced along the unrolled arch, widened by the
+   radius (plus `side` mm) along the arch, which is what the panoramic shows
+   of a cylinder: its mesiodistal extent. */
+export function implantOnPano(imp, img, grow) {
+  var g = grow || {}, r = imp.diameter / 2 + (g.side || 0), L = imp.length + (g.apex || 0);
+  var left = [], right = [], N = 40, cols = r / img.step;
+  for (var k = 0; k <= N; k++) {
+    var m = panoFromMm(img, add(imp.platform, scale(imp.axis, L * k / N)));
+    left.push([m.i - cols, m.j]); right.push([m.i + cols, m.j]);
+  }
+  return left.concat(right.reverse());
+}
+
+/* On an axial slice: where the axis crosses the slice, and the ellipse the
+   cylinder cuts there (a circle when the implant is upright), or null when the
+   slice is above the platform or below the apex. */
+export function implantOnAxial(imp, img, height, up) {
+  var cosT = dot(imp.axis, up);              // negative: the axis points down
+  if (Math.abs(cosT) < 0.2) return null;     // nearly horizontal: not a useful picture
+  var t = (height - dot(imp.platform, up)) / cosT;
+  if (t < 0 || t > imp.length) return null;
+  var c = add(imp.platform, scale(imp.axis, t)), m = mmToImage(img, c), r = imp.diameter / 2 / img.step;
+  var flat = sub(imp.axis, scale(up, cosT)), fl = len(flat);
+  var rot = 0;
+  if (fl > 1e-6) {
+    var d = mmToImage(img, add(c, scale(flat, 1 / fl)));
+    rot = Math.atan2(d.j - m.j, d.i - m.i);
+  }
+  return { i: m.i, j: m.j, rx: r / Math.abs(cosT), ry: r, rot: rot };
+}
+
+/* The implant's angle from the patient's vertical, in degrees. */
+export function implantTilt(imp, up) {
+  return Math.acos(Math.min(1, Math.abs(dot(imp.axis, up)))) * 180 / Math.PI;
+}
