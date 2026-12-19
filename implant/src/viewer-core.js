@@ -806,6 +806,44 @@ export function autoWindow(vol) {
   return { level: (lo + hi) / 2, width: hi - lo };
 }
 
+/* Two grey presets, set from the scan's own values rather than from fixed
+   Hounsfield units, since CBCT grey values are not calibrated and differ from
+   one machine to another. Otsu's threshold on a sample of the voxels splits
+   air from tissue (t1); a second, on the voxels above it, splits soft tissue
+   from bone (t2). "Soft tissue" spreads the greys from air to just past t2,
+   so mucosa shows against air and bone; "Bone" starts just below t2, so soft
+   tissue goes dark and the cortex and trabeculae spread over the greys.
+   Each is { lo, hi } in the scan's values. */
+export function greyPresets(vol) {
+  var hu = vol.hu, n = hu.length, k = Math.max(1, Math.floor(n / 200000)), s = [];
+  for (var i = 0; i < n; i += k) s.push(hu[i]);
+  s.sort(function (a, b) { return a - b; });
+  var lo = s[Math.floor(s.length * 0.001)], hi = s[Math.min(s.length - 1, Math.floor(s.length * 0.999))], top = s[Math.min(s.length - 1, Math.floor(s.length * 0.995))];
+  if (!(hi > lo)) return { soft: { lo: lo, hi: lo + 1 }, bone: { lo: lo, hi: lo + 1 } };
+  var B = 512, h = new Float64Array(B), w = (hi - lo) / B;
+  s.forEach(function (x) { if (x >= lo && x <= hi) h[Math.min(B - 1, Math.floor((x - lo) / w))]++; });
+  function otsu(from) {
+    var tot = 0, sum = 0, b;
+    for (b = from; b < B; b++) { tot += h[b]; sum += b * h[b]; }
+    var w0 = 0, s0 = 0, best = -1, at = from;
+    for (b = from; b < B - 1; b++) {
+      w0 += h[b]; s0 += b * h[b];
+      var w1 = tot - w0;
+      if (!w0 || !w1) continue;
+      var d = s0 / w0 - (sum - s0) / w1, v = w0 * w1 * d * d;
+      if (v > best) { best = v; at = b; }
+    }
+    return at + 1;
+  }
+  var b1 = otsu(0), b2 = otsu(b1), t1 = lo + b1 * w, t2 = lo + b2 * w;
+  if (!(t2 > t1)) t2 = t1 + w;
+  var span = t2 - t1;
+  return {
+    soft: { lo: t1 - 0.1 * span, hi: t2 + 0.2 * span },
+    bone: { lo: t2 - 0.2 * span, hi: Math.max(top, t2 + span) }
+  };
+}
+
 /* ---------- The planned implant ----------
    A cylinder the clinician places: platform centre `platform` (patient mm),
    unit `axis` pointing towards the apex, `diameter` and `length` in mm. The

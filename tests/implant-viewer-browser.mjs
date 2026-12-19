@@ -80,6 +80,9 @@ try {
   const dims = await page.textContent('#scan .sc-dims');
   ok('the screen shows the scan\'s size and voxel spacing', /164 × 90 × 112 voxels/.test(dims) && /0\.3 × 0\.3 × 0\.3 mm/.test(dims), dims);
 
+  const stepText = () => page.evaluate(() => [...document.querySelectorAll('#scan .sc-step')].map((b) => b.textContent));
+  ok('the four modes are numbered steps, in working order: arch, canal, ruler, implants',
+    JSON.stringify(await stepText()) === JSON.stringify(['1Draw the arch', '2Trace the canal', '3Ruler', '4Place implants']), JSON.stringify(await stepText()));
   // In the page: the screen position of a point in patient mm, on a view.
   const at = (view, p) => page.evaluate(async ([view, p]) => {
     const V = await import('/implant/viewer.js');
@@ -116,6 +119,28 @@ try {
   const side = await page.isHidden('#scan .sc-side');
   ok('on a curved arch the buccal side is not flagged as a guess', side);
 
+  ok('with the arch drawn, step 1 shows a tick and says it is done', (await stepText())[0] === '\u2713Draw the arch (done)');
+  // The wheel: over the axial view it moves the slice, over the panoramic the section.
+  const wheelOver = async (view, dy, times = 1) => {
+    const r = await page.evaluate((v) => { const c = window.__implantScan.views()[v].canvas, b = c.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, view);
+    await page.mouse.move(r[0], r[1]);
+    for (let k = 0; k < times; k++) { await page.mouse.wheel(0, dy); await page.waitForTimeout(30); }
+  };
+  const h0 = await state((S) => S.h), hStep = await state((S) => S.frame.hStep);
+  await wheelOver('axial', -100, 3);
+  const h3 = await state((S) => S.h), slider3 = +(await page.inputValue('#scan .sc-slice'));
+  await wheelOver('axial', 40, 2);
+  const hTrack = await state((S) => S.h);
+  await wheelOver('axial', 40);
+  const hTrack2 = await state((S) => S.h);
+  ok('scrolling up over the axial view moves the slice up one slice a notch, and the slider follows',
+    Math.abs(h3 - h0 - 3 * hStep) < 1e-6 && Math.abs(slider3 - h3) < 1e-6, `${h0} → ${h3}, slider ${slider3}`);
+  ok('small trackpad movements add up to a notch before the slice moves', Math.abs(hTrack - h3) < 1e-6 && Math.abs(hTrack2 - (h3 - hStep)) < 1e-6, `${h3}, ${hTrack}, ${hTrack2}`);
+  await setRange('#scan .sc-slice', 20);
+  const s0 = await state((S) => S.s);
+  await wheelOver('pano', 100, 2);
+  ok('scrolling over the panoramic moves the cross-section along the arch, 1 mm a notch', Math.abs(await state((S) => S.s) - s0 - 2) < 1e-6);
+  await setRange('#scan .sc-pos', sFront);
   if (shots) await page.screenshot({ path: join(shots, 'viewer-arch.png') });
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.waitForTimeout(100);
@@ -282,12 +307,30 @@ try {
   ok('moved to 7.6 mm apart: about 3.5 mm, and no longer flagged', /Implants 1 and 2: 3\.[2-7] mm apart/.test(spaced) &&
     await page.evaluate(() => document.querySelector('#scan .sc-gaps li').classList.contains('ok')), spaced);
   await page.click('[data-imp="0"]');
+  const sImp1 = await page.evaluate(async () => { const V = await import('/implant/viewer.js'), S = window.__implantScan.state(); return V.archParam(S.arch, S.implants[0].platform).s; });
+  ok('choosing implant 1 brings up the cross-section through it', Math.abs(await state((S) => S.s) - sImp1) < 0.01);
   ok('choosing implant 1 makes it the one being edited, and the panel shows its size', await state((S) => S.active === 0) && await page.inputValue('#scan .sc-dia') === '4.07');
   await page.click('[data-imp="1"]'); await page.click('[data-sc="imp-remove"]');
   ok('"Remove this one" takes implant 2 away', await state((S) => S.implants.length === 1 && S.active === 0));
   await page.click('[data-sc="undo"]');
   ok('Undo on implant 1 takes away its position but not its size, which is the form\'s',
     await state((S) => S.implants.length === 1 && S.implants[0].platform === null) && await page.evaluate(() => window.answers.dia === '4.07'));
+
+  ok('steps 1 to 3 are ticked once the arch, canal and a measurement are done; step 4 once an implant is placed',
+    JSON.stringify(await stepText()) === JSON.stringify(['\u2713Draw the arch (done)', '\u2713Trace the canal (done)', '\u2713Ruler (done)', '4Place implants']), JSON.stringify(await stepText()));
+  // Grey presets, from the scan's own values.
+  const win0 = await state((S) => ({ ...S.win }));
+  await page.click('[data-sc="grey-bone"]');
+  const winBone = await state((S) => ({ ...S.win }));
+  const want = await page.evaluate(async () => { const V = await import('/implant/viewer.js'); return V.greyPresets(window.__implantScan.state().vol).bone; });
+  ok('"Bone" sets the window from the scan\'s grey values, and moves the sliders to match',
+    Math.abs(winBone.level - (want.lo + want.hi) / 2) < 0.01 * win0.width && Math.abs(winBone.width - (want.hi - want.lo)) < 0.02 * win0.width &&
+    await page.inputValue('#scan .sc-bright') !== '500', JSON.stringify({ winBone, want }));
+  await page.click('[data-sc="grey-soft"]');
+  const winSoft = await state((S) => ({ ...S.win }));
+  ok('"Soft tissue" sets a lower window than "Bone"', winSoft.level < winBone.level);
+  await page.click('[data-sc="grey-reset"]');
+  ok('"Reset grey" goes back to the scan\'s own full range', await state((S) => S.win.level) === win0.level && await state((S) => S.win.width) === win0.width);
 
   // Dragging: what each mode placed can be moved by its grip.
   const dragFrom = async (view, from, to) => {

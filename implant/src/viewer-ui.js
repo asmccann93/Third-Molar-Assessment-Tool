@@ -22,7 +22,7 @@ import { dicomParser, Lossless } from "./viewer-deps.js";
 import {
   ScanError, loadSeries, imageToMm, distanceMm, toGrey, scanFrame, axialSlice, mmToImage,
   archCurve, archInsert, archPointMm, buccalSide, panoramic, panoToMm, panoFromMm, sectionAt, canalPath,
-  canalCrossing, autoWindow, zoomAbout, implantOnImage, implantOnPano, implantOnAxial, implantTilt, implantGap, archParam, archOffsetMm
+  canalCrossing, autoWindow, zoomAbout, implantOnImage, implantOnPano, implantOnAxial, implantTilt, implantGap, archParam, archOffsetMm, greyPresets
 } from "./viewer-core.js";
 import { LIBRARY, libraryItem } from "./implant-library.js";
 import { isZip, listZip, readEntry, ZipError } from "./zip-reader.js";
@@ -116,17 +116,20 @@ function build() {
     '<div class="sc-main" hidden>' +
       '<div class="sc-tools">' +
         '<div class="sc-seg" role="group" aria-label="What a click does">' +
-          '<button type="button" class="sc-btn" data-sc-mode="arch" aria-pressed="true">Draw the arch</button>' +
-          '<button type="button" class="sc-btn" data-sc-mode="ruler" aria-pressed="false">Ruler</button>' +
-          '<button type="button" class="sc-btn" data-sc-mode="canal" aria-pressed="false">Trace the canal</button>' +
-          '<button type="button" class="sc-btn" data-sc-mode="implant" aria-pressed="false">Place implants</button>' +
+          step("arch", 1, "Draw the arch", true) + step("canal", 2, "Trace the canal") +
+          step("ruler", 3, "Ruler") + step("implant", 4, "Place implants") +
         '</div>' +
         '<button type="button" class="sc-btn" data-sc="undo">Undo last point</button>' +
         '<button type="button" class="sc-btn" data-sc="clear">Clear</button>' +
         '<span class="sc-gap"></span>' +
+        '<span class="sc-greys" role="group" aria-label="Grey">' +
         '<label class="sc-slide">Brightness <input type="range" class="sc-bright" min="0" max="1000" value="500"></label>' +
         '<label class="sc-slide">Contrast <input type="range" class="sc-contrast" min="0" max="1000" value="500"></label>' +
-        '<button type="button" class="sc-btn" data-sc="grey-reset">Reset grey</button>' +
+        '<span class="sc-seg" role="group" aria-label="Grey presets">' +
+          '<button type="button" class="sc-btn" data-sc="grey-bone" title="Soft tissue dark; bone spread over the greys">Bone</button>' +
+          '<button type="button" class="sc-btn" data-sc="grey-soft" title="Mucosa against air and bone">Soft tissue</button>' +
+          '<button type="button" class="sc-btn" data-sc="grey-reset">Reset grey</button>' +
+        '</span></span>' +
       '</div>' +
       '<p class="sc-hint" role="status" aria-live="polite"></p>' +
       '<div class="sc-grid">' +
@@ -184,6 +187,7 @@ function build() {
     canvas.addEventListener("pointerup", function (e) { onPointerUp(k, e); });
     canvas.addEventListener("pointercancel", function (e) { onPointerUp(k, e, true); });
     if (k === "section") canvas.addEventListener("wheel", onSectionWheel, { passive: false });
+    else canvas.addEventListener("wheel", function (e) { onScrollWheel(k, e); }, { passive: false });
   });
   root.addEventListener("click", onClick);
   root.addEventListener("input", onInput);
@@ -208,6 +212,30 @@ function status(t, bad) { var el = q(".sc-status"); el.textContent = t; el.class
 function updateSite() {
   var site = host && host.site ? host.site() : "";
   q(".sc-site").textContent = site ? "· site " + site : "";
+}
+
+// A numbered step in the order the work usually goes; it shows a tick once done.
+function step(mode, n, label, on) {
+  return '<button type="button" class="sc-btn sc-step" data-sc-mode="' + mode + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+    '<span class="sc-num" aria-hidden="true">' + n + '</span>' + label + '<span class="sc-sr sc-donetext"></span></button>';
+}
+function stepsDone() {
+  return {
+    arch: !!S.arch,
+    canal: S.canal.length >= 2,
+    ruler: Object.keys(S.filled || {}).length > 0,
+    implant: S.implants.some(function (x) { return !!x.platform; })
+  };
+}
+function showSteps() {
+  if (!root || !S) return;
+  var d = stepsDone();
+  root.querySelectorAll(".sc-step").forEach(function (b) {
+    var done = !!d[b.dataset.scMode];
+    b.classList.toggle("done", done);
+    b.querySelector(".sc-num").textContent = done ? "\u2713" : String(["arch", "canal", "ruler", "implant"].indexOf(b.dataset.scMode) + 1);
+    b.querySelector(".sc-donetext").textContent = done ? " (done)" : "";
+  });
 }
 
 /* ---------- loading ---------- */
@@ -406,7 +434,7 @@ function fit(v, bw, bh) {
 // image pixel (fractional, centre at integer) <-> css px on the canvas
 function toCss(v, i, j) { return [(i + 0.5) * v.scale, (j + 0.5) * v.scale]; }
 
-function drawAll() { ["axial", "section", "pano"].forEach(draw); }
+function drawAll() { ["axial", "section", "pano"].forEach(draw); showSteps(); }
 
 function draw(k) {
   var v = views[k];
@@ -530,8 +558,8 @@ function hint(text) {
   var t = text;
   if (!t) {
     if (S.mode === "arch") t = S.archPts.length < 2
-      ? "Move the slice to the middle of the ridge, then click along the middle of the ridge on the axial view, a point every tooth or so, end to end. The panoramic and cross-sections follow the curve you draw."
-      : "Click the panoramic to choose where the cross-section is cut, or use the slider under it. Clicks on the axial view add to the arch; drag a point to move it.";
+      ? "Move the slice to the middle of the ridge (scroll over the axial view, or the slider), then click along the middle of the ridge on the axial view, a point every tooth or so, end to end. The panoramic and cross-sections follow the curve you draw."
+      : "Click the panoramic to choose where the cross-section is cut, or scroll over it, or use the slider under the section. Clicks on the axial view add to the arch; drag a point to move it.";
     else if (S.mode === "ruler") t = "Click two points on any view. A third click starts a new measurement; drag either end to adjust it. To place points more finely, zoom the cross-section with the mouse wheel, or + and −; a measurement on it survives the zoom.";
     else if (S.mode === "implant") t = !dimsOf(S.active)
       ? "Give implant " + (S.active + 1) + " a size in the panel first: from the library, or a diameter and length."
@@ -881,6 +909,25 @@ function onSectionWheel(e) {
   zoomSection(S.zoom * (e.deltaY < 0 ? 1.25 : 0.8), (e.clientX - r.left) / v.scale - 0.5, (e.clientY - r.top) / v.scale - 0.5);
 }
 
+/* The wheel on the axial view moves the slice up or down, one slice a notch;
+   on the panoramic it moves the cross-section along the arch, 1 mm a notch.
+   Small trackpad movements add up to a notch. */
+var wheelAcc = 0, NOTCH = 100;
+function onScrollWheel(k, e) {
+  if (!S || !S.vol || !views[k].img) return;
+  e.preventDefault();
+  wheelAcc += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+  var n = wheelAcc > 0 ? Math.floor(wheelAcc / NOTCH) : Math.ceil(wheelAcc / NOTCH);
+  if (!n) return;
+  wheelAcc -= n * NOTCH;
+  if (k === "axial") setSlice(S.h - n * S.frame.hStep);
+  else if (S.arch) moveSection(S.s + n);
+}
+function setSlice(h) {
+  h = Math.max(S.frame.hMin, Math.min(S.frame.hMax, h));
+  q(".sc-slice").value = h; S.h = h; cutAxial(); layoutAll(); draw("axial");
+}
+
 function fmt(x) { return (Math.round(x * 10) / 10).toFixed(1); }
 
 function showReading() {
@@ -908,7 +955,13 @@ function onClick(e) {
   var t = e.target.closest("button");
   if (!t || !root.contains(t)) return;
   if (t.dataset.scMode) { setMode(t.dataset.scMode); return; }
-  if (t.dataset.imp !== undefined) { S.active = +t.dataset.imp; setMode("implant"); showImplant(); drawAll(); return; }
+  if (t.dataset.imp !== undefined) {
+    S.active = +t.dataset.imp; setMode("implant"); showImplant();
+    // bring up the section through it
+    var it = S.implants[S.active];
+    if (it && it.platform && S.arch) moveSection(archParam(S.arch, it.platform).s); else drawAll();
+    return;
+  }
   if (t.dataset.scUse) {
     if (!S.ruler || S.ruler.pts.length < 2) return;
     var val = fmt(S.ruler.dist);
@@ -956,6 +1009,7 @@ function onClick(e) {
     else { S.archPts = []; S.archOrder = []; S.s = 0; S.offset = 0; S.swapped = false; S.zoom = 1; S.across = 0; S.up = 0; cutPlanning(); layoutAll(); drawAll(); hint(); }
   }
   else if (a === "grey-reset") { q(".sc-bright").value = 500; q(".sc-contrast").value = 500; regrey(); }
+  else if (a === "grey-bone" || a === "grey-soft") greyPreset(a === "grey-bone" ? "bone" : "soft");
 }
 
 function onInput(e) {
@@ -988,11 +1042,23 @@ function onChange(e) {
   else if (t.classList.contains("sc-slab")) { S.slab = +t.value; if (S.arch) { setImage("pano", panoramic(S.vol, S.arch, centreH(), VIEW_H, S.slab)); layoutAll(); draw("pano"); } }
 }
 
+// Puts the brightness and contrast sliders where they give a preset's window.
+function greyPreset(which) {
+  if (!S.auto) return;
+  var p = (S.presets = S.presets || greyPresets(S.vol))[which], level = (p.lo + p.hi) / 2, width = p.hi - p.lo;
+  var b = 0.5 - (level - S.auto.level) / S.auto.width, c = 0.5 - Math.log(width / S.auto.width) / Math.log(CONTRAST);
+  q(".sc-bright").value = Math.round(Math.max(0, Math.min(1, b)) * 1000);
+  q(".sc-contrast").value = Math.round(Math.max(0, Math.min(1, c)) * 1000);
+  regrey();
+}
+// The contrast slider narrows or widens the window up to this many times.
+var CONTRAST = 8;
+
 function regrey() {
   if (!S.auto) return;
   var b = +q(".sc-bright").value / 1000, c = +q(".sc-contrast").value / 1000;
   // brighter = lower level; more contrast = narrower window
-  S.win = { level: S.auto.level + (0.5 - b) * S.auto.width, width: S.auto.width * Math.pow(4, 0.5 - c) };
+  S.win = { level: S.auto.level + (0.5 - b) * S.auto.width, width: S.auto.width * Math.pow(CONTRAST, 0.5 - c) };
   Object.keys(views).forEach(function (k) { greyInto(views[k]); });
   drawAll();
 }
@@ -1006,8 +1072,7 @@ function onKey(e) {
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); moveSection(S.s + (e.key === "ArrowLeft" ? -0.5 : 0.5)); }
   else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
     e.preventDefault();
-    var sl = q(".sc-slice"), h = Math.max(S.frame.hMin, Math.min(S.frame.hMax, S.h + (e.key === "ArrowUp" ? 1 : -1) * S.frame.hStep));
-    sl.value = h; S.h = h; cutAxial(); layoutAll(); draw("axial");
+    setSlice(S.h + (e.key === "ArrowUp" ? 1 : -1) * S.frame.hStep);
   }
 }
 
@@ -1026,11 +1091,13 @@ var CSS =
   "#scan .sc-btn:disabled{opacity:.45;cursor:default;}" +
   "#scan .sc-mini{font:inherit;font-size:12.5px;padding:3px 8px;border-radius:5px;border:1px solid #33496D;background:#16263F;color:#C9D6EA;cursor:pointer;}" +
   "#scan .sc-mini-l{font-size:12.5px;color:#C9D6EA;}#scan select{font:inherit;font-size:12.5px;background:#16263F;color:#E6ECF5;border:1px solid #33496D;border-radius:5px;padding:2px 4px;}" +
+  "#scan .sc-num{display:inline-block;min-width:1.4em;height:1.4em;line-height:1.4em;margin-right:6px;border-radius:50%;background:#22324D;color:#C9D6EA;font-size:12px;text-align:center;}" +
+  "#scan .sc-step.done .sc-num{background:#2E7D4F;color:#fff;}#scan .sc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}" +
   "#scan .sc-open{max-width:640px;margin:48px auto;padding:18px;border:2px dashed transparent;border-radius:10px;}#scan.sc-dropping .sc-open{border-color:#4FC3F7;background:rgba(79,195,247,0.06);}#scan .sc-open p{color:#C9D6EA;}" +
   "#scan .sc-row{display:flex;gap:10px;margin:16px 0;}#scan .sc-status{min-height:1.5em;color:#C9D6EA;}#scan .sc-status.bad{color:#FFB4A8;}" +
   "#scan .sc-main{padding:12px 18px 24px;}" +
   "#scan .sc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;}#scan .sc-seg{display:flex;gap:4px;}" +
-  "#scan .sc-slide{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#C9D6EA;}#scan .sc-slide input{width:110px;}" +
+  "#scan .sc-slide{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#C9D6EA;}#scan .sc-slide input{width:90px;}#scan .sc-greys{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;}" +
   "#scan .sc-hint{margin:8px 0 10px;color:#DCE6F5;min-height:2.9em;max-width:1100px;}" +
   "#scan .sc-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr) 290px;grid-template-areas:'ax se me' 'pa pa me';gap:14px;align-items:start;}" +
   "#scan [data-view=axial]{grid-area:ax;}#scan [data-view=section]{grid-area:se;}#scan [data-view=pano]{grid-area:pa;}#scan .sc-measure{grid-area:me;}" +

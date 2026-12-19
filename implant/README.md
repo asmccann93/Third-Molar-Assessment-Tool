@@ -61,7 +61,13 @@ height; the panoramic and section are recut on letting go), the ends of a
 measurement, canal points on their own section, and the active implant's
 platform and apex on the section (the apex within the same 45° of upright) or
 its platform along the arch on the panoramic (keeping its place across the
-ridge). A drag never also counts as a click. The browser's Back closes the
+ridge). A drag never also counts as a click. The modes are numbered in
+working order (arch, canal, ruler, implants) and tick when done. The mouse
+wheel moves the slice over the axial view and the section along the arch over
+the panoramic (it zooms over the section); choosing an implant brings up its
+section. "Bone" and "Soft tissue" grey presets are set from the scan's own grey
+values (two Otsu thresholds: air from tissue, soft tissue from bone), since
+CBCT values are not calibrated Hounsfield units. The browser's Back closes the
 viewer, keeping the scan; on the form, Back and Forward move between steps,
 and the step bar's chips jump to any step. The
 scan is read in the page and nothing of it leaves it: no file or folder name is

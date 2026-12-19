@@ -1416,6 +1416,25 @@ section('Planning views on a curved arch: arch, panoramic, sections, canal trace
   ok('archOffsetMm undoes archParam: arc length (within 0.02 mm), height and distance across the arch all come back',
     [[10, 18, 2.5], [40, 25, -3], [arch.length - 5, 12, 0]].every(([s0, h0, d0]) => {
       const q = V.archParam(arch, V.archOffsetMm(arch, s0, h0, d0)); return Math.abs(q.s - s0) < 0.02 && Math.abs(q.h - h0) < 1e-9 && Math.abs(q.depth - d0) < 1e-3; }));
+  {
+    // Grey presets on a scan-like mix: air, soft tissue, bone and a little enamel, with noise.
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const gauss = (m, sd) => m + sd * Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd());
+    const mix = [[0.60, -1000, 40], [0.28, 40, 70], [0.11, 1100, 220], [0.01, 2600, 150]];
+    const hu = new Int16Array(400000);
+    for (let i = 0; i < hu.length; i++) { const r = rnd(); let acc = 0; const t = mix.find(([p]) => (acc += p) >= r) || mix[3]; hu[i] = Math.round(gauss(t[1], t[2])); }
+    const P = V.greyPresets({ hu }), at = (w, x) => (x - w.lo) / (w.hi - w.lo);
+    ok('"Soft tissue": air black, soft tissue mid-grey, bone white', at(P.soft, -1000) < 0 && at(P.soft, 40) > 0.25 && at(P.soft, 40) < 0.65 && at(P.soft, 1100) > 1,
+      JSON.stringify(P.soft));
+    ok('"Bone": soft tissue black, bone spread over the greys, enamel bright', at(P.bone, 40) < 0 && at(P.bone, 1100) > 0.15 && at(P.bone, 1100) < 0.7 && at(P.bone, 2600) > 0.85,
+      JSON.stringify(P.bone));
+    // The same scan with every value shifted, as another machine's export might be: the presets shift with it.
+    const shifted = V.greyPresets({ hu: hu.map((x) => x + 1024) });
+    ok('the presets come from the scan\'s own values, so a scan offset by 1024 gets presets offset by 1024 (within 20)',
+      ['soft', 'bone'].every((k) => Math.abs(shifted[k].lo - P[k].lo - 1024) < 20 && Math.abs(shifted[k].hi - P[k].hi - 1024) < 20));
+    const flat = V.greyPresets({ hu: new Int16Array(1000).fill(5) });
+    ok('a scan of one value gives a usable window, not a division by zero', flat.soft.hi > flat.soft.lo && flat.bone.hi > flat.bone.lo);
+  }
   const pano = V.panoramic(vol, arch, 17.5, 36, 0);
   const iFront = V.panoFromMm(pano, onArch(0, 20)).i, prow = (z) => pano.h / 2 - 0.5 - (z - 17.5) / pano.step;
   ok('the panoramic is one column per arch sample, with square pixels', pano.w === arch.pts.length && pano.step === arch.step);
