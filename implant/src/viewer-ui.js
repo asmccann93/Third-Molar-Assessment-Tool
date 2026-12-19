@@ -791,7 +791,8 @@ function showImplant() {
   var d = dimsOf(S.active), di = q(".sc-dia"), li = q(".sc-len");
   if (document.activeElement !== di) di.value = d ? String(d.dia) : (S.active === 0 && host.values ? host.values().dia || "" : "");
   if (document.activeElement !== li) li.value = d ? String(d.len) : (S.active === 0 && host.values ? host.values().len || "" : "");
-  q(".sc-impname").textContent = it && it.name && d && it.nameDia === d.dia && it.nameLen === d.len ? it.name : "";
+  // Implant 1 is the form's: its name is the form's, chosen there or here.
+  q(".sc-impname").textContent = S.active === 0 ? (d && d.name) || "" : (it && it.name && d && it.nameDia === d.dia && it.nameLen === d.len ? it.name : "");
   q('[data-sc="imp-remove"]').disabled = !it || (S.active === 0 && !it.platform);
   if (!imp) el.textContent = "Implant " + (S.active + 1) + ": " + (!d ? "give it a size." : "not placed yet.");
   else el.textContent = "Implant " + (S.active + 1) + ": " + fmt(imp.diameter) + " × " + fmt(imp.length) + " mm, " +
@@ -969,6 +970,9 @@ function refreshFields() {
 }
 
 function onClick(e) {
+  // A click anywhere outside the keys list puts it away; the click still counts.
+  var kp = q(".sc-keys"), kb = q('[data-sc="keys"]');
+  if (kp && !kp.hidden && !kp.contains(e.target) && !(kb && kb.contains(e.target))) { kp.hidden = true; kb.setAttribute("aria-expanded", "false"); }
   var t = e.target.closest("button");
   if (!t || !root.contains(t)) return;
   if (t.dataset.scMode) { setMode(t.dataset.scMode); return; }

@@ -72,6 +72,7 @@ try {
   await page.click('.rail button[data-step="3"]');
   ok('the Southern Implants list loads on the Implant step, from /implant/library.js under the page\'s CSP',
     await page.waitForSelector('#lib-line', { timeout: 5000 }).then(() => true, () => false) && requests.some((u) => u.endsWith('/implant/library.js')));
+  await page.selectOption('#lib-line', 'ext-hex'); await page.selectOption('#lib-model', 'IBS'); await page.selectOption('#lib-len', '10');
   await page.click('.rail button[data-step="2"]');
   await page.click('[data-act="scan"]');
   await page.waitForSelector('#scan:not([hidden])');
@@ -81,6 +82,10 @@ try {
   await page.setInputFiles('#scan .sc-files', paths);
   await page.waitForSelector('#scan .sc-main:not([hidden])', { timeout: 30000 });
   ok('the phantom loads through the page\'s own file picker', await page.isVisible('#scan .sc-main'));
+  await page.click('[data-sc-mode="implant"]');
+  ok('an implant chosen from the library on the form is named in the viewer too', /Southern Implants External Hex Ø3\.75 parallel, 10 mm/.test(await page.textContent('#scan .sc-impname')));
+  await page.evaluate(() => { delete window.answers.dia; delete window.answers.len; delete window.answers.implName; delete window.answers.implSize; });
+  await page.click('[data-sc-mode="arch"]');
   const dims = await page.textContent('#scan .sc-dims');
   ok('the screen shows the scan\'s size and voxel spacing', /164 × 90 × 112 voxels/.test(dims) && /0\.3 × 0\.3 × 0\.3 mm/.test(dims), dims);
 
@@ -93,6 +98,9 @@ try {
   const byKey = await page.isVisible('#sc-keys');
   await page.keyboard.press('?');
   ok('? shows and hides it', byKey && await page.isHidden('#sc-keys'));
+  await page.click('[data-sc="keys"]');
+  await page.click('#scan .sc-dims');
+  ok('a click anywhere outside the list puts it away', await page.isHidden('#sc-keys') && await page.getAttribute('[data-sc="keys"]', 'aria-expanded') === 'false');
   const stepText = () => page.evaluate(() => [...document.querySelectorAll('#scan .sc-step')].map((b) => b.textContent));
   ok('the four modes are numbered steps, in working order: arch, canal, ruler, implants',
     JSON.stringify(await stepText()) === JSON.stringify(['1Draw the arch', '2Trace the canal', '3Ruler', '4Place implants']), JSON.stringify(await stepText()));

@@ -93,6 +93,9 @@ jobs:
       - name: Implant tool, in jsdom, and the viewer on a phantom
         run: node tests/implant.mjs
 
+      - name: Implant form, driven at random
+        run: node tests/implant-fuzz.mjs
+
       # The scan viewer screen, in the runner's own Chrome: the curved phantom
       # opened through the page's file picker with the tool's real CSP, the
       # arch drawn, the ridge and the bone over the canal measured with the

@@ -914,7 +914,9 @@ function questionHTML(q, s) {
     // stacked rows; long ones stay stacked, so none wraps into a narrow column.
     var longest = Math.max.apply(null, q.opts.map(function (o) { return o.t.length; }));
     var n = q.opts.length, fits = n === 2 ? longest <= 34 : n === 3 ? longest <= 22 : n === 4 && longest <= 14;
-    var row = fits ? (longest <= 14 && n <= 3 ? " row all" : " row") : "";
+    // On a phone, only a pair of very short answers shares a row: three in
+    // a row squeezes "2 mm or more" onto three lines at 360 px.
+    var row = fits ? ((n === 2 && longest <= 14) || (n === 3 && longest <= 6) ? " row all" : " row") : "";
     out += '<span class="label" id="lab-' + esc(q.id) + '">' + esc(q.label) + '</span>' +
       '<div class="opts' + row + '" role="group" aria-labelledby="lab-' + esc(q.id) + '" style="--n:' + q.opts.length + '">';
     q.opts.forEach(function (o) {
@@ -997,10 +999,12 @@ function implantNamed() {
 }
 
 /* ---------- What fits: the widest and longest implant the clearances allow,
-   from the same figures the checks use, rounded DOWN to 0.1 mm so a size shown
-   here always passes the check. Nothing here is a recommendation: it is the
-   arithmetic of the clinician's own measurements and clearances. ---------- */
-function floor1(x) { return Math.floor(x * 10 + 1e-9) / 10; }
+   from the same figures the checks use, rounded DOWN to 0.01 mm (the
+   precision the checks are shown at) so a size shown here always passes the
+   check. The library offers nothing over these limits. Nothing here is a
+   recommendation: it is the arithmetic of the clinician's own measurements
+   and clearances. ---------- */
+function floor2(x) { return Math.floor(x * 100 + 1e-7) / 100; }
 function whatFits(a) {
   var s = a.tooth ? siteInfo(a.tooth) : null, n = function (k) { var x = mm(a[k]); return x === null || isNaN(x) ? null : x; };
   var md = n("md"), bl = n("bl"), ht = n("ht"), out = { dia: null, len: null, by: [], lenBy: "", need: [] };
@@ -1010,13 +1014,13 @@ function whatFits(a) {
   if (bl !== null) lims.push({ v: bl - 2 * wallNeed, t: "the bone width less " + fmt(wallNeed) + " mm each side" });
   if (lims.length) {
     var lo = Math.min.apply(null, lims.map(function (x) { return x.v; }));
-    out.dia = floor1(lo);
+    out.dia = floor2(lo);
     out.by = lims.filter(function (x) { return x.v === lo; }).map(function (x) { return x.t; });
-  } else out.need.push("the space between the teeth or the bone width");
+  } else out.need.push("enter the space between the teeth or the bone width");
   if (ht !== null && s) {
-    if (s.limit.vital) { out.len = floor1(ht - FIGURES.vitalClearance); out.lenBy = "the height to " + s.limit.label + " less " + fmt(FIGURES.vitalClearance) + " mm"; }
-    else { out.len = floor1(ht); out.lenBy = "the height of " + s.limit.bone + (s.limit.key === "sinus" ? ", without a sinus lift" : ""); }
-  } else out.need.push(s ? "the available bone height" : "the tooth and the available bone height");
+    if (s.limit.vital) { out.len = floor2(ht - FIGURES.vitalClearance); out.lenBy = "the height to " + s.limit.label + " less " + fmt(FIGURES.vitalClearance) + " mm"; }
+    else { out.len = floor2(ht); out.lenBy = "the height of " + s.limit.bone + (s.limit.key === "sinus" ? ", without a sinus lift" : ""); }
+  } else out.need.push(!s && ht !== null ? "choose the tooth" : (s ? "enter the available bone height" : "choose the tooth and enter the available bone height"));
   return out;
 }
 function whatFitsHTML() {
@@ -1026,13 +1030,20 @@ function whatFitsHTML() {
   if (f.len !== null) parts.push(f.len > 0 ? "length up to <strong>" + fmt(f.len) + " mm</strong> (" + esc(f.lenBy) + ")"
     : "<strong>no length</strong> fits (" + esc(f.lenBy) + ")");
   var body = parts.length ? "Within your clearances: " + parts.join("; ") + "." : "";
-  if (f.need.length) body += (body ? " " : "") + "Enter " + esc(f.need.join(" and ")) + " to see " + (parts.length ? "the rest." : "what fits.");
+  if (f.need.length) {
+    var ask = f.need.join(", and ");
+    body += (body ? " " : "") + esc(ask.charAt(0).toUpperCase() + ask.slice(1)) + " to see " + (parts.length ? "the rest." : "what fits.");
+  }
   return body;
 }
-/* Whether a size passes every size check that can be made now. */
+/* Whether a size passes every size check that can be made now, and is within
+   the limits shown (the checks compare at 0.01 mm, so they can pass a size a
+   hair over the limit; the list offers nothing it would not show as fitting). */
 function sizeFits(dia, len) {
   var r = evaluate(Object.assign({}, answers, { dia: String(dia), len: String(len) }));
-  return r.checks.filter(function (c) { return c.key === "md" || c.key === "bl" || c.key === "ht"; }).every(function (c) { return c.ok; });
+  var f = whatFits(answers);
+  return r.checks.filter(function (c) { return c.key === "md" || c.key === "bl" || c.key === "ht"; }).every(function (c) { return c.ok; }) &&
+    (f.dia === null || dia <= f.dia + 1e-9) && (f.len === null || len <= f.len + 1e-9);
 }
 /* The checks on the implant as typed, under the boxes. */
 function liveChecksHTML() {
@@ -1299,7 +1310,9 @@ function resultHTML() {
     var nc = 0;
     r.unknown.forEach(function (u) {
       var k = unknownKey(r, u, u.indexOf("Not checked: ") === 0 ? nc++ : -1);
-      out += '<li>' + esc(u) + (k ? fixLink(MEASURE_NAMES[k] || k === "dia" ? "Enter it" : "Answer it", k) : "") + '</li>';
+      // "Not assessed" is an answer the plan still counts as not recorded: offer to change it, not to answer it.
+      var word = MEASURE_NAMES[k] ? "Enter it" : (answers[k] !== undefined && k !== "tooth" ? "Change it" : "Answer it");
+      out += '<li>' + esc(u) + (k ? fixLink(word, k) : "") + '</li>';
     });
     out += '</ul></div>';
   }
@@ -1410,7 +1423,7 @@ var scanHost = {
   // the plan checks it against at this site.
   implant: function () {
     var d = mm(answers.dia), l = mm(answers.len);
-    return { dia: d === null || isNaN(d) ? null : d, len: l === null || isNaN(l) ? null : l };
+    return { dia: d === null || isNaN(d) ? null : d, len: l === null || isNaN(l) ? null : l, name: implantNamed() };
   },
   setImplant: function (k, v) {
     if (k !== "dia" && k !== "len") return false;
@@ -1505,7 +1518,7 @@ document.addEventListener("click", function (e) {
     if (to) { to.focus({ preventScroll: true }); if (to.scrollIntoView) to.scrollIntoView({ block: "center" }); }
   }
   else if (act === "goto") go(t.dataset.step === "plan" ? { started: true, step: step, result: true } : { started: true, step: +t.dataset.step, result: false });
-  else if (act === "restart") { if (scanMod) scanMod.closeScan(); answers = {}; go({ started: false, step: 0, result: false }); }
+  else if (act === "restart") { if (scanMod) scanMod.closeScan(); answers = {}; pick = { line: "", model: "", all: false }; go({ started: false, step: 0, result: false }); }
   else if (act === "scan") { openScan(); }
   else if (act === "print") { window.print(); }
   else if (act === "print-letter") {

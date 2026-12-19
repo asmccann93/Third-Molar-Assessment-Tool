@@ -728,9 +728,9 @@ section('Measure on the scan: the way in from the form');
   pc.L.scanHost.fill('fd', '6.0');
   ok('nor a box the site does not ask (distance to the foramen at 36)', pc.win.eval('answers').fd === undefined);
   const H = pc.L.scanHost;
-  ok('the viewer reads the planned implant from the form, empty boxes as nothing', JSON.stringify(H.implant()) === '{"dia":null,"len":null}');
+  ok('the viewer reads the planned implant from the form, empty boxes as nothing', JSON.stringify(H.implant()) === '{"dia":null,"len":null,"name":""}');
   ok('and sets it: a valid size goes into the form', H.setImplant('dia', '4.1') === true && H.setImplant('len', '10') === true &&
-    pc.win.eval('answers').dia === '4.1' && JSON.stringify(H.implant()) === '{"dia":4.1,"len":10}');
+    pc.win.eval('answers').dia === '4.1' && JSON.stringify(H.implant()) === '{"dia":4.1,"len":10,"name":""}');
   ok('an invalid size is refused and the box left as it was', H.setImplant('len', '10-12') === false && pc.win.eval('answers').len === '10');
   ok('an empty box clears it', H.setImplant('len', '') === true && pc.win.eval('answers').len === undefined);
   ok('only the two implant boxes can be set this way', H.setImplant('bl', '9') === false && pc.win.eval('answers').bl === '7.0');
@@ -753,14 +753,16 @@ section('What fits, the library on the form, and where each figure came from');
   click($(b.doc, '[data-act="begin"]'));
   click(b.doc.querySelector('[data-tooth="36"]'));
   click(b.doc.querySelector('.rail button[data-step="2"]'));
-  ok('on Bone and space, before any measurement, the box says what to enter', /Enter the space between the teeth or the bone width and the available bone height to see what fits/.test($(b.doc, '#fits').textContent));
+  ok('on Bone and space, before any measurement, the box says what to enter', /Enter the space between the teeth or the bone width, and enter the available bone height to see what fits/.test($(b.doc, '#fits').textContent));
   typeIn('md', '8'); typeIn('bl', '7.05'); typeIn('ht', '12.55');
   const fits = $(b.doc, '#fits').textContent;
   ok('as the measurements are typed, it shows the widest and longest implant the clearances allow',
-    /diameter up to 4\.0 mm \(the bone width less 1\.5 mm each side\); length up to 10\.5 mm \(the height to the inferior alveolar canal less 2\.0 mm\)/.test(fits), fits);
-  ok('rounded down, never up: 7.05 less 3.0 is shown as 4.0, and 12.55 less 2.0 as 10.5', b.L.whatFits(A()).dia === 4 && b.L.whatFits(A()).len === 10.5);
+    /diameter up to 4\.05 mm \(the bone width less 1\.5 mm each side\); length up to 10\.55 mm \(the height to the inferior alveolar canal less 2\.0 mm\)/.test(fits), fits);
+  ok('to 0.01 mm, rounded down, never up: 7.057 less 3.0 is shown as 4.05', b.L.whatFits({ tooth: '36', bl: '7.057' }).dia === 4.05);
+  ok('with a height but no tooth, it asks for the tooth, not the height again', /^Enter the space between the teeth or the bone width, and choose the tooth to see what fits\.$/.test(b.win.eval('(function(){var k=answers; answers={ht:"12"}; var t=whatFitsHTML(); answers=k; return t;})()')));
   ok('the box updates in place: the cursor stays in the box being typed in', b.doc.activeElement && b.doc.activeElement.id === 'in-ht');
-  ok('a size shown as fitting passes the plan\'s own checks', b.L.sizeFits(4.0, 10.5) && !b.L.sizeFits(4.1, 10.5) && !b.L.sizeFits(4.0, 10.6));
+  ok('a size shown as fitting passes the plan\'s own checks', b.L.sizeFits(4.05, 10.55) && !b.L.sizeFits(4.1, 10.5) && !b.L.sizeFits(4.0, 10.6));
+  ok('the list offers nothing over the limit shown, even where the check, comparing at 0.01 mm, would pass it', b.L.evaluate({ ...A(), dia: '4.06', len: '9' }).checks.find((c) => c.key === 'bl').ok && !b.L.sizeFits(4.06, 9));
   const tight = b.L.whatFits({ tooth: '11', md: '9', bl: '7', ht: '15' });
   ok('in the aesthetic zone the wall clearance is 2.0 mm, and the narrower limit is named', tight.dia === 3 && /bone width less 2\.0 mm/.test(tight.by[0]));
   const sinus = b.L.whatFits({ tooth: '26', md: '10', bl: '9', ht: '6' });
@@ -770,7 +772,7 @@ section('What fits, the library on the form, and where each figure came from');
   ok('nothing fits is said as such, not as a negative size', /no diameter/.test((() => { const c = boot(); c.win.eval('answers.tooth = "36"; answers.md = "2.5"'); return c.win.eval('whatFitsHTML()'); })()));
 
   click($(b.doc, '[data-act="next"]'));
-  ok('the Implant step shows the same box at the top', /diameter up to 4\.0 mm/.test($(b.doc, '#fits').textContent));
+  ok('the Implant step shows the same box at the top', /diameter up to 4\.05 mm/.test($(b.doc, '#fits').textContent));
   ok('without the library loaded, the sizes are typed as before', !$(b.doc, '#lib-line') && !!$(b.doc, '#in-dia'));
   b.L.setLibrary(Lib);
   const sel = (id, v) => { const el = $(b.doc, '#' + id); el.value = v; el.dispatchEvent(new b.win.Event('change', { bubbles: true })); };
@@ -780,7 +782,7 @@ section('What fits, the library on the form, and where each figure came from');
     models.includes('DCT35') && !models.includes('DCT40') && !models.includes('DCC30'), models.join(' '));
   sel('lib-model', 'DCT35');
   const lens = [...b.doc.querySelectorAll('#lib-len option')].map((o) => o.value).filter(Boolean);
-  ok('and only the lengths that fit (8 and 9 mm under a 10.5 mm limit)', lens.join() === '8,9', lens.join());
+  ok('and only the lengths that fit (8 and 9 mm under a 10.55 mm limit)', lens.join() === '8,9', lens.join());
   sel('lib-len', '9');
   ok('choosing one fills the boxes with its widest diameter and overall length', A().dia === '3.64' && A().len === '9' && $(b.doc, '#in-dia').value === '3.64');
   ok('and names it under the picker', /Southern Implants Deep Conical Ø3\.5 tapered, 9 mm: checked at its widest, 3\.64 mm/.test($(b.doc, '.libname').textContent));
@@ -855,6 +857,11 @@ section('From the plan straight to the question');
   click(b.doc.querySelector('.rail button[data-step="1"]')); click(b.doc.querySelector('.rail button[data-step="plan"]'));
   const nc = [...b.doc.querySelectorAll('.flaglist li')].find((li) => /^Not checked: Apex/.test(li.textContent));
   ok('a check not made links to the figure it lacked (here the implant length)', !!nc && nc.querySelector('button.fix').dataset.focus === '#in-len', nc && nc.textContent);
+  b.win.eval('answers.phenotype = "na"');
+  click(b.doc.querySelector('.rail button[data-step="1"]')); click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const na = [...b.doc.querySelectorAll('.flaglist li')].find((li) => /^Soft-tissue phenotype/.test(li.textContent));
+  ok('a question answered "Not assessed" is still listed, with a link to change the answer, not to answer it',
+    !!na && na.querySelector('button.fix').textContent === 'Change it');
   ok('the links are not printed, and not in the copied plan', fixes().every((f) => f.classList.contains('noprint')) && !/Change the implant|Answer it|Enter it/.test(b.L.planText(b.L.evaluate(b.win.eval('answers')))));
 }
 
@@ -909,6 +916,9 @@ section('Tooth chart');
   const sel = $(b.doc, '#tooth'); sel.value = '21'; sel.dispatchEvent(new b.win.Event('change', { bubbles: true }));
   ok('choosing from the list lights the same tooth on the chart', b.doc.querySelector('[data-tooth="21"]').getAttribute('aria-pressed') === 'true' &&
     b.doc.querySelector('[data-tooth="46"]').getAttribute('aria-pressed') === 'false');
+  const rows = (id) => b.doc.querySelector(`[data-q="${id}"]`).parentNode.className;
+  ok('short answers sit side by side; on a phone only a pair of very short ones does, never three that would wrap',
+    / row/.test(rows('phenotype')) && !/all/.test(rows('phenotype')) && !/ row/.test(rows('timing')));
   ok('the chart is labelled by the question; the list keeps a label of its own',
     b.doc.querySelector('.tchart').getAttribute('aria-labelledby') === 'tooth-q' && b.doc.querySelector('label[for="tooth"]').textContent === 'Or choose from the list');
 }
