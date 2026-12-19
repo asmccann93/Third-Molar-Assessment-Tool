@@ -1,6 +1,6 @@
 # Implant Case Assessment — `/implant/`
 
-**Status: preview, passcode-gated, author only.** Linked from the hub and every
+**Status: preview, behind sign-in, author only.** Linked from the hub and every
 switcher bar as "Implant (preview)", but since 21 September 2026 it sits behind the
 same sign-in as AI Notes *and* an allow-list: `middleware.js` lets through only the
 initials named in the `IMPLANT_USERS` environment variable (`AM`). Anyone else who
