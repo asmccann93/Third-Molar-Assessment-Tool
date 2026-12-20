@@ -97,6 +97,34 @@ export var LIBRARY = {
   ]
 };
 
+/* The Co-Axis platform angles the library offers, smallest first, each with
+   the lines that carry it: the corrections the viewer can suggest when the
+   implant's axis and the crown's do not agree. */
+export function coAxisOptions() {
+  var by = {};
+  LIBRARY.lines.forEach(function (l) {
+    l.models.forEach(function (mo) {
+      if (!mo.coAxis) return;
+      var a = by[mo.coAxis] = by[mo.coAxis] || [];
+      if (a.indexOf(l.name) < 0) a.push(l.name);
+    });
+  });
+  return Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (d) { return { deg: d, lines: by[d] }; });
+}
+
+/* For a screw channel `angle` degrees buccal of the crown axis, what each
+   Co-Axis angle in the library leaves (positive: still buccal; negative:
+   past the crown axis, palatal or lingual), and the nearest. On a tie, the
+   one that leaves the access palatal, which is where it is wanted. */
+export function coAxisCorrections(angle) {
+  var options = coAxisOptions().map(function (o) { return { deg: o.deg, lines: o.lines, leaves: angle - o.deg }; }), nearest = null;
+  options.forEach(function (o) {
+    var d = Math.abs(o.leaves) - (nearest ? Math.abs(nearest.leaves) : Infinity);
+    if (d < -1e-9 || (Math.abs(d) <= 1e-9 && o.leaves < nearest.leaves)) nearest = o;
+  });
+  return { options: options, nearest: nearest };
+}
+
 /* One catalogue item: the size to draw and to check, and how to name it. */
 export function libraryItem(lineId, code, nominal) {
   var line = LIBRARY.lines.filter(function (l) { return l.id === lineId; })[0];

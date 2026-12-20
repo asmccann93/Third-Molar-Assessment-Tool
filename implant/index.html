@@ -323,6 +323,17 @@
   .checks li:before{position:absolute;left:0;top:8px;font-family:var(--mono);font-size:12px;font-weight:600;}
   .checks li.ok:before{content:"OK";color:#1C6B3A;}
   .checks li.flag:before{content:"!";color:var(--clay);font-size:15px;left:6px;}
+  .checks li.unk:before{content:"?";color:var(--muted);font-size:14px;left:5px;}
+  .checks li.info:before{content:"\2022";color:var(--soft);font-size:15px;left:7px;top:6px;}
+  .checks .why{display:block;font-size:14px;color:var(--soft);margin-top:4px;line-height:1.55;}
+  .subhead{font-family:var(--sans);font-size:15px;font-weight:600;color:var(--ink);margin:28px 0 4px;padding-top:16px;border-top:1px solid var(--line);}
+  .timeline{margin:10px 0 0;padding-left:22px;}
+  .timeline li{font-size:15px;line-height:1.55;padding:5px 0;}
+  .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin:10px 0 0;}
+  .shot{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#050A14;break-inside:avoid;}
+  .shot img{display:block;width:100%;height:auto;}
+  .shot figcaption{background:var(--surface);font-size:13px;line-height:1.5;color:var(--ink);padding:8px 10px;}
+  .letter-shots{display:none;}
   .plantext{width:100%;font-family:var(--mono);font-size:13px;line-height:1.5;border:1.5px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);}
   /* referral letter: folded away on screen; printed alone when asked for */
   details.letter{margin:24px 0 8px;border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;}
@@ -334,6 +345,9 @@
     body.print-letter #letter.noprint{display:block !important;border:none;padding:0;margin:0;}
     body.print-letter #letter summary, body.print-letter #letter .helper, body.print-letter #letter .nav{display:none !important;}
     body.print-letter .lettertext{font-family:var(--sans, inherit);font-size:11pt;}
+    body.print-letter .letter-shots{display:grid;grid-template-columns:1fr 1fr;}
+    .shots{grid-template-columns:1fr 1fr;}
+    .shot{border-color:#999;}
   }
   /* The preview banner prints: a plan on paper must say it came from a draft tool. */
   @media print{.preview{border:1px solid #999;}}
@@ -350,7 +364,7 @@
   <a href="/implant/" aria-current="page">Implant (preview)</a>
   <a href="/ai-notes/">AI Notes</a>
 </nav>
-<div class="preview" role="note"><strong>Preview — not for clinical use.</strong> The clinical figures were confirmed on 19 December 2026, but the tool is still a draft and has not been released.</div>
+<div class="preview" role="note"><strong>Preview — not for clinical use.</strong> The clinical figures were confirmed on 19 December 2026; those added on 20 December for immediate placement, augmentation and the timeline are awaiting review. The tool is still a draft and has not been released.</div>
 <div id="root"></div>
 <script>
 /* ============================================================
@@ -411,6 +425,24 @@ var FIGURES = {
   foramenClearance: 5.0,     // implant to the mental foramen when no loop was traced, mm
   restorativeMin: 7.0,       // crest to opposing tooth for a single crown, mm
   implantGap: 3.0,           // between adjacent implants, mm (Tarnow et al. 2000); the scan viewer checks it
+  /* Added 20 December 2026, for the clinical lead to confirm. Display only:
+     none of these changes a rating. */
+  immediate: {               // implant at the extraction (ITI consensus, 2023)
+    facialWall: 1.0,         // facial bone wall at least this thick, mm
+    beyondSocket: 3.0,       // bone beyond the socket for primary stability, mm
+    gap: 2.0                 // gap from the implant to the facial wall, at the shoulder, mm
+  },
+  immediateLoad: { torque: 35, isq: 70 },  // insertion torque over (Ncm), or ISQ over
+  placement: { type2: [4, 8], type3: [12, 16], lateMonths: 6 },  // after extraction: weeks, weeks, months (ITI)
+  loading: { conventionalMonths: 2 },      // immediate within a week, early up to this, conventional after (ITI)
+  sinus: {                   // sinus floor elevation, from the bone below the sinus floor
+    crestalMinBone: 5.0,     // transcrestal only with at least this much bone, mm
+    crestalMaxGain: 4.0,     // and for up to this much gain, mm
+    simultaneousMinBone: 4.0, // implant at the same time as a lateral window with at least this, mm
+    shortImplantMinBone: 6.0, // a short implant offered in place of a lift from this, mm
+    stagedMonths: [6, 8]     // a staged graft heals this long before the implant
+  },
+  gbrStagedMonths: [6, 9],   // a staged ridge graft heals this long before the implant
   bands: [                   // complexity score -> rating
     { max: 3, label: "Straightforward" },
     { max: 7, label: "Advanced" },
@@ -429,11 +461,20 @@ var SECTIONS = [
     qs: [
       { id: "tooth", label: "Which tooth is being replaced?", type: "tooth" },
       { id: "timing", label: "Where is the site in its healing?", opts: [
-          { v: "present", t: "Tooth still present — immediate placement being considered", pts: 2,
-            adv: { risk: "Immediate placement depends on an intact socket and primary stability, and is less forgiving of a thin buccal wall.",
-                   action: "Confirm the buccal plate on the CBCT and have a delayed placement plan ready if stability is not reached." } },
+          { v: "present", t: "Tooth still present" },
           { v: "early", t: "Recently extracted — soft tissue healed, bone still remodelling", pts: 1 },
           { v: "healed", t: "Healed ridge" } ] },
+      // Asked only while the tooth is there. The points are the ones the
+      // healing question gave: immediate placement 2, an implant into a site
+      // still remodelling 1, a healed site none.
+      { id: "placement", label: "When will the implant be placed?", noSite: true,
+        when: function (s, a) { return !!a && a.timing === "present"; }, opts: [
+          { v: "1", t: "At the extraction (immediate placement)", pts: 2,
+            adv: { risk: "Immediate placement depends on an intact socket and primary stability, and is less forgiving of a thin buccal wall.",
+                   action: "Check every immediate placement criterion before deciding, and have an early placement plan ready if primary stability is not reached." } },
+          { v: "2", t: weeks(FIGURES.placement.type2) + " after extraction, once the soft tissue has healed (early placement)", pts: 1 },
+          { v: "3", t: weeks(FIGURES.placement.type3) + " after extraction, with partial bone healing (early placement)", pts: 1 },
+          { v: "4", t: FIGURES.placement.lateMonths + " months or more after extraction (late placement)" } ] },
       { id: "smile", label: "Smile line", when: function (s) { return s.aesthetic; }, opts: [
           { v: "low", t: "Low — gingival margin not shown" },
           { v: "avg", t: "Average" },
@@ -578,16 +619,61 @@ var SECTIONS = [
           { v: "no", t: "No" },
           { v: "yes", t: "Yes", pts: 1,
             adv: { risk: "Limited opening makes posterior access harder, particularly for guided surgery, where drills and sleeves need more room.",
-                   action: "Check access before choosing a guided approach." } } ] }
+                   action: "Check access before choosing a guided approach." } } ] },
+      // The defect classes of Benic and Hämmerle (2014), in plain words: a
+      // gap inside the socket walls (their class 1) is the immediate
+      // placement gap, below. Display only: the plan shows the usual
+      // approach and how it changes the timeline.
+      { id: "gbr", label: "Bone defect at the planned implant, on the CBCT", opts: [
+          { v: "none", t: "None: bone all round the implant" },
+          { v: "inside", t: "A dehiscence or fenestration inside the ridge contour (the bone walls will hold a graft)" },
+          { v: "outside", t: "A dehiscence outside the ridge contour (no walls to hold a graft)" },
+          { v: "narrow", t: "The ridge is too narrow: grafting needed before the implant" },
+          { v: "vertical", t: "The crest is too low: vertical grafting needed before the implant" },
+          { v: "na", t: "Not assessed", unknown: true } ] },
+      // Immediate placement: the ITI criteria, asked while the tooth is there
+      // and the implant may go in at the extraction. Each is shown met, not
+      // met or not recorded in the plan; none changes the rating.
+      { id: "ipWalls", label: "Socket walls, on the CBCT (confirm after extraction)", noSite: true, when: immediateAsked, opts: [
+          { v: "intact", t: "Intact, or the facial wall only minimally damaged" },
+          { v: "defect", t: "A wall missing or dehiscent" },
+          { v: "na", t: "Not assessed", unknown: true } ] },
+      { id: "ipFacial", label: "Facial bone wall thickness", type: "mm", noSite: true, when: immediateAsked },
+      { id: "ipBeyond", label: "Bone beyond the socket for primary stability: apical, palatal or lingual (between the roots at a molar)", type: "mm", noSite: true, when: immediateAsked },
+      { id: "ipGap", label: "Planned gap between the implant and the facial wall, at the implant shoulder", type: "mm", noSite: true, when: immediateAsked },
+      { id: "ipInfect", label: "Infection at the tooth", noSite: true, when: immediateAsked, opts: [
+          { v: "none", t: "None" },
+          { v: "chronic", t: "Chronic periapical, with no sinus tract, and it can be cleaned out fully" },
+          { v: "acute", t: "Acute infection, or a sinus tract" },
+          { v: "na", t: "Not assessed", unknown: true } ] },
+      { id: "ip3d", label: "Can the implant go in the correct 3D position, within the alveolar envelope?", noSite: true, when: immediateAsked, opts: [
+          { v: "yes", t: "Yes" },
+          { v: "no", t: "No" },
+          { v: "na", t: "Not assessed", unknown: true } ] },
+      { id: "ipAdjacent", label: "Are the adjacent teeth healthy, on the radiographs?", noSite: true, when: immediateAsked, opts: [
+          { v: "yes", t: "Yes" },
+          { v: "no", t: "No" },
+          { v: "na", t: "Not assessed", unknown: true } ] }
     ] },
 
   { id: "impl", title: "Proposed implant", chip: "Implant",
     helper: "Optional. Enter the implant you have in mind, and it is checked against the clearances you set. Leave both empty to skip.",
     qs: [
       { id: "dia", label: "Implant diameter", type: "mm" },
-      { id: "len", label: "Implant length", type: "mm" }
+      { id: "len", label: "Implant length", type: "mm" },
+      // Optional, like the rest of this step: left blank, it is not listed as
+      // not recorded. It sets the last stage of the timeline in the plan.
+      { id: "loading", label: "Planned loading", optional: true, opts: [
+          { v: "A", t: "Immediate: a crown within a week of placement" },
+          { v: "B", t: "Early: from a week to " + FIGURES.loading.conventionalMonths + " months after placement" },
+          { v: "C", t: "Conventional: more than " + FIGURES.loading.conventionalMonths + " months after placement" } ] }
     ] }
 ];
+/* Immediate placement is being considered: the tooth is there, and the
+   implant goes in at the extraction, or when has not been decided. */
+function immediateAsked(s, a) {
+  return !!a && a.timing === "present" && (a.placement === undefined || a.placement === "1");
+}
 
 /* ---------- state ---------- */
 var answers = {};     // qid -> option value, or text for mm/tooth
@@ -597,7 +683,13 @@ var siteCleared = false;  // show, once, that changing the tooth cleared the old
 /* Everything that belongs to one site rather than to the patient. A bone height
    measured to the canal is not a height to the sinus floor, and a phenotype seen
    at 46 is not the phenotype at 16: when the tooth changes, all of it goes. */
-var SITE_KEYS = ["timing", "smile", "phenotype", "km", "md", "bl", "ht", "loop", "fd", "rest", "undercut", "sinus", "prevfail", "dia", "len"];
+var SITE_KEYS = ["timing", "placement", "smile", "phenotype", "km", "md", "bl", "ht", "loop", "fd", "rest", "undercut", "sinus", "prevfail", "gbr",
+  "ipWalls", "ipFacial", "ipBeyond", "ipGap", "ipInfect", "ip3d", "ipAdjacent", "dia", "len", "loading"];
+// The implant chosen from the library: its name, and the line and model it came from.
+var IMPL_KEYS = ["implName", "implSize", "implLine", "implModel", "implCoAxis"];
+// Images added from the scan viewer, for the printed plan and letter: kept in
+// this page only, and gone with the site they show.
+var shots = [], MAX_SHOTS = 8;
 
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
   return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -621,8 +713,13 @@ var MM_ERROR = "Enter one measurement in millimetres, above 0 and up to 40, such
 function r2(x) { return Math.round(x * 100) / 100; }
 function fmt(x) { return r2(x).toFixed(2).replace(/(\.\d)0$/, "$1"); }
 
+function weeks(r) { return r[0] + " to " + r[1] + " weeks"; }
+function months(r) { return r[0] + " to " + r[1] + " months"; }
+
 function currentSite() { return answers.tooth ? siteInfo(answers.tooth) : null; }
-function applies(q, s) { return !q.when || (s && q.when(s)); }
+/* Whether a question is asked: at this site, and given the answers so far. A
+   question marked noSite is asked before a tooth is chosen too. */
+function applies(q, s, a) { return !q.when || (!!(s || q.noSite) && !!q.when(s, a || answers)); }
 
 /* ---------- surgical and prosthodontic ratings. Following the ITI SAC
    Classification (2nd edition) as far as the ITI has published it openly: a
@@ -632,7 +729,7 @@ function applies(q, s) { return !q.when || (s && q.when(s)); }
    not published openly, so the points within each rating are this tool's
    own (confirmed 19 Dec 2026). General factors count in both ratings. ---------- */
 var GROUP = {
-  timing: "surgical", smile: "both", phenotype: "surgical", km: "surgical",
+  timing: "surgical", placement: "surgical", smile: "both", phenotype: "surgical", km: "surgical",
   growth: "general", smoking: "general", diabetes: "general", antires: "general", rt: "general", immuno: "general",
   anticoag: "general", perio: "general", oh: "general", maint: "general", brux: "prosthetic", expect: "general",
   loop: "surgical", undercut: "surgical", sinus: "surgical", prevfail: "general", mouth: "general",
@@ -653,9 +750,9 @@ function evaluate(a) {
 
   SECTIONS.forEach(function (sec) {
     sec.qs.forEach(function (q) {
-      if (!applies(q, s) || q.type) return;
+      if (!applies(q, s, a) || q.type) return;
       var v = a[q.id];
-      if (v === undefined) { out.unknown.push(q.label); return; }
+      if (v === undefined) { if (!q.optional) out.unknown.push(q.label); return; }
       var o = q.opts.filter(function (x) { return x.v === v; })[0];
       if (!o) return;
       if (o.unknown) out.unknown.push(q.label);
@@ -669,9 +766,11 @@ function evaluate(a) {
   if (s && s.aesthetic) { out.score += 2; out.reasons.push({ pts: 2, text: "Site in the aesthetic zone", group: "both" }); }
 
   var m = {};
-  ["md", "bl", "ht", "fd", "rest", "dia", "len"].forEach(function (k) {
-    // The distance to the foramen means nothing at a site away from it.
+  ["md", "bl", "ht", "fd", "rest", "dia", "len"].concat(IP_MM).forEach(function (k) {
+    // The distance to the foramen means nothing at a site away from it, and
+    // the immediate placement measurements nothing once it is not planned.
     if (k === "fd" && !(s && s.foramen)) { m[k] = null; return; }
+    if (IP_MM.indexOf(k) >= 0 && !immediateAsked(s, a)) { m[k] = null; return; }
     m[k] = mm(a[k]);
     if (m[k] !== null && isNaN(m[k])) { out.invalid.push(k); m[k] = null; }
   });
@@ -794,6 +893,12 @@ function evaluate(a) {
   out.rating = out.hard.length ? "Outside routine placement"
     : (out.vitalBreach ? "Revise the proposed implant"
       : (out.nerveUnchecked && out.surgical.band === FIGURES.bands[0] ? INCOMPLETE : higher.label));
+
+  // The plan around the implant. Display only: nothing here changes a score.
+  out.immediate = immediateCheck(a, s, m);
+  out.sinus = sinusPlan(s, m);
+  out.gbr = gbrPlan(a, out);
+  out.timeline = timelinePlan(a, s, out);
   return out;
 }
 
@@ -807,7 +912,9 @@ var INCOMPLETE = "Incomplete: nerve clearance not checked";
 
 var MEASURE_NAMES = { md: "Space between the adjacent teeth", bl: "Bone width", ht: "Available bone height",
   fd: "Distance from the planned implant to the nerve (loop or mental foramen)",
-  rest: "Restorative space", dia: "Implant diameter", len: "Implant length" };
+  rest: "Restorative space", ipFacial: "Facial bone wall thickness", ipBeyond: "Bone beyond the socket",
+  ipGap: "Gap from the implant to the facial wall", dia: "Implant diameter", len: "Implant length" };
+var IP_MM = ["ipFacial", "ipBeyond", "ipGap"];
 function bandsText() {
   var lo = 0;
   return FIGURES.bands.map(function (b) {
@@ -815,6 +922,221 @@ function bandsText() {
       : (lo === b.max ? String(lo) : (lo === 0 ? "up to " + b.max : lo + " to " + b.max)) + " " + b.label.toLowerCase();
     lo = b.max + 1; return t;
   }).join(", ");
+}
+function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+function joinAnd(list) { return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; }
+function questionById(id) { var f = null; SECTIONS.forEach(function (sec) { sec.qs.forEach(function (q) { if (q.id === id) f = q; }); }); return f; }
+function answerText(id, a) { var q = questionById(id), o = q && q.opts && q.opts.filter(function (x) { return x.v === a[id]; })[0]; return o ? o.t : ""; }
+
+/* ---------- Immediate placement: the ITI consensus criteria (2023) for an
+   implant at the extraction. Each is met, not met or not recorded, with what
+   to do when one is not met. None changes the rating. ---------- */
+var IMMEDIATE = [
+  { key: "ipWalls", name: "Socket walls intact", hard: true,
+    state: function (a) { return a.ipWalls === "intact" ? "met" : a.ipWalls === "defect" ? "no" : "unknown"; },
+    adv: { risk: "A missing or dehiscent socket wall leaves the implant without bone on that side, and the mucosa tends to recede.",
+           action: "Plan early placement, with contour augmentation, instead." } },
+  { key: "ipFacial", name: "Facial bone wall at least " + fmt(FIGURES.immediate.facialWall) + " mm thick", min: FIGURES.immediate.facialWall,
+    adv: { risk: "A thinner facial wall tends to resorb after extraction, and the mucosa recedes with it.",
+           action: "Prefer early placement; if placing at the extraction, graft the gap and add a connective tissue graft." } },
+  { key: "phenotype", name: "Thick soft tissue",
+    state: function (a) { return a.phenotype === "thick" ? "met" : a.phenotype === "thin" ? "no" : "unknown"; },
+    adv: { risk: "Thin soft tissue makes recession after immediate placement more likely.",
+           action: "Add a connective tissue graft, or plan early placement." } },
+  { key: "ipInfect", name: "No acute infection or sinus tract", hard: true,
+    state: function (a) { return a.ipInfect === "none" || a.ipInfect === "chronic" ? "met" : a.ipInfect === "acute" ? "no" : "unknown"; },
+    note: function (a) { return a.ipInfect === "chronic" ? "Debride the socket thoroughly at the extraction." : ""; },
+    adv: { risk: "Acute infection, or a sinus tract, at the tooth is a reason not to place an implant at the extraction.",
+           action: "Extract and clean the socket, and place the implant once the site has settled (early placement)." } },
+  { key: "ipBeyond", name: "At least " + fmt(FIGURES.immediate.beyondSocket) + " mm of bone beyond the socket", min: FIGURES.immediate.beyondSocket, hard: true,
+    adv: { risk: "With less bone beyond the socket, the implant may not be stable enough to place at the extraction.",
+           action: "Plan early placement, or be ready to change to it if the implant is not stable." } },
+  { key: "ip3d", name: "Correct 3D position achievable, within the alveolar envelope", hard: true,
+    state: function (a) { return a.ip3d === "yes" ? "met" : a.ip3d === "no" ? "no" : "unknown"; },
+    adv: { risk: "Where the implant cannot sit where the crown needs it, following the socket puts it in the wrong place.",
+           action: "Plan early or late placement." } },
+  { key: "ipGap", name: "A gap of at least " + fmt(FIGURES.immediate.gap) + " mm to the facial wall", min: FIGURES.immediate.gap,
+    adv: { risk: "A smaller gap leaves little room for the graft that limits facial bone loss.",
+           action: "Place the implant further palatally, or choose a narrower one, to leave the gap, and graft it." } },
+  { key: "ipAdjacent", name: "Adjacent teeth healthy", hard: true,
+    state: function (a) { return a.ipAdjacent === "yes" ? "met" : a.ipAdjacent === "no" ? "no" : "unknown"; },
+    adv: { risk: "Disease at a neighbouring tooth can reach the implant site, and bone lost there takes the papilla with it.",
+           action: "Treat the neighbouring teeth first, then decide when to place." } }
+];
+function immediateCheck(a, s, m) {
+  if (!immediateAsked(s, a)) return null;
+  var items = IMMEDIATE.map(function (c) {
+    var st, shown;
+    if (c.min !== undefined) {
+      // compared at the precision it is shown, like every clearance
+      st = m[c.key] === null ? "unknown" : (r2(m[c.key]) >= c.min ? "met" : "no");
+      shown = m[c.key] === null ? "" : fmt(m[c.key]) + " mm";
+    } else { st = c.state(a); shown = answerText(c.key, a); }
+    return { key: c.key, name: c.name, state: st, shown: shown, adv: c.adv, note: c.note ? c.note(a) : "", hard: !!c.hard };
+  });
+  var n = s ? s.tooth % 10 : 0;
+  var no = items.filter(function (x) { return x.state === "no"; }), unk = items.filter(function (x) { return x.state === "unknown"; });
+  return { items: items, notMet: no, notRecorded: unk, met: items.length - no.length - unk.length,
+    verdict: no.length ? "no" : (unk.length ? "incomplete" : "met"),
+    // the criteria were set for the front of the upper jaw, 15 to 25
+    elsewhere: !!s && !(s.upper && n <= 5) };
+}
+function immediateVerdict(ic) {
+  var lower = function (x) { return x.name.charAt(0).toLowerCase() + x.name.slice(1); };
+  if (ic.verdict === "met") return "Every criterion is met.";
+  if (ic.verdict === "incomplete") return "None is unmet so far, but " + ic.notRecorded.length + (ic.notRecorded.length === 1 ? " is" : " are") + " not recorded.";
+  var early = "early placement, " + weeks(FIGURES.placement.type2) + " after extraction";
+  // Thin bone or tissue, or too small a gap, can be made up for at the
+  // extraction; the rest cannot.
+  if (ic.notMet.some(function (x) { return x.hard; })) return "Not met: " + ic.notMet.map(lower).join("; ") + ". Immediate placement is not advised without " +
+    (ic.notMet.length === 1 ? "it" : "these") + ": " + early + ", is the usual choice.";
+  return "Not met: " + ic.notMet.map(lower).join("; ") + ". Immediate placement can still be considered, with what each needs below; otherwise " + early + ".";
+}
+var IMMEDIATE_SCOPE = "These criteria were set for the front of the upper jaw (15 to 25); at other sites, use them as a guide.";
+
+/* ---------- Sinus floor elevation, at an upper posterior site, from the bone
+   below the sinus floor and the implant length. The approach follows the
+   figures above; the clinician decides. ---------- */
+function sinusPlan(s, m) {
+  if (!s || s.limit.key !== "sinus" || m.ht === null) return null;
+  var F = FIGURES.sinus, rbh = r2(m.ht), out = { rbh: rbh, gain: null, approach: null, decided: false, lines: [] };
+  var crestal = rbh >= F.crestalMinBone, together = rbh >= F.simultaneousMinBone;
+  var staged = function (why) { return "a lateral window elevation, staged, as " + why + ": the graft first, and the implant " + months(F.stagedMonths) + " later."; };
+  var tooLittle = fmt(rbh) + " mm of bone is too little to hold an implant placed at the same time";
+  if (m.len !== null) {
+    out.gain = r2(m.len - rbh); out.decided = true;
+    if (out.gain <= 0) {
+      out.approach = "none";
+      out.lines.push("None needed: the " + fmt(m.len) + " mm implant fits within the " + fmt(rbh) + " mm of bone below the sinus floor.");
+      return out;
+    }
+    if (crestal && out.gain <= F.crestalMaxGain) {
+      out.approach = "crestal";
+      out.lines.push("A transcrestal elevation, with the implant placed at the same time: " + fmt(out.gain) + " mm of gain, from " + fmt(rbh) + " mm of bone.");
+    } else {
+      var why = !crestal ? fmt(rbh) + " mm of bone is less than the " + fmt(F.crestalMinBone) + " mm a transcrestal elevation needs"
+        : fmt(out.gain) + " mm of gain is more than the " + fmt(F.crestalMaxGain) + " mm a transcrestal elevation gives";
+      if (together) { out.approach = "lateral"; out.lines.push("A lateral window elevation, with the implant placed at the same time: " + why + "."); }
+      else { out.approach = "staged"; out.lines.push(cap(staged(tooLittle))); }
+    }
+  } else if (!together) {
+    out.approach = "staged";
+    out.lines.push("Any implant needs " + staged(tooLittle));
+  } else if (!crestal) {
+    out.lines.push("An implant longer than " + fmt(rbh) + " mm needs a lateral window elevation, with the implant placed at the same time.");
+  } else {
+    out.lines.push("None needed for an implant up to " + fmt(rbh) + " mm long. Up to " + fmt(rbh + F.crestalMaxGain) +
+      " mm, a transcrestal elevation with the implant at the same time; longer, a lateral window.");
+  }
+  if (rbh >= F.shortImplantMinBone && out.decided) out.lines.push("Or no elevation, with a short implant: up to " + fmt(rbh) + " mm fits the bone as it is.");
+  return out;
+}
+
+/* ---------- Bone grafting, from the defect the clinician recorded. ---------- */
+var GBR = {
+  inside: { staged: false, text: "Guided bone regeneration at the same time as the implant: a particulate graft under a resorbable membrane, held by the bone walls." },
+  outside: { staged: false, text: "Guided bone regeneration at the same time as the implant, with no walls to hold the graft: a membrane that keeps its shape, or a graft first if the defect is large." },
+  narrow: { staged: true, text: "Ridge augmentation first, by guided bone regeneration or a bone block, and the implant " + months(FIGURES.gbrStagedMonths) + " later." },
+  vertical: { staged: true, text: "Vertical ridge augmentation first, and the implant " + months(FIGURES.gbrStagedMonths) + " later. It is demanding, with more complications: consider referral to a clinician experienced in it." }
+};
+function gbrPlan(a, r) {
+  var g = GBR[a.gbr] || null, notes = [];
+  var bl = r.checks.filter(function (c) { return c.key === "bl"; })[0];
+  if (bl && !bl.ok && a.gbr === "none") notes.push("The bone width check found too little bone buccally or lingually, but no defect was recorded: check the defect.");
+  else if (bl && !bl.ok && a.gbr === undefined) notes.push("The bone width check found too little bone buccally or lingually: record the defect to see the grafting approach.");
+  if (!g && !notes.length) return null;
+  return { kind: g ? a.gbr : null, staged: !!(g && g.staged), text: g ? g.text : "", notes: notes };
+}
+
+/* ---------- The timeline: placement after extraction and loading after
+   placement, as the ITI defines them, with any graft that has to heal first.
+   ITI_DOC is how well each combination is documented, from the 2026 update of
+   the evidence review behind the ITI's classification (Gallucci et al. 2026,
+   tables 15 and 16). The 2018 consensus had 1A and 4A as clinically
+   documented, and 2-3A and 2-3B as insufficiently documented. ---------- */
+var ITI_DOC = { "1A": "SCV", "1B": "CD", "1C": "SCV", "2-3A": "SCV", "2-3B": "CD", "2-3C": "SCV", "4A": "SCV", "4B": "SCV", "4C": "SCV" };
+var DOC_NAMES = { SCV: "scientifically and clinically validated", CWD: "clinically well documented", CD: "clinically documented", CID: "clinically insufficiently documented" };
+var PLACEMENT_NAMES = { "1": "immediate placement", "2-3": "early placement", "4": "late placement" };
+var LOADING_NAMES = { A: "immediate loading", B: "early loading", C: "conventional loading" };
+function timelinePlan(a, s, r) {
+  if (!a.timing && !a.loading) return null;
+  var F = FIGURES, sinus = r.sinus, gbr = r.gbr, steps = [], notes = [];
+  var P = a.timing === "present" ? (a.placement || null) : a.timing === "early" ? "2-3" : a.timing === "healed" ? "4" : null;
+  var stagedSinus = !!(sinus && sinus.approach === "staged"), stagedGbr = !!(gbr && gbr.staged), staged = stagedSinus || stagedGbr;
+  // A graft that heals first puts the implant in late, whatever was planned.
+  var effP = P, moved = false;
+  if (staged && (a.timing === "present" || a.timing === "early") && P !== "4") { effP = "4"; moved = !!P; }
+  var withIt = [];
+  if (effP === "1") withIt.push("a graft in the gap between the implant and the facial wall");
+  if (sinus && sinus.decided && sinus.approach === "crestal") withIt.push("a transcrestal sinus floor elevation");
+  if (sinus && sinus.decided && sinus.approach === "lateral") withIt.push("a lateral window sinus floor elevation");
+  if (gbr && gbr.kind && !gbr.staged) withIt.push("guided bone regeneration");
+  var also = withIt.length ? ", with " + joinAnd(withIt) : "";
+
+  if (a.timing === "present") {
+    if (effP === "1") steps.push({ text: "Extraction and implant placement at the same visit" + also + "." });
+    else steps.push({ text: "Extraction" + (P === "4" && !staged ? ", with ridge preservation to consider, as the implant goes in late" : "") + "." });
+  }
+  if (staged) {
+    var graft = [];
+    if (stagedSinus) graft.push("a lateral window sinus floor elevation");
+    if (stagedGbr) graft.push(gbr.kind === "vertical" ? "vertical ridge augmentation" : "ridge augmentation");
+    var heal = stagedSinus && stagedGbr ? [Math.max(F.sinus.stagedMonths[0], F.gbrStagedMonths[0]), Math.max(F.sinus.stagedMonths[1], F.gbrStagedMonths[1])]
+      : (stagedSinus ? F.sinus.stagedMonths : F.gbrStagedMonths);
+    steps.push({ text: cap(joinAnd(graft)) + (a.timing === "present" ? ", once the extraction site has healed" : "") + "." });
+    steps.push({ text: "Implant placement, " + months(heal) + " after the graft" + also + "." });
+  } else if (!a.timing) {
+    steps.push({ text: "Implant placement: where the site is in its healing has not been recorded.", fix: "timing", fixText: "Answer it" });
+  } else if (a.timing === "present" && !P) {
+    steps.push({ text: "Implant placement: when has not been chosen.", fix: "placement", fixText: "Choose it" });
+  } else if (effP !== "1") {
+    var when = a.timing === "early" ? ", at this early stage of healing"
+      : a.timing === "healed" ? ""
+      : P === "2" ? ", " + weeks(F.placement.type2) + " after extraction"
+      : P === "3" ? ", " + weeks(F.placement.type3) + " after extraction"
+      : ", " + F.placement.lateMonths + " months or more after extraction";
+    steps.push({ text: "Implant placement" + when + also + "." });
+  }
+  var cm = F.loading.conventionalMonths;
+  if (a.loading === "A") steps.push({ text: "A provisional crown within a week of placement, out of direct occlusal contact (immediate loading)." });
+  else if (a.loading === "B") steps.push({ text: "The restoration, from a week to " + cm + " months after placement (early loading)." });
+  else if (a.loading === "C") steps.push({ text: "The restoration, more than " + cm + " months after placement (conventional loading)." });
+  else steps.push({ text: "The restoration: the loading has not been chosen.", fix: "loading", fixText: "Choose it" });
+
+  if (moved) notes.push({ text: P === "1" ? "An implant cannot go in at the extraction with a graft to heal first: this timeline is for late placement, after the graft."
+    : "A graft heals first, so the implant goes in late, not as first planned." });
+  if (effP === "1" && r.immediate && r.immediate.verdict === "no") notes.push({ text: "The immediate placement criteria are not all met." });
+  var early = a.loading === "A" || a.loading === "B";
+  if (a.loading === "A") notes.push({ text: "Immediate loading needs an insertion torque over " + F.immediateLoad.torque + " Ncm, or an ISQ over " +
+    F.immediateLoad.isq + ", no direct occlusal contact, and no parafunction." });
+  if (a.loading === "A" && a.brux === "yes") notes.push({ adv: { risk: "Bruxism was recorded: parafunction can overload an implant before it has integrated.", action: "Choose conventional loading." } });
+  var big = (sinus && (sinus.approach === "lateral" || sinus.approach === "staged")) || (gbr && (gbr.kind === "outside" || gbr.staged));
+  if (early && big) notes.push({ adv: { risk: "Loading soon after substantial bone augmentation risks the implant not integrating.", action: "Choose conventional loading unless there is a clear reason not to." } });
+  var host = [];
+  if (a.diabetes === "poor") host.push("poorly controlled diabetes");
+  if (a.immuno === "yes") host.push("immunosuppression");
+  if (a.smoking === "heavy") host.push("heavy smoking");
+  if (early && host.length) notes.push({ adv: { risk: "Healing is less predictable with " + joinAnd(host) + ".", action: "Choose conventional loading." } });
+  if (early) notes.push({ text: "Conventional loading is the usual choice where primary stability is poor, or with a narrow or short implant." });
+  if (effP === "1" && a.loading === "B") notes.push({ text: "Immediate placement with early loading has the least consistent survival of the combinations." });
+
+  var pKey = effP === "2" || effP === "3" || effP === "2-3" ? "2-3" : effP;
+  var type = pKey && a.loading ? pKey + a.loading : null;
+  return { steps: steps, notes: notes, placement: P, effP: effP, type: type, doc: type ? ITI_DOC[type] : null,
+    typeText: type ? "Type " + type + ", " + PLACEMENT_NAMES[pKey] + " with " + LOADING_NAMES[a.loading] + ": " + DOC_NAMES[ITI_DOC[type]] +
+      " (ITI classification, evidence updated 2026)." : "" };
+}
+
+/* What the letter asks for, from the plan. */
+function referralReason(r) {
+  if (!r.site) return "";
+  var extra = [], sn = r.sinus;
+  if (r.timeline && r.timeline.effP === "1") extra.push("immediate placement at the extraction");
+  if (sn && sn.approach === "staged") extra.push("a staged lateral window sinus floor elevation");
+  else if (sn && sn.decided && sn.approach === "lateral") extra.push("a lateral window sinus floor elevation");
+  else if (sn && sn.decided && sn.approach === "crestal") extra.push("a transcrestal sinus floor elevation");
+  if (r.gbr && r.gbr.kind) extra.push(r.gbr.staged ? (r.gbr.kind === "vertical" ? "vertical ridge augmentation first" : "ridge augmentation first") : "guided bone regeneration");
+  return "A single-tooth implant to replace " + r.site.tooth + (extra.length ? ", with " + joinAnd(extra) : "") + ".";
 }
 
 /* ---------- consent points: the 20 implant-consult items AI Notes checks for,
@@ -1112,15 +1434,18 @@ function sectionHTML() {
   if (sec.helper) out += '<p class="helper">' + esc(sec.helper) + '</p>';
   if (sec.id !== "site" && !s) out += '<div class="card warn"><p class="setting">No tooth selected yet. Some questions depend on the site.</p></div>';
   if (sec.id === "site" && siteCleared) out += '<div class="card warn" role="status"><p class="setting">The tooth changed, so the site ' +
-    'findings, measurements and proposed implant recorded for the previous tooth were cleared. They do not apply to this one.</p></div>';
+    'findings, measurements, proposed implant and images recorded for the previous tooth were cleared. They do not apply to this one.</p></div>';
   if (sec.id === "bone") out += scanBoxHTML();
   if (sec.id === "impl") out += '<div class="fits" id="fits" role="status" aria-live="polite">' + whatFitsHTML() + '</div><div id="lib-box">' + libraryHTML() + '</div>';
   sec.qs.forEach(function (q) {
     if (!applies(q, s)) return;
+    if (q.id === "ipWalls") out += '<h3 class="subhead">Immediate placement</h3><p class="helper">The criteria for placing the implant at the extraction. ' +
+      'Soft tissue thickness is the phenotype on the Site step. The plan shows each criterion met, not met or not recorded.</p>';
+    if (q.id === "loading") out += '<div id="impl-checks" aria-live="polite">' + liveChecksHTML() + '</div><h3 class="subhead">Timeline</h3>';
     out += questionHTML(q, s);
     if (sec.id === "bone" && q.id === "rest") out += '<div class="fits" id="fits" role="status" aria-live="polite">' + whatFitsHTML() + '</div>';
+    if (q.id === "ipAdjacent") out += '<div class="fits" id="ip-box" role="status" aria-live="polite">' + immediateBoxHTML() + '</div>';
   });
-  if (sec.id === "impl") out += '<div id="impl-checks" aria-live="polite">' + liveChecksHTML() + '</div>';
   out += '<div class="nav noprint">';
   if (step > 0) out += '<button type="button" class="btn" data-act="back">Back</button>';
   out += '<button type="button" class="btn primary" data-act="next">' + (step === SECTIONS.length - 1 ? "See the plan" : "Continue") + '</button></div>';
@@ -1184,6 +1509,14 @@ function sizeFits(dia, len) {
   return r.checks.filter(function (c) { return c.key === "md" || c.key === "bl" || c.key === "ht"; }).every(function (c) { return c.ok; }) &&
     (f.dia === null || dia <= f.dia + 1e-9) && (f.len === null || len <= f.len + 1e-9);
 }
+/* The immediate placement criteria so far, under them on the Bone step. */
+function immediateBoxHTML() {
+  var ic = evaluate(answers).immediate;
+  if (!ic) return "";
+  return "Immediate placement: <strong>" + ic.met + " of " + ic.items.length + "</strong> criteria met" +
+    (ic.notMet.length ? "; not met: " + esc(ic.notMet.map(function (x) { return x.name.charAt(0).toLowerCase() + x.name.slice(1); }).join("; ")) : "") +
+    (ic.notRecorded.length ? "; " + ic.notRecorded.length + " not recorded" : "") + ".";
+}
 /* The checks on the implant as typed, under the boxes. */
 function liveChecksHTML() {
   var r = evaluate(answers), cs = r.checks.filter(function (c) { return c.key === "md" || c.key === "bl" || c.key === "ht"; });
@@ -1240,6 +1573,7 @@ function chooseFromLibrary(len) {
   if (!it) return;
   answers.dia = String(it.dia); answers.len = String(it.len);
   answers.implName = it.name; answers.implSize = answers.dia + "|" + answers.len;
+  answers.implLine = pick.line; answers.implModel = pick.model; answers.implCoAxis = it.coAxis || 0;
   render();
 }
 /* After typing in a box: update what fits, the checks and the library, in
@@ -1248,6 +1582,7 @@ function refreshLive() {
   var rail = document.querySelector("#root nav.rail");
   if (rail) rail.outerHTML = railHTML();
   var f = document.getElementById("fits"); if (f) f.innerHTML = whatFitsHTML();
+  var ip = document.getElementById("ip-box"); if (ip) ip.innerHTML = immediateBoxHTML();
   var c = document.getElementById("impl-checks"); if (c) c.innerHTML = liveChecksHTML();
   var l = document.getElementById("lib-box"); if (l) l.innerHTML = libraryHTML();
 }
@@ -1283,11 +1618,13 @@ function planText(r) {
     L.push("Checks:");
     r.checks.forEach(function (c) { L.push("  " + (c.ok ? "OK  " : "FLAG ") + c.text); });
   }
+  L = L.concat(planBlocks(r, ""));
   if (r.advisories.length) {
     L.push("Advisories:");
     r.advisories.forEach(function (x) { L.push("  " + x.q + " — " + x.t + ". " + x.adv.action); });
   }
   if (r.unknown.length) L.push("Not recorded: " + r.unknown.join("; "));
+  if (shots.length) L.push("Images: " + shots.length + " from the scan, in the printed plan.");
   L.push(SAC_NOTE);
   return L.join("\n");
 }
@@ -1318,7 +1655,9 @@ function letterText(r) {
     ? "I would be grateful if you would assess this patient for a single-tooth implant to replace " + r.site.tooth + " (" + siteLine(r.site).replace(/\.$/, "") + ")."
     : "I would be grateful if you would assess this patient for a single-tooth implant.");
   L.push("");
-  L.push("Reason for referral: " + BLANK);
+  var reason = referralReason(r);
+  L.push("Reason for referral: " + (reason || BLANK));
+  if (reason) L.push("Anything further: " + BLANK);
   L.push("");
   L.push("My assessment (Implant Case Assessment, v" + VERSION + "):");
   if (r.hard.length) {
@@ -1348,7 +1687,9 @@ function letterText(r) {
     L.push("  Checks against the implant I had in mind:");
     r.checks.forEach(function (c) { L.push("    - " + (c.ok ? "OK: " : "FLAG: ") + c.text); });
   }
+  L = L.concat(planBlocks(r, "    "));
   if (r.unknown.length) L.push("  Not recorded: " + r.unknown.join("; "));
+  if (shots.length) L.push("  Images from the scan: " + shots.length + " (they print with this letter from the tool).");
   L.push("");
   L.push("Radiographs and CBCT (enclosed, or how they will be shared): " + BLANK);
   L.push("The patient has agreed to this referral:  Yes / No");
@@ -1393,6 +1734,100 @@ function unknownKey(r, text, n) {
   var id = null;
   SECTIONS.forEach(function (sec) { sec.qs.forEach(function (q) { if (q.label === text) id = q.id; }); });
   return id;
+}
+
+/* ---------- The plan's blocks for the implants on the scan, immediate
+   placement, augmentation, the timeline and the images. ---------- */
+// What the scan viewer holds now, if a scan is open: read fresh each time, so
+// it can never be out of date, and gone when the scan is closed.
+function viewerPlan() {
+  try { return scanMod && scanMod.hasScan() && scanMod.planSummary ? scanMod.planSummary() : null; } catch (e) { return null; }
+}
+var VIEWER_PLAN_NOTE = "From the scan viewer, while the scan is open: the implants as you placed them. Closing the scan takes this off the plan; add images to keep a record.";
+function stateWord(st) { return st === "met" ? "Met" : st === "no" ? "Not met" : "Not recorded"; }
+function scanPlanHTML(sp) {
+  if (!sp || !sp.items.length) return "";
+  return '<h3 class="block">Planned on the scan</h3><ul class="checks">' + sp.items.map(function (x) {
+    return '<li class="' + (x.flag ? "flag" : "info") + '">' + esc(x.text) + '</li>'; }).join("") +
+    '</ul><p class="helper">' + esc(VIEWER_PLAN_NOTE) + '</p>';
+}
+function immediateHTML(r) {
+  var ic = r.immediate;
+  if (!ic) return "";
+  var out = '<h3 class="block">Immediate placement</h3><p class="setting"><strong>' + esc(immediateVerdict(ic)) + '</strong></p><ul class="checks">';
+  ic.items.forEach(function (x) {
+    var isMm = !!MEASURE_NAMES[x.key];
+    var link = x.state === "unknown" ? fixLink(isMm ? "Enter it" : (answers[x.key] !== undefined ? "Change it" : "Answer it"), x.key)
+      : (x.state === "no" ? fixLink(isMm ? "Check the measurement" : "Change it", x.key) : "");
+    out += '<li class="' + (x.state === "met" ? "ok" : x.state === "no" ? "flag" : "unk") + '"><span class="vh">' + stateWord(x.state) + ': </span>' +
+      esc(x.name) + ': ' + esc(x.shown || "not recorded") + '.' + (x.note ? ' ' + esc(x.note) : '') + link +
+      (x.state === "no" ? '<span class="why">' + esc(x.adv.risk) + ' ' + esc(x.adv.action) + '</span>' : '') + '</li>';
+  });
+  out += '</ul>';
+  if (ic.elsewhere) out += '<p class="helper">' + esc(IMMEDIATE_SCOPE) + '</p>';
+  return out;
+}
+function augmentHTML(r) {
+  var sn = r.sinus, g = r.gbr;
+  if (!sn && !g) return "";
+  var out = '<h3 class="block">Bone augmentation</h3>';
+  if (sn) out += '<p class="setting"><strong>Sinus floor elevation.</strong> ' + esc(sn.lines.join(" ")) + '</p>';
+  if (g && g.text) out += '<p class="setting"><strong>Bone grafting.</strong> ' + esc(g.text) + '</p>';
+  if (g) g.notes.forEach(function (n) {
+    out += '<div class="card warn"><p class="setting">' + esc(n) + fixLink(answers.gbr === undefined ? "Answer it" : "Change it", "gbr") + '</p></div>';
+  });
+  return out;
+}
+function timelineHTML(r) {
+  var t = r.timeline;
+  if (!t) return "";
+  var out = '<h3 class="block">Timeline</h3><ol class="timeline">';
+  t.steps.forEach(function (x) { out += '<li>' + esc(x.text) + (x.fix ? fixLink(x.fixText, x.fix) : '') + '</li>'; });
+  out += '</ol>';
+  if (t.typeText) out += '<p class="setting">' + esc(t.typeText) + '</p>';
+  t.notes.forEach(function (n) { out += n.adv ? advHTML(n.adv, false) : '<p class="helper">' + esc(n.text) + '</p>'; });
+  return out;
+}
+// The images: on the plan with a way to remove each, and again inside the
+// letter, where they show only when the letter is printed.
+function shotsHTML(forLetter) {
+  if (!shots.length) return "";
+  var figs = shots.map(function (x, i) {
+    return '<figure class="shot"><img data-shot="' + i + '" alt="Image ' + (i + 1) + ' from the scan"><figcaption>' + esc(x.caption) +
+      (forLetter ? '' : ' <button type="button" class="fix noprint" data-act="shot-remove" data-i="' + i + '" aria-label="Remove image ' + (i + 1) + '">Remove</button>') +
+      '</figcaption></figure>';
+  }).join("");
+  if (forLetter) return '<div class="shots letter-shots">' + figs + '</div>';
+  return '<h3 class="block">Images from the scan</h3><div class="shots">' + figs + '</div>' +
+    '<p class="helper noprint">They print with the plan and with the referral letter. They are kept in this page only, never uploaded or saved, and go when you start again.</p>';
+}
+// The same blocks as lines of text, for the copied plan ("") and the letter ("    - ").
+function planBlocks(r, pad) {
+  var L = [], sp = viewerPlan(), item = pad ? pad + "- " : "  ";
+  if (sp && sp.items.length) {
+    L.push((pad ? "  " : "") + "Planned on the scan:");
+    sp.items.forEach(function (x) { L.push(item + (x.flag ? "FLAG: " : "") + x.text); });
+  }
+  if (r.immediate) {
+    L.push((pad ? "  " : "") + "Immediate placement: " + immediateVerdict(r.immediate));
+    r.immediate.items.forEach(function (x) {
+      L.push(item + stateWord(x.state) + ": " + x.name + (x.shown ? " (" + x.shown + ")" : "") + (x.note ? ". " + x.note : "") + (x.state === "no" ? ". " + x.adv.action : ""));
+    });
+    if (r.immediate.elsewhere) L.push(item + IMMEDIATE_SCOPE);
+  }
+  if (r.sinus || r.gbr) {
+    L.push((pad ? "  " : "") + "Bone augmentation:");
+    if (r.sinus) L.push(item + "Sinus floor elevation: " + r.sinus.lines.join(" "));
+    if (r.gbr && r.gbr.text) L.push(item + "Bone grafting: " + r.gbr.text);
+    if (r.gbr) r.gbr.notes.forEach(function (n) { L.push(item + n); });
+  }
+  if (r.timeline) {
+    L.push((pad ? "  " : "") + (pad ? "Proposed timeline:" : "Timeline:"));
+    r.timeline.steps.forEach(function (x, i) { L.push((pad ? pad : "  ") + (i + 1) + ". " + x.text); });
+    if (r.timeline.typeText) L.push(item + r.timeline.typeText);
+    r.timeline.notes.forEach(function (n) { L.push(item + (n.adv ? n.adv.risk + " " + n.adv.action : n.text)); });
+  }
+  return L;
 }
 
 function resultHTML() {
@@ -1480,6 +1915,8 @@ function resultHTML() {
     out += '</ul>';
   }
 
+  out += scanPlanHTML(viewerPlan()) + immediateHTML(r) + augmentHTML(r) + timelineHTML(r);
+
   if (r.advisories.length) {
     out += '<h3 class="block">Advisories</h3>';
     r.advisories.forEach(function (x) { out += advHTML(x.adv, false); });
@@ -1493,10 +1930,13 @@ function resultHTML() {
   PLANNING_CHECKS.forEach(function (c) { out += '<li>' + esc(c) + '</li>'; });
   out += '</ul>';
 
+  out += shotsHTML(false);
+
   out += '<details id="letter" class="letter noprint"><summary>Referral letter</summary>' +
     '<p class="helper">A letter to refer this patient, built from this assessment. It leaves lines for the recipient and the ' +
-    'patient’s details, to fill in after copying or printing: the tool takes no patient identifiers.</p>' +
-    '<pre class="lettertext" id="letter-text">' + esc(letterText(r)) + '</pre>' +
+    'patient’s details, to fill in after copying or printing: the tool takes no patient identifiers.' +
+    (shots.length ? ' The images from the scan print with it.' : '') + '</p>' +
+    '<pre class="lettertext" id="letter-text">' + esc(letterText(r)) + '</pre>' + shotsHTML(true) +
     '<div class="nav"><button type="button" class="btn" data-act="copy-letter">Copy referral letter</button>' +
     '<button type="button" class="btn" data-act="print-letter">Print referral letter</button></div></details>';
   out += '<div class="nav noprint">' +
@@ -1548,10 +1988,22 @@ var scanHost = {
     (answers._scan = answers._scan || {})[k] = String(v);
     render();
   },
-  nameImplant: function (name, dia, len) {
-    if (name) { answers.implName = name; answers.implSize = String(dia) + "|" + String(len); }
-    else { delete answers.implName; delete answers.implSize; }
+  nameImplant: function (name, dia, len, from) {
+    IMPL_KEYS.forEach(function (k) { delete answers[k]; });
+    if (name) {
+      answers.implName = name; answers.implSize = String(dia) + "|" + String(len);
+      if (from) { answers.implLine = from.line || ""; answers.implModel = from.model || ""; answers.implCoAxis = from.coAxis || 0; }
+    }
   },
+  // An image of a view, for the printed plan and letter. It stays in this
+  // page: nothing is uploaded or stored. Returns how many the plan now holds,
+  // or 0 if it is full.
+  addImage: function (img) {
+    if (shots.length >= MAX_SHOTS || !img || typeof img.src !== "string" || img.src.indexOf("data:image/") !== 0) return 0;
+    shots.push({ src: img.src, caption: String(img.caption || "") });
+    return shots.length;
+  },
+  imageRoom: function () { return MAX_SHOTS - shots.length; },
   onClose: function () {
     // Closed by its own button or Escape: take its history entry off too, so the
     // next Back moves a step rather than doing nothing visible.
@@ -1561,8 +2013,9 @@ var scanHost = {
   // The planned implant's size, from the form's own boxes, and the clearances
   // the plan checks it against at this site.
   implant: function () {
-    var d = mm(answers.dia), l = mm(answers.len);
-    return { dia: d === null || isNaN(d) ? null : d, len: l === null || isNaN(l) ? null : l, name: implantNamed() };
+    var d = mm(answers.dia), l = mm(answers.len), named = implantNamed();
+    return { dia: d === null || isNaN(d) ? null : d, len: l === null || isNaN(l) ? null : l, name: named,
+      line: named ? answers.implLine || "" : "", coAxis: named ? +answers.implCoAxis || 0 : 0 };
   },
   setImplant: function (k, v) {
     if (k !== "dia" && k !== "len") return false;
@@ -1613,6 +2066,8 @@ function focusKey() {
 function render() {
   var scrollBefore = window.scrollY, keep = focusKey();
   h('<div class="shell">' + (!started ? coverHTML() : (showResult ? resultHTML() : sectionHTML())) + '</div>');
+  // The images go in after: set as properties, not written into the page's HTML.
+  document.querySelectorAll("#root img[data-shot]").forEach(function (img) { var x = shots[+img.dataset.shot]; if (x) img.src = x.src; });
   var view = viewKey(), changed = view !== lastView;
   lastView = view;
   if (firstRender) { firstRender = false; return; }
@@ -1675,7 +2130,15 @@ document.addEventListener("click", function (e) {
     if (to) { to.focus({ preventScroll: true }); if (to.scrollIntoView) to.scrollIntoView({ block: "center" }); }
   }
   else if (act === "goto") go(t.dataset.step === "plan" ? { started: true, step: step, result: true } : { started: true, step: +t.dataset.step, result: false });
-  else if (act === "restart") { if (scanMod) scanMod.closeScan(); answers = {}; pick = { line: "", model: "", all: false }; go({ started: false, step: 0, result: false }); }
+  else if (act === "restart") { if (scanMod) scanMod.closeScan(); answers = {}; shots = []; pick = { line: "", model: "", all: false }; go({ started: false, step: 0, result: false }); }
+  else if (act === "shot-remove") {
+    var i = +t.dataset.i;
+    if (i >= 0 && i < shots.length) shots.splice(i, 1);
+    render();
+    // the next image's Remove, or the heading if none is left
+    var next = document.querySelectorAll('#root [data-act="shot-remove"]')[Math.min(i, shots.length - 1)] || document.querySelector("#root h2.res");
+    if (next) next.focus({ preventScroll: true });
+  }
   else if (act === "scan") { openScan(); }
   else if (act === "print") { window.print(); }
   else if (act === "print-letter") {
@@ -1712,9 +2175,10 @@ document.addEventListener("change", function (e) {
     // A different tooth is a different site: everything recorded for the old
     // one goes, and the clinician is told. Patient factors stay.
     if (before !== undefined) {
-      var had = SITE_KEYS.some(function (k) { return answers[k] !== undefined && answers[k] !== ""; });
+      var had = SITE_KEYS.some(function (k) { return answers[k] !== undefined && answers[k] !== ""; }) || shots.length > 0;
       SITE_KEYS.forEach(function (k) { delete answers[k]; });
-      delete answers._scan; delete answers.implName; delete answers.implSize;
+      delete answers._scan; IMPL_KEYS.forEach(function (k) { delete answers[k]; });
+      shots = [];
       siteCleared = had;
     }
     // And no answer survives to a question the new site does not ask.
@@ -1779,7 +2243,8 @@ window.addEventListener("beforeunload", function (e) {
 
 // For the test suite: the assessment logic, with no access to anything else.
 window.__implant = { evaluate: evaluate, siteInfo: siteInfo, mm: mm, fmt: fmt, planText: planText, letterText: letterText, GROUP: GROUP, SAC_NOTE: SAC_NOTE, FIGURES: FIGURES, SECTIONS: SECTIONS, scanFields: scanFields, scanHost: scanHost,
-  whatFits: whatFits, sizeFits: sizeFits, CHART: CHART, chartMove: chartMove, setLibrary: function (m) { libMod = m; render(); } };
+  whatFits: whatFits, sizeFits: sizeFits, CHART: CHART, chartMove: chartMove, setLibrary: function (m) { libMod = m; render(); },
+  applies: applies, referralReason: referralReason, IMMEDIATE: IMMEDIATE, shotCount: function () { return shots.length; } };
 
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });

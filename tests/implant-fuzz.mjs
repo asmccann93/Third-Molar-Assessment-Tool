@@ -69,7 +69,7 @@ for (let run = 0; run < +(process.env.RUNS || 100); run++) {
       if (nm && !(a.implSize === String(a.dia) + '|' + String(a.len))) note('named implant with a changed size', JSON.stringify(a));
       // rail count must equal the plan's unknown questions per section
       const left = [...doc.querySelectorAll('.rail .left')].reduce((t, e) => t + +e.textContent, 0);
-      const na = L.SECTIONS.flatMap((sec) => sec.qs).filter((q) => q.opts && q.opts.some((o) => o.unknown && o.v === a[q.id]) && (!q.when || (r.site && q.when(r.site)))).length;
+      const na = L.SECTIONS.flatMap((sec) => sec.qs).filter((q) => q.opts && q.opts.some((o) => o.unknown && o.v === a[q.id]) && L.applies(q, r.site, a)).length;
       const unknownQs = r.unknown.filter((u) => !/^Not checked/.test(u)).length - na;
       if (doc.querySelector('.rail') && left !== unknownQs) note('rail count differs from not-recorded', JSON.stringify({ left, unknownQs, unk: r.unknown }));
     }

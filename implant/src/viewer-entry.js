@@ -24,6 +24,6 @@
 */
 export { dicomParser, Lossless } from './viewer-deps.js';
 export * from './viewer-core.js';
-export { openViewer, closeScan, hideViewer, hasScan, filesFromDrop } from './viewer-ui.js';
+export { openViewer, closeScan, hideViewer, hasScan, filesFromDrop, planSummary } from './viewer-ui.js';
 export { isZip, listZip, readEntry, crc32, ZipError } from './zip-reader.js';
-export { LIBRARY, libraryItem } from './implant-library.js';
+export { LIBRARY, libraryItem, coAxisOptions, coAxisCorrections } from './implant-library.js';

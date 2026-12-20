@@ -141,9 +141,9 @@ section('Rating');
   const { L } = boot();
   ok('no findings is Straightforward', L.evaluate({ tooth: 36 }).rating === 'Straightforward');
   ok('the aesthetic zone adds to the score', L.evaluate({ tooth: 11 }).score === 2);
-  const adv = L.evaluate({ tooth: 11, timing: 'present', smoking: 'light' });   // 2 + 2 + 1
+  const adv = L.evaluate({ tooth: 11, timing: 'present', placement: '1', smoking: 'light' });   // 2 + 2 + 1
   ok('a score of 5 is Advanced', adv.score === 5 && adv.rating === 'Advanced', `${adv.score} ${adv.rating}`);
-  const cx = L.evaluate({ tooth: 26, timing: 'present', smoking: 'heavy', diabetes: 'poor', ht: '6', len: '10' });
+  const cx = L.evaluate({ tooth: 26, timing: 'present', placement: '1', smoking: 'heavy', diabetes: 'poor', ht: '6', len: '10' });
   ok('a score of 8 or more is Complex', cx.score >= 8 && cx.rating === 'Complex', `${cx.score} ${cx.rating}`);
   const hard = L.evaluate({ tooth: 36, antires: 'cancer' });
   ok('a hard stop takes the case outside routine placement whatever the score', hard.score === 0 && hard.rating === 'Outside routine placement');
@@ -525,7 +525,7 @@ section('Surgical and prosthodontic ratings (ITI SAC structure, as published)');
   ok('short restorative space is prosthodontic', r.surgical.score === 0 && r.prosthetic.score === 1);
   r = ev({ tooth: 36, ht: '11', len: '10' });
   ok('a failed bone check is surgical', r.surgical.score === 3 && r.prosthetic.score === 0);
-  r = ev({ tooth: 36, km: 'none', timing: 'present', perio: 'stable' });
+  r = ev({ tooth: 36, km: 'none', timing: 'present', placement: '1', perio: 'stable' });
   ok('the bands apply to each rating: surgical 6 is Advanced, prosthodontic 2 is Straightforward',
     r.surgical.label === 'Advanced' && r.prosthetic.label === 'Straightforward' && r.surgical.score === 6 && r.prosthetic.score === 2);
   ok('the case rating is the higher of the two', r.rating === 'Advanced');
@@ -544,7 +544,7 @@ section('Surgical and prosthodontic ratings (ITI SAC structure, as published)');
   ok('the floor applies at lower incisors too (lower 33 to 43)', r.prosthetic.label === 'Advanced' && r.aestheticFloor);
   r = ev({ tooth: 36 });
   ok('and never at a posterior site', !r.aestheticFloor && r.surgical.label === 'Straightforward');
-  r = ev({ tooth: 11, smile: 'high', smoking: 'heavy', km: 'none', timing: 'present' });
+  r = ev({ tooth: 11, smile: 'high', smoking: 'heavy', km: 'none', timing: 'present', placement: '1' });
   ok('the floor never lowers a rating: a Complex score stays Complex', r.surgical.label === 'Complex' && !r.surgical.floored, r.surgical.score);
 
   // Copied plan, letter and page.
@@ -572,8 +572,8 @@ section('Surgical and prosthodontic ratings (ITI SAC structure, as published)');
   const tiles = [...doc.querySelectorAll('.tile')];
   ok('as two tiles, coloured by band: Straightforward green, Advanced amber', tiles.length === 2 && tiles[0].classList.contains('b0') && tiles[1].classList.contains('b1'));
   ok('each finding gives its points in words, not a bare "+2"', /Smoking: Smokes 10 or more a day 2 points/.test(root()) && !/\+2/.test(doc.querySelector('.card').textContent));
-  const r2 = win.__implant.evaluate({ tooth: '36', timing: 'present' });
-  ok('a question that ends in "?" takes no colon after it', r2.reasons.some((x) => /^Where is the site in its healing\? Tooth still present/.test(x.text)) && !r2.reasons.some((x) => /\?:/.test(x.text)));
+  const r2 = win.__implant.evaluate({ tooth: '36', timing: 'present', placement: '1' });
+  ok('a question that ends in "?" takes no colon after it', r2.reasons.some((x) => /^When will the implant be placed\? At the extraction/.test(x.text)) && !r2.reasons.some((x) => /\?:/.test(x.text)));
   ok('and the credit line, in the plan itself (not only in the letter)', [...doc.querySelectorAll('p.attrib')].some((p) => p.textContent.includes('follow the ITI SAC Classification (2nd edition) as far as the ITI has published it')));
 }
 
@@ -589,7 +589,9 @@ section('Referral letter');
     /\nPatient name: _{20,}\n/.test(t) && /\nDate of birth: _{10,} {3}CHI: _{10,}\n/.test(t) && /\nAddress: _{20,}\n/.test(t));
   ok('it is dated today, in UK form', /\nDate: \d{1,2} [A-Z][a-z]+ \d{4}\n/.test(t), (t.match(/Date: .*/) || [''])[0]);
   ok('it names the tooth and the site', /replace 46 \(Lower posterior\. Height is limited by the inferior alveolar canal\)\./.test(t), (t.match(/I would be grateful.*/) || [''])[0]);
-  ok('it leaves a line for the reason for referral', /\nReason for referral: _{20,}\n/.test(t));
+  ok('the reason for referral is filled in from the plan, with a line left for anything further',
+    /\nReason for referral: A single-tooth implant to replace 46\.\nAnything further: _{20,}\n/.test(t), (t.match(/Reason for referral: .*/) || [''])[0]);
+  ok('with no tooth chosen, the reason is left as a line to fill in', /\nReason for referral: _{20,}\n/.test(L.letterText(L.evaluate({}))));
   ok('it gives the rating and score, and each finding that scored',
     /Surgical: (Straightforward|Advanced|Complex) \(score \d+\); prosthodontic: (Straightforward|Advanced|Complex) \(score \d+\)/.test(t) && /- Smoking: Smokes 10 or more a day/.test(t) && /- Periodontal status: History of periodontitis, treated and stable/.test(t), t);
   ok('a finding with advice but no score is listed under other findings, once', /Other findings:\n {4}- Anticoagulant/.test(L.letterText(L.evaluate({ tooth: 46, anticoag: 'ac' }))));
@@ -728,9 +730,9 @@ section('Measure on the scan: the way in from the form');
   pc.L.scanHost.fill('fd', '6.0');
   ok('nor a box the site does not ask (distance to the foramen at 36)', pc.win.eval('answers').fd === undefined);
   const H = pc.L.scanHost;
-  ok('the viewer reads the planned implant from the form, empty boxes as nothing', JSON.stringify(H.implant()) === '{"dia":null,"len":null,"name":""}');
+  ok('the viewer reads the planned implant from the form, empty boxes as nothing', JSON.stringify(H.implant()) === '{"dia":null,"len":null,"name":"","line":"","coAxis":0}');
   ok('and sets it: a valid size goes into the form', H.setImplant('dia', '4.1') === true && H.setImplant('len', '10') === true &&
-    pc.win.eval('answers').dia === '4.1' && JSON.stringify(H.implant()) === '{"dia":4.1,"len":10,"name":""}');
+    pc.win.eval('answers').dia === '4.1' && JSON.stringify(H.implant()) === '{"dia":4.1,"len":10,"name":"","line":"","coAxis":0}');
   ok('an invalid size is refused and the box left as it was', H.setImplant('len', '10-12') === false && pc.win.eval('answers').len === '10');
   ok('an empty box clears it', H.setImplant('len', '') === true && pc.win.eval('answers').len === undefined);
   ok('only the two implant boxes can be set this way', H.setImplant('bl', '9') === false && pc.win.eval('answers').bl === '7.0');
@@ -876,12 +878,15 @@ section('Progress on the step bar');
     chip(1).textContent + ' / ' + nPt);
   click(b.doc.querySelector('[data-tooth="36"]'));
   const siteLeft = +chip(0).querySelector('.left').textContent;
-  click(b.doc.querySelector('[data-q="timing"]'));
+  click(b.doc.querySelector('[data-q="timing"][data-v="healed"]'));
   ok('answering one counts it down at once', +chip(0).querySelector('.left').textContent === siteLeft - 1);
+  click(b.doc.querySelector('[data-q="timing"][data-v="present"]'));
+  ok('and a question it brings up is counted at once: when the implant goes in, once the tooth is still there',
+    +chip(0).querySelector('.left').textContent === siteLeft && !!b.doc.querySelector('[data-q="placement"]'));
   b.L.SECTIONS[0].qs.forEach((q) => { if (!q.type) { const o = b.doc.querySelector(`[data-q="${q.id}"]`); if (o) click(o); } });
   ok('a section with every question answered shows a tick and "complete"', !!chip(0).querySelector('.mark') && /, complete/.test(chip(0).textContent));
   ok('questions that do not apply to this site are not counted (no smile line at 36)', !chip(0).querySelector('.left'));
-  const boneQs = b.L.SECTIONS[2].qs.filter((q) => !q.type && (!q.when || q.when(b.L.siteInfo(36)))).length;
+  const boneQs = b.L.SECTIONS[2].qs.filter((q) => !q.type && b.L.applies(q, b.L.siteInfo(36), b.win.eval('answers'))).length;
   ok('measurements, which may be left blank, are not counted: Bone and space shows only its unanswered questions', chip(2).querySelector('.left').textContent === String(boneQs), chip(2).textContent + ' vs ' + boneQs);
   ok('the implant step, which is optional, shows no count', !chip(3).querySelector('.left') && !chip(3).querySelector('.mark'));
   click(chip(3));
@@ -1478,7 +1483,7 @@ section('Review of 25 September: checks not made, stored bits, orientation, dama
     L.evaluate({ tooth: 36, ht: '12', len: '10' }).rating === 'Straightforward' &&
     !L.evaluate({ tooth: 36, ht: '12', len: '10' }).unknown.some((u) => /Not checked: Apex/.test(u)));
   ok('with no implant proposed, nothing is listed as not checked', !L.evaluate({ tooth: 36, md: '7' }).unknown.some((u) => /Not checked/.test(u)));
-  const adv = L.evaluate({ tooth: 36, timing: 'present', smoking: 'heavy', dia: '4', len: '10' });
+  const adv = L.evaluate({ tooth: 36, timing: 'present', placement: '1', smoking: 'heavy', dia: '4', len: '10' });
   ok('a higher band is not lowered by an unmade check, and the check is still listed', adv.rating === 'Advanced' && adv.unknown.some((u) => /Not checked: Apex/.test(u)), adv.rating);
 }
 {
@@ -1762,6 +1767,295 @@ section('Planning views on a curved arch: arch, panoramic, sections, canal trace
   const ramp = new Int16Array(30001).map((_, k) => -1000 + Math.floor(k / 10));
   const rw = V.autoWindow({ hu: ramp });
   ok('and runs from the 1st to the 99.5th centile of the scan\'s values', Math.abs(rw.level - rw.width / 2 - (-970)) <= 5 && Math.abs(rw.level + rw.width / 2 - 1985) <= 5, JSON.stringify(rw));
+}
+
+/* ------------------------------------------------------------------ */
+section('Placement after extraction');
+{
+  const { L } = boot();
+  const ev = (a) => L.evaluate(a);
+  ok('a tooth still present scores nothing of itself', ev({ tooth: 36, timing: 'present' }).score === 0);
+  ok('immediate placement scores 2, as the healing question did; early placement 1; late none',
+    ev({ tooth: 36, timing: 'present', placement: '1' }).score === 2 && ev({ tooth: 36, timing: 'present', placement: '2' }).score === 1 &&
+    ev({ tooth: 36, timing: 'present', placement: '3' }).score === 1 && ev({ tooth: 36, timing: 'present', placement: '4' }).score === 0);
+  ok('and it is surgical', L.GROUP.placement === 'surgical' && ev({ tooth: 36, timing: 'present', placement: '1' }).prosthetic.score === 0);
+  ok('asked only while the tooth is there; unanswered, it is listed as not recorded',
+    ev({ tooth: 36, timing: 'present' }).unknown.includes('When will the implant be placed?') && !ev({ tooth: 36, timing: 'healed' }).unknown.includes('When will the implant be placed?'));
+  ok('an answer left from when the tooth was there counts for nothing once the site is healed', ev({ tooth: 36, timing: 'healed', placement: '1' }).score === 0);
+  ok('immediate placement keeps its advisory', ev({ tooth: 36, timing: 'present', placement: '1' }).advisories.some((x) => /intact socket and primary stability/.test(x.adv.risk)));
+  const opts = L.SECTIONS[0].qs.find((q) => q.id === 'placement').opts.map((o) => o.t);
+  ok('it is asked before a tooth is chosen too, as it does not depend on the site', ev({ timing: 'present' }).unknown.includes('When will the implant be placed?') &&
+    ev({ timing: 'present', placement: '1' }).score === 2 && !!ev({ timing: 'present' }).immediate);
+  ok('its intervals come from the figures: 4 to 8 weeks, 12 to 16 weeks, 6 months or more',
+    /^4 to 8 weeks after extraction/.test(opts[1]) && /^12 to 16 weeks after extraction/.test(opts[2]) && /^6 months or more after extraction/.test(opts[3]), opts.join(' | '));
+}
+
+section('Immediate placement criteria');
+{
+  const { L } = boot();
+  const base = { tooth: 11, timing: 'present', placement: '1', phenotype: 'thick', ipWalls: 'intact', ipFacial: '1.2', ipBeyond: '4', ipGap: '2.5', ipInfect: 'none', ip3d: 'yes', ipAdjacent: 'yes' };
+  const ic = (a) => L.evaluate(a).immediate;
+  ok('checked when the implant may go in at the extraction: placement immediate, or not yet chosen',
+    !!ic(base) && !!ic({ ...base, placement: undefined }) && ic({ ...base, placement: '2' }) === null && ic({ ...base, timing: 'healed' }) === null);
+  ok('eight criteria, every one met here', ic(base).items.length === 8 && ic(base).verdict === 'met' && ic(base).met === 8);
+  ok('each measurement passes at its limit: a 1.0 mm facial wall, 3.0 mm beyond the socket, a 2.0 mm gap',
+    ic({ ...base, ipFacial: '1', ipBeyond: '3', ipGap: '2' }).verdict === 'met');
+  const under = { ipFacial: '0.99', ipBeyond: '2.99', ipGap: '1.99' };
+  ok('and fails just under it, alone', Object.keys(under).every((k) => { const r = ic({ ...base, [k]: under[k] }); return r.verdict === 'no' && r.notMet.length === 1 && r.notMet[0].key === k; }));
+  ok('a missing wall, thin tissue, acute infection, no 3D position or unhealthy neighbours each fail, alone',
+    [['ipWalls', 'defect'], ['phenotype', 'thin'], ['ipInfect', 'acute'], ['ip3d', 'no'], ['ipAdjacent', 'no']].every(([k, v]) => ic({ ...base, [k]: v }).notMet.map((x) => x.key).join() === k));
+  const chronic = ic({ ...base, ipInfect: 'chronic' });
+  ok('chronic infection with no sinus tract passes, with a note to debride the socket', chronic.verdict === 'met' && /Debride the socket thoroughly/.test(chronic.items.find((i) => i.key === 'ipInfect').note));
+  const part = ic({ ...base, ipWalls: 'na', ipFacial: '' });
+  ok('"Not assessed" and a blank are not recorded, never met', part.verdict === 'incomplete' && part.notRecorded.map((x) => x.key).join() === 'ipWalls,ipFacial');
+  ok('a criterion not met carries its risk and what to do', ic({ ...base, ipWalls: 'defect' }).notMet[0].adv.action === 'Plan early placement, with contour augmentation, instead.');
+  const t = L.planText(L.evaluate({ ...base, ipWalls: 'defect' }));
+  ok('the copied plan gives the verdict, then each criterion with what to do',
+    /\nImmediate placement: Not met: socket walls intact\. Immediate placement is not advised without it: early placement, 4 to 8 weeks after extraction, is the usual choice\.\n  Not met: Socket walls intact \(A wall missing or dehiscent\)\. Plan early placement, with contour augmentation, instead\.\n  Met: Facial bone wall at least 1\.0 mm thick \(1\.2 mm\)\n/.test(t), t);
+  const soft = L.planText(L.evaluate({ ...base, phenotype: 'thin', ipFacial: '0.8' }));
+  ok('thin tissue or a thin facial wall alone can be made up for: immediate placement can still be considered, with what each needs',
+    /\nImmediate placement: Not met: facial bone wall at least 1\.0 mm thick; thick soft tissue\. Immediate placement can still be considered, with what each needs below; otherwise early placement, 4 to 8 weeks after extraction\.\n/.test(soft) &&
+    /Not met: Thick soft tissue \(Thin\)\. Add a connective tissue graft, or plan early placement\./.test(soft), soft);
+  ok('but one that cannot be made up for, with them, is not advised', /Immediate placement is not advised without these:/.test(L.planText(L.evaluate({ ...base, phenotype: 'thin', ipAdjacent: 'no' }))));
+  ok('none of it changes the rating', L.evaluate({ ...base, ipWalls: 'defect', ipFacial: '0.5' }).score === L.evaluate(base).score);
+  ok('the criteria were set for 15 to 25: elsewhere the plan says to use them as a guide',
+    !ic(base).elsewhere && !ic({ ...base, tooth: 25 }).elsewhere && ic({ ...base, tooth: 16 }).elsewhere && ic({ ...base, tooth: 41 }).elsewhere &&
+    /These criteria were set for the front of the upper jaw \(15 to 25\)/.test(L.planText(L.evaluate({ ...base, tooth: 46 }))));
+  const hidden = L.evaluate({ ...base, placement: '2', ipFacial: 'ten' });
+  ok('a measurement for it is not used once early placement is chosen, nor reported as not valid', hidden.measures.ipFacial === null && !hidden.invalid.includes('ipFacial'));
+  ok('while it is asked, a value that is not a measurement is reported', L.evaluate({ ...base, ipFacial: 'ten' }).invalid.includes('ipFacial'));
+}
+
+section('Immediate placement on the page');
+{
+  const b = boot({ desktop: true });
+  click($(b.doc, '[data-act="begin"]'));
+  click(b.doc.querySelector('[data-tooth="11"]'));
+  click($(b.doc, '[data-q="timing"][data-v="present"]'));
+  ok('with the tooth still present, the site step asks when the implant goes in', !!$(b.doc, '[data-q="placement"][data-v="1"]'));
+  click($(b.doc, '[data-q="placement"][data-v="1"]'));
+  click(b.doc.querySelector('.rail button[data-step="2"]'));
+  ok('the bone step then has the immediate placement criteria, under their own heading',
+    [...b.doc.querySelectorAll('h3.subhead')].some((h) => h.textContent === 'Immediate placement') && !!$(b.doc, '#in-ipFacial') && !!$(b.doc, '[data-q="ipWalls"]') && !!$(b.doc, '[data-q="ipAdjacent"]'));
+  ok('and the ruler in the scan viewer can fill their measurements', b.L.scanFields().map((f) => f.k).filter((k) => /^ip/.test(k)).join() === 'ipFacial,ipBeyond,ipGap');
+  const typeIn = (id, v) => { const el = $(b.doc, '#in-' + id); el.focus(); el.value = v; el.dispatchEvent(new b.win.Event('input', { bubbles: true })); };
+  typeIn('ipFacial', '0.8');
+  ok('the box under them counts the criteria as they are entered, and the cursor stays in the box',
+    $(b.doc, '#ip-box').textContent === 'Immediate placement: 0 of 8 criteria met; not met: facial bone wall at least 1.0 mm thick; 7 not recorded.' &&
+    b.doc.activeElement.id === 'in-ipFacial', $(b.doc, '#ip-box').textContent);
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const h = [...b.doc.querySelectorAll('h3.block')].find((x) => x.textContent === 'Immediate placement');
+  const items = h ? [...h.nextElementSibling.nextElementSibling.querySelectorAll('li')] : [];
+  ok('the plan lists the eight criteria: not met flagged with what to do, the rest not recorded with a link to each',
+    items.length === 8 && items[1].className === 'flag' && /A thinner facial wall tends to resorb/.test(items[1].querySelector('.why').textContent) &&
+    items.filter((li) => li.className === 'unk').length === 7 && items.filter((li) => li.className === 'unk').every((li) => !!li.querySelector('[data-act="fix"]')), items.map((li) => li.className).join());
+  click(items[4].querySelector('[data-act="fix"]'));
+  ok('"Enter it" opens the bone step at that box', b.doc.activeElement.id === 'in-ipBeyond');
+  click(b.doc.querySelector('.rail button[data-step="0"]'));
+  click($(b.doc, '[data-q="placement"][data-v="2"]'));
+  click(b.doc.querySelector('.rail button[data-step="2"]'));
+  ok('with early placement chosen instead, they are not asked, and not offered to the ruler', !$(b.doc, '#in-ipFacial') && !b.L.scanFields().some((f) => /^ip/.test(f.k)));
+  ok('and the plan has no immediate placement block', b.L.evaluate(b.win.eval('answers')).immediate === null);
+  click(b.doc.querySelector('.rail button[data-step="0"]'));
+  click(b.doc.querySelector('[data-tooth="21"]'));
+  ok('a different tooth clears the timing and the criteria with the rest of the site',
+    ['timing', 'placement', 'ipFacial'].every((k) => b.win.eval('answers')[k] === undefined));
+}
+
+section('The library implant the viewer is told about');
+{
+  const b = boot({ desktop: true });
+  const Lib = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(join(here, '../implant/library.js'), 'utf8')).toString('base64'));
+  b.L.setLibrary(Lib);
+  click($(b.doc, '[data-act="begin"]'));
+  click(b.doc.querySelector('[data-tooth="11"]'));
+  click(b.doc.querySelector('.rail button[data-step="3"]'));
+  const pickIt = (id, v) => { const el = $(b.doc, '#' + id); el.value = v; el.dispatchEvent(new b.win.Event('change', { bubbles: true })); };
+  pickIt('lib-line', 'co-axis'); pickIt('lib-model', 'IBR24D'); pickIt('lib-len', '13');
+  const got = b.L.scanHost.implant();
+  ok('a Co-Axis implant chosen on the form tells the viewer its line and its angle', got.line === 'co-axis' && got.coAxis === 24 && /Co-Axis Ø4\.0 reduced platform, 24°/.test(got.name), JSON.stringify(got));
+  const el = $(b.doc, '#in-len'); el.focus(); el.value = '12'; el.dispatchEvent(new b.win.Event('input', { bubbles: true }));
+  const typed = b.L.scanHost.implant();
+  ok('and once a size of its own is typed, no angle and no line: it is no longer that implant', typed.coAxis === 0 && typed.line === '' && typed.name === '', JSON.stringify(typed));
+  click(b.doc.querySelector('.rail button[data-step="0"]'));
+  click(b.doc.querySelector('[data-tooth="12"]'));
+  ok('a different tooth drops the library choice and where it came from', ['implName', 'implSize', 'implLine', 'implModel', 'implCoAxis'].every((k) => b.win.eval('answers')[k] === undefined));
+  b.L.scanHost.nameImplant('Southern Implants External Hex Co-Axis Ø5.0 reduced platform, 36°, 10 mm', 4.8, 11.3, { line: 'co-axis', model: 'BAR36D', coAxis: 36 });
+  b.L.scanHost.setImplant('dia', '4.8'); b.L.scanHost.setImplant('len', '11.3');
+  ok('one chosen in the viewer is recorded the same way', b.L.scanHost.implant().coAxis === 36 && b.win.eval('answers').implModel === 'BAR36D');
+  b.L.scanHost.nameImplant('', 4.8, 11.3);
+  ok('and a size with no name clears the choice entirely', ['implName', 'implSize', 'implLine', 'implModel', 'implCoAxis'].every((k) => b.win.eval('answers')[k] === undefined));
+}
+
+section('Angles, in the viewer core');
+{
+  const V = await import('data:text/javascript;base64,' + Buffer.from(viewerSrc).toString('base64'));
+  ok('three points at a right angle read 90°, and an arm of no length gives no reading',
+    Math.abs(V.angleAt([10, 0, 0], [0, 0, 0], [0, 0, -7]) - 90) < 1e-9 && V.angleAt([0, 0, 0], [0, 0, 0], [1, 0, 0]) === null);
+  ok('points in a line read 0° or 180°, never NaN, even where rounding puts the cosine past 1',
+    V.angleAt([0.3, 0.7, 1.1], [0, 0, 0], [0.6, 1.4, 2.2]) === 0 && Math.abs(V.angleAt([1.1, 2.3, 3.7], [0, 0, 0], [-2.2, -4.6, -7.4]) - 180) < 1e-5);
+  ok('the angle between two implant axes is between their lines: 0° when given opposite ways, 90° at most',
+    V.axisAngle([0, 0, -1], [0, 0, 1]) === 0 && Math.abs(V.axisAngle([0, 0, -1], [Math.sin(0.1), 0, -Math.cos(0.1)]) - 0.1 * 180 / Math.PI) < 1e-9 && V.axisAngle([1, 0, 0], [0, 1, 0]) === 90);
+  const u = [1, 0, 0], up = [0, 0, 1], tilt = (deg) => [Math.sin(deg * Math.PI / 180), 0, -Math.cos(deg * Math.PI / 180)];
+  ok('crown angle: an implant whose apex leans 10° lingually under an upright crown is 10° buccal of it', Math.abs(V.crownAngle(tilt(10), [0, 0, -1], u, up) - 10) < 1e-9);
+  ok('the crown axis may be given either way along it', Math.abs(V.crownAngle(tilt(10), [0, 0, 1], u, up) - 10) < 1e-9 && Math.abs(V.crownAngle(tilt(10), tilt(-5).map((x) => -x), u, up) - 15) < 1e-9);
+  ok('and leaning the other way, it is negative: palatal or lingual of the crown axis', Math.abs(V.crownAngle(tilt(-4), tilt(8), u, up) + 12) < 1e-9);
+  ok('a tilt along the arch is left out: the angle is buccolingual only', Math.abs(V.crownAngle([Math.sin(0.2) * 0.6, Math.sin(0.2) * 0.8, -Math.cos(0.2)], [0, 0, -1], u, up) -
+    Math.atan2(Math.sin(0.2) * 0.6, Math.cos(0.2)) * 180 / Math.PI) < 1e-9);
+  const c17 = V.coAxisCorrections(17), c18 = V.coAxisCorrections(18), c40 = V.coAxisCorrections(40);
+  ok('what each Co-Axis angle leaves: at 17° buccal, 12° leaves 5° buccal and 24° 7° palatal, so 12° is nearest',
+    JSON.stringify(c17.options.map((o) => o.leaves)) === '[5,-7,-19]' && c17.nearest.deg === 12);
+  ok('on a tie (18°: 6° either side), the nearest is the one that leaves the access palatal', c18.nearest.deg === 24 && c40.nearest.deg === 36);
+  const co = V.coAxisOptions();
+  ok('the library\'s Co-Axis angles: 12° in three lines, 24° and 36° in External Hex Co-Axis only, each line named once',
+    JSON.stringify(co) === JSON.stringify([{ deg: 12, lines: ['Deep Conical', 'Deep Conical INVERTA', 'External Hex Co-Axis'] }, { deg: 24, lines: ['External Hex Co-Axis'] }, { deg: 36, lines: ['External Hex Co-Axis'] }]), JSON.stringify(co));
+}
+
+section('Sinus floor elevation');
+{
+  const { L } = boot();
+  const sp = (ht, len) => L.evaluate({ tooth: 16, ht, len }).sinus;
+  ok('only at an upper posterior site, and only with the bone height measured',
+    !!sp('6', '10') && L.evaluate({ tooth: 36, ht: '6', len: '10' }).sinus === null && L.evaluate({ tooth: 13, ht: '6', len: '10' }).sinus === null && L.evaluate({ tooth: 16 }).sinus === null);
+  ok('an implant within the bone needs none', sp('11', '10').approach === 'none' && sp('11', '10').lines[0] === 'None needed: the 10.0 mm implant fits within the 11.0 mm of bone below the sinus floor.');
+  ok('6 mm of bone and a 10 mm implant: 4 mm of gain, transcrestal, with the implant at the same time',
+    sp('6', '10').approach === 'crestal' && sp('6', '10').gain === 4 && /^A transcrestal elevation, with the implant placed at the same time: 4\.0 mm of gain, from 6\.0 mm of bone\.$/.test(sp('6', '10').lines[0]));
+  ok('5.0 mm of bone and 4.0 mm of gain: the transcrestal route at both its limits', sp('5', '9').approach === 'crestal');
+  ok('6 mm of bone and an 11 mm implant: 5 mm of gain is more than the transcrestal route gives, so a lateral window, implant at the same time',
+    sp('6', '11').approach === 'lateral' && /5\.0 mm of gain is more than the 4\.0 mm a transcrestal elevation gives/.test(sp('6', '11').lines[0]));
+  ok('4.5 mm of bone is too little for the transcrestal route: lateral window, implant at the same time',
+    sp('4.5', '8').approach === 'lateral' && /4\.5 mm of bone is less than the 5\.0 mm a transcrestal elevation needs/.test(sp('4.5', '8').lines[0]));
+  ok('4.0 mm of bone still holds an implant placed with the lateral window', sp('4', '10').approach === 'lateral');
+  ok('3.99 mm of bone: staged, the graft first and the implant 6 to 8 months later', sp('3.99', '10').approach === 'staged' && /the graft first, and the implant 6 to 8 months later/.test(sp('3.99', '10').lines[0]));
+  ok('from 6 mm of bone, a short implant is offered in place of the elevation',
+    sp('6', '11').lines[1] === 'Or no elevation, with a short implant: up to 6.0 mm fits the bone as it is.' && !sp('5.5', '11').lines.some((l) => /short implant/.test(l)));
+  ok('with no implant length yet, what each length would need',
+    /^None needed for an implant up to 7\.0 mm long\. Up to 11\.0 mm, a transcrestal elevation with the implant at the same time; longer, a lateral window\.$/.test(sp('7', null).lines[0]) &&
+    /^An implant longer than 4\.5 mm needs a lateral window elevation/.test(sp('4.5', null).lines[0]) && sp('3', null).approach === 'staged' && !sp('7', null).decided);
+  ok('none of it changes the rating: the bone height check scores as before', L.evaluate({ tooth: 16, ht: '6', len: '10' }).score === 3);
+}
+
+section('Bone grafting');
+{
+  const { L } = boot();
+  const g = (a) => L.evaluate({ tooth: 36, ...a }).gbr;
+  ok('no defect and no failed width check: nothing to show', g({ gbr: 'none' }) === null && g({}) === null);
+  ok('a defect inside the ridge contour: guided bone regeneration at the same time, held by the walls',
+    g({ gbr: 'inside' }).text === 'Guided bone regeneration at the same time as the implant: a particulate graft under a resorbable membrane, held by the bone walls.' && !g({ gbr: 'inside' }).staged);
+  ok('outside the contour: at the same time, with a membrane that keeps its shape', !g({ gbr: 'outside' }).staged && /keeps its shape/.test(g({ gbr: 'outside' }).text));
+  ok('a ridge too narrow or too low: grafted first, the implant 6 to 9 months later; vertical grafting suggests referral',
+    g({ gbr: 'narrow' }).staged && /6 to 9 months later/.test(g({ gbr: 'narrow' }).text) && g({ gbr: 'vertical' }).staged && /referral/.test(g({ gbr: 'vertical' }).text));
+  ok('asked at every site; "Not assessed" is listed as not recorded', L.evaluate({ tooth: 36, gbr: 'na' }).unknown.includes('Bone defect at the planned implant, on the CBCT') && L.evaluate({ tooth: 11 }).unknown.includes('Bone defect at the planned implant, on the CBCT'));
+  const narrow = { bl: '6', dia: '4' };
+  ok('a failed bone width check with no defect recorded says so, and asks for it when unanswered',
+    /but no defect was recorded: check the defect/.test((g({ ...narrow, gbr: 'none' }) || { notes: [] }).notes[0]) && /record the defect to see the grafting approach/.test((g(narrow) || { notes: [] }).notes[0]));
+  ok('with a defect recorded, no note', g({ ...narrow, gbr: 'inside' }).notes.length === 0);
+  ok('none of it changes the rating', L.evaluate({ tooth: 36, gbr: 'vertical' }).score === 0);
+}
+
+section('Timeline');
+{
+  const { L } = boot();
+  const tl = (a) => L.evaluate({ tooth: 11, ...a }).timeline;
+  ok('nothing until the healing stage or the loading is recorded', tl({}) === null);
+  let t = tl({ timing: 'present', placement: '1', loading: 'A' });
+  ok('immediate placement and loading: two visits, Type 1A, scientifically and clinically validated on the 2026 evidence',
+    t.steps.length === 2 && t.steps[0].text === 'Extraction and implant placement at the same visit, with a graft in the gap between the implant and the facial wall.' &&
+    /within a week of placement/.test(t.steps[1].text) && t.type === '1A' && t.doc === 'SCV' &&
+    t.typeText === 'Type 1A, immediate placement with immediate loading: scientifically and clinically validated (ITI classification, evidence updated 2026).', JSON.stringify(t));
+  ok('immediate loading carries its conditions', t.notes.some((n) => n.text === 'Immediate loading needs an insertion torque over 35 Ncm, or an ISQ over 70, no direct occlusal contact, and no parafunction.'));
+  t = tl({ timing: 'present', placement: '2', loading: 'C' });
+  ok('early placement, conventional loading: extraction, the implant 4 to 8 weeks later, the restoration after 2 months; Type 2-3C, validated',
+    t.steps.length === 3 && t.steps[0].text === 'Extraction.' && t.steps[1].text === 'Implant placement, 4 to 8 weeks after extraction.' &&
+    t.steps[2].text === 'The restoration, more than 2 months after placement (conventional loading).' && t.type === '2-3C' && t.doc === 'SCV');
+  ok('on the 2026 evidence, early placement with early loading is clinically documented only, and with immediate loading validated',
+    tl({ timing: 'present', placement: '3', loading: 'B' }).doc === 'CD' && tl({ timing: 'early', loading: 'A' }).doc === 'SCV');
+  ok('immediate placement with early loading is clinically documented, and noted as the least consistent',
+    tl({ timing: 'present', placement: '1', loading: 'B' }).doc === 'CD' && tl({ timing: 'present', placement: '1', loading: 'B' }).notes.some((n) => /least consistent survival/.test(n.text)));
+  ok('every combination is in the table, with a name for its level', ['1', '2-3', '4'].every((p) => ['A', 'B', 'C'].every((l) => {
+    const x = tl(p === '1' ? { timing: 'present', placement: '1', loading: l } : p === '4' ? { timing: 'healed', loading: l } : { timing: 'early', loading: l });
+    return x.doc && /: (scientifically and clinically validated|clinically documented) \(ITI classification, evidence updated 2026\)\.$/.test(x.typeText); })));
+  t = tl({ timing: 'present', placement: '4', loading: 'C' });
+  ok('late placement after extraction: ridge preservation to consider', /ridge preservation to consider/.test(t.steps[0].text) && t.steps[1].text === 'Implant placement, 6 months or more after extraction.' && t.type === '4C');
+  ok('a healed site: the implant, then the restoration; Type 4A is validated', tl({ timing: 'healed', loading: 'A' }).steps.length === 2 && tl({ timing: 'healed', loading: 'A' }).doc === 'SCV');
+  t = tl({ tooth: 16, timing: 'healed', ht: '3', len: '10', loading: 'C' });
+  ok('a staged sinus graft goes first, and the implant 6 to 8 months after it',
+    t.steps.length === 3 && t.steps[0].text === 'A lateral window sinus floor elevation.' && t.steps[1].text === 'Implant placement, 6 to 8 months after the graft.', JSON.stringify(t.steps));
+  t = tl({ timing: 'present', placement: '1', gbr: 'narrow', loading: 'C' });
+  ok('immediate placement with a graft to heal first: the timeline is for late placement, and says why',
+    t.effP === '4' && t.type === '4C' && t.notes.some((n) => /cannot go in at the extraction with a graft to heal first/.test(n.text)) && t.steps[1].text === 'Ridge augmentation, once the extraction site has healed.');
+  t = tl({ tooth: 16, timing: 'healed', ht: '3', len: '10', gbr: 'narrow', loading: 'C' });
+  ok('two grafts that heal first: the longer healing time', t.steps[0].text === 'A lateral window sinus floor elevation and ridge augmentation.' && t.steps[1].text === 'Implant placement, 6 to 9 months after the graft.');
+  ok('a graft at the same time is part of the placement visit',
+    tl({ tooth: 16, timing: 'healed', ht: '6', len: '10', gbr: 'inside', loading: 'C' }).steps[0].text === 'Implant placement, with a transcrestal sinus floor elevation and guided bone regeneration.');
+  ok('immediate loading with bruxism recorded: conventional loading advised',
+    tl({ timing: 'healed', loading: 'A', brux: 'yes' }).notes.some((n) => n.adv && /^Bruxism was recorded/.test(n.adv.risk) && n.adv.action === 'Choose conventional loading.'));
+  ok('early loading after a lateral window: conventional loading advised; after a transcrestal elevation, not',
+    tl({ tooth: 16, timing: 'healed', ht: '4.5', len: '10', loading: 'B' }).notes.some((n) => n.adv && /substantial bone augmentation/.test(n.adv.risk)) &&
+    !tl({ tooth: 16, timing: 'healed', ht: '6', len: '10', loading: 'B' }).notes.some((n) => n.adv && /substantial/.test(n.adv.risk)));
+  ok('and with patient factors that make healing less predictable', tl({ timing: 'healed', loading: 'B', diabetes: 'poor', smoking: 'heavy' }).notes.find((n) => n.adv).adv.risk === 'Healing is less predictable with poorly controlled diabetes and heavy smoking.');
+  ok('conventional loading brings none of these notes', tl({ timing: 'healed', loading: 'C', brux: 'yes', diabetes: 'poor' }).notes.length === 0);
+  t = tl({ timing: 'present' });
+  ok('a choice not yet made is a step to make, with a link to it', t.steps.some((s) => s.fix === 'placement') && t.steps.some((s) => s.fix === 'loading') && t.type === null);
+  ok('the loading is optional: left blank, it is not listed as not recorded', !L.evaluate({ tooth: 11 }).unknown.includes('Planned loading'));
+  ok('none of it changes the rating', L.evaluate({ tooth: 36, timing: 'healed', loading: 'A', brux: 'yes' }).score === L.evaluate({ tooth: 36, timing: 'healed', brux: 'yes' }).score);
+}
+
+section('The copied plan, the letter and the plan page');
+{
+  const b = boot({ desktop: true }), L = b.L;
+  const r = L.evaluate({ tooth: 16, timing: 'healed', ht: '3', len: '10', gbr: 'narrow', loading: 'C' }), t = L.planText(r), lt = L.letterText(r);
+  ok('the copied plan has the augmentation and the timeline',
+    /\nBone augmentation:\n  Sinus floor elevation: A lateral window elevation, staged/.test(t) && /\n  Bone grafting: Ridge augmentation first/.test(t) &&
+    /\nTimeline:\n  1\. A lateral window sinus floor elevation and ridge augmentation\.\n  2\. Implant placement, 6 to 9 months after the graft\.\n  3\. The restoration, more than 2 months after placement \(conventional loading\)\.\n  Type 4C, late placement with conventional loading: scientifically and clinically validated \(ITI classification, evidence updated 2026\)\./.test(t), t);
+  ok('so does the letter, as the proposed timeline', /\n  Proposed timeline:\n    1\. A lateral window sinus floor elevation and ridge augmentation\.\n/.test(lt), lt);
+  ok('and the letter\'s reason for referral says what is asked for',
+    /\nReason for referral: A single-tooth implant to replace 16, with a staged lateral window sinus floor elevation and ridge augmentation first\.\n/.test(lt), (lt.match(/Reason for referral: .*/) || [''])[0]);
+  ok('immediate placement is named in the reason too', /Reason for referral: A single-tooth implant to replace 11, with immediate placement at the extraction\./.test(L.letterText(L.evaluate({ tooth: 11, timing: 'present', placement: '1' }))));
+  click($(b.doc, '[data-act="begin"]'));
+  click(b.doc.querySelector('[data-tooth="11"]'));
+  click($(b.doc, '[data-q="timing"][data-v="present"]'));
+  click($(b.doc, '[data-q="placement"][data-v="1"]'));
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const tlH = [...b.doc.querySelectorAll('h3.block')].find((x) => x.textContent === 'Timeline');
+  const steps = tlH ? [...tlH.nextElementSibling.querySelectorAll('li')] : [];
+  ok('the plan page shows the timeline, the loading still to choose', steps.length === 2 && /The restoration: the loading has not been chosen\./.test(steps[1].textContent), steps.map((s) => s.textContent).join(' / '));
+  click(steps[1].querySelector('[data-act="fix"]'));
+  ok('"Choose it" opens the implant step at the loading question', b.doc.activeElement.dataset.q === 'loading');
+  ok('where the loading sits under its own heading, after the checks on the implant', [...b.doc.querySelectorAll('h3.subhead')].some((x) => x.textContent === 'Timeline') && !!$(b.doc, '#impl-checks'));
+}
+
+section('Images in the plan');
+{
+  const b = boot({ desktop: true });
+  click($(b.doc, '[data-act="begin"]'));
+  click(b.doc.querySelector('[data-tooth="21"]'));
+  const H = b.L.scanHost, px = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  ok('the viewer hands the plan an image, and the plan counts it', H.addImage({ src: px, caption: 'Site 21. Cross-section, 12.0 mm along the arch.' }) === 1 && b.L.shotCount() === 1);
+  ok('only an image held in the page: a link, script or nothing is refused',
+    H.addImage({ src: 'javascript:alert(1)', caption: 'x' }) === 0 && H.addImage({ src: 'https://example.com/a.png' }) === 0 && H.addImage(null) === 0 && b.L.shotCount() === 1);
+  for (let k = 0; k < 10; k++) H.addImage({ src: px, caption: 'View ' + k });
+  ok('the plan holds 8 at most', b.L.shotCount() === 8 && H.imageRoom() === 0);
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const imgs = [...b.doc.querySelectorAll('.shots:not(.letter-shots) img')];
+  ok('the plan shows them, with their captions', imgs.length === 8 && imgs.every((i) => i.src === px) &&
+    b.doc.querySelector('.shots figcaption').textContent.startsWith('Site 21. Cross-section, 12.0 mm along the arch.'));
+  ok('and the letter holds them for printing, hidden on screen', b.doc.querySelectorAll('#letter .letter-shots img').length === 8 && /\.letter-shots\{display:none;\}/.test(html) && /body\.print-letter \.letter-shots\{display:grid/.test(html));
+  const a = b.win.eval('answers');
+  ok('the copied plan and the letter say how many there are',
+    /\nImages: 8 from the scan, in the printed plan\.\n/.test(b.L.planText(b.L.evaluate(a))) && /\n  Images from the scan: 8 \(they print with this letter from the tool\)\.\n/.test(b.L.letterText(b.L.evaluate(a))));
+  click($(b.doc, '[data-act="shot-remove"][data-i="0"]'));
+  ok('"Remove" takes one off, and the cursor goes to the next one\'s Remove', b.L.shotCount() === 7 && b.doc.activeElement.dataset.act === 'shot-remove' && b.doc.activeElement.dataset.i === '0');
+  for (let k = 0; k < 7; k++) click($(b.doc, '[data-act="shot-remove"]'));
+  ok('with the last one gone, the block goes and the cursor goes to the plan\'s heading', b.L.shotCount() === 0 && !b.doc.querySelector('.shots') && b.doc.activeElement.classList.contains('res'));
+  H.addImage({ src: px, caption: 'x' });
+  click(b.doc.querySelector('.rail button[data-step="0"]'));
+  click(b.doc.querySelector('[data-tooth="22"]'));
+  ok('a different tooth clears them, and says so', b.L.shotCount() === 0 && /proposed implant and images recorded for the previous tooth were cleared/.test(b.doc.body.textContent));
+  H.addImage({ src: px, caption: 'x' });
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  click($(b.doc, '[data-act="restart"]'));
+  ok('Start again clears them', b.L.shotCount() === 0);
 }
 
 console.log(`\n${'='.repeat(46)}\n  ${pass} passed, ${fail} failed\n${'='.repeat(46)}\n`);

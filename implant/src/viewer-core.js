@@ -913,6 +913,36 @@ export function implantTilt(imp, up) {
   return Math.acos(Math.min(1, Math.abs(dot(imp.axis, up)))) * 180 / Math.PI;
 }
 
+/* The angle at v, in degrees, between the lines to a and to b: the reading of
+   a three-point angle measurement. Null if either arm has no length. */
+export function angleAt(a, v, b) {
+  var p = sub(a, v), q = sub(b, v), lp = len(p), lq = len(q);
+  if (!(lp > 0) || !(lq > 0)) return null;
+  return Math.acos(Math.max(-1, Math.min(1, dot(p, q) / (lp * lq)))) * 180 / Math.PI;
+}
+
+/* The angle between two implants' long axes, in degrees, from 0 (parallel) to
+   90: each axis is a line, whichever way along it it was given. */
+export function axisAngle(a, b) {
+  var c = Math.abs(dot(a, b)) / (len(a) * len(b));
+  return Math.acos(Math.min(1, c)) * 180 / Math.PI;
+}
+
+/* The buccolingual angle between an implant's axis and a crown axis marked on
+   a cross-section, measured in that section's plane: positive when the
+   implant's coronal end, and so the screw channel of a straight implant,
+   leans buccally of the crown axis. `u` points lingually across the section
+   and `up` occlusally; both axes are taken pointing apically, whichever way
+   they were given, so the order of the two crown points does not matter. */
+export function crownAngle(implantAxis, crownDir, u, up) {
+  var down = scale(up, -1);
+  var lean = function (x) {
+    var d = dot(x, down) < 0 ? scale(x, -1) : x;
+    return Math.atan2(dot(d, u), dot(d, down));
+  };
+  return (lean(implantAxis) - lean(crownDir)) * 180 / Math.PI;
+}
+
 /* The gap between two implants: the closest approach of their surfaces, in mm,
    with the two points where it occurs. Each implant is taken as a cylinder
    with rounded ends, which encloses the real one, so the gap given is never

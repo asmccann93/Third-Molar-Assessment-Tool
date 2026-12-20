@@ -8,7 +8,9 @@ signs in gets a 403 page saying it is not available to them; if `IMPLANT_USERS` 
 unset, nobody gets in. It keeps no offline copy while gated. `noindex` and out of the
 sitemap. `site-check.js` (check 5, and 3e for the hub worker) enforces all of this.
 
-**Clinical figures confirmed 19 December 2026.** The clinical lead reviewed every
+**Clinical figures confirmed 19 December 2026** (those added on 20 December for
+the plan around the implant are still to be confirmed: see below and the launch
+checklist). The clinical lead reviewed every
 question, score, threshold and piece of advice (v0.2.0-preview), against US and
 European guidance where it exists. The record of what each rests on is the
 "Evidence basis" tab of the proposal doc; the tool's own advice text carries no
@@ -36,6 +38,74 @@ length; the checks on the chosen or typed size show under the boxes as it is
 typed. The plan, the copied text and the letter name a library implant while
 its size stands, and mark each measurement the scan viewer's ruler put in the
 form and that has not been changed since ("measured on the scan in this tool").
+
+**The plan around the implant (20 December 2026; figures awaiting the
+clinical lead's confirmation).** Display only: none of it changes a rating.
+- *When the implant goes in.* With the tooth still present, the Site step asks
+  when: at the extraction (immediate, ITI Type 1), 4 to 8 weeks (Type 2), 12 to
+  16 weeks (Type 3), or 6 months or more (Type 4). The points the healing
+  question gave a tooth still present (2) now go to immediate placement, and
+  early placement scores 1, as a recently extracted site does.
+- *Immediate placement.* While the implant may go in at the extraction, Bone
+  and space asks the ITI criteria (consensus 2023): socket walls intact, facial
+  wall at least 1.0 mm, bone beyond the socket at least 3.0 mm, a gap of at
+  least 2.0 mm to the facial wall, no acute infection or sinus tract (chronic
+  periapical infection that can be cleaned out passes), the correct 3D position
+  within the alveolar envelope, and thick soft tissue (the phenotype from the
+  Site step). The ruler can fill the three measurements. A box under them
+  counts the criteria as they are entered; the plan lists each met, not met or
+  not recorded, with risk-then-action advice for each one not met, and notes
+  that the criteria were set for 15 to 25.
+- *Bone augmentation.* At an upper posterior site with the bone height
+  measured, the sinus floor elevation the figures point to: transcrestal with
+  the implant at the same time for up to 4.0 mm of gain from at least 5.0 mm of
+  bone; otherwise a lateral window, with the implant at the same time from 4.0
+  mm of bone, staged below it (the implant 6 to 8 months later); from 6.0 mm, a
+  short implant in place of the lift. A new Bone and space question records
+  the defect (Benic and Hämmerle's classes, in plain words), from which the
+  plan gives the usual grafting approach: guided bone regeneration at the same
+  time for a dehiscence, staged ridge augmentation (implant 6 to 9 months
+  later) for a ridge too narrow or too low. A failed bone width check with no
+  defect recorded is pointed out.
+- *Timeline.* The visits in order, from the healing stage, the placement
+  type, any graft that has to heal first (which makes the placement late, and
+  says so) and the planned loading (immediate, early or conventional, an
+  optional question on the Implant step), with the ITI's documentation level
+  for the combination (consensus 2018). Immediate loading carries its
+  conditions (torque over 35 Ncm or ISQ over 70, no occlusal contact, no
+  parafunction); immediate or early loading is flagged with bruxism,
+  substantial augmentation, or poorly controlled diabetes, immunosuppression or
+  heavy smoking. A late placement after extraction suggests ridge preservation.
+- *Letter.* The reason for referral is filled in from the plan (immediate
+  placement, the sinus floor elevation, the graft), with a line left for more.
+
+**Images, angles and the crown axis, in the viewer (20 December 2026).**
+- *Add to plan* (toolbar: Axial, Cross-section, Panoramic) hands the view, as
+  drawn with its overlays, to the form as a JPEG, captioned with the site, the
+  view and position, each implant on it with its size and angle, and any ruler
+  reading. Up to 8. They show on the plan with a Remove button, print with the
+  plan and with the letter, and are counted in the copied text. They are held
+  in the page only: written into the images after each render (never into the
+  page's HTML), never uploaded or stored, and cleared with the site and by
+  Start again. The CSP already allows `data:` images.
+- *Angle.* The ruler measures an angle as well as a distance: three points on
+  the cross-section or axial view, the corner in the middle, draggable. Not on
+  the panoramic, which is unrolled from a curve. An angle never fills a box.
+- *Implant axes.* Each pair of implants shows the angle between their long
+  axes beside their gap, with no threshold.
+- *Crown axis and Co-Axis.* For the implant being edited, two points along the
+  crown's long axis on its cross-section; the panel gives the buccolingual
+  angle between them, where a straight implant's screw access comes out, what
+  the chosen implant's own Co-Axis angle leaves (with it turned palatally or
+  lingually), and what each Co-Axis angle in the library (12, 24, 36°, by line)
+  would leave, with the nearest. The screw channel line is drawn up from the
+  platform. A crown axis marked more than 2 mm along the arch from the implant
+  is not compared.
+- *Planned on the scan.* While a scan is open, the plan, the copied text and
+  the letter list each placed implant (size, angle from upright, crown axis)
+  and each pair (gap and angle). The form reads it from the viewer
+  (`planSummary()`) each time it draws or copies the plan, so it can never be
+  out of date; closing the scan takes it off the plan.
 
 **Plan.** The two ratings are coloured tiles (green, amber, red by band);
 findings give their points in words. A failed check links to the implant box
@@ -117,10 +187,10 @@ lead's comparison against CS 3D Imaging on his own computer.
 | `viewer.js` | CBCT viewer core plus dicom-parser and a lossless JPEG decoder, built from `src/`. Loaded only when a scan is opened. |
 | `library.js` | The Southern Implants library alone, built from `src/implant-library.js`, for the form's Implant step on any device. CI rebuilds both built files and fails if either differs from what is committed. |
 | `src/viewer-core.js` | Source of the viewer core: loads a DICOM series in the browser (a folder of slices, or one multi-frame file; uncompressed or lossless JPEG), cuts planes through it (axial, panoramic along a drawn arch, sections across it), converts image points to millimetres and back, and joins the clinician's canal points into a line. It never reads the scan for the clinician. |
-| `src/viewer-ui.js` | Source of the viewer screen: file picking, the three views, arch drawing, ruler, canal trace, grey controls. Talks to the page only through the `scanHost` object the page passes in (site, the boxes it may fill, fill). |
+| `src/viewer-ui.js` | Source of the viewer screen: file picking, the three views, arch drawing, ruler (distance or angle), canal trace, implants, crown axis, grey controls, images for the plan. Talks to the page only through the `scanHost` object the page passes in (site, the boxes it may fill, fill, the form's implant and its library name, clearances, addImage), and gives the page `planSummary()`. |
 | `src/viewer-deps.js` | The two libraries, imported once for the core and the screen. |
 | `src/zip-reader.js` | Reads a zipped export in the page: the central directory from the end, then each entry by `File.slice`, deflated ones through the browser's `DecompressionStream`; ZIP64; every entry checked against its CRC-32. Refuses encrypted, split and damaged archives with a reason. |
-| `src/implant-library.js` | Southern Implants lines, models and lengths from the manufacturer's catalogues, and how each is drawn (widest diameter, overall length). |
+| `src/implant-library.js` | Southern Implants lines, models and lengths from the manufacturer's catalogues, and how each is drawn (widest diameter, overall length); `coAxisOptions()` lists the Co-Axis angles and the lines that carry each. |
 | `src/viewer-entry.js` | Build entry. Build both files with esbuild 0.28.2: `npx esbuild implant/src/viewer-entry.js --bundle --format=esm --platform=browser --minify --legal-comments=inline --outfile=implant/viewer.js`, and the same for `src/implant-library.js` to `implant/library.js`. |
 
 ## Building `viewer.js`
@@ -155,7 +225,19 @@ clicks, the ridge and the bone over the canal measured with the ruler and put
 into the form, the canal traced. It fails if, once the scan is chosen, the page
 makes any request other than for the site's own font files, if anything
 identifying from the files reaches the screen, or if the three views do not fit
-a 1366 x 768 screen.
+a 1366 x 768 screen. It also measures a right angle on the phantom and drags
+it to 45°, marks a crown axis 16.7° off an upright implant and checks the
+Co-Axis text, reads the angle between two implants, and adds views to the plan,
+checking their captions and that no request is made.
+
+`tests/implant.mjs` covers the plan around the implant: each immediate
+placement criterion at its limit and just under it, each sinus floor elevation
+threshold, the grafting approaches, the timeline's placement types, healing
+times and ITI documentation levels, the loading cautions, the letter's reason
+for referral, and the images (accepted only as page-held images, at most 8,
+cleared with the site). `tests/implant-fuzz.mjs` drives the form at random and
+checks, among other things, that the step bar's counts match the questions the
+plan lists as not recorded.
 
 ```
 npm install playwright-core@1.66.1 --no-save
@@ -183,3 +265,4 @@ marker so it never does; the tests fail without it.
    `Preview` tag from the hub card.
 5. Move the entry from `PREVIEW` to `TOOLS` in `site-check.js`; add it to `sitemap.xml`. It is already on the hub; in the CI canary, move it from the must-stay-shut step to the must-stay-open one, and drop the `Sign-in required` tag from the hub card.
 6. Scan viewer: opened and measured on real scans (ToothFairy, then the clinical lead's own CS 8100 exports on his computer), and three sites compared against CS 3D Imaging, agreeing within 0.2 mm. Until then the viewer is not to be relied on for any measurement.
+7. The figures added on 20 December 2026 confirmed by the clinical lead: the immediate placement criteria, the sinus floor elevation and grafting thresholds and healing times, the placement and loading intervals, the documentation levels, and the loading cautions (`FIGURES.immediate` to `FIGURES.gbrStagedMonths`, `IMMEDIATE`, `GBR`, `ITI_DOC`).

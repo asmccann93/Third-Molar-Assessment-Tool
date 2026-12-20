@@ -426,6 +426,103 @@ try {
   ok('and the cross-section follows it there', Math.abs(await state((S) => S.s) - sNow2) < 0.3);
   await page.click('[data-sc="undo"]');
 
+  // Angles, the crown axis with the Co-Axis angles, and images for the plan.
+  const reqAt = requests.length;
+  await setRange('#scan .sc-pos', sFront);
+  await page.click('[data-sc-mode="ruler"]');
+  await page.click('[data-sc-rk="angle"]');
+  ok('the ruler can measure an angle instead, with its own instructions', /three points/.test(await page.textContent('#scan .sc-hint')) &&
+    await page.getAttribute('[data-sc-rk="angle"]', 'aria-pressed') === 'true');
+  await clickAt('section', onArch(0, 30, R + 6));
+  await clickAt('section', onArch(0, 30, R));
+  ok('after two points it asks for the end of the second arm', /second arm/.test(await page.textContent('#scan .sc-reading')));
+  await clickAt('section', onArch(0, 20, R));
+  const right = await state((S) => S.ruler && S.ruler.deg);
+  ok('a right angle at the crest reads 90° (within 1°)', right !== null && Math.abs(right - 90) < 1, String(right));
+  ok('the reading is in whole degrees, and an angle cannot go into a measurement box', /9[01]°/.test(await page.textContent('#scan .sc-reading')) &&
+    await page.evaluate(() => [...document.querySelectorAll('#scan [data-sc-use]')].every((b) => b.disabled)));
+  await dragFrom('section', onArch(0, 20, R), onArch(0, 24, R + 6));
+  const half45 = await state((S) => ({ n: S.ruler.pts.length, d: S.ruler.deg }));
+  ok('its points can be dragged: the second arm moved to 45° reads 45° (within 1.5°)', half45.n === 3 && Math.abs(half45.d - 45) < 1.5, JSON.stringify(half45));
+  await clickAt('pano', onArch(10, 25));
+  ok('an angle on the panoramic is refused, as the panoramic is unrolled from a curve', /unrolled/.test(await page.textContent('#scan .sc-hint')) && await state((S) => S.ruler.view === 'section'));
+  await page.click('[data-sc-rk="distance"]');
+  ok('back to distances, the angle is gone', await state((S) => S.ruler === null && S.rulerKind === 'distance'));
+
+  await page.click('[data-sc-mode="implant"]');
+  await clickAt('section', onArch(0, 30));
+  await page.click('[data-sc="crown"]');
+  ok('"Mark the crown axis" asks for two points along the crown', /long axis of the crown/.test(await page.textContent('#scan .sc-hint')) &&
+    await page.getAttribute('[data-sc="crown"]', 'aria-pressed') === 'true');
+  await clickAt('section', onArch(0, 39, R - 3.6));
+  const still = await state((S) => ({ p: S.implants[0].platform.slice(), draft: !!S.crownDraft }));
+  ok('and a first click there does not move the implant', gap3(still.p, onArch(0, 30)) < 0.2 && still.draft, JSON.stringify(still));
+  await clickAt('section', onArch(0, 27, R));
+  const crown = await page.evaluate(async () => {
+    const V = await import('/implant/viewer.js'), S = window.__implantScan.state(), c = S.implants[0].crown;
+    const d = [c.pts[1][0] - c.pts[0][0], c.pts[1][1] - c.pts[0][1], c.pts[1][2] - c.pts[0][2]];
+    return { th: V.crownAngle(S.implants[0].axis, d, c.u, S.frame.up), text: document.querySelector('#scan .sc-crown').textContent, marking: S.crownMark };
+  });
+  ok('an upright implant under a crown axis leaning 16.7° is 16.7° buccal of it (within 1°)', Math.abs(crown.th - 16.7) < 1 && !crown.marking, crown.th.toFixed(2));
+  ok('the panel says where the screw access comes out, in words', /Crown axis: the implant's axis is 1[67]° buccal of it, so a straight implant's screw access comes out buccal to the crown axis\./.test(crown.text), crown.text);
+  ok('it allows for the 12° of the Co-Axis implant chosen, turned lingually at a lower site', /As a 12° Co-Axis implant, with its angle turned lingually, it leaves [456]° buccal\./.test(crown.text), crown.text);
+  ok('and gives each Co-Axis angle in the library with what it leaves, and the nearest',
+    /12° leaves [456]° buccal \(Deep Conical, Deep Conical INVERTA, External Hex Co-Axis\); 24° leaves [678]° lingual \(External Hex Co-Axis\); 36° leaves (1[89]|20)° lingual \(External Hex Co-Axis\)\. Nearest: 12°\./.test(crown.text), crown.text);
+  if (shots) await page.screenshot({ path: join(shots, 'viewer-crown.png') });
+  await clickAt('pano', await pointAlong(onArch(0, 28), 5));
+  ok('with the implant moved 5 mm along the arch, it asks for the crown axis to be marked again there', /marked [45]\.\d mm along the arch from the implant/.test(await page.textContent('#scan .sc-crown')),
+    await page.textContent('#scan .sc-crown'));
+  await page.click('[data-sc="crown-clear"]');
+  ok('"Clear it" takes the crown axis away', await state((S) => !S.implants[0].crown) && /Optional: mark the crown/.test(await page.textContent('#scan .sc-crown')));
+
+  // A second implant beside it: the angle between them.
+  await page.click('[data-sc="imp-add"]');
+  await clickAt('pano', await pointAlong(onArch(0, 28), 13));
+  ok('two upright implants: 0° between their long axes', /; 0° between their long axes/.test(await page.textContent('#scan .sc-gaps')), await page.textContent('#scan .sc-gaps'));
+  // On its section: a click on its platform, then one 1 mm lingual and 10 mm below it.
+  const p2 = await state((S) => S.implants[1].platform.slice());
+  await clickAt('section', p2);
+  const lingualOf = await page.evaluate(async (p) => {
+    const V = await import('/implant/viewer.js'), S = window.__implantScan.state(), img = window.__implantScan.views().section.img;
+    const m = V.mmToImage(img, p); return V.imageToMm(img, m.i + 1 / img.step, m.j + 10 / img.step);
+  }, p2);
+  await clickAt('section', lingualOf);
+  const between = await page.textContent('#scan .sc-gaps');
+  ok('angled 1 mm lingually over 10 mm, they are 6° apart (5.7°)', /; [56]° between their long axes/.test(between), between);
+
+  // Images: a view as drawn, into the plan, and nowhere else.
+  await page.click('[data-sc="shot"][data-shot="section"]');
+  ok('"Add to plan: Cross-section" adds the view to the plan, and says so', /Cross-section added to the plan/.test(await page.textContent('#scan .sc-hint')) &&
+    await page.evaluate(() => window.__implant.shotCount() === 1));
+  await page.click('[data-sc="shot"][data-shot="pano"]');
+  const summary = await page.evaluate(async () => (await import('/implant/viewer.js')).planSummary());
+  ok('the viewer\'s summary for the plan lists both implants and the pair, with the angle between them',
+    summary.items.length === 3 && /^Implant 1 \(the one assessed here\): Southern Implants External Hex Co-Axis Ø4\.0, 12°, 10 mm/.test(summary.items[0].text) &&
+    /^Implants 1 and 2: .* mm apart \(needs 3\.0 mm\), [56]° between their long axes\.$/.test(summary.items[2].text), JSON.stringify(summary));
+  await page.click('[data-sc="back"]');
+  await page.click('.rail button[data-step="plan"]');
+  const plan = await page.evaluate(() => ({
+    imgs: [...document.querySelectorAll('.shots:not(.letter-shots) img')].map((i) => i.src.slice(0, 23)),
+    caps: [...document.querySelectorAll('.shots:not(.letter-shots) figcaption')].map((f) => f.textContent),
+    letter: document.querySelectorAll('#letter .letter-shots img').length,
+    onScan: [...document.querySelectorAll('h3.block')].some((h) => h.textContent === 'Planned on the scan'),
+    text: window.__implant.planText(window.__implant.evaluate(window.answers))
+  }));
+  ok('the plan shows the two images, as JPEGs held in the page', plan.imgs.length === 2 && plan.imgs.every((s) => s === 'data:image/jpeg;base64,'), JSON.stringify(plan.imgs));
+  ok('each with a caption: the site, the view and the implant on it', /^Site 36\. Cross-section, [\d.]+ mm along the arch; implant 2, 4\.1 × 10\.9 mm, [56]° from upright\./.test(plan.caps[0]), plan.caps[0]);
+  ok('the letter holds them too, for when it is printed', plan.letter === 2);
+  ok('the plan has the implants as planned on the scan, and the copied plan says the images are in the printed plan',
+    plan.onScan && /Planned on the scan:\n  Implant 1 \(the one assessed here\)/.test(plan.text) && /Images: 2 from the scan, in the printed plan\./.test(plan.text), plan.text);
+  await page.click('[data-act="shot-remove"][data-i="0"]');
+  ok('"Remove" takes an image off the plan', await page.evaluate(() => window.__implant.shotCount() === 1 && document.querySelectorAll('.shots:not(.letter-shots) img').length === 1));
+  if (shots) await page.screenshot({ path: join(shots, 'plan-images.png'), fullPage: true });
+  const added = requests.slice(reqAt).filter((u) => !/^http:\/\/127\.0\.0\.1:\d+\/fonts\/[\w-]+\.woff2$/.test(u));
+  ok('none of this made a request: the images go no further than the page', added.length === 0 && posted.length === 0, added.join(', '));
+  await page.click('.rail button[data-step="2"]');
+  await page.click('[data-act="scan"]');
+  await page.click('[data-imp="1"]'); await page.click('[data-sc="imp-remove"]');
+  await page.click('[data-sc="undo"]');
+
   await page.click('[data-sc-mode="arch"]');
   const archWas = await state((S) => S.archPts[3].slice());
   await setRange('#scan .sc-slice', 40);
@@ -505,7 +602,7 @@ try {
   await page.click('[data-act="next"]'); await page.click('[data-act="next"]');
   page.once('dialog', (d) => d.accept());
   await page.click('[data-act="restart"]');
-  ok('Start again drops the scan', await state((S) => S.vol === null));
+  ok('Start again drops the scan, and any images in the plan', await state((S) => S.vol === null) && await page.evaluate(() => window.__implant.shotCount() === 0));
   ok('no errors in the page, and nothing blocked by its Content-Security-Policy', problems.length === 0, problems.join(' | '));
 } catch (e) {
   ok('the run completed', false, e.stack || e.message);
