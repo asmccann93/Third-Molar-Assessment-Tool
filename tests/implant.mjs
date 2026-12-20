@@ -1971,6 +1971,27 @@ section('Planned grafting lifts the surgical rating');
   ok('and the line under the tiles says it is this tool\'s rule', /a graft heals before the implant goes in, or the grafting is vertical \(this tool's rule\)\./.test(b.doc.querySelector('.gradesub').textContent));
 }
 
+section('Type 1A is complex');
+{
+  const { L } = boot();
+  const ev = (a) => L.evaluate(a);
+  let r = ev({ tooth: 11, timing: 'present', placement: '1', loading: 'A', smile: 'low' });
+  ok('immediate placement with immediate loading: surgical at least Complex, raised for Type 1A, though the score is 4',
+    r.surgical.score === 4 && r.surgical.label === 'Complex' && r.surgical.raisedBy.join() === 'Type 1A' && r.rating === 'Complex');
+  ok('the ITI is named as its source, in the copied plan and the letter',
+    /Surgical at least Complex: immediate placement with immediate loading \(Type 1A\) is a complex procedure in the ITI SAC Classification/.test(L.planText(r)) &&
+    /\(Type 1A\) is a complex procedure in the ITI SAC Classification/.test(L.letterText(r)));
+  ok('immediate placement with early or conventional loading is not lifted by it', ev({ tooth: 36, timing: 'present', placement: '1', loading: 'B' }).surgical.label === 'Straightforward' &&
+    ev({ tooth: 36, timing: 'present', placement: '1', loading: 'C' }).type1aFloor === null);
+  ok('nor immediate loading at a healed site (Type 4A)', ev({ tooth: 36, timing: 'healed', loading: 'A' }).type1aFloor === null);
+  ok('nor an answer left from when immediate placement was planned', ev({ tooth: 36, timing: 'present', placement: '2', loading: 'A' }).type1aFloor === null);
+  r = ev({ tooth: 36, timing: 'present', placement: '1', loading: 'A', gbr: 'inside' });
+  ok('with grafting at the same time too, the reason given is the one that set the band', r.surgical.label === 'Complex' && r.surgical.raisedBy.join() === 'Type 1A');
+  r = ev({ tooth: 36, timing: 'present', placement: '1', loading: 'A', gbr: 'narrow' });
+  ok('a graft that heals first makes it late placement, so the graft is the reason, not Type 1A', r.type1aFloor === null && r.surgical.raisedBy.join() === 'grafting first' && r.timeline.type === '4A');
+  ok('the prosthodontic rating is not lifted', ev({ tooth: 36, timing: 'present', placement: '1', loading: 'A' }).prosthetic.label === 'Straightforward');
+}
+
 section('Bone grafting');
 {
   const { L } = boot();

@@ -884,13 +884,22 @@ function evaluate(a) {
   out.sinus = sinusPlan(s, m);
   out.gbr = gbrPlan(a, out);
   out.graftFloor = graftFloor(out);
+  // Immediate placement with immediate loading is a complex procedure in the
+  // ITI SAC Classification (2nd edition), as the ITI consensus of 2023 says.
+  out.type1aFloor = a.timing === "present" && a.placement === "1" && a.loading === "A" && !(out.graftFloor && out.graftFloor.level === 2)
+    ? { level: 2, short: "Type 1A", text: "Surgical at least " + FIGURES.bands[2].label + ": immediate placement with immediate loading (Type 1A) is a complex procedure in the ITI SAC Classification" } : null;
+  out.surgicalFloors = [out.graftFloor, out.type1aFloor].filter(function (f) { return f; });
+  var top = Math.max.apply(null, [-1].concat(out.surgicalFloors.map(function (f) { return f.level; })));
   ["surgical", "prosthetic"].forEach(function (g) {
     var rs = out.reasons.filter(function (x) { return x.group === "general" || x.group === "both" || x.group === g; });
     var sc = rs.reduce(function (t, x) { return t + x.pts; }, 0);
     var band = bandOf(sc), raisedBy = [];
     if (out.aestheticFloor && band === FIGURES.bands[0]) { band = FIGURES.bands[1]; raisedBy.push("aesthetic zone"); }
-    var gf = out.graftFloor;
-    if (g === "surgical" && gf && FIGURES.bands.indexOf(band) < gf.level) { band = FIGURES.bands[gf.level]; raisedBy.push(gf.short); }
+    // the floors that set the surgical band are the ones given as the reason
+    if (g === "surgical" && top >= 0 && FIGURES.bands.indexOf(band) < top) {
+      band = FIGURES.bands[top];
+      raisedBy = out.surgicalFloors.filter(function (f) { return f.level === top; }).map(function (f) { return f.short; });
+    }
     out[g] = { score: sc, reasons: rs, band: band, label: band.label, floored: raisedBy.length > 0, raisedBy: raisedBy };
   });
   // A proposed implant that reaches into a nerve clearance is not a case to
@@ -923,7 +932,11 @@ function ratingsLine(r) {
   return "Surgical: " + r.surgical.label + " (score " + r.surgical.score + "); prosthodontic: " +
     r.prosthetic.label + " (score " + r.prosthetic.score + ")" +
     (r.aestheticFloor ? ". Both at least Advanced: aesthetic zone, restoration margin may show" : "") +
-    (r.graftFloor && r.surgical.raisedBy.indexOf(r.graftFloor.short) >= 0 ? ". " + r.graftFloor.text : "");
+    floorsText(r).map(function (t) { return ". " + t; }).join("");
+}
+// What lifted the surgical rating, in words.
+function floorsText(r) {
+  return (r.surgicalFloors || []).filter(function (f) { return r.surgical.raisedBy.indexOf(f.short) >= 0; }).map(function (f) { return f.text; });
 }
 var INCOMPLETE = "Incomplete: nerve clearance not checked";
 
@@ -1875,7 +1888,7 @@ function resultHTML() {
     out += '<div class="card"><div class="tiles">' + tile("Surgical", r.surgical) + tile("Prosthodontic", r.prosthetic) + '</div>' +
       '<div class="gradesub">Bands: ' + esc(bandsText()) + '.' +
       (r.aestheticFloor ? ' Both are at least Advanced: the site is in the aesthetic zone and the restoration margin may show.' : '') +
-      (r.graftFloor && r.surgical.raisedBy.indexOf(r.graftFloor.short) >= 0 ? ' ' + esc(r.graftFloor.text) + '.' : '') + '</div>';
+      floorsText(r).map(function (t) { return ' ' + esc(t) + '.'; }).join('') + '</div>';
     [["surgical", "Surgical"], ["prosthetic", "Prosthodontic"]].forEach(function (g) {
       var rs = r[g[0]].reasons;
       if (!rs.length) return;

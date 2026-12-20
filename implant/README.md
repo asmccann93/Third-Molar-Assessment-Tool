@@ -44,7 +44,9 @@ rating: planned grafting lifts the surgical rating to at least Advanced when
 the graft goes in with the implant (guided bone regeneration, or a sinus
 floor elevation with the implant), and to at least Complex when a graft heals
 first or the grafting is vertical (`graftFloor`). It is the tool's own rule,
-not the ITI's, and the plan says so.
+not the ITI's, and the plan says so. And immediate placement with immediate
+loading (Type 1A) lifts the surgical rating to at least Complex, as the ITI
+consensus of 2023 classes it under the SAC Classification (2nd edition).
 - *When the implant goes in.* With the tooth still present, the Site step asks
   when: at the extraction (immediate, ITI Type 1), 4 to 8 weeks (Type 2), 12 to
   16 weeks (Type 3), or 6 months or more (Type 4). The points the healing
