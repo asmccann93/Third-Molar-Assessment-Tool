@@ -8,9 +8,8 @@ signs in gets a 403 page saying it is not available to them; if `IMPLANT_USERS` 
 unset, nobody gets in. It keeps no offline copy while gated. `noindex` and out of the
 sitemap. `site-check.js` (check 5, and 3e for the hub worker) enforces all of this.
 
-**Clinical figures confirmed 19 December 2026** (those added on 20 December for
-the plan around the implant are still to be confirmed: see below and the launch
-checklist). The clinical lead reviewed every
+**Clinical figures confirmed 19 December 2026**, and those added on 20 December
+for the plan around the implant the same day. The clinical lead reviewed every
 question, score, threshold and piece of advice (v0.2.0-preview), against US and
 European guidance where it exists. The record of what each rests on is the
 "Evidence basis" tab of the proposal doc; the tool's own advice text carries no
@@ -39,8 +38,13 @@ typed. The plan, the copied text and the letter name a library implant while
 its size stands, and mark each measurement the scan viewer's ruler put in the
 form and that has not been changed since ("measured on the scan in this tool").
 
-**The plan around the implant (20 December 2026; figures awaiting the
-clinical lead's confirmation).** Display only: none of it changes a rating.
+**The plan around the implant (20 December 2026; figures confirmed by the
+clinical lead the same day).** None of it adds points. One rule changes a
+rating: planned grafting lifts the surgical rating to at least Advanced when
+the graft goes in with the implant (guided bone regeneration, or a sinus
+floor elevation with the implant), and to at least Complex when a graft heals
+first or the grafting is vertical (`graftFloor`). It is the tool's own rule,
+not the ITI's, and the plan says so.
 - *When the implant goes in.* With the tooth still present, the Site step asks
   when: at the extraction (immediate, ITI Type 1), 4 to 8 weeks (Type 2), 12 to
   16 weeks (Type 3), or 6 months or more (Type 4). The points the healing
@@ -71,9 +75,11 @@ clinical lead's confirmation).** Display only: none of it changes a rating.
   type, any graft that has to heal first (which makes the placement late, and
   says so) and the planned loading (immediate, early or conventional, an
   optional question on the Implant step), with the ITI's documentation level
-  for the combination (consensus 2018). Immediate loading carries its
+  for the combination (the 2026 update of the evidence review behind the
+  ITI classification, Gallucci et al.; the 2018 consensus rated 1A, 4A, 2-3A
+  and 2-3B lower). Immediate loading carries its
   conditions (torque over 35 Ncm or ISQ over 70, no occlusal contact, no
-  parafunction); immediate or early loading is flagged with bruxism,
+  parafunction: the ITI's decision tree for single anterior teeth, 2023); immediate or early loading is flagged with bruxism,
   substantial augmentation, or poorly controlled diabetes, immunosuppression or
   heavy smoking. A late placement after extraction suggests ridge preservation.
 - *Letter.* The reason for referral is filled in from the plan (immediate
@@ -265,4 +271,4 @@ marker so it never does; the tests fail without it.
    `Preview` tag from the hub card.
 5. Move the entry from `PREVIEW` to `TOOLS` in `site-check.js`; add it to `sitemap.xml`. It is already on the hub; in the CI canary, move it from the must-stay-shut step to the must-stay-open one, and drop the `Sign-in required` tag from the hub card.
 6. Scan viewer: opened and measured on real scans (ToothFairy, then the clinical lead's own CS 8100 exports on his computer), and three sites compared against CS 3D Imaging, agreeing within 0.2 mm. Until then the viewer is not to be relied on for any measurement.
-7. The figures added on 20 December 2026 confirmed by the clinical lead: the immediate placement criteria, the sinus floor elevation and grafting thresholds and healing times, the placement and loading intervals, the documentation levels, and the loading cautions (`FIGURES.immediate` to `FIGURES.gbrStagedMonths`, `IMMEDIATE`, `GBR`, `ITI_DOC`).
+7. ~~The figures added on 20 December 2026 confirmed by the clinical lead~~ (done 20 December 2026): the immediate placement criteria, the sinus floor elevation and grafting thresholds and healing times, the placement and loading intervals, the documentation levels, and the loading cautions (`FIGURES.immediate` to `FIGURES.gbrStagedMonths`, `IMMEDIATE`, `GBR`, `ITI_DOC`).

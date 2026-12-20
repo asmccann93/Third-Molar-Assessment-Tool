@@ -193,7 +193,8 @@ section('A nerve breach is never rated straightforward');
     r.rating === 'Revise the proposed implant' && r.vitalBreach, `${r.rating} (score ${r.score})`);
   ok('and a hard stop still takes precedence', L.evaluate({ tooth: 36, ht: '8', len: '10', rt: 'jaw' }).rating === 'Outside routine placement');
   ok('an implant that clears the canal is rated normally', L.evaluate({ tooth: 36, ht: '12', len: '10' }).rating === 'Straightforward');
-  ok('a sinus excess is not a nerve breach: it scores, and is rated', L.evaluate({ tooth: 26, ht: '8', len: '10' }).rating === 'Straightforward');
+  ok('a sinus excess is not a nerve breach: it scores, and is rated (at least Advanced, as it needs a sinus floor elevation)',
+    L.evaluate({ tooth: 26, ht: '8', len: '10' }).rating === 'Advanced' && !L.evaluate({ tooth: 26, ht: '8', len: '10' }).vitalBreach);
 }
 
 section('Nothing entered is silently ignored');
@@ -1932,7 +1933,42 @@ section('Sinus floor elevation');
   ok('with no implant length yet, what each length would need',
     /^None needed for an implant up to 7\.0 mm long\. Up to 11\.0 mm, a transcrestal elevation with the implant at the same time; longer, a lateral window\.$/.test(sp('7', null).lines[0]) &&
     /^An implant longer than 4\.5 mm needs a lateral window elevation/.test(sp('4.5', null).lines[0]) && sp('3', null).approach === 'staged' && !sp('7', null).decided);
-  ok('none of it changes the rating: the bone height check scores as before', L.evaluate({ tooth: 16, ht: '6', len: '10' }).score === 3);
+  ok('it adds no points: the bone height check scores as before, and the grafting floor lifts the band instead', L.evaluate({ tooth: 16, ht: '6', len: '10' }).score === 3);
+}
+
+section('Planned grafting lifts the surgical rating');
+{
+  const { L } = boot();
+  const ev = (a) => L.evaluate(a);
+  let r = ev({ tooth: 16, ht: '8', len: '10' });
+  ok('a transcrestal elevation with the implant: surgical at least Advanced, raised for grafting, though the score is 3',
+    r.surgical.score === 3 && r.surgical.label === 'Advanced' && r.surgical.raisedBy.join() === 'grafting with the implant' && r.prosthetic.label === 'Straightforward' && !r.prosthetic.floored);
+  r = ev({ tooth: 16, ht: '4.5', len: '10' });
+  ok('a lateral window with the implant: at least Advanced too', r.sinus.approach === 'lateral' && r.surgical.label === 'Advanced');
+  r = ev({ tooth: 16, ht: '3', len: '10' });
+  ok('a staged sinus graft: at least Complex', r.sinus.approach === 'staged' && r.surgical.label === 'Complex' && r.surgical.raisedBy.join() === 'grafting first' && r.rating === 'Complex');
+  ok('even before an implant length is entered, if any implant would need one', ev({ tooth: 16, ht: '3' }).surgical.label === 'Complex');
+  ok('guided bone regeneration with the implant: Advanced; a ridge grafted first, or vertical grafting: Complex',
+    ev({ tooth: 36, gbr: 'inside' }).surgical.label === 'Advanced' && ev({ tooth: 36, gbr: 'outside' }).surgical.label === 'Advanced' &&
+    ev({ tooth: 36, gbr: 'narrow' }).surgical.label === 'Complex' && ev({ tooth: 36, gbr: 'vertical' }).surgical.label === 'Complex');
+  ok('no graft, or none needed, no floor', ev({ tooth: 36, gbr: 'none' }).surgical.label === 'Straightforward' && ev({ tooth: 16, ht: '11', len: '10' }).surgical.label === 'Straightforward' &&
+    ev({ tooth: 36 }).graftFloor === null);
+  r = ev({ tooth: 36, gbr: 'inside', smoking: 'heavy', diabetes: 'poor', km: 'none', prevfail: 'once' });
+  ok('the floor never lowers a rating, and is not given as the reason when the score is already above it', r.surgical.label === 'Complex' && !r.surgical.floored);
+  r = ev({ tooth: 11, gbr: 'inside' });
+  ok('in the aesthetic zone, the one reason that lifted it is the one given', r.surgical.label === 'Advanced' && r.surgical.raisedBy.join() === 'aesthetic zone');
+  ok('the copied plan says why, and that it is this tool\'s rule',
+    /Surgical: Complex \(score 3\); prosthodontic: Straightforward \(score 0\)\. Surgical at least Complex: a graft heals before the implant goes in, or the grafting is vertical \(this tool's rule\)/.test(L.planText(ev({ tooth: 16, ht: '3', len: '10' }))));
+  ok('so does the letter', /Surgical at least Advanced: grafting at the same time as the implant \(this tool's rule\)/.test(L.letterText(ev({ tooth: 36, gbr: 'inside' }))));
+  const b = boot({ desktop: true });
+  click($(b.doc, '[data-act="begin"]'));
+  click(b.doc.querySelector('[data-tooth="36"]'));
+  click(b.doc.querySelector('.rail button[data-step="2"]'));
+  click($(b.doc, '[data-q="gbr"][data-v="narrow"]'));
+  click(b.doc.querySelector('.rail button[data-step="plan"]'));
+  const tiles = [...b.doc.querySelectorAll('.tile')].map((t) => t.textContent);
+  ok('the plan\'s tile says it was raised, and why', /Complex.*score 0, raised: grafting first/.test(tiles[0]) && /Straightforward/.test(tiles[1]), tiles.join(' | '));
+  ok('and the line under the tiles says it is this tool\'s rule', /a graft heals before the implant goes in, or the grafting is vertical \(this tool's rule\)\./.test(b.doc.querySelector('.gradesub').textContent));
 }
 
 section('Bone grafting');
@@ -1950,7 +1986,7 @@ section('Bone grafting');
   ok('a failed bone width check with no defect recorded says so, and asks for it when unanswered',
     /but no defect was recorded: check the defect/.test((g({ ...narrow, gbr: 'none' }) || { notes: [] }).notes[0]) && /record the defect to see the grafting approach/.test((g(narrow) || { notes: [] }).notes[0]));
   ok('with a defect recorded, no note', g({ ...narrow, gbr: 'inside' }).notes.length === 0);
-  ok('none of it changes the rating', L.evaluate({ tooth: 36, gbr: 'vertical' }).score === 0);
+  ok('it adds no points: the grafting floor lifts the band instead', L.evaluate({ tooth: 36, gbr: 'vertical' }).score === 0);
 }
 
 section('Timeline');

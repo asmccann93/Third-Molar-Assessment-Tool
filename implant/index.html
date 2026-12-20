@@ -364,7 +364,7 @@
   <a href="/implant/" aria-current="page">Implant (preview)</a>
   <a href="/ai-notes/">AI Notes</a>
 </nav>
-<div class="preview" role="note"><strong>Preview — not for clinical use.</strong> The clinical figures were confirmed on 19 December 2026; those added on 20 December for immediate placement, augmentation and the timeline are awaiting review. The tool is still a draft and has not been released.</div>
+<div class="preview" role="note"><strong>Preview — not for clinical use.</strong> The clinical figures were confirmed on 19 and 20 December 2026, but the tool is still a draft and has not been released.</div>
 <div id="root"></div>
 <script>
 /* ============================================================
@@ -425,14 +425,14 @@ var FIGURES = {
   foramenClearance: 5.0,     // implant to the mental foramen when no loop was traced, mm
   restorativeMin: 7.0,       // crest to opposing tooth for a single crown, mm
   implantGap: 3.0,           // between adjacent implants, mm (Tarnow et al. 2000); the scan viewer checks it
-  /* Added 20 December 2026, for the clinical lead to confirm. Display only:
-     none of these changes a rating. */
+  /* Added 20 December 2026 and confirmed by the clinical lead the same day.
+     Display only, apart from the grafting floor on the surgical rating. */
   immediate: {               // implant at the extraction (ITI consensus, 2023)
     facialWall: 1.0,         // facial bone wall at least this thick, mm
     beyondSocket: 3.0,       // bone beyond the socket for primary stability, mm
     gap: 2.0                 // gap from the implant to the facial wall, at the shoulder, mm
   },
-  immediateLoad: { torque: 35, isq: 70 },  // insertion torque over (Ncm), or ISQ over
+  immediateLoad: { torque: 35, isq: 70 },  // insertion torque over (Ncm), or ISQ over: the ITI's decision tree for single anterior teeth (2023)
   placement: { type2: [4, 8], type3: [12, 16], lateMonths: 6 },  // after extraction: weeks, weeks, months (ITI)
   loading: { conventionalMonths: 2 },      // immediate within a week, early up to this, conventional after (ITI)
   sinus: {                   // sinus floor elevation, from the bone below the sinus floor
@@ -622,8 +622,9 @@ var SECTIONS = [
                    action: "Check access before choosing a guided approach." } } ] },
       // The defect classes of Benic and Hämmerle (2014), in plain words: a
       // gap inside the socket walls (their class 1) is the immediate
-      // placement gap, below. Display only: the plan shows the usual
-      // approach and how it changes the timeline.
+      // placement gap, below. It scores no points: the plan shows the usual
+      // approach and the timeline, and the graft lifts the surgical rating
+      // (graftFloor).
       { id: "gbr", label: "Bone defect at the planned implant, on the CBCT", opts: [
           { v: "none", t: "None: bone all round the implant" },
           { v: "inside", t: "A dehiscence or fenestration inside the ridge contour (the bone walls will hold a graft)" },
@@ -875,12 +876,22 @@ function evaluate(a) {
   // at least Advanced in both unless the smile line is low (the margin will
   // not show); an unrecorded smile line does not lift the floor.
   out.aestheticFloor = !!(s && s.aesthetic && a.smile !== "low");
+  // Planned grafting lifts the surgical rating: at least Advanced when the
+  // graft goes in with the implant, at least Complex when it heals first or
+  // is vertical. This tool's rule (confirmed 20 December 2026), not the
+  // ITI's, whose class tables are not published openly.
+  out.immediate = immediateCheck(a, s, m);
+  out.sinus = sinusPlan(s, m);
+  out.gbr = gbrPlan(a, out);
+  out.graftFloor = graftFloor(out);
   ["surgical", "prosthetic"].forEach(function (g) {
     var rs = out.reasons.filter(function (x) { return x.group === "general" || x.group === "both" || x.group === g; });
     var sc = rs.reduce(function (t, x) { return t + x.pts; }, 0);
-    var band = bandOf(sc), floored = false;
-    if (out.aestheticFloor && band === FIGURES.bands[0]) { band = FIGURES.bands[1]; floored = true; }
-    out[g] = { score: sc, reasons: rs, band: band, label: band.label, floored: floored };
+    var band = bandOf(sc), raisedBy = [];
+    if (out.aestheticFloor && band === FIGURES.bands[0]) { band = FIGURES.bands[1]; raisedBy.push("aesthetic zone"); }
+    var gf = out.graftFloor;
+    if (g === "surgical" && gf && FIGURES.bands.indexOf(band) < gf.level) { band = FIGURES.bands[gf.level]; raisedBy.push(gf.short); }
+    out[g] = { score: sc, reasons: rs, band: band, label: band.label, floored: raisedBy.length > 0, raisedBy: raisedBy };
   });
   // A proposed implant that reaches into a nerve clearance is not a case to
   // rate: it is a plan to change. No score may call it straightforward. The
@@ -894,19 +905,25 @@ function evaluate(a) {
     : (out.vitalBreach ? "Revise the proposed implant"
       : (out.nerveUnchecked && out.surgical.band === FIGURES.bands[0] ? INCOMPLETE : higher.label));
 
-  // The plan around the implant. Display only: nothing here changes a score.
-  out.immediate = immediateCheck(a, s, m);
-  out.sinus = sinusPlan(s, m);
-  out.gbr = gbrPlan(a, out);
   out.timeline = timelinePlan(a, s, out);
   return out;
+}
+/* The grafting floor on the surgical rating, or null: the band it lifts to,
+   and why, from the sinus floor elevation and the bone defect recorded. */
+function graftFloor(r) {
+  var sn = r.sinus, g = r.gbr;
+  var first = (sn && sn.approach === "staged") || (g && g.staged), withIt = (sn && sn.decided && (sn.approach === "crestal" || sn.approach === "lateral")) || (g && g.kind && !g.staged);
+  if (first) return { level: 2, short: "grafting first", text: "Surgical at least " + FIGURES.bands[2].label + ": a graft heals before the implant goes in, or the grafting is vertical (this tool's rule)" };
+  if (withIt) return { level: 1, short: "grafting with the implant", text: "Surgical at least " + FIGURES.bands[1].label + ": grafting at the same time as the implant (this tool's rule)" };
+  return null;
 }
 
 /* One line for both ratings, for the copied plan and the letter. */
 function ratingsLine(r) {
   return "Surgical: " + r.surgical.label + " (score " + r.surgical.score + "); prosthodontic: " +
     r.prosthetic.label + " (score " + r.prosthetic.score + ")" +
-    (r.aestheticFloor ? ". Both at least Advanced: aesthetic zone, restoration margin may show" : "");
+    (r.aestheticFloor ? ". Both at least Advanced: aesthetic zone, restoration margin may show" : "") +
+    (r.graftFloor && r.surgical.raisedBy.indexOf(r.graftFloor.short) >= 0 ? ". " + r.graftFloor.text : "");
 }
 var INCOMPLETE = "Incomplete: nerve clearance not checked";
 
@@ -1853,11 +1870,12 @@ function resultHTML() {
   } else {
     var tile = function (name, g) {
       return '<div class="tile b' + FIGURES.bands.indexOf(g.band) + '"><span class="tile-k">' + name + '<span class="vh">: </span></span>' +
-        '<span class="tile-v">' + esc(g.label) + '</span><span class="tile-s"><span class="vh">, </span>score ' + g.score + (g.floored ? ', raised: aesthetic zone' : '') + '</span></div>';
+        '<span class="tile-v">' + esc(g.label) + '</span><span class="tile-s"><span class="vh">, </span>score ' + g.score + (g.floored ? ', raised: ' + esc(g.raisedBy.join(' and ')) : '') + '</span></div>';
     };
     out += '<div class="card"><div class="tiles">' + tile("Surgical", r.surgical) + tile("Prosthodontic", r.prosthetic) + '</div>' +
       '<div class="gradesub">Bands: ' + esc(bandsText()) + '.' +
-      (r.aestheticFloor ? ' Both are at least Advanced: the site is in the aesthetic zone and the restoration margin may show.' : '') + '</div>';
+      (r.aestheticFloor ? ' Both are at least Advanced: the site is in the aesthetic zone and the restoration margin may show.' : '') +
+      (r.graftFloor && r.surgical.raisedBy.indexOf(r.graftFloor.short) >= 0 ? ' ' + esc(r.graftFloor.text) + '.' : '') + '</div>';
     [["surgical", "Surgical"], ["prosthetic", "Prosthodontic"]].forEach(function (g) {
       var rs = r[g[0]].reasons;
       if (!rs.length) return;
