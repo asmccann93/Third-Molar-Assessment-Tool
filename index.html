@@ -98,8 +98,9 @@
      is choosing a tool, so there is nothing else here to click. */
   .tools{list-style:none;margin:0 0 26px;padding:0;}
   .tools li{margin:0 0 12px;}
-  a.tool{position:relative;display:block;text-decoration:none;border:1.5px solid var(--line);
-    border-left-width:3px;border-radius:12px;padding:18px 46px 18px 20px;background:var(--surface);
+  a.tool{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:16px;align-items:start;
+    text-decoration:none;border:1.5px solid var(--line);
+    border-left-width:3px;border-radius:12px;padding:18px 46px 18px 18px;background:var(--surface);
     transition:border-color 120ms ease, background 120ms ease;}
   /* Nothing said these rows were links. The chevron is the affordance; the left
      edge picks up the navy spine used on the share card. */
@@ -109,7 +110,37 @@
   a.tool:hover{border-color:var(--chip-line);border-left-color:var(--navy);background:var(--tint-soft);}
   a.tool:hover::after{border-color:var(--navy);right:16px;}
   a.tool:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-  .tool-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  /* Each card carries its tool's own icon (21 Dec 2026): the same white-on-navy
+     family as the app icons, so a tool looks the same on the hub, in a tab and on
+     a home screen. Tags now sit beside the name instead of being pushed apart. */
+  .tool-icon{width:44px;height:44px;margin-top:1px;}
+  .tool-icon svg{display:block;width:100%;height:100%;}
+  .tool-body{min-width:0;}
+  .tool-top{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;}
+  .tools-head{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);margin:30px 0 12px;}
+  .lede + .tools-head{margin-top:8px;}
+  .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+  header.app{display:grid;grid-template-columns:60px minmax(0,1fr);column-gap:18px;align-items:start;}
+  .hero-mark{width:60px;height:60px;margin-top:4px;}
+  .hero-mark svg{display:block;width:100%;height:100%;}
+  /* On a phone the icons would take a column of their own and squeeze the text,
+     so the mark sits beside the title only and everything else runs full width. */
+  @media (max-width:480px){
+    header.app{grid-template-columns:46px minmax(0,1fr);column-gap:14px;}
+    .hero-text{display:contents;}
+    .hero-mark{width:46px;height:46px;margin-top:0;grid-row:1 / span 2;align-self:center;}
+    header.app .eyebrow-top{grid-column:2;}
+    header.app h1.app{grid-column:2;}
+    header.app .tagline, header.app .byline{grid-column:1 / -1;}
+    a.tool{grid-template-columns:34px minmax(0,1fr);column-gap:12px;padding:16px 40px 16px 16px;}
+    a.tool::after{right:16px;}
+    a.tool:hover::after{right:13px;}
+    .tool-body{display:contents;}
+    .tool-icon{width:34px;height:34px;margin-top:0;align-self:center;}
+    .tool-top{grid-column:2;align-self:center;}
+    .tool-desc{grid-column:1 / -1;}
+  }
   .tool-name{font-family:var(--serif);font-size:20px;font-weight:600;color:var(--ink);line-height:1.25;}
   .tool-desc{display:block;font-size:14.5px;line-height:1.65;color:var(--soft);margin:8px 0 0;}
   /* A card can carry one short tag: what a clinician needs to know before they
@@ -261,8 +292,34 @@
 </style>
 </head>
 <body>
+<style>
+  /* Site identity (21 Dec 2026): the tooth mark and the site's name at the
+     head of the bar, and a footer on the public pages. Self-contained like the
+     switcher and the offline notice, so every page carries the same block. The
+     mark is the hub's own app icon, traced to vector so it stays sharp. */
+  .ostb a.ostb-brand{display:inline-flex;align-items:center;gap:9px;margin-right:10px;padding:4px 6px 4px 0;
+    border:none;background:none;text-decoration:none;color:#0F2F63;}
+  .ostb a.ostb-brand:hover{background:none;color:#0F2F63;}
+  .ostb-brand svg{width:26px;height:26px;display:block;flex-shrink:0;}
+  .ostb-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;
+    letter-spacing:-.005em;white-space:nowrap;}
+  .ostb-sep{width:1px;height:22px;background:#D6DCE8;margin:0 8px 0 2px;flex-shrink:0;}
+  @media (max-width:640px){ .ostb-brand span, .ostb-sep{display:none;} }
+  .osft{border-top:1px solid #D6DCE8;margin-top:40px;padding:28px clamp(16px,4vw,32px) 40px;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color:#3F5A8A;}
+  .osft-in{max-width:660px;margin:0 auto;display:grid;gap:10px;}
+  .osft a.osft-brand{display:inline-flex;align-items:center;gap:9px;width:max-content;text-decoration:none;color:#0F2F63;}
+  .osft-brand svg{width:26px;height:26px;display:block;}
+  .osft-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;}
+  .osft p{margin:0;font-size:13px;line-height:1.6;max-width:66ch;}
+  .osft-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px;font-size:13px;}
+  .osft-links a{color:#1E4D9B;font-weight:500;text-decoration:none;}
+  .osft-links a:hover{text-decoration:underline;text-underline-offset:2px;}
+  .osft-links a:focus-visible, .osft a.osft-brand:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:4px;}
+  @media print{ .osft{display:none !important;} }
+</style>
 <nav class="ostb" aria-label="Assessment tools">
-  <span class="ostb-label">Oral Surgery Tools</span>
+  <a class="ostb-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a><span class="ostb-sep" aria-hidden="true"></span>
   <a href="/" aria-current="page">Overview</a>
   <a href="/third-molar/">Third Molar</a>
   <a href="/sedation/">Sedation</a>
@@ -274,79 +331,102 @@
 
 <main class="shell">
   <header class="app">
+    <span class="hero-mark"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg></span>
+    <div class="hero-text">
     <div class="eyebrow-top">Oral surgery &middot; Dental sedation</div>
     <h1 class="app">Oral Surgery Assess</h1>
     <p class="tagline">Chairside decision-support tools for oral surgery and dental sedation.</p>
     <div class="byline">Developed by Aiden McCann &middot; Dentist with special interest in oral surgery</div>
+    </div>
   </header>
 
   <p class="lede">A set of tools for use at the chairside. Each works through a structured
     assessment and produces a summary you can act on. They support clinical judgement and do not
     replace it, a full history and examination, or the consent process.</p>
 
+  <h2 class="tools-head">Chairside tools</h2>
   <ul class="tools">
     <li>
       <a class="tool" href="/third-molar/">
-        <span class="tool-top">
-          <span class="tool-name">Third Molar Assessment</span>
-        </span>
-        <span class="tool-desc">Structured assessment for extraction, giving a surgical difficulty
+        <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg></span>
+        <span class="tool-body">
+          <span class="tool-top">
+            <span class="tool-name">Third Molar Assessment</span>
+          </span>
+          <span class="tool-desc">Structured assessment for extraction, giving a surgical difficulty
           score, clinical findings, and the recommended level of clinician.</span>
+        </span>
       </a>
     </li>
     <li>
       <a class="tool" href="/sedation/">
-        <span class="tool-top">
-          <span class="tool-name">Sedation Pre-Assessment</span>
-        </span>
-        <span class="tool-desc">Full pre-sedation record: patient details, physical status, medical
+        <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g><path fill='#FFFFFF' fill-rule='evenodd' d='M26.43 22.94 24.94 24.44 23.94 26.68 23.94 76.81 24.94 79.30 26.43 80.80 28.68 81.80 70.82 81.80 73.57 80.55 75.06 78.80 75.81 76.81 75.81 26.68 74.81 24.44 73.32 22.94 70.82 21.95 63.09 21.95 62.84 24.69 61.35 26.43 59.85 27.18 39.90 27.18 38.65 26.68 37.16 25.19 36.66 23.94 36.66 21.95 28.68 21.95ZM32.42 62.59 33.92 61.10 61.60 61.10 62.84 62.09 63.09 63.59 61.60 65.09 33.92 65.09 32.67 64.09ZM32.42 53.12 33.92 51.62 65.84 51.62 67.08 52.62 67.33 54.11 65.84 55.61 33.92 55.61 32.67 54.61ZM32.42 43.64 33.92 42.14 65.84 42.14 67.08 43.14 67.33 44.64 65.84 46.13 33.92 46.13 32.67 45.14Z'/><path fill='#1E4D9B' fill-rule='evenodd' d='M36.91 18.95 37.16 24.69 38.65 26.43 39.90 26.93 59.85 26.93 61.35 26.18 62.84 23.94 62.59 18.20 61.10 16.46 59.85 15.96 39.90 15.96 38.65 16.46 37.41 17.71Z'/></g></svg></span>
+        <span class="tool-body">
+          <span class="tool-top">
+            <span class="tool-name">Sedation Pre-Assessment</span>
+          </span>
+          <span class="tool-desc">Full pre-sedation record: patient details, physical status, medical
           history, airway, medications, MDAS and IOSN scores, and discharge arrangements.</span>
+        </span>
       </a>
     </li>
     <li>
       <a class="tool" href="/local-anaesthetic/">
-        <span class="tool-top">
-          <span class="tool-name">Local Anaesthetic Maximum Dose</span>
-        </span>
-        <span class="tool-desc">Calculates safe maximum doses by agent and body weight, with
+        <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g><path fill='#FFFFFF' fill-rule='evenodd' d='M40.22 10.89 39.33 11.78 39.33 16.22 39.56 16.67 40.67 17.33 45.78 17.33 46.00 17.56 46.00 27.11 45.78 27.33 40.00 27.56 38.67 28.22 37.33 29.56 36.44 31.56 36.44 70.44 37.11 72.22 38.89 74.00 41.33 74.89 44.44 74.89 44.67 75.11 43.78 76.00 43.78 80.22 44.67 81.11 47.78 81.11 48.00 81.33 48.00 88.89 51.78 88.89 51.78 81.33 52.00 81.11 55.11 81.11 56.00 80.22 56.00 75.78 55.33 75.11 55.56 74.89 58.44 74.89 60.89 74.00 62.22 72.89 63.33 70.67 63.33 31.33 62.44 29.56 61.11 28.22 59.78 27.56 54.00 27.33 53.78 27.11 53.78 17.56 54.00 17.33 59.78 17.11 60.67 15.78 60.67 12.44 60.44 11.78 59.56 10.89ZM38.44 33.56 38.89 32.67 40.00 32.00 59.78 32.00 60.44 32.22 61.33 33.33 61.33 38.00 60.00 39.33 39.78 39.33 38.67 38.44 38.44 37.78Z'/><path fill='#1E4D9B' fill-rule='evenodd' d='M38.89 33.33 38.89 38.00 39.78 38.89 40.00 38.67 60.00 38.67 60.22 38.89 60.67 38.22 60.67 33.56 60.89 33.33 60.00 32.44 39.78 32.44Z'/></g></svg></span>
+        <span class="tool-body">
+          <span class="tool-top">
+            <span class="tool-name">Local Anaesthetic Maximum Dose</span>
+          </span>
+          <span class="tool-desc">Calculates safe maximum doses by agent and body weight, with
           cartridge counts.</span>
+        </span>
       </a>
     </li>
     <li>
       <a class="tool" href="/asa-assessment/">
-        <span class="tool-top">
-          <span class="tool-name">ASA Assessment</span>
-        </span>
-        <span class="tool-desc">Guided ASA physical status grading for conscious sedation, mapping
+        <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><path fill='#FFFFFF' d='M50 77 C31 64 24 52 25 41 C26 31 34 25 42 27 C46 28 48.5 30.5 50 33.5 C51.5 30.5 54 28 58 27 C66 25 74 31 75 41 C76 52 69 64 50 77 Z'/><path fill='none' stroke='#1E4D9B' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round' d='M30 50 H41 L45.5 41.5 L52 59 L56.5 50 H70'/></svg></span>
+        <span class="tool-body">
+          <span class="tool-top">
+            <span class="tool-name">ASA Assessment</span>
+          </span>
+          <span class="tool-desc">Guided ASA physical status grading for conscious sedation, mapping
           the confirmed grade to the appropriate sedation setting.</span>
+        </span>
       </a>
     </li>
+  </ul>
+  <h2 class="tools-head">Sign-in required</h2>
+  <ul class="tools">
     <li>
       <a class="tool" href="/implant/">
-        <span class="tool-top">
-          <span class="tool-name">Implant Case Assessment</span>
-          <span class="tool-tag preview">Preview</span>
-          <span class="tool-tag">Sign-in required</span>
-        </span>
-        <span class="tool-desc">Records the site, the patient factors and the measurements, which can
+        <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><path fill='#FFFFFF' d='M33 37 C33 27 40.5 21 50 21 C59.5 21 67 27 67 37 V38.5 C67 40.4 65.4 42 63.5 42 H36.5 C34.6 42 33 40.4 33 38.5 Z'/><rect x='42.5' y='42' width='15' height='7.5' fill='#1E4D9B'/><path fill='#FFFFFF' d='M38.5 49.5 H61.5 L56.8 75 C56 79 53.2 81 50 81 C46.8 81 44 79 43.2 75 Z'/><path fill='none' stroke='#0F2F63' stroke-width='2.8' stroke-linecap='round' d='M37.5 56.5 L62.5 54 M38.6 63.5 L61.2 61 M40.2 70.5 L59.6 68'/></svg></span>
+        <span class="tool-body">
+          <span class="tool-top">
+            <span class="tool-name">Implant Case Assessment</span><span class="vh">. Sign-in required.</span>
+            <span class="tool-tag preview">Preview</span>
+          </span>
+          <span class="tool-desc">Records the site, the patient factors and the measurements, which can
           be taken from the CBCT in the page, and rates the case surgically and prosthodontically
           as straightforward, advanced or complex. A preview, not yet for clinical use, and open
           only to its author until it is released.</span>
+        </span>
       </a>
     </li>
     <li>
       <a class="tool" href="/ai-notes/">
-        <span class="tool-top">
-          <span class="tool-name">AI Notes</span>
-          <span class="tool-tag">Sign-in required</span>
-        </span>
-        <span class="tool-desc">Records a consent discussion and drafts a structured note from it for
+        <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><rect x='39.5' y='18' width='21' height='37' rx='10.5' fill='#FFFFFF'/><path fill='none' stroke='#1E4D9B' stroke-width='3.4' stroke-linecap='round' d='M45 30 H55 M45 37 H55'/><path fill='none' stroke='#FFFFFF' stroke-width='5.2' stroke-linecap='round' d='M29.5 44 C29.5 57 38.5 65.5 50 65.5 C61.5 65.5 70.5 57 70.5 44 M50 65.5 V77 M39 79 H61'/></svg></span>
+        <span class="tool-body">
+          <span class="tool-top">
+            <span class="tool-name">AI Notes</span><span class="vh">. Sign-in required.</span>
+          </span>
+          <span class="tool-desc">Records a consent discussion and drafts a structured note from it for
           the clinician to check and correct before it goes in the record.</span>
+        </span>
       </a>
     </li>
   </ul>
 
-  <div class="infobox">
+  <div class="infobox" id="data">
     <p>None of the tools store patient identifiers. In the four assessment tools and the
       implant preview, nothing you enter leaves your device: the third molar tool saves your
       progress and your recent assessments on the device itself so you can pick one up again,
@@ -366,5 +446,20 @@
       and device, never anything typed into a tool.</p>
   </div>
 </main>
+<footer class="osft">
+  <div class="osft-in">
+    <a class="osft-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a>
+    <p>Chairside decision-support tools for oral surgery and dental sedation. They support clinical
+      judgement and do not replace it.</p>
+    <p>Developed by Aiden McCann &middot; Dentist with special interest in oral surgery</p>
+    <nav class="osft-links" aria-label="Site">
+      <a href="/third-molar/">Third Molar</a>
+      <a href="/sedation/">Sedation</a>
+      <a href="/local-anaesthetic/">Local Anaesthetic</a>
+      <a href="/asa-assessment/">ASA Assessment</a>
+      <a href="/#data">How your data is handled</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

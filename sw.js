@@ -1,4 +1,4 @@
-const CACHE = "tma-hub-v17";
+const CACHE = "tma-hub-v18";
 
 /* Paths this worker must never handle: the gated tools, bare or slashed, and
    the API. site-check.js runs this worker against these paths, bare, slashed
