@@ -718,6 +718,329 @@ async function testVenousNoteFollowsAccess() {
     (screen(d).match(/.{0,60}three attempts.{0,40}/) || [''])[0]);
 }
 
+/* ---------- Quicker to fill (21 December 2026) ----------
+   Navigation and progress reworked for speed at the chairside: what each step
+   still needs, a way straight to it, browser Back moving between steps, the
+   plan's clinician and date carried over from step 1, and the summary's
+   headings leading back to their steps. */
+
+const railTag = (doc, i) => {
+  const t = doc.querySelectorAll('.rail-item .rail-tag')[i];
+  return t ? t.textContent.trim() : '';
+};
+const seekText = (doc) => {
+  const s = doc.querySelector('[data-slot="seek"]');
+  return s ? s.textContent.replace(/\s+/g, ' ').trim() : '';
+};
+
+async function testStepProgress() {
+  section('Each step says what it still needs, and agrees with the summary');
+  const ctx = await boot();
+  const d = ctx.doc;
+  await begin(ctx);
+  ok('the first step opens with a count of what it needs',
+    /^\d+ to answer$/.test(railTag(d, 0)) && /^\d+ to answer/.test(seekText(d)),
+    `rail "${railTag(d, 0)}", bar "${seekText(d)}"`);
+  ok('and a step not yet reached still shows what it covers',
+    railTag(d, 2) === 'Airway', railTag(d, 2));
+  const before = parseInt(seekText(d), 10);
+
+  // Typing does not re-render; the count must still move.
+  field(d, 'name', 'Test Patient');
+  await tick(320);
+  ok('typing a required field brings the count down without a re-render',
+    parseInt(seekText(d), 10) === before - 1, `${before} then "${seekText(d)}"`);
+
+  field(d, 'dob', '1985-04-12');
+  radio(d, 'sex', 'Male');
+  field(d, 'assessedBy', 'A McCann');
+  field(d, 'treatmentDate', '2026-11-30');
+  radio(d, 'asa', 'I');
+  field(d, 'wtKg', '78');
+  field(d, 'htCm', '178');
+  await tick(320);
+  ok('a finished step says so in the bar', /All answered/.test(seekText(d)), seekText(d));
+  ok('and in the rail', railTag(d, 0) === 'Complete', railTag(d, 0));
+  ok('Continue is never held back by what is outstanding', !act(d, 'next').disabled);
+
+  click(act(d, 'next'));
+  await tick(20);
+  ok('the finished step, once left, is marked complete, with a tick for its number',
+    d.querySelectorAll('.rail-item')[0].getAttribute('data-state') === 'done' &&
+    !!d.querySelector('.rail-item[data-idx="0"] .rail-num svg'));
+
+  /* The counts come from the same list the summary prints, so the two cannot
+     disagree. Sum the rail and compare with the summary's Incomplete list. */
+  for (let i = 2; i < 8; i++) { click(actAll(d, 'goto')[i]); await tick(10); }
+  const railTotal = [...d.querySelectorAll('.rail-item .rail-tag')]
+    .map((t) => (t.textContent.match(/^(\d+) to answer$/) || [0, 0])[1] * 1)
+    .reduce((a, b) => a + b, 0);
+  click(act(d, 'next'));
+  await tick(30);
+  const listed = d.querySelectorAll('.alertbox .gostep').length;
+  ok('every step visited, the rail and the summary count the same gaps',
+    railTotal > 0 && railTotal === listed, `rail ${railTotal}, summary ${listed}`);
+}
+
+async function testSeekMissing() {
+  section('"N to answer" goes to the first unanswered question');
+  const ctx = await boot();
+  const d = ctx.doc;
+  await begin(ctx);
+  await goStep(ctx, 'Anxiety & need|MDAS');
+  num(d, 'mdas_q1', 2);
+  num(d, 'mdas_q2', 3);
+  await tick(20);
+  click(act(d, 'seekMissing'));
+  await tick(20);
+  const f = d.activeElement;
+  ok('it lands on the third anxiety item, the first left blank',
+    f && f.getAttribute('data-key') === 'mdas_q3', f && (f.getAttribute('data-key') || f.tagName));
+  ok('and marks where it landed',
+    !!d.querySelector('.mdasrow.seek [data-key="mdas_q3"]'));
+
+  await goStep(ctx, 'Patient & physical|Patient');
+  click(act(d, 'seekMissing'));
+  await tick(20);
+  ok('on a text question it lands in the field itself',
+    d.activeElement && d.activeElement.getAttribute('data-field') === 'name',
+    d.activeElement && (d.activeElement.getAttribute('data-field') || d.activeElement.tagName));
+}
+
+async function testMdasOneRow() {
+  section('The MDAS keeps every published anchor, on one row each');
+  const ctx = await boot();
+  const d = ctx.doc;
+  await begin(ctx);
+  await goStep(ctx, 'Anxiety & need|MDAS');
+  const rows = [...d.querySelectorAll('.mdasrow')];
+  ok('five items, each a single row of five', rows.length === 5 &&
+    rows.every((r) => r.querySelectorAll('[role="radio"]').length === 5), rows.length);
+  const anchors = ['Not anxious', 'Slightly anxious', 'Fairly anxious', 'Very anxious', 'Extremely anxious'];
+  ok('every answer still reads in the published words',
+    rows.every((r) => anchors.every((a, i) =>
+      r.querySelectorAll('.mdaslabel')[i].textContent.trim() === a)));
+  ok('and each row is named by its question',
+    rows.every((r) => {
+      const q = d.getElementById(r.getAttribute('aria-labelledby'));
+      return q && /\?$/.test(q.textContent.trim());
+    }));
+}
+
+async function testBrowserBack() {
+  section('The browser\u2019s Back button moves between steps');
+  const ctx = await boot();
+  const d = ctx.doc;
+  const w = ctx.win;
+  await begin(ctx);
+  field(d, 'name', 'Test Patient');
+  click(act(d, 'next')); await tick(20);
+  click(act(d, 'next')); await tick(20);
+  const third = stepHeading(d);
+  w.history.back(); await tick(80);
+  ok('Back returns to the previous step, not off the page',
+    /Medical history/.test(stepHeading(d) || ''), stepHeading(d));
+  w.history.forward(); await tick(80);
+  ok('and Forward goes on again', stepHeading(d) === third, stepHeading(d));
+  w.history.back(); await tick(80);
+  w.history.back(); await tick(80);
+  w.history.back(); await tick(80);
+  ok('back past the first step is the start screen, with the record kept',
+    !!act(d, 'begin') && /Test Patient/.test(JSON.stringify(w.eval('state.a'))));
+  click(act(d, 'begin')); await tick(20);
+  ok('and Begin picks it up where it was', d.querySelector('[data-field="name"]').value === 'Test Patient');
+}
+
+async function testPlanPrefill() {
+  section('The plan takes its clinician and date from step 1');
+  let ctx = await boot();
+  let d = ctx.doc;
+  await begin(ctx);
+  field(d, 'assessedBy', 'A McCann');
+  field(d, 'date', '2026-11-16');
+  await goStep(ctx, 'Plan & discharge');
+  ok('the clinician is carried over', d.querySelector('[data-field="clinician"]').value === 'A McCann');
+  ok('and the date', d.querySelector('[data-field="signDate"]').value === '2026-11-16');
+  field(d, 'clinician', 'B Jones');
+  await goStep(ctx, 'Patient & physical|Patient');
+  await goStep(ctx, 'Plan & discharge');
+  ok('a name typed there is never overwritten', d.querySelector('[data-field="clinician"]').value === 'B Jones');
+
+  /* Never once anyone has signed: any change after signing voids it */
+  ctx = await boot();
+  d = ctx.doc;
+  await fillStraightforward(ctx);
+  field(d, 'clinician', '');
+  await goStep(ctx, 'Declarations');
+  await attest(ctx);
+  await goStep(ctx, 'Plan & discharge');
+  ok('and nothing is filled in after a signature, so none is voided',
+    d.querySelector('[data-field="clinician"]').value === '' && !/voided/i.test(screen(d)),
+    d.querySelector('[data-field="clinician"]').value);
+}
+
+async function testSummaryEditLinks() {
+  section('The summary leads back to each step');
+  const ctx = await boot();
+  const d = ctx.doc;
+  await fillStraightforward(ctx);
+  await goStep(ctx, 'Declarations');
+  click(act(d, 'next')); await tick(30);
+  const heads = [...d.querySelectorAll('h3.block')].filter((h) => h.querySelector('.sumedit'));
+  ok('every section of the summary has an Edit link', heads.length >= 12, heads.length);
+  const airway = heads.find((h) => /^Airway/.test(h.textContent.trim()));
+  click(airway.querySelector('.sumedit')); await tick(20);
+  ok('Airway goes to the airway step', /Airway/.test(stepHeading(d) || ''), stepHeading(d));
+  click(act(d, 'next')); await tick(10);
+  for (let i = 0; i < 8; i++) { const n = act(d, 'next'); if (n) { click(n); await tick(10); } }
+  click(act(d, 'edit')); await tick(20);
+  ok('"Edit responses" goes to the first step with anything outstanding (here, the signatures)',
+    /Declarations/.test(stepHeading(d) || ''), stepHeading(d));
+}
+
+/* ---------- Less typing (21 December 2026, second round) ---------- */
+
+/* What a person types, one input event per keystroke, as a phone sends it */
+function typeInto(doc, name, text) {
+  const el = doc.querySelector(`[data-field="${name}"]`);
+  if (!el) throw new Error(`field ${name} not on screen`);
+  el.value = '';
+  for (const ch of text) {
+    el.value = el.value + ch;
+    el.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }));
+  }
+  el.dispatchEvent(new doc.defaultView.Event('change', { bubbles: true }));
+  return doc.querySelector(`[data-field="${name}"]`);
+}
+const answers = (ctx) => JSON.parse(JSON.stringify(ctx.win.eval('state.a')));
+
+async function testTypedDob() {
+  section('The date of birth is typed, day first, not picked from a calendar');
+  const ctx = await boot();
+  const d = ctx.doc;
+  await begin(ctx);
+  const dob = d.querySelector('[data-field="dob"]');
+  ok('it is a number pad box, not a date picker',
+    dob.type === 'text' && dob.getAttribute('inputmode') === 'numeric' && dob.getAttribute('autocomplete') === 'off');
+  let el = typeInto(d, 'dob', '12041985');
+  ok('eight digits come out as DD/MM/YYYY', el.value === '12/04/1985', el.value);
+  ok('and are stored as the same ISO date as before', answers(ctx).dob === '1985-04-12', answers(ctx).dob);
+  ok('the age follows at once', /\b\d{2} years/.test(screen(d)), (screen(d).match(/.{0,10}years.{0,20}/) || [''])[0]);
+
+  el = typeInto(d, 'dob', '1/4/1985');
+  ok('a single-digit day and month typed with slashes is understood',
+    el.value === '01/04/1985' && answers(ctx).dob === '1985-04-01', `${el.value} → ${answers(ctx).dob}`);
+
+  el = typeInto(d, 'dob', '31021990');
+  ok('a date that does not exist is not stored', !answers(ctx).dob && !answers(ctx).ageYears, answers(ctx).dob);
+  ok('and says so', /Not a real date/.test(screen(d)));
+
+  typeInto(d, 'dob', '09/0');
+  radio(d, 'sex', 'Female');            // a tap re-renders the step
+  await tick(20);
+  ok('a half-typed date survives a tap elsewhere',
+    d.querySelector('[data-field="dob"]').value === '09/0', d.querySelector('[data-field="dob"]').value);
+
+  field(d, 'dob', '1958-03-09');
+  ok('an ISO date put in whole (as a test or autofill does) is taken as it is',
+    d.querySelector('[data-field="dob"]').value === '09/03/1958' && answers(ctx).dob === '1958-03-09');
+  ok('every box on the step asks the keyboard for Next',
+    [...d.querySelectorAll('input[data-field]')].every((i) => i.getAttribute('enterkeyhint') === 'next'));
+}
+
+async function testDeviceDefaults() {
+  section('Device defaults: the clinician, the usual technique and fasting instruction');
+  const ctx = await boot();
+  const d = ctx.doc;
+  const store = ctx.win.localStorage;
+  await begin(ctx);
+  field(d, 'assessedBy', 'A McCann');
+  await tick(320);
+  const offer = act(d, 'rememberPref', '[data-pref="clinician"]');
+  ok('typing a name offers to remember it', !!offer && /Remember my name/.test(offer.textContent));
+  ok('and nothing is kept until asked', store.getItem('sedation.prefs.v1') === null);
+  click(offer); await tick(20);
+
+  await goStep(ctx, 'Technique & justification');
+  radio(d, 'technique', 'IV Midazolam'); await tick(15);
+  click(act(d, 'rememberPref', '[data-pref="technique"]')); await tick(15);
+  await goStep(ctx, 'Plan & discharge');
+  radio(d, 'fastingPolicy', 'Light meal up to 2 hours before, as for conscious sedation'); await tick(15);
+  click(act(d, 'rememberPref', '[data-pref="fasting"]')); await tick(15);
+
+  const kept = JSON.parse(store.getItem('sedation.prefs.v1') || '{}');
+  ok('the three are kept, and nothing else',
+    Object.keys(kept).sort().join(',') === 'clinician,fasting,technique', JSON.stringify(kept));
+  ok('nothing about the patient is among them',
+    !/Test Patient|1985|0141/.test(store.getItem('sedation.prefs.v1')));
+  ok('the Other fasting option cannot become a default',
+    (() => { radio(d, 'fastingPolicy', 'Other, as written below');
+             return !act(d, 'rememberPref', '[data-pref="fasting"]'); })());
+
+  // A new assessment starts with them
+  click(act(d, 'next')); await tick(20);            // to the signatures
+  click(act(d, 'next')); await tick(20);            // to the summary
+  click(act(d, 'newAssessment')); await tick(15);
+  click(act(d, 'confirmYes')); await tick(20);
+  ok('the start screen shows what this device keeps, with a way to forget it',
+    /Your defaults on this device/.test(screen(d)) && !!act(d, 'forgetPrefs'));
+  ok('and a fresh record with only defaults in it is not unsaved work',
+    ctx.win.eval('hasContent()') === false);
+  click(act(d, 'begin')); await tick(20);
+  ok('a new assessment starts with the clinician filled in',
+    d.querySelector('[data-field="assessedBy"]').value === 'A McCann' &&
+    /Filled in from your defaults/.test(screen(d)));
+  ok('which is not counted as work to lose', ctx.win.eval('hasContent()') === false);
+  await goStep(ctx, 'Technique & justification');
+  ok('the usual technique is pre-selected, and says so',
+    answers(ctx).technique === 'IV Midazolam' && /Filled in from your defaults/.test(screen(d)));
+  ok('with its own questions already showing', !!d.querySelector('[data-block="contra"]'));
+  radio(d, 'technique', 'IV Remimazolam'); await tick(15);
+  ok('choosing another takes the default note away',
+    !/Filled in from your defaults/.test(screen(d)) && !!act(d, 'rememberPref', '[data-pref="technique"]'));
+  await goStep(ctx, 'Plan & discharge');
+  ok('the fasting instruction is pre-selected too',
+    answers(ctx).fastingPolicy === 'Light meal up to 2 hours before, as for conscious sedation');
+  ok('but the tick that it was GIVEN is still the clinician\u2019s to make',
+    !(answers(ctx).arrangements || []).includes('Fasting instructions given'));
+
+  // Never into a record that already has content in it
+  await goStep(ctx, 'Patient & physical|Patient');
+  field(d, 'name', 'Second Patient');
+  field(d, 'assessedBy', '');
+  click(act(d, 'back')); await tick(20);
+  click(act(d, 'begin')); await tick(20);
+  ok('going back to the start and on again does not refill a cleared field',
+    d.querySelector('[data-field="assessedBy"]').value === '');
+
+  click(act(d, 'back')); await tick(20);
+  click(act(d, 'forgetPrefs')); await tick(15);
+  ok('"Forget all" clears the device', store.getItem('sedation.prefs.v1') === null &&
+    !/Your defaults on this device/.test(screen(d)));
+}
+
+async function testQuickPhrases() {
+  section('Quick phrases add to the clinical summary and come out again');
+  const ctx = await boot();
+  const d = ctx.doc;
+  await begin(ctx);
+  await goStep(ctx, 'Technique & justification');
+  field(d, 'whySedation', 'LL8 surgical removal.');
+  click(act(d, 'phrase', '[data-val="laDeclined"]')); await tick(15);
+  click(act(d, 'phrase', '[data-val="alternatives"]')); await tick(15);
+  let t = answers(ctx).whySedation;
+  ok('each tap adds its sentence after what was typed',
+    t === 'LL8 surgical removal. Patient declines treatment under local anaesthetic alone. ' +
+          'Alternatives discussed, including local anaesthetic alone and general anaesthesia; the patient prefers sedation.', t);
+  ok('the box shows it', d.querySelector('[data-field="whySedation"]').value === t);
+  ok('and the chip shows it is in',
+    act(d, 'phrase', '[data-val="laDeclined"]').getAttribute('aria-pressed') === 'true');
+  click(act(d, 'phrase', '[data-val="laDeclined"]')); await tick(15);
+  t = answers(ctx).whySedation;
+  ok('tapped again, it comes out and the rest is untouched',
+    t === 'LL8 surgical removal. Alternatives discussed, including local anaesthetic alone and general anaesthesia; the patient prefers sedation.', t);
+}
+
 async function run() {
   const t0 = Date.now();
   await testBoots();
@@ -734,6 +1057,15 @@ async function run() {
   await testAssessmentAge();
   await testInapplicableRowsOmitted();
   await testVenousNoteFollowsAccess();
+  await testStepProgress();
+  await testSeekMissing();
+  await testMdasOneRow();
+  await testBrowserBack();
+  await testPlanPrefill();
+  await testSummaryEditLinks();
+  await testTypedDob();
+  await testDeviceDefaults();
+  await testQuickPhrases();
   console.log('\n' + '='.repeat(60));
   console.log(`  ${pass} passed, ${fail} failed   (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   if (fail) { console.log('\nFailed:\n' + failures.map((f) => '  - ' + f).join('\n')); process.exit(1); }

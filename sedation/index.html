@@ -140,7 +140,9 @@
     border:1px solid var(--line); border-radius:8px; }
   .normbar .norm { flex:0 0 auto; font-weight:600; }
   .normbar .norm-says { flex:1 1 15em; min-width:0; margin:0; }
-  @media (max-width:520px) { .normbar { flex-direction:column; gap:7px; } }
+  /* Stacked on a phone, the 15em basis above became a HEIGHT, and every one of
+     these bars carried ~150px of empty box beneath its text (found 21 Dec 2026). */
+  @media (max-width:520px) { .normbar { flex-direction:column; gap:7px; } .normbar .norm-says { flex-basis:auto; } }
   .resultcard { background:var(--surface); border:1.5px solid var(--line); border-radius:12px; padding:20px 22px; margin-top:22px; }
   .bignum { font-family:var(--serif); font-size:40px; color:var(--ink); font-weight:600; line-height:1; }
   .bigunit { font-family:var(--serif); font-size:22px; color:var(--soft); font-weight:500; }
@@ -161,14 +163,62 @@
   .rail-num { font-family:var(--mono); font-size:12px; width:22px; height:22px; border-radius:5px; display:flex;
     align-items:center; justify-content:center; flex-shrink:0; border:1px solid var(--line); background:transparent; color:var(--soft); }
   .rail-item[data-state="current"] .rail-num { background:var(--navy); color:#fff; border:none; }
-  .rail-item[data-state="done"] .rail-num { background:var(--rail-done); color:var(--navy); border:none; }
+  .rail-item[data-state="done"] .rail-num,
+  .rail-item[data-state="partial"] .rail-num { background:var(--rail-done); color:var(--navy); border:none; }
+  .rail-num svg { display:block; }
   .rail-item[data-state="todo"] { opacity:.6; }
   .rail-label { font-family:var(--sans); font-size:13px; font-weight:500; color:var(--ink); }
   .rail-item[data-state="current"] .rail-label { font-weight:700; }
-  .rail-tag { font-family:var(--mono); font-size:10px; color:var(--soft); margin-top:2px; }
+  .rail-tag { display:block; font-family:var(--mono); font-size:10px; color:var(--soft); margin-top:2px; }
+  /* What a visited step still needs (21 Dec 2026). Before this the rail
+     marked a step "done" for having been passed, so a gap only surfaced on
+     the summary, after the patient had usually left the chair. */
+  .rail-tag[data-left="true"] { color:var(--accent); font-weight:500; }
   .body-col { flex:1; min-width:0; max-width:560px; }
 
+  /* Step position. On a wide screen the rail beside the form says it all, so
+     only the "Step 3 of 8" line shows; on a phone the rail folds away behind
+     this bar and the segments stand in for it. */
+  .stepbar { display:none; }
+  .stepno { display:block; font-family:var(--mono); font-size:11px; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--accent); }
+  .segs { display:flex; gap:4px; margin-top:10px; }
+  .segs span { flex:1; height:6px; border-radius:999px; background:var(--line); }
+  .segs span[data-state="done"] { background:var(--navy); }
+  .segs span[data-state="partial"] { background:var(--disabled); }
+  .segs span[data-state="current"] { background:var(--accent); box-shadow:0 0 0 2px #fff, 0 0 0 3.5px var(--accent); }
+  .railtoggle { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600;
+    color:var(--navy); background:transparent; border:1px solid var(--line); border-radius:999px; padding:6px 12px; }
+  .railtoggle svg { transition:transform 120ms ease; }
+  .railtoggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+
   .nav { display:flex; justify-content:space-between; align-items:center; margin-top:30px; }
+  /* Back and Continue stay on screen (21 Dec 2026). Steps run to three or
+     four phone screens, and moving on meant scrolling to the bottom of every
+     one of them first. --osoff-h lifts the bar above the offline strip, which
+     is fixed to the same edge. */
+  .navbar { position:sticky; bottom:var(--osoff-h, 0px); z-index:20; gap:10px;
+    background:#FFFFFF; border-top:1px solid var(--line);
+    padding:12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .navbar .btn-next { margin-left:auto; }
+  .seekbtn { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600;
+    color:var(--accent); background:var(--tint-soft); border:1px solid var(--chip-line);
+    border-radius:999px; padding:7px 12px; white-space:nowrap; }
+  .seekbtn:hover { border-color:var(--accent); }
+  .stepdone { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--soft); white-space:nowrap; }
+  .navbar .btn-back { min-height:44px; }
+  /* A 320px phone has no room for all three at full size */
+  @media (max-width:380px) {
+    .navbar { gap:8px; }
+    .navbar .backlabel { display:none; }
+    .navbar .btn-back { min-width:40px; justify-content:center; }
+    .navbar .btn-next { padding:11px 14px; }
+    .seekbtn { padding:7px 10px; }
+  }
+  html { scroll-padding-bottom:84px; }
+  /* Where "N to answer" lands, so the eye finds it after the scroll */
+  @keyframes seek { 0%, 55% { box-shadow:0 0 0 3px rgba(30,77,155,.35); } 100% { box-shadow:0 0 0 3px rgba(30,77,155,0); } }
+  .seek { animation:seek 1.6s ease-out; border-radius:8px; }
   .divider { border-top:1px solid var(--line); margin-top:26px; padding-top:18px; }
 
   /* Summary */
@@ -184,10 +234,18 @@
 
   @media (max-width:700px) {
     .shell { padding:28px 18px; }
-    .rail { width:100%; display:flex; flex-wrap:wrap; gap:6px 12px; }
-    .rail-item { width:auto; margin-bottom:6px; }
-    .rail-label, .rail-tag { display:none; }
-    .cols { gap:22px; }
+    /* The rail folds into a list behind the step bar. It used to wrap into
+       eight boxes over three lines, each with a 10px tag that was meant to be
+       hidden here but was not, because an inline style outranked this rule. */
+    .cols { flex-direction:column; gap:0; }
+    .stepbar { display:block; margin-bottom:18px; }
+    .stepbar-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .rail { display:none; width:100%; }
+    .rail.open { display:block; border:1px solid var(--line); border-radius:12px;
+      padding:14px 14px 2px; margin:0 0 20px; }
+    .rail.open .rail-item { margin-bottom:14px; }
+    .body-col .stepno { display:none; }
+    .navbar { margin-left:-18px; margin-right:-18px; padding-left:18px; padding-right:18px; }
     .grid2, .grid3 { grid-template-columns:1fr; gap:14px; }
     .medhead { display:none; }
     .medrow { grid-template-columns:1fr; gap:8px; background:var(--surface); border:1px solid var(--line);
@@ -204,6 +262,61 @@
   .rankdetail { display:block; font-size:13px; line-height:1.5; color:var(--soft); margin-top:4px; }
   .mdasopt { padding:10px 14px; gap:9px; font-size:14px; }
   .mdasopt .rankno { width:22px; height:22px; font-size:12px; }
+
+  /* MDAS on one line (21 Dec 2026). Five columns, every anchor still written
+     out in full: the patient answers against the published wording, and on a
+     phone each item now takes one row instead of three. */
+  .mdasrow { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px; margin-top:10px; }
+  .mdasrow .mdasopt { flex-direction:column; justify-content:flex-start; align-items:center; gap:6px;
+    padding:9px 3px 8px; text-align:center; }
+  .mdasrow .mdaslabel { font-size:clamp(10px, 3.05vw, 12.5px); line-height:1.25; color:var(--soft);
+    max-width:100%; -webkit-hyphens:auto; hyphens:auto; overflow-wrap:break-word; }
+  .mdasrow .opt[aria-pressed="true"] .mdaslabel { color:var(--navy); font-weight:600; }
+
+  /* Short-label checklists in two columns wherever the column is wide enough:
+     the medical history alone was 22 full-width rows. */
+  @media (min-width:520px) and (max-width:700px), (min-width:900px) {
+    .opts.opts-2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  }
+
+  /* Pairs that stay side by side on a phone: a blood pressure is one reading,
+     and weight beside height is how they are said aloud. */
+  .grid2.keep2 { grid-template-columns:1fr 1fr; }
+  .obsgrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:700px) {
+    .grid2.keep2 { grid-template-columns:1fr 1fr; gap:10px; }
+    .obsgrid { gap:14px 10px; }
+    .obsgrid .obs-bp { grid-column:1 / -1; }
+  }
+
+  /* Summary: each heading goes straight back to its step */
+  .sumedit { float:right; display:inline-flex; align-items:center; gap:5px; margin-top:2px;
+    font-family:var(--sans); font-size:13px; font-weight:600; color:var(--accent);
+    background:transparent; border:1px solid var(--line); border-radius:999px; padding:4px 11px; }
+  .sumedit:hover { border-color:var(--accent); }
+
+  /* Quick phrases under the clinical summary */
+  .phrases { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+  .phrases-label { font-family:var(--mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--soft); margin-right:2px; }
+  .phrase { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:500; color:var(--navy);
+    background:var(--surface); border:1px solid var(--chip-line); border-radius:999px; padding:7px 12px; text-align:left; }
+  .phrase svg { flex-shrink:0; color:var(--accent); }
+  .phrase[aria-pressed="true"] { background:var(--tint); border-color:var(--navy); }
+
+  /* Device defaults: the offer to remember, or the note that it is kept */
+  .remember { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px;
+    font-size:12.5px; line-height:1.4; color:var(--soft); }
+  .remember svg { color:var(--accent); flex-shrink:0; }
+  .linkbtn { font-family:var(--sans); font-size:13px; font-weight:600; color:var(--accent);
+    background:none; border:none; padding:4px 0; text-decoration:underline; text-underline-offset:2px; }
+  @media (pointer:coarse) { .linkbtn { min-height:36px; } }
+
+  /* While typing on a phone the keyboard already takes half the screen; the
+     bar goes back into the page rather than sit over the field. */
+  @media (pointer:coarse) and (max-width:700px) {
+    .body-col:has(input:focus, textarea:focus) .navbar { position:static; }
+  }
 
     color:var(--muted); border:1px solid var(--line); border-radius:3px; padding:1px 4px; margin-left:5px; }
   .sbval { font-weight:600; color:var(--muted); }
@@ -577,7 +690,7 @@
    device or transmitted. Closing or reloading clears the form.
    ============================================================ */
 
-var VERSION = "0.2.0";
+var VERSION = "0.4.0";
 
 /* ---------- Icons (stroke set matching the parent app) ---------- */
 function svg(paths, size) {
@@ -595,7 +708,10 @@ var I = {
   trash:    svg('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>', 16),
   printer:  svg('<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>', 15),
   alert:    svg('<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', 16),
-  edit:     svg('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/>', 15)
+  edit:     svg('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/>', 15),
+  tick:     svg('<polyline points="5 12.5 10 17 19 7"/>', 13),
+  chevron:  svg('<polyline points="6 9 12 15 18 9"/>', 14),
+  down:     svg('<line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/>', 14)
 };
 
 /* ---------- Option sets ---------- */
@@ -792,7 +908,9 @@ var state = {
   keepDraft: false,         // opt-in only; see saveDraft()
   recordId: null,           // provenance stamp on the printed record
   confirm: null,            // pending destructive action
-  notice: null
+  notice: null,
+  railOpen: false,          // the step list, on a phone
+  defaulted: {}             // fields this record took from the device defaults
 };
 
 function get(k) { return state.a[k]; }
@@ -1025,6 +1143,8 @@ function discardDraft() {
 }
 
 function restoreDraft(d) {
+  dobText = null;
+  state.defaulted = {};
   state.a = d.a || {};
   state.meds = (d.meds && d.meds.length) ? d.meds : [{ name: "", dose: "", freq: "", reason: "" }];
   state.sig = blankSignatures();     // signatures are not retained; re-sign after resuming
@@ -1038,12 +1158,103 @@ function restoreDraft(d) {
 /* Has anything been entered worth warning about? */
 var AUTO_FILLED = ["date", "units"];   // set by the form, not typed by the user
 function hasContent() {
-  if (Object.keys(state.a).filter(function (k) { return AUTO_FILLED.indexOf(k) < 0; }).some(function (k) {
+  if (Object.keys(state.a).filter(function (k) { return AUTO_FILLED.indexOf(k) < 0 && !isDefaulted(k); }).some(function (k) {
     var v = state.a[k];
     return v !== undefined && v !== "" && !(Array.isArray(v) && !v.length);
   })) return true;
   if (state.meds.some(function (m) { return m.name || m.dose || m.freq || m.reason; })) return true;
   return state.sig.patient.strokes.length > 0 || state.sig.clinician.strokes.length > 0;
+}
+
+/* ---------- Defaults on this device (21 Dec 2026) ----------
+   The assessing clinician's name, the usual technique and the usual fasting
+   instruction are the same for nearly every patient, and were typed or chosen
+   afresh every time. Each is kept only when the clinician asks, from a button
+   beside it, and nothing kept here is about a patient: the record's own
+   promise (identifiers never stored, a working copy only when switched on) is
+   untouched. Defaults fill a NEW record only, never a resumed draft or an
+   opened file, and the screen says so beside each one, so a default is never
+   mistaken for an answer given today. */
+var PREFS_KEY = "sedation.prefs.v1";
+var PREF_FIELDS = { clinician: "assessedBy", technique: "technique", fasting: "fastingPolicy" };
+
+function cleanPrefs(p) {
+  p = (p && typeof p === "object") ? p : {};
+  var out = {};
+  if (typeof p.clinician === "string" && p.clinician.trim() && p.clinician.length <= 80) out.clinician = p.clinician.trim();
+  if (TECHNIQUE.indexOf(p.technique) >= 0 && p.technique !== "Other") out.technique = p.technique;
+  if (FASTING.indexOf(p.fasting) >= 0 && p.fasting !== FASTING[FASTING.length - 1]) out.fasting = p.fasting;
+  return out;
+}
+function loadPrefs() {
+  if (!storageAvailable()) return {};
+  try { return cleanPrefs(JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")); } catch (e) { return {}; }
+}
+var prefs = loadPrefs();
+
+function savePrefs() {
+  prefs = cleanPrefs(prefs);
+  if (!storageAvailable()) return false;
+  try {
+    if (Object.keys(prefs).length) localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    else localStorage.removeItem(PREFS_KEY);
+    return true;
+  } catch (e) { return false; }
+}
+
+function prefForField(field) {
+  for (var k in PREF_FIELDS) if (PREF_FIELDS[k] === field) return prefs[k];
+  return undefined;
+}
+
+/* Still the default it was filled with, not since chosen afresh */
+function isDefaulted(field) {
+  return !!(state.defaulted && state.defaulted[field]) && get(field) === prefForField(field);
+}
+
+function applyDefaults() {
+  if (hasContent()) return;
+  state.defaulted = state.defaulted || {};
+  Object.keys(PREF_FIELDS).forEach(function (k) {
+    var f = PREF_FIELDS[k];
+    if (prefs[k] && !get(f)) { set(f, prefs[k]); state.defaulted[f] = true; }
+  });
+}
+
+/* The line beneath a field that can be remembered: an offer to keep it, or
+   a note that it is kept, with a way to forget it. */
+function rememberHTML(pk) {
+  if (!storageAvailable()) return "";
+  var v = get(PREF_FIELDS[pk]);
+  if (typeof v === "string") v = v.trim();
+  if (!v || !cleanPrefs((function () { var o = {}; o[pk] = v; return o; })())[pk]) return "";
+  if (prefs[pk] === v) {
+    return '<div class="remember spa-noprint">' + I.tick + "<span>" +
+      (isDefaulted(PREF_FIELDS[pk]) ? "Filled in from your defaults on this device" : "Saved as your default on this device") +
+      '</span><button type="button" class="linkbtn" data-act="forgetPref" data-pref="' + pk + '">Forget</button></div>';
+  }
+  var label = pk === "clinician" ? "Remember my name on this device"
+            : pk === "technique" ? "Make " + v + " my usual technique"
+            : "Make this my usual fasting instruction";
+  return '<div class="remember spa-noprint"><button type="button" class="linkbtn" data-act="rememberPref" data-pref="' +
+    pk + '">' + esc(label) + "</button></div>";
+}
+
+/* Start screen: what this device holds, and one button to clear it */
+function prefsPanelHTML() {
+  var bits = [];
+  if (prefs.clinician) bits.push("Assessed by " + esc(prefs.clinician));
+  if (prefs.technique) bits.push(esc(prefs.technique));
+  if (prefs.fasting) bits.push(esc(prefs.fasting.split(",")[0]));
+  if (!bits.length) return "";
+  return '<div class="draftbar">' +
+    "<div>" +
+      '<div style="font-size:14px;font-weight:600;">Your defaults on this device</div>' +
+      '<div class="hint">' + bits.join(" \u00B7 ") + ". Filled in on each new assessment and changeable there. " +
+        "Nothing about any patient is kept with them.</div>" +
+    "</div>" +
+    '<button type="button" class="btn-quiet" data-act="forgetPrefs">Forget all</button>' +
+  "</div>";
 }
 
 window.addEventListener("beforeunload", function (e) {
@@ -1327,9 +1538,9 @@ function radioList(key, options, opts) {
 }
 
 /* Multi-select list */
-function checkList(key, options) {
+function checkList(key, options, opts) {
   var cur = get(key) || [];
-  var html = '<div class="opts">';
+  var html = '<div class="opts' + (opts && opts.cols2 ? " opts-2" : "") + '">';
   options.forEach(function (o) {
     var on = cur.indexOf(o) >= 0;
     html += '<button type="button" class="opt" aria-pressed="' + on + '"' +
@@ -1436,7 +1647,7 @@ function checkGroups(key, groups) {
         (on ? I.checkOn : I.checkOff) + "</span><span>" + esc(it.label) + "</span></button>";
     }).join("");
     return '<div class="hgroup"><div class="eyebrow-soft">' + esc(g.title) + "</div>" +
-           '<div class="opts" style="margin-top:8px;">' + rows + "</div></div>";
+           '<div class="opts opts-2" style="margin-top:8px;">' + rows + "</div></div>";
   }).join("");
 }
 
@@ -1626,8 +1837,13 @@ function importRecord(file) {
     dropTypedAttestations();
     /* The ID ends up in filenames, so only take one that looks like one */
     state.recordId = (typeof d.recordId === "string" && /^[\w-]{1,64}$/.test(d.recordId)) ? d.recordId : newRecordId();
-    state.step = 0;
-    state.view = "form";
+    /* A saved record has been through every step, so whatever it lacks
+       shows on the rail as outstanding rather than as not yet reached. */
+    dobText = null;
+    state.defaulted = {};
+    state.furthest = STEPS.length - 1;
+    showScreen("form", 0);
+    markHistory(true);
     state.notice = dropped
       ? dropped + (dropped === 1 ? " answer" : " answers") + " in that file could not be used and " +
         (dropped === 1 ? "was" : "were") + " left out. Check each step before signing."
@@ -1668,6 +1884,8 @@ function allergyBanner(opts) {
    Carrying one patient's answers into the next is a wrong-patient risk, so the
    only route to a second assessment clears everything explicitly. */
 function resetAll() {
+  dobText = null;
+  state.defaulted = {};
   state.a = {};
   state.meds = [{ name: "", dose: "", freq: "", reason: "" }];
   state.sig = {
@@ -2008,6 +2226,7 @@ function bindSig(canvas, role) {
       cap.textContent = "Signed " + fmtSigned(store.signedAt);
       cap.setAttribute("data-signed", "true");
     }
+    refreshProgress();
   }
   canvas.addEventListener("pointerup", finish);
   canvas.addEventListener("pointercancel", finish);
@@ -2021,6 +2240,70 @@ function bindSig(canvas, role) {
 /* Displays that follow a typed value. They live in slots that refreshLive()
    rewrites in place when the value changes, since a full render at that moment
    would lose the tap that moved focus away from the field. */
+/* ---------- Date of birth, typed (21 Dec 2026) ----------
+   It was a date picker, and a picker opens on today: reaching 1958 meant
+   paging back through decades of a calendar or a wheel. Typed as eight digits
+   with the slashes put in for you, it is a few seconds. Day first, as written
+   in the UK; "1/4/1985" is understood too. What is stored is unchanged, an ISO
+   date, and only once the date is complete and real. The text as typed is
+   held for this screen only, so a part-typed date survives a re-render; like
+   the date itself it is never saved or exported. */
+var dobText = null;
+
+function dobDigitsFrom(raw) {
+  var d = "", group = 0, len = 0;
+  for (var i = 0; i < raw.length; i++) {
+    var ch = raw.charAt(i);
+    if (ch >= "0" && ch <= "9") {
+      d += ch; len++;
+      if (group < 2 && len === 2) { group++; len = 0; }
+    } else if (group < 2 && len === 1) {
+      d = d.slice(0, -1) + "0" + d.slice(-1);   // "1/" means 01
+      group++; len = 0;
+    }
+  }
+  return d.slice(0, 8);
+}
+
+function dobDisplay(digits) {
+  return digits.slice(0, 2) + (digits.length > 2 ? "/" + digits.slice(2, 4) : "") +
+    (digits.length > 4 ? "/" + digits.slice(4) : "");
+}
+
+function isoToDobDisplay(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
+}
+
+/* Returns { shown, iso }: iso is null until the date is complete and real */
+function readDob(raw) {
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(raw || "").trim());
+  var digits = m ? ("0" + m[3]).slice(-2) + ("0" + m[2]).slice(-2) + m[1] : dobDigitsFrom(String(raw || ""));
+  var shown = dobDisplay(digits);
+  var iso = null;
+  if (digits.length === 8) {
+    var dd = +digits.slice(0, 2), mm = +digits.slice(2, 4), yy = +digits.slice(4);
+    var dt = new Date(Date.UTC(yy, mm - 1, dd));
+    if (yy >= 1900 && dt.getUTCFullYear() === yy && dt.getUTCMonth() === mm - 1 && dt.getUTCDate() === dd) {
+      iso = digits.slice(4) + "-" + digits.slice(2, 4) + "-" + digits.slice(0, 2);
+    }
+  }
+  return { shown: shown, iso: iso, complete: digits.length === 8 };
+}
+
+function dobHintHTML() {
+  var r = readDob(dobText != null ? dobText : isoToDobDisplay(get("dob")));
+  if (r.complete && !r.iso) return '<span style="color:var(--clay);">Not a real date \u2014 check the day and month.</span>';
+  return "Day, month, year \u2014 e.g. 09/03/1958";
+}
+
+function dobField() {
+  return '<div class="field"><label for="f_dob">Date of birth</label>' +
+    '<input id="f_dob" type="text" data-field="dob" inputmode="numeric" autocomplete="off" maxlength="10"' +
+      ' placeholder="DD/MM/YYYY" aria-describedby="dob_hint" />' +
+    '<div class="hint" id="dob_hint" data-live="dobhint" aria-live="polite">' + dobHintHTML() + "</div></div>";
+}
+
 function ageChipHTML() {
   var age = computeAge();
   return age != null
@@ -2075,16 +2358,16 @@ var STEPS = [
       var units = get("units") || "metric";
       var fields = units === "imperial"
         ? '<div class="grid2">' +
-            '<div class="field"><span class="flabel">Weight</span><div class="grid2" style="gap:10px;">' +
+            '<div class="field"><span class="flabel">Weight</span><div class="grid2 keep2" style="gap:10px;">' +
               '<input type="number" inputmode="decimal" data-field="wtSt" min="0" max="60" placeholder="st" aria-label="Weight in stone" />' +
               '<input type="number" inputmode="decimal" data-field="wtLb" min="0" max="13" placeholder="lbs" aria-label="Weight in pounds" />' +
             "</div></div>" +
-            '<div class="field"><span class="flabel">Height</span><div class="grid2" style="gap:10px;">' +
+            '<div class="field"><span class="flabel">Height</span><div class="grid2 keep2" style="gap:10px;">' +
               '<input type="number" inputmode="decimal" data-field="htFt" min="1" max="8" placeholder="ft" aria-label="Height in feet" />' +
               '<input type="number" inputmode="decimal" data-field="htIn" min="0" max="11" placeholder="in" aria-label="Height in inches" />' +
             "</div></div>" +
           "</div>"
-        : '<div class="grid2">' +
+        : '<div class="grid2 keep2">' +
             textField("wtKg", "Weight (kg)", { type: "number", numeric: true, step: "0.1", min: 1, max: 400, placeholder: "e.g. 78" }) +
             textField("htCm", "Height (cm)", { type: "number", numeric: true, step: "0.1", min: 40, max: 250, placeholder: "e.g. 172" }) +
           "</div>";
@@ -2093,7 +2376,7 @@ var STEPS = [
         '<p class="lede">Who this record is about, and the physical findings that bear on sedation.</p>' +
         '<div class="grid2" style="margin-top:8px;">' +
           textField("name", "Name") +
-          textField("dob", "Date of birth", { type: "date" }) +
+          dobField() +
         "</div>" +
         '<div class="hint">Identifying details — name, date of birth, phone, and escort contact — ' +
           "are used for this session and the printed record only. None is kept on the device or included in an " +
@@ -2103,7 +2386,8 @@ var STEPS = [
         radioList("sex", SEX, { row: true, compact: true }) +
         '<div class="grid2">' +
           textField("phone", "Phone", { type: "tel" }) +
-          textField("assessedBy", "Assessed by") +
+          "<div>" + textField("assessedBy", "Assessed by") +
+            '<div data-live="remembername">' + rememberHTML("clinician") + "</div></div>" +
         "</div>" +
         /* Two dates, because a pre-assessment has a shelf life. The gap
            between them is what the summary warns about. */
@@ -2124,14 +2408,14 @@ var STEPS = [
 
         '<h3 class="block">Baseline observations</h3>' +
         '<p class="lede">Recorded at assessment. Leave blank if taken on the day of treatment instead.</p>' +
-        '<div class="grid2">' +
-          '<div class="field"><span class="flabel">Blood pressure (mmHg)</span><div class="grid2" style="gap:10px;">' +
+        /* One grid so a phone can lay it out as BP across the top, then pulse
+           beside saturation, without changing the wide-screen layout. */
+        '<div class="obsgrid">' +
+          '<div class="field obs-bp"><span class="flabel">Blood pressure (mmHg)</span><div class="grid2 keep2" style="gap:10px;">' +
             '<input type="number" inputmode="numeric" data-field="bpSys" min="50" max="300" placeholder="Systolic" aria-label="Systolic blood pressure" />' +
             '<input type="number" inputmode="numeric" data-field="bpDia" min="20" max="200" placeholder="Diastolic" aria-label="Diastolic blood pressure" />' +
           "</div></div>" +
           textField("pulse", "Pulse (bpm)", { type: "number", numeric: true, min: 20, max: 250, placeholder: "e.g. 72" }) +
-        "</div>" +
-        '<div class="grid2">' +
           textField("spo2", "Oxygen saturation (%)", { type: "number", numeric: true, min: 50, max: 100, placeholder: "e.g. 98" }) +
         "</div>";
     }
@@ -2221,7 +2505,7 @@ var STEPS = [
 
         '<h3 class="block">Dentition</h3>' +
         '<p class="lede">Loose or restored teeth carry an aspiration and damage risk worth recording before treatment.</p>' +
-        checkList("dentition", DENTITION) +
+        checkList("dentition", DENTITION, { cols2: true }) +
 
         textArea("airwayNotes", "Airway notes", "Prior anaesthetic difficulty, other findings…");
     }
@@ -2266,7 +2550,7 @@ var STEPS = [
         '<h3 class="block">Recreational drugs, alcohol &amp; smoking</h3>' +
         '<p class="lede">Substance use affecting sedation planning and agent tolerance.</p>' +
         normalButton("social") +
-        subLabel("Recreational drug use") + checkList("drugs", DRUGS) +
+        subLabel("Recreational drug use") + checkList("drugs", DRUGS, { cols2: true }) +
         ((get("drugs") || []).filter(function (x) { return x !== "None"; }).length
           ? '<div class="grid2" style="margin-top:6px;">' +
               textField("drugFreq", "Frequency", { placeholder: "e.g. weekly" }) +
@@ -2293,13 +2577,13 @@ var STEPS = [
           return '<button type="button" class="opt mdasopt" role="radio" aria-checked="' + on + '"' +
             ' aria-pressed="' + on + '" tabindex="' + (tabbable ? "0" : "-1") + '"' +
             ' data-act="num" data-key="' + key + '" data-val="' + a.value + '">' +
-            '<span class="rankno">' + a.value + "</span><span>" + esc(a.label) + "</span></button>";
+            '<span class="rankno">' + a.value + '</span><span class="mdaslabel">' + esc(a.label) + "</span></button>";
         }).join("");
-        return '<div style="margin-top:' + (i === 0 ? 18 : 24) + 'px;">' +
-          '<div style="font-size:15px;color:var(--ink);line-height:1.45;">' +
+        return '<div style="margin-top:' + (i === 0 ? 18 : 22) + 'px;">' +
+          '<div id="mdasq_' + q.id + '" style="font-size:15px;color:var(--ink);line-height:1.45;">' +
             '<span style="font-family:var(--mono);font-size:12px;color:var(--accent);margin-right:8px;">' + (i + 1) + "</span>" +
             esc(q.text) + "</div>" +
-          '<div class="opts-row" role="radiogroup" data-roving="1" style="margin-top:10px;gap:8px;">' + opts + "</div></div>";
+          '<div class="mdasrow" role="radiogroup" aria-labelledby="mdasq_' + q.id + '" data-roving="1">' + opts + "</div></div>";
       }).join("");
 
       var mdasResult = t.complete
@@ -2382,9 +2666,10 @@ var STEPS = [
       return '<h2 class="step" tabindex="-1">Technique &amp; justification</h2>' +
         '<p class="lede">The technique planned, and the clinical reasoning supporting sedation.</p>' +
         subLabel("Sedation technique") + radioList("technique", TECHNIQUE, { row: true, compact: true }) +
+        rememberHTML("technique") +
         contra +
         '<h3 class="block">Justification</h3>' +
-        subLabel("Primary indication") + checkList("indications", INDICATIONS) +
+        subLabel("Primary indication") + checkList("indications", INDICATIONS, { cols2: true }) +
         subLabel("Previous sedation") + radioList("prevSedation", YESNO, { row: true, compact: true }) +
         (get("prevSedation") === "Yes" ? textField("prevOutcome", "If yes, outcome", { placeholder: "Agent, dose, and response" }) : "") +
         /* The form's second and last free-text box. It was three — this one,
@@ -2392,7 +2677,8 @@ var STEPS = [
            summary" — all asking for overlapping prose, which is the slowest
            thing to produce chairside. */
         textArea("whySedation", "Clinical summary, alternatives considered, and why sedation",
-          "Planned treatment; behavioural management, local anaesthesia alone or staging and why sedation is preferred to them; anything else bearing on the plan…");
+          "Planned treatment; behavioural management, local anaesthesia alone or staging and why sedation is preferred to them; anything else bearing on the plan…") +
+        phrasesHTML();
     }
   },
   {
@@ -2430,6 +2716,7 @@ var STEPS = [
            keeps the free text for anything else. */
         subLabel("Fasting instruction given") +
         radioList("fastingPolicy", FASTING, {}) +
+        rememberHTML("fasting") +
         (get("fastingPolicy") === FASTING[FASTING.length - 1]
           ? textField("fastingInstruction", "Instruction given", { placeholder: "As written, in the words given to the patient" }) : "");
     }
@@ -2498,23 +2785,27 @@ function missingItems() {
   var out = REQUIRED.filter(function (r) {
     var v = get(r.key);
     return v == null || v === "";
-  }).map(function (r) { return { label: r.label, step: stepIndex(r.step) }; });
+  }).map(function (r) {
+    /* `key` is where on the step the question sits, for "N to answer" to
+       scroll to. Age is asked as a date of birth. */
+    return { label: r.label, step: stepIndex(r.step), key: r.key === "ageYears" ? "dob" : r.key };
+  });
 
-  if (!computeBMI()) out.push({ label: "Height and weight", step: stepIndex("patient") });
-  if (!(get("history") || []).length) out.push({ label: "Medical history", step: stepIndex("history") });
+  if (!computeBMI()) out.push({ label: "Height and weight", step: stepIndex("patient"), key: "wtKg,wtSt,htCm,htFt" });
+  if (!(get("history") || []).length) out.push({ label: "Medical history", step: stepIndex("history"), key: "history" });
   if (pregnancyAsked() && !get("pregnancy"))
-    out.push({ label: "Pregnancy status", step: stepIndex("history") });
+    out.push({ label: "Pregnancy status", step: stepIndex("history"), key: "pregnancy" });
   /* Details a step asks for once its answer calls for them */
   function blank(k) { return !(get(k) || "").trim(); }
   if (get("pregnancy") === "Yes" && !get("trimester"))
-    out.push({ label: "Stage of pregnancy", step: stepIndex("history") });
-  if (!get("capacity")) out.push({ label: "Capacity to consent", step: stepIndex("history") });
+    out.push({ label: "Stage of pregnancy", step: stepIndex("history"), key: "trimester" });
+  if (!get("capacity")) out.push({ label: "Capacity to consent", step: stepIndex("history"), key: "capacity" });
   if (get("capacity") === "No" && blank("bestInterests"))
-    out.push({ label: "Best-interests decision", step: stepIndex("history") });
+    out.push({ label: "Best-interests decision", step: stepIndex("history"), key: "bestInterests" });
   if (get("allergyStatus") === "Allergies recorded" && blank("allergies"))
-    out.push({ label: "Allergy details", step: stepIndex("meds") });
+    out.push({ label: "Allergy details", step: stepIndex("meds"), key: "allergies" });
   if (get("fit") === "No" && blank("unfitReason"))
-    out.push({ label: "Reason not fit for sedation", step: stepIndex("plan") });
+    out.push({ label: "Reason not fit for sedation", step: stepIndex("plan"), key: "unfitReason" });
   /* The anxiety score, asked once (15 November 2026).
      IOSN Part 1 is normally derived from the MDAS, and can instead be scored
      directly — that override exists for the patient who will not or cannot
@@ -2527,27 +2818,30 @@ function missingItems() {
   if (iosnTotal() == null) {
     var ip = iosnParts();
     if (typeof ip.p1 !== "number") {
-      out.push({ label: "Anxiety score (the MDAS, or scored directly)", step: stepIndex("iosn") });
+      out.push({ label: "Anxiety score (the MDAS, or scored directly)", step: stepIndex("iosn"),
+        key: ["q1", "q2", "q3", "q4", "q5"].filter(function (q) { return get("mdas_" + q) == null; })
+          .map(function (q) { return "mdas_" + q; }).concat("iosn1Override").join(",") });
     }
     if (typeof ip.p2 !== "number" || typeof ip.p3 !== "number") {
-      out.push({ label: "IOSN medical and treatment-complexity parts", step: stepIndex("iosn") });
+      out.push({ label: "IOSN medical and treatment-complexity parts", step: stepIndex("iosn"),
+        key: typeof ip.p2 !== "number" ? "iosn2" : "iosn3" });
     }
   }
-  if (!(get("indications") || []).length) out.push({ label: "Primary indication", step: stepIndex("justification") });
+  if (!(get("indications") || []).length) out.push({ label: "Primary indication", step: stepIndex("justification"), key: "indications" });
   /* Added 15 November 2026 with the fields themselves. */
-  if (!get("treatmentDate")) out.push({ label: "Planned treatment date", step: stepIndex("patient") });
-  if (!get("fastingPolicy")) out.push({ label: "Fasting instruction", step: stepIndex("plan") });
+  if (!get("treatmentDate")) out.push({ label: "Planned treatment date", step: stepIndex("patient"), key: "treatmentDate" });
+  if (!get("fastingPolicy")) out.push({ label: "Fasting instruction", step: stepIndex("plan"), key: "fastingPolicy" });
   if (get("fastingPolicy") === FASTING[FASTING.length - 1] && blank("fastingInstruction"))
-    out.push({ label: "Fasting instruction, as written", step: stepIndex("plan") });
+    out.push({ label: "Fasting instruction, as written", step: stepIndex("plan"), key: "fastingInstruction" });
   /* The technique's own contraindications. Unanswered is not the same as
      absent, which is the whole reason these questions exist. */
   CONTRA_FOR_TECHNIQUE().forEach(function (c) {
-    if (!get(c.id)) out.push({ label: c.label, step: stepIndex("justification") });
+    if (!get(c.id)) out.push({ label: c.label, step: stepIndex("justification"), key: c.id });
   });
   if (techniqueIsIV() && !get("venousAccess"))
-    out.push({ label: "Venous access", step: stepIndex("justification") });
-  if (!attested("patient")) out.push({ label: "Patient signature", step: stepIndex("sign") });
-  if (!attested("clinician")) out.push({ label: "Clinician signature", step: stepIndex("sign") });
+    out.push({ label: "Venous access", step: stepIndex("justification"), key: "venousAccess" });
+  if (!attested("patient")) out.push({ label: "Patient signature", step: stepIndex("sign"), key: "patient" });
+  if (!attested("clinician")) out.push({ label: "Clinician signature", step: stepIndex("sign"), key: "clinician" });
   return out;
 }
 
@@ -2590,6 +2884,7 @@ function introView() {
       "collects the findings that warrant attention before a sedation appointment is confirmed." +
     "</p>" +
     resume +
+    prefsPanelHTML() +
     '<div class="draftbar">' +
       "<div>" +
         '<button type="button" class="switch" aria-pressed="' + state.keepDraft + '" data-act="toggleDraft">' +
@@ -2615,32 +2910,177 @@ function introView() {
     "</div></div>";
 }
 
-function railHTML() {
-  return '<div class="rail spa-noprint">' + STEPS.map(function (s, i) {
-    var st = i === state.step ? "current" : i < state.furthest || i < state.step ? "done" : "todo";
-    return '<button type="button" class="rail-item" data-state="' + st + '" data-act="goto" data-idx="' + i + '">' +
-      '<span class="rail-num">' + (i + 1) + "</span>" +
+/* Each step's standing, from the same missingItems() the summary reports
+   (21 Dec 2026), so the rail and the summary cannot disagree about what is
+   outstanding. A step counts as visited once it has been on screen. */
+function stepStatus() {
+  var left = STEPS.map(function () { return 0; });
+  missingItems().forEach(function (m) { if (m.step >= 0) left[m.step]++; });
+  return STEPS.map(function (s, i) {
+    var visited = i <= state.furthest || i === state.step;
+    var st = i === state.step ? "current"
+           : !left[i] ? "done"
+           : visited ? "partial" : "todo";
+    return { left: left[i], visited: visited, state: st };
+  });
+}
+
+function leftText(n) { return n + " to answer"; }
+
+function railHTML(status) {
+  return '<div class="rail spa-noprint' + (state.railOpen ? " open" : "") + '" id="steprail">' + STEPS.map(function (s, i) {
+    var ss = status[i];
+    var line = ss.left && ss.visited ? leftText(ss.left) : !ss.left ? "Complete" : s.tag;
+    return '<button type="button" class="rail-item" data-state="' + ss.state + '" data-act="goto" data-idx="' + i + '"' +
+      (i === state.step ? ' aria-current="step"' : "") + ">" +
+      '<span class="rail-num">' + (ss.state === "done" ? I.tick : (i + 1)) + "</span>" +
       '<span><span class="rail-label">' + esc(s.label) + "</span>" +
-      '<span class="rail-tag" style="display:block;">' + esc(s.tag) + "</span></span></button>";
+      '<span class="rail-tag"' + (ss.left && ss.visited ? ' data-left="true"' : "") + ">" + esc(line) + "</span></span></button>";
   }).join("") + "</div>";
+}
+
+/* Phones only (see .stepbar): where you are, how much is done, and the rail
+   behind a toggle. */
+function stepbarHTML(status) {
+  var done = status.filter(function (x) { return x.state === "done"; }).length;
+  return '<div class="stepbar spa-noprint">' +
+    '<div class="stepbar-top">' +
+      '<span class="stepno">Step ' + (state.step + 1) + " of " + STEPS.length + "</span>" +
+      '<button type="button" class="railtoggle" data-act="railToggle" aria-controls="steprail" aria-expanded="' +
+        !!state.railOpen + '">All steps ' + I.chevron + "</button>" +
+    "</div>" +
+    '<div class="segs" role="img" aria-label="' + done + " of " + STEPS.length + ' steps complete">' +
+      status.map(function (x) { return '<span data-state="' + x.state + '"></span>'; }).join("") +
+    "</div></div>";
 }
 
 function formView() {
   var step = STEPS[state.step];
   var last = state.step === STEPS.length - 1;
+  var status = stepStatus();
+  var here = status[state.step].left;
   return '<div class="shell"><div class="wrap">' +
     headerHTML("Sedation Pre-Assessment") +
-    '<div class="cols">' + railHTML() +
+    '<div class="cols">' + stepbarHTML(status) + railHTML(status) +
       '<div class="body-col">' +
         allergyBanner({ warn: step.key === "sign" }) +
         (state.notice ? '<div class="voidnote" role="status">' + esc(state.notice) + "</div>" : "") +
-        '<span class="chip">' + esc(step.tag) + "</span>" +
+        '<span class="stepno">Step ' + (state.step + 1) + " of " + STEPS.length + "</span>" +
         step.render() +
-        '<div class="nav spa-noprint">' +
-          '<button type="button" class="btn-back" data-act="back"' + (state.step === 0 ? " disabled" : "") + ">" + I.arrowL + " Back</button>" +
+        '<div class="nav navbar spa-noprint">' +
+          '<button type="button" class="btn-back" data-act="back" aria-label="Back"' + (state.step === 0 ? " disabled" : "") + ">" +
+            I.arrowL + '<span class="backlabel"> Back</span></button>' +
+          /* What this step still needs, and a way straight to it. Never a
+             gate: Continue always works, as before, and the summary still
+             lists everything outstanding. */
+          seekHTML(here) +
           '<button type="button" class="btn-next" data-act="next">' + (last ? "View summary" : "Continue") + " " + I.arrowR + "</button>" +
         "</div>" +
       "</div></div></div></div>";
+}
+
+/* ---------- Quick phrases (21 Dec 2026) ----------
+   The clinical summary is the slowest thing on the form to produce chairside,
+   and most of it is said the same way each time. Each chip adds its sentence
+   to the box; tapped again, it takes it out. The box stays free text, and
+   anything typed around the sentences is left alone. */
+var PHRASES = [
+  { id: "laDeclined", label: "LA alone declined",
+    text: "Patient declines treatment under local anaesthetic alone." },
+  { id: "laFailed", label: "LA alone not tolerated before",
+    text: "Previous treatment under local anaesthetic alone was not tolerated." },
+  { id: "behavioural", label: "Behavioural management not enough",
+    text: "Behavioural management alone is not expected to be sufficient." },
+  { id: "gag", label: "Gag reflex",
+    text: "Gag reflex prevents treatment under local anaesthetic alone." },
+  { id: "surgical", label: "Lengthy surgical procedure",
+    text: "The planned treatment is surgical and expected to be lengthy." },
+  { id: "alternatives", label: "Alternatives discussed",
+    text: "Alternatives discussed, including local anaesthetic alone and general anaesthesia; the patient prefers sedation." }
+];
+
+function phraseOn(ph) { return (get("whySedation") || "").indexOf(ph.text) >= 0; }
+
+function phrasesHTML() {
+  return '<div class="phrases spa-noprint" role="group" aria-label="Quick phrases">' +
+    '<span class="phrases-label">Tap to add</span>' +
+    PHRASES.map(function (ph) {
+      var on = phraseOn(ph);
+      return '<button type="button" class="phrase" aria-pressed="' + on + '" data-act="phrase"' +
+        ' data-key="whySedation" data-val="' + ph.id + '" title="' + esc(ph.text) + '">' +
+        (on ? I.tick : I.plus) + "<span>" + esc(ph.label) + "</span></button>";
+    }).join("") + "</div>";
+}
+
+function togglePhrase(id) {
+  var ph = PHRASES.filter(function (p) { return p.id === id; })[0];
+  if (!ph) return;
+  var t = get("whySedation") || "";
+  if (t.indexOf(ph.text) >= 0) {
+    t = t.replace(ph.text, "").replace(/[ \t]{2,}/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  } else {
+    t = t.replace(/\s+$/, "");
+    t = t ? t + " " + ph.text : ph.text;
+  }
+  set("whySedation", t);
+}
+
+function seekHTML(here) {
+  return here
+    ? '<button type="button" class="seekbtn" data-slot="seek" data-act="seekMissing" aria-label="' + here +
+        ' unanswered on this step. Go to the first.">' + esc(leftText(here)) + " " + I.down + "</button>"
+    : '<span class="stepdone" data-slot="seek">' + I.tick + " All answered</span>";
+}
+
+/* Typing does not re-render the page (that would lose the caret), so the
+   counts are brought up to date in place as fields are filled and as a
+   signature is drawn. Only the rail, the step bar and the count are
+   replaced: none of them is where the cursor is, and none moves the form. */
+var progressTimer = null;
+function refreshProgress() {
+  progressTimer = null;
+  if (state.view !== "form") return;
+  /* Never swap anything out from under a finger (see pressDone) */
+  if (pressing) { refreshProgressSoon(); return; }
+  var status = stepStatus();
+  var swap = function (sel, html) {
+    var el = root.querySelector(sel);
+    if (el && el.outerHTML !== html) el.outerHTML = html;
+  };
+  swap("#steprail", railHTML(status));
+  swap(".stepbar", stepbarHTML(status));
+  swap('[data-slot="seek"]', seekHTML(status[state.step].left));
+  /* and the offer to remember the clinician's name, as it is typed */
+  var rn = root.querySelector('[data-live="remembername"]');
+  if (rn) rn.innerHTML = rememberHTML("clinician");
+}
+function refreshProgressSoon() {
+  if (progressTimer) clearTimeout(progressTimer);
+  progressTimer = setTimeout(refreshProgress, 250);
+}
+
+/* "N to answer": scroll to the first unanswered question on this step, in
+   the order it appears on screen, and put focus on it. */
+function seekMissing() {
+  var keys = [];
+  missingItems().forEach(function (m) {
+    if (m.step === state.step && m.key) keys = keys.concat(String(m.key).split(","));
+  });
+  var sel = [];
+  keys.forEach(function (k) {
+    sel.push('[data-field="' + k + '"]', '[data-key="' + k + '"]', '[data-sig="' + k + '"]');
+  });
+  var el = sel.length ? root.querySelector(sel.join(",")) : null;
+  if (!el) return;
+  var box = el.closest(".opts, .opts-row, .mdasrow, .field, .sigwrap, .hgroup") || el;
+  if (box.scrollIntoView) box.scrollIntoView({ block: "center", behavior: "smooth" });
+  var target = el;
+  var group = el.closest('[data-roving="1"]');
+  if (group) target = group.querySelector('[tabindex="0"]') || el;
+  if (target.focus) target.focus({ preventScroll: true });
+  box.classList.remove("seek");
+  void box.offsetWidth;            // restart the highlight if pressed twice
+  box.classList.add("seek");
 }
 
 /* A detail row whose parent answer makes it inapplicable is LEFT OFF the
@@ -2669,6 +3109,18 @@ function row(k, v, key) {
   var val = Array.isArray(v) ? v.join(", ") : v;
   return '<div class="srow"><span class="skey">' + esc(k) + "</span>" +
     '<span class="sval' + (empty ? " empty" : "") + '">' + esc(empty ? "Not recorded" : val) + "</span></div>";
+}
+
+/* A summary heading with a way back to the step that asks it (21 Dec 2026).
+   The button sits inside the heading, not beside it in a wrapper, so the
+   print rule keeping each heading with its panel still applies. Off paper. */
+function sumHead(titleHTML, stepKey) {
+  var i = stepIndex(stepKey);
+  return '<h3 class="block">' + titleHTML +
+    (i >= 0
+      ? ' <button type="button" class="sumedit spa-noprint" data-act="goto" data-idx="' + i + '"' +
+          ' aria-label="Edit, step ' + (i + 1) + ", " + esc(STEPS[i].label) + '">' + I.edit + " Edit</button>"
+      : "") + "</h3>";
 }
 
 function summaryView() {
@@ -2754,7 +3206,7 @@ function summaryView() {
     allergyBanner({ warn: true }) +
     voidHTML + headline + flagsHTML + missingHTML +
 
-    '<h3 class="block">Patient</h3><div class="panel">' +
+    sumHead("Patient", "patient") + '<div class="panel">' +
       row("Name", get("name")) +
       row("Date of birth", get("dob")) +
       row("Age at assessment", computeAge() != null ? computeAge() + " years" : "") +
@@ -2763,7 +3215,7 @@ function summaryView() {
       row("Planned treatment date", get("treatmentDate")) +
     "</div>" +
 
-    '<h3 class="block">Physical status</h3><div class="panel">' +
+    sumHead("Physical status", "patient") + '<div class="panel">' +
       row("ASA classification", get("asa") ? "ASA " + get("asa") : "") +
       row("BMI", b ? b.bmi.toFixed(1) + " kg/m² · " + bmiCategory(b.bmi).label : "") +
       row("Blood pressure", (get("bpSys") && get("bpDia")) ? get("bpSys") + "/" + get("bpDia") + " mmHg" : "") +
@@ -2771,7 +3223,7 @@ function summaryView() {
       row("Oxygen saturation", get("spo2") ? get("spo2") + "%" : "") +
     "</div>" +
 
-    '<h3 class="block">Medical history</h3><div class="panel">' +
+    sumHead("Medical history", "history") + '<div class="panel">' +
       row("Conditions", (get("history") || []).map(function (id) {
         var it = historyItem(id); return it ? it.label : id;
       })) +
@@ -2788,13 +3240,13 @@ function summaryView() {
       row("Best-interests decision", get("bestInterests"), "bestInterests") +
     "</div>" +
 
-    '<h3 class="block">Technique &amp; contraindications</h3><div class="panel">' +
+    sumHead("Technique &amp; contraindications", "justification") + '<div class="panel">' +
       row("Planned technique", get("technique")) +
       CONTRA_FOR_TECHNIQUE().map(function (c) { return row(c.label, get(c.id)); }).join("") +
       (techniqueIsIV() ? row("Venous access", get("venousAccess")) + row("Venous note", get("venousNote"), "venousNote") : "") +
     "</div>" +
 
-    '<h3 class="block">Airway</h3><div class="panel">' +
+    sumHead("Airway", "airway") + '<div class="panel">' +
       row("Mallampati class", get("mallampati")) + row("Mouth opening", get("mouthOpening")) +
       row("Neck mobility", get("neck")) +
       row("Facial / jaw abnormality", get("facialAbn")) +
@@ -2805,7 +3257,7 @@ function summaryView() {
       row("Airway notes", get("airwayNotes")) +
     "</div>" +
 
-    '<h3 class="block">Medications &amp; allergies</h3><div class="panel">' +
+    sumHead("Medications &amp; allergies", "meds") + '<div class="panel">' +
       row("Regular medications", get("medsStatus")) +
       (get("medsStatus") === MEDS_STATUS[1] ? medHTML : "") +
       row("Allergy status", get("allergyStatus")) +
@@ -2814,13 +3266,13 @@ function summaryView() {
         ? ("Yes" + (get("cnsDepressantDetail") ? " · " + get("cnsDepressantDetail") : ""))
         : get("cnsDepressant")) + "</div>" +
 
-    '<h3 class="block">Gag reflex &amp; social history</h3><div class="panel">' +
+    sumHead("Gag reflex &amp; social history", "meds") + '<div class="panel">' +
       row("Gag reflex severity", get("gag")) + row("Triggered by", get("gagTrigger"), "gagTrigger") +
       row("Recreational drugs", get("drugs")) + row("Frequency", get("drugFreq"), "drugFreq") + row("Last used", get("drugLast"), "drugLast") +
       row("Alcohol (units/week)", get("alcohol")) + row("Smoking", get("smoking")) +
     "</div>" +
 
-    '<h3 class="block">Anxiety &amp; sedation need</h3><div class="panel">' +
+    sumHead("Anxiety &amp; sedation need", "iosn") + '<div class="panel">' +
       row("MDAS total", mt.complete ? mt.sum + " / 25" + (mt.sum >= 19 ? " · severe dental phobia" : "") : "") +
       row("IOSN Part 1 · Anxiety", iosnParts().overridden && iosnParts().derived != null
         ? iosnParts().p1 + " (overridden; MDAS-derived " + iosnParts().derived + ")"
@@ -2830,18 +3282,18 @@ function summaryView() {
       row("IOSN total", it != null ? it + " / 12 · " + band.label + " need" : "") +
     "</div>" +
 
-    '<h3 class="block">Justification</h3><div class="panel">' +
+    sumHead("Justification", "justification") + '<div class="panel">' +
       row("Primary indication", get("indications")) + row("Previous sedation", get("prevSedation")) +
       row("Outcome", get("prevOutcome"), "prevOutcome") +
       row("Clinical summary, alternatives, and why sedation", get("whySedation")) +
     "</div>" +
 
-    '<h3 class="block">Plan</h3><div class="panel">' +
+    sumHead("Plan", "plan") + '<div class="panel">' +
       row("Fit for sedation", get("fit")) + row("Reason", get("unfitReason"), "unfitReason") +
       row("Clinician", get("clinician")) + row("Date", get("signDate")) +
     "</div>" +
 
-    '<h3 class="block">Escort, fasting &amp; discharge</h3><div class="panel">' +
+    sumHead("Escort, fasting &amp; discharge", "plan") + '<div class="panel">' +
       row("Escort", get("escortName")) +
       row("Escort contact", get("escortPhone")) +
       row("Confirmed", get("arrangements")) +
@@ -2857,7 +3309,7 @@ function summaryView() {
         ? get("fastingInstruction") : get("fastingPolicy")) +
     "</div>" +
 
-    '<h3 class="block">Declarations</h3>' +
+    sumHead("Declarations", "sign") +
     '<div class="panel" style="padding:18px;">' +
       '<p style="font-size:13px;line-height:1.55;color:var(--soft);margin:0 0 4px;">' +
         "The patient confirms the history recorded here is accurate and complete to the best of their knowledge. " +
@@ -2897,10 +3349,15 @@ var root = document.getElementById("root");
 function hydrate() {
   /* Restore text values without re-rendering on keystroke (keeps focus/caret) */
   root.querySelectorAll("[data-field]").forEach(function (el) {
-    var v = get(el.getAttribute("data-field"));
+    var k = el.getAttribute("data-field");
+    var v = get(k);
+    if (k === "dob") v = dobText != null ? dobText : isoToDobDisplay(v);
     el.value = (v == null) ? "" : v;
+    /* The keyboard's Enter key reads "Next" and moves on (see keydown) */
+    if (el.tagName === "INPUT") el.setAttribute("enterkeyhint", "next");
   });
   root.querySelectorAll("[data-med]").forEach(function (el) {
+    el.setAttribute("enterkeyhint", "next");
     var m = state.meds[parseInt(el.getAttribute("data-med"), 10)];
     if (m) el.value = m[el.getAttribute("data-col")] || "";
   });
@@ -2975,6 +3432,66 @@ function restoreFocus(key) {
   }
 }
 
+/* ---------- Moving between screens (21 Dec 2026) ----------
+   Every move goes through navTo(), which records it in the browser's history.
+   Before this the form was one history entry, so the browser's Back button,
+   an Android back gesture or an iPhone edge swipe left the assessment
+   altogether; Safari, which ignores the leave-page warning, gave no chance to
+   stop it. Now Back returns to the previous screen, like any other page.
+   The URL is not changed: a step is not somewhere worth bookmarking, and an
+   address that named one would open on an empty form. */
+var HISTORY_OK = (function () {
+  try { return !!(window.history && history.pushState && history.replaceState); } catch (e) { return false; }
+})();
+if (HISTORY_OK && "scrollRestoration" in history) {
+  try { history.scrollRestoration = "manual"; } catch (e) {}
+}
+
+function historyEntry() { return { sedation: true, view: state.view, step: state.step }; }
+
+function markHistory(push) {
+  if (!HISTORY_OK) return;
+  try {
+    if (push) history.pushState(historyEntry(), "");
+    else history.replaceState(historyEntry(), "");
+  } catch (e) {}
+}
+
+function showScreen(view, step) {
+  state.view = view;
+  if (typeof step === "number" && step >= 0 && step < STEPS.length) state.step = step;
+  if (state.view === "form") state.furthest = Math.max(state.furthest, state.step);
+  state.railOpen = false;
+  if (state.view === "form" && STEPS[state.step].key === "plan") prefillPlan();
+}
+
+function navTo(view, step) {
+  var same = state.view === view && state.step === step;
+  showScreen(view, step);
+  markHistory(!same);
+  render(true);
+}
+
+window.addEventListener("popstate", function (e) {
+  var h = e.state;
+  if (!h || !h.sedation) return;
+  state.confirm = null;            // a dialog belongs to the screen it was opened on
+  state.notice = null;
+  showScreen(h.view, h.step);
+  render(true);
+});
+
+/* The decision on step 7 is usually made by whoever assessed, on the day of
+   the assessment, and those were typed on step 1. Offered there rather than
+   asked twice; both stay editable. Only into empty fields, and never once
+   either party has signed, since any change after signing voids a signature. */
+function prefillPlan() {
+  if (attested("patient") || attested("clinician")) return;
+  var who = (get("assessedBy") || "").trim();
+  if (who && !(get("clinician") || "").trim()) set("clinician", who);
+  if (get("date") && !get("signDate")) set("signDate", get("date"));
+}
+
 function render(scroll) {
   var keep = scroll ? null : focusKey(document.activeElement);
   root.innerHTML = (state.view === "intro" ? introView()
@@ -2999,11 +3516,12 @@ function render(scroll) {
    focus leaves the field, which is part-way through the tap on whatever was
    tapped next; replacing the page there swallowed that tap. Alcohol feeds only
    the summary, so it needs nothing here. */
-var LIVE = ["wtKg", "htCm", "wtSt", "wtLb", "htFt", "htIn", "dob", "date"];
+var LIVE = ["wtKg", "htCm", "wtSt", "wtLb", "htFt", "htIn", "dob", "date", "assessedBy"];
 
 function refreshLive() {
   livePending = false;
-  [["bmi", bmiResultHTML], ["age", ageChipHTML], ["under18", under18HTML]].forEach(function (s) {
+  [["bmi", bmiResultHTML], ["age", ageChipHTML], ["under18", under18HTML], ["dobhint", dobHintHTML],
+   ["remembername", function () { return rememberHTML("clinician"); }]].forEach(function (s) {
     var slot = root.querySelector('[data-live="' + s[0] + '"]');
     if (slot) slot.innerHTML = s[1]();
   });
@@ -3042,6 +3560,22 @@ function renderAfterVoid(t) {
 
 root.addEventListener("input", function (e) {
   var t = e.target;
+  if (t.hasAttribute && (t.hasAttribute("data-field") || t.hasAttribute("data-med"))) refreshProgressSoon();
+  if (t.getAttribute && t.getAttribute("data-field") === "dob") {
+    var r = readDob(t.value);
+    if (r.shown !== t.value) {
+      t.value = r.shown;
+      try { t.setSelectionRange(r.shown.length, r.shown.length); } catch (err) {}
+    }
+    dobText = r.shown;
+    var was = get("dob") || "";
+    var voidedDob = (r.iso || "") !== was ? set("dob", r.iso || "") : false;
+    if (voidedDob) { renderAfterVoid(t); return; }
+    /* Typing is not a tap, so the age can appear at once */
+    if (r.complete || was) refreshLive();
+    else { var hint = root.querySelector('[data-live="dobhint"]'); if (hint) hint.innerHTML = dobHintHTML(); }
+    return;
+  }
   if (t.hasAttribute && t.hasAttribute("data-field")) {
     if (set(t.getAttribute("data-field"), t.value)) renderAfterVoid(t);
   } else if (t.hasAttribute && t.hasAttribute("data-med")) {
@@ -3059,6 +3593,22 @@ root.addEventListener("change", function (e) {
     if (pressing) livePending = true;
     else refreshLive();
   }
+});
+
+/* Enter, which the phone keyboard labels "Next", moves to the next box on
+   the step, so a run of fields (name, date of birth, phone…) is typed without
+   reaching for the screen between them. After the last box it closes the
+   keyboard. Text areas keep Enter for new lines. */
+root.addEventListener("keydown", function (e) {
+  if (e.key !== "Enter" || e.isComposing) return;
+  var t = e.target;
+  if (!t || t.tagName !== "INPUT" || t.type === "file") return;
+  e.preventDefault();
+  var boxes = Array.prototype.slice.call(root.querySelectorAll("input[data-field], input[data-med], textarea[data-field]"))
+    .filter(function (el) { return !el.disabled && el.getClientRects().length > 0; });
+  var next = boxes[boxes.indexOf(t) + 1];
+  if (next) next.focus();
+  else t.blur();
 });
 
 /* Arrow-key navigation within option groups (WAI-ARIA radio group pattern) */
@@ -3095,8 +3645,23 @@ root.addEventListener("click", function (e) {
 
   if (act === "begin") {
     if (!get("date")) state.a.date = new Date().toISOString().slice(0, 10);
-    state.view = "form"; render(true); return;
+    applyDefaults();
+    navTo("form", state.step); return;
   }
+  if (act === "rememberPref") {
+    var pk = el.getAttribute("data-pref"), pv = get(PREF_FIELDS[pk]);
+    if (pv) {
+      prefs[pk] = typeof pv === "string" ? pv.trim() : pv;
+      if (!savePrefs()) state.notice = "This browser would not keep it \u2014 storage may be turned off for this site.";
+    }
+    render(false); return;
+  }
+  if (act === "forgetPref") {
+    delete prefs[el.getAttribute("data-pref")];
+    savePrefs();
+    render(false); return;
+  }
+  if (act === "forgetPrefs") { prefs = {}; savePrefs(); render(false); return; }
 
   /* The switch lives on the start screen, where the stored copy may be an earlier
      session's, still on offer to resume. Ticking only agrees to keep a copy from
@@ -3111,7 +3676,7 @@ root.addEventListener("click", function (e) {
   }
   if (act === "resumeDraft") {
     var d = loadDraft();
-    if (d) { restoreDraft(d); state.view = "form"; }
+    if (d) { restoreDraft(d); navTo("form", state.step); return; }
     render(true); return;
   }
   if (act === "dropDraft") { discardDraft(); render(false); return; }
@@ -3170,20 +3735,23 @@ root.addEventListener("click", function (e) {
   }
 
   if (act === "goto") {
-    state.step = parseInt(el.getAttribute("data-idx"), 10);
-    state.view = "form";   // also reached from the summary's incomplete list
-    saveDraft(); render(true); return;
+    /* also reached from the summary's incomplete list and its headings */
+    navTo("form", parseInt(el.getAttribute("data-idx"), 10));
+    saveDraft(); return;
   }
   if (act === "back") {
-    if (state.step > 0) { state.step--; render(true); }
-    else { state.view = "intro"; render(true); }
+    if (state.step > 0) navTo("form", state.step - 1);
+    else navTo("intro", 0);
     return;
   }
   if (act === "next") {
-    if (state.step < STEPS.length - 1) { state.step++; state.furthest = Math.max(state.furthest, state.step); }
-    else state.view = "summary";
-    render(true); return;
+    if (state.step < STEPS.length - 1) navTo("form", state.step + 1);
+    else navTo("summary", state.step);
+    return;
   }
+  if (act === "railToggle") { state.railOpen = !state.railOpen; render(false); return; }
+  if (act === "seekMissing") { seekMissing(); return; }
+  if (act === "phrase") { togglePhrase(el.getAttribute("data-val")); render(false); return; }
   if (act === "toggleGroup") {
     var gk = el.getAttribute("data-key"), gv = el.getAttribute("data-val");
     var garr = (get(gk) || []).slice();
@@ -3213,6 +3781,7 @@ root.addEventListener("click", function (e) {
     var run = state.confirm && state.confirm.run;
     state.confirm = null;
     if (run) run();
+    markHistory(false);             // the screen the reset left us on
     render(true); return;
   }
   if (act === "confirmNo") { state.confirm = null; render(false); return; }
@@ -3240,11 +3809,30 @@ root.addEventListener("click", function (e) {
     state.a[role + "TypedName"] = "";
     render(false); return;
   }
-  if (act === "edit") { state.view = "form"; state.step = 0; render(true); return; }
+  /* Back to the first step with anything outstanding, or to where the summary
+     was opened from. It used to drop you at step 1 every time. */
+  if (act === "edit") {
+    var firstGap = stepStatus().map(function (x) { return x.left; }).findIndex(function (n) { return n > 0; });
+    navTo("form", firstGap >= 0 ? firstGap : state.step); return;
+  }
   if (act === "print") { saveAsPDF(); return; }
 });
 
 if (!state.recordId) state.recordId = newRecordId();
+markHistory(false);
+
+/* The offline strip (a shared block in the head) is fixed to the bottom edge,
+   where the Back/Continue bar now sits; lift the bar by its height. The strip's
+   own listeners were added first, so it has already shown or hidden itself. */
+function syncOfflineStrip() {
+  var o = document.querySelector(".osoff");
+  var h = (o && o.style.display === "block") ? Math.ceil(o.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty("--osoff-h", h + "px");
+}
+window.addEventListener("online", syncOfflineStrip);
+window.addEventListener("offline", syncOfflineStrip);
+window.addEventListener("resize", syncOfflineStrip);
+document.addEventListener("DOMContentLoaded", function () { setTimeout(syncOfflineStrip, 0); });
 
 /* File picker for importing a saved record */
 root.addEventListener("change", function (e) {
