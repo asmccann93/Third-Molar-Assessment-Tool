@@ -132,17 +132,28 @@ jobs:
       - name: Sedation pre-assessment, in jsdom
         run: node tests/sedation.mjs
 
-      # NOT RUN HERE, and worth knowing about: tests/print-check.cjs asks the
-      # question jsdom cannot — "is this element actually on the paper". It
-      # needs Chromium, which this runner does not have, so it is run by hand:
+      # The browser suites. Until 21 Dec 2026 these were run by hand only, on
+      # the belief that this runner had no browser; it has Chrome, which the
+      # implant viewer step above already uses. tests/browser-shim.cjs points
+      # each suite at it, and also serves every page with the headers
+      # vercel.json gives that path, failing on any content security policy
+      # violation: a header that would break a page on the live site fails
+      # here first, where nothing else could see it. pdftotext reads the printed
+      # records back. playwright-core is installed together with jsdom so the
+      # install keeps it. Locally, with Playwright installed, the same commands
+      # run against its own Chromium (no $CHROME needed):
       #
-      #   npm install playwright --no-save && node tests/print-check.cjs
-      #   npm install playwright --no-save && node tests/sedation-print.cjs
-      #   npm install playwright --no-save && node tests/third-molar.cjs
-      #   npm install playwright --no-save && TM_ARCH=lower node tests/third-molar-print.cjs
-      #   npm install playwright --no-save && TM_ARCH=upper node tests/third-molar-print.cjs
-      #   npm install playwright --no-save && node tests/third-molar-pdf.cjs
-      #   npm install playwright --no-save && node tests/third-molar-mobile.cjs
+      #   node -r ./tests/browser-shim.cjs tests/public-pages.cjs
+      #   node -r ./tests/browser-shim.cjs tests/print-check.cjs
+      #   node -r ./tests/browser-shim.cjs tests/sedation-print.cjs
+      #   node -r ./tests/browser-shim.cjs tests/third-molar.cjs
+      #   TM_ARCH=lower node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
+      #   TM_ARCH=upper node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
+      #   node -r ./tests/browser-shim.cjs tests/third-molar-pdf.cjs
+      #   node -r ./tests/browser-shim.cjs tests/third-molar-mobile.cjs
+      #
+      # tests/print-check.cjs asks the question jsdom cannot — "is this element
+      # actually on the paper".
       #
       # The four third molar files need Chromium for a different reason: that
       # tool is a minified React build, so there is nothing for jsdom to drive
@@ -163,8 +174,19 @@ jobs:
       # is a different question, and the difference has cost three defects:
       # .bpe-note, .field.is-na and (4 November 2026) .src, the last of which
       # put the patient's own words under every heading of a printed record.
-      # Run it after anything that touches the draft, the patient documents or
-      # the print rules.
+      - name: Browser suites, in Chrome, under the live site's headers
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils >/dev/null
+          npm install jsdom@30.1.3 playwright-core@1.66.1 --no-save --silent
+          export CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
+          for t in public-pages third-molar third-molar-mobile third-molar-pdf sedation-print print-check; do
+            echo "== $t"
+            node -r ./tests/browser-shim.cjs "tests/$t.cjs"
+          done
+          echo "== third-molar-print (lower)"
+          TM_ARCH=lower node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
+          echo "== third-molar-print (upper)"
+          TM_ARCH=upper node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
 
       - name: Cache names must move when a tool changes
         env:

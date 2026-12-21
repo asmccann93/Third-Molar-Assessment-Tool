@@ -120,6 +120,7 @@
 
   .infobox{background:var(--tint-soft);border:1px solid var(--chip-line);border-radius:8px;padding:16px 18px;margin:0;}
   .infobox p{margin:0;font-size:14px;line-height:1.65;color:var(--soft);}
+  .infobox p + p{margin-top:10px;}
 </style>
 
 <script>
@@ -349,11 +350,20 @@
     <p>None of the tools store patient identifiers. In the four assessment tools and the
       implant preview, nothing you enter leaves your device: the third molar tool saves your
       progress and your recent assessments on the device itself so you can pick one up again,
-      and the sedation form saves a draft if you ask it to. The implant preview asks you to
+      and the sedation form saves a draft, and your own name and usual choices, only if you
+      ask it to. The implant preview asks you to
       sign in, but only to reach it: what you enter, and any scan you open in it, stays on your
       device, and it keeps no copy. AI Notes is the exception: the
       recording is sent away to be turned into text, and the text is drafted into a note by
       an AI service, which is why it asks you to sign in.</p>
+    <!-- Added 21 Dec 2026. Every public page loads Vercel Web Analytics, and the site
+         said so nowhere. Wording kept to what Vercel's own documentation states
+         (vercel.com/docs/analytics/privacy-policy): no cookies used to identify a
+         visitor, a hash of the request discarded after 24 hours, aggregated counts of
+         page, referrer, location, browser and device. Change it if the analytics change. -->
+    <p>Page visits are counted with Vercel Web Analytics, which sets no cookies to identify
+      you. It records the page, the referring site, a rough location and the type of browser
+      and device, never anything typed into a tool.</p>
   </div>
 </main>
 </body>

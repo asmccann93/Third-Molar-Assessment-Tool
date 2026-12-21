@@ -2,7 +2,7 @@
 # The hub and the four clinical tools are public and safe to index. They hold
 # no patient data of any kind.
 #
-# /ai-notes/ is private and passcode-gated. It is already unindexable without
+# /ai-notes/ is private and needs a staff sign-in. It is already unindexable without
 # this line: every unauthenticated request returns 401, and vercel.json sets
 # X-Robots-Tag: noindex on that path. The Disallow below is belt and braces.
 #
