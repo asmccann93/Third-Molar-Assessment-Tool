@@ -282,12 +282,24 @@
   /* Pairs that stay side by side on a phone: a blood pressure is one reading,
      and weight beside height is how they are said aloud. */
   .grid2.keep2 { grid-template-columns:1fr 1fr; }
+  /* Grid cells may shrink below a number box's natural width; without this
+     two pairs side by side widened the page on a 320px phone. */
+  .grid2 > *, .grid3 > *, .obsgrid > *, .grid2 input, .obsgrid input { min-width:0; }
   .obsgrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
   @media (max-width:700px) {
     .grid2.keep2 { grid-template-columns:1fr 1fr; gap:10px; }
     .obsgrid { gap:14px 10px; }
     .obsgrid .obs-bp { grid-column:1 / -1; }
   }
+
+  /* Weight and height each carry their own unit switch */
+  .unithead { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  .unithead .flabel { margin-bottom:0; }
+  .unitswitch { display:inline-flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:999px; background:var(--surface); }
+  .unitswitch button { font-family:var(--sans); font-size:12px; font-weight:600; color:var(--soft); background:transparent;
+    border:none; border-radius:999px; padding:4px 10px; white-space:nowrap; }
+  .unitswitch button[aria-checked="true"] { background:var(--navy); color:#fff; }
+  @media (pointer:coarse) { .unitswitch button { min-height:34px; padding:6px 11px; } }
 
   /* Summary: each heading goes straight back to its step */
   .sumedit { float:right; display:inline-flex; align-items:center; gap:5px; margin-top:2px;
@@ -690,7 +702,7 @@
    device or transmitted. Closing or reloading clears the form.
    ============================================================ */
 
-var VERSION = "0.4.0";
+var VERSION = "0.4.1";
 
 /* ---------- Icons (stroke set matching the parent app) ---------- */
 function svg(paths, size) {
@@ -1156,7 +1168,7 @@ function restoreDraft(d) {
 }
 
 /* Has anything been entered worth warning about? */
-var AUTO_FILLED = ["date", "units"];   // set by the form, not typed by the user
+var AUTO_FILLED = ["date", "units", "wtUnits", "htUnits"];   // set by the form, not typed by the user
 function hasContent() {
   if (Object.keys(state.a).filter(function (k) { return AUTO_FILLED.indexOf(k) < 0 && !isDefaulted(k); }).some(function (k) {
     var v = state.a[k];
@@ -1269,18 +1281,91 @@ window.addEventListener("beforeunload", function (e) {
    ============================================================ */
 
 /* BMI — metric or imperial input, WHO categories */
-function computeBMI() {
-  var kg = null, m = null;
-  if (get("units") === "imperial") {
+/* Units are chosen separately for weight and for height (21 Dec 2026): a
+   patient who knows their weight in kilograms often knows their height in feet
+   and inches, or the reverse, and one switch for both made them convert one in
+   their head. A record saved before then carries a single `units` answer,
+   which both still honour. */
+var WT_UNITS = [["kg", "kg"], ["stlb", "st & lb"]];
+var HT_UNITS = [["cm", "cm"], ["ftin", "ft & in"]];
+var UNIT_KEYS = ["units", "wtUnits", "htUnits"];   // always hold a value
+
+function weightUnits() {
+  return get("wtUnits") || (get("units") === "imperial" ? "stlb" : "kg");
+}
+function heightUnits() {
+  return get("htUnits") || (get("units") === "imperial" ? "ftin" : "cm");
+}
+
+function weightKg() {
+  if (weightUnits() === "stlb") {
     var st = parseFloat(get("wtSt")), lb = parseFloat(get("wtLb"));
-    var ft = parseFloat(get("htFt")), inch = parseFloat(get("htIn"));
-    if (!isNaN(st) || !isNaN(lb)) kg = ((isNaN(st) ? 0 : st) * 6.35029) + ((isNaN(lb) ? 0 : lb) * 0.453592);
-    if (!isNaN(ft) || !isNaN(inch)) m = (((isNaN(ft) ? 0 : ft) * 12) + (isNaN(inch) ? 0 : inch)) * 0.0254;
-  } else {
-    var w = parseFloat(get("wtKg")), h = parseFloat(get("htCm"));
-    if (!isNaN(w)) kg = w;
-    if (!isNaN(h)) m = h / 100;
+    if (isNaN(st) && isNaN(lb)) return null;
+    return ((isNaN(st) ? 0 : st) * 6.35029) + ((isNaN(lb) ? 0 : lb) * 0.453592);
   }
+  var w = parseFloat(get("wtKg"));
+  return isNaN(w) ? null : w;
+}
+function heightM() {
+  if (heightUnits() === "ftin") {
+    var ft = parseFloat(get("htFt")), inch = parseFloat(get("htIn"));
+    if (isNaN(ft) && isNaN(inch)) return null;
+    return (((isNaN(ft) ? 0 : ft) * 12) + (isNaN(inch) ? 0 : inch)) * 0.0254;
+  }
+  var h = parseFloat(get("htCm"));
+  return isNaN(h) ? null : h / 100;
+}
+
+/* Switching converts what is already entered, so a weight given in stone can
+   be read off in kilograms for dosing, and nothing typed is silently lost.
+   The other unit's boxes are cleared, so a record never holds two weights. */
+function switchUnits(key, to) {
+  if (get("units")) {                     // an older record: make both explicit
+    state.a.wtUnits = weightUnits();
+    state.a.htUnits = heightUnits();
+    delete state.a.units;
+  }
+  if (key === "wtUnits" && to !== weightUnits()) {
+    var kg = weightKg();
+    set("wtUnits", to);
+    ["wtKg", "wtSt", "wtLb"].forEach(function (k) { delete state.a[k]; });
+    if (kg != null && kg > 0) {
+      if (to === "kg") set("wtKg", String(Math.round(kg * 10) / 10));
+      else {
+        var lbAll = kg / 0.453592, st = Math.floor(lbAll / 14), lb = Math.round(lbAll - st * 14);
+        if (lb === 14) { st++; lb = 0; }
+        state.a.wtSt = String(st);
+        set("wtLb", String(lb));
+      }
+    } else touchRecord();
+  }
+  if (key === "htUnits" && to !== heightUnits()) {
+    var m = heightM();
+    set("htUnits", to);
+    ["htCm", "htFt", "htIn"].forEach(function (k) { delete state.a[k]; });
+    if (m != null && m > 0) {
+      if (to === "cm") set("htCm", String(Math.round(m * 100)));
+      else {
+        var inAll = m / 0.0254, ft = Math.floor(inAll / 12), inch = Math.round(inAll - ft * 12);
+        if (inch === 12) { ft++; inch = 0; }
+        state.a.htFt = String(ft);
+        set("htIn", String(inch));
+      }
+    } else touchRecord();
+  }
+}
+
+function unitSwitch(key, options, cur, label) {
+  return '<div class="unitswitch" role="radiogroup" aria-label="' + label + '" data-roving="1">' +
+    options.map(function (o) {
+      var on = o[0] === cur;
+      return '<button type="button" role="radio" aria-checked="' + on + '" tabindex="' + (on ? "0" : "-1") + '"' +
+        ' data-act="radio" data-key="' + key + '" data-val="' + o[0] + '">' + esc(o[1]) + "</button>";
+    }).join("") + "</div>";
+}
+
+function computeBMI() {
+  var kg = weightKg(), m = heightM();
   if (!kg || !m || kg <= 0 || m <= 0) return null;
   var bmi = kg / (m * m);
   if (!isFinite(bmi) || bmi <= 0 || bmi > 200) return null;
@@ -1658,14 +1743,20 @@ var RANGES = {
   pulse: [20, 250, "Pulse"], spo2: [50, 100, "Oxygen saturation"],
   wtKg: [1, 400, "Weight"], htCm: [40, 250, "Height"], alcohol: [0, 200, "Alcohol"]
 };
+/* Weight and height are checked in the units they were given in: a stone
+   or feet entry converted to kg or cm, and only the box on screen counts. */
+var RANGE_UNITS = { wtKg: "kg", htCm: "cm" };
 
 function rangeWarnings() {
   var out = [];
   Object.keys(RANGES).forEach(function (k) {
     var v = parseFloat(get(k));
+    if (k === "wtKg") v = weightKg() == null ? NaN : Math.round(weightKg() * 10) / 10;
+    if (k === "htCm") v = heightM() == null ? NaN : Math.round(heightM() * 100);
     if (isNaN(v)) return;
     var r = RANGES[k];
-    if (v < r[0] || v > r[1]) out.push(r[2] + " of " + v + " is outside the expected range (" + r[0] + "–" + r[1] + "). Check for a typing error.");
+    var u = RANGE_UNITS[k] ? " " + RANGE_UNITS[k] : "";
+    if (v < r[0] || v > r[1]) out.push(r[2] + " of " + v + u + " is outside the expected range (" + r[0] + "–" + r[1] + u + "). Check for a typing error.");
   });
   return out;
 }
@@ -1768,6 +1859,7 @@ var TEXT_KEYS = ["name", "dob", "address", "phone", "date", "assessedBy",
                  "escortName", "escortPhone", "fastingInstruction", "patientTypedName", "clinicianTypedName"];
 var FIELDS = {
   sex: SEX, asa: ASA.map(function (o) { return o.id; }), units: ["metric", "imperial"],
+  wtUnits: ["kg", "stlb"], htUnits: ["cm", "ftin"],
   pregnancy: PREGNANCY, trimester: TRIMESTER, mallampati: MALLAMPATI, mouthOpening: MOUTH_OPENING,
   neck: NECK, gag: GAG, allergyStatus: ALLERGY_STATUS, smoking: SMOKING, technique: TECHNIQUE,
   patientSignMode: ["draw", "typed"], clinicianSignMode: ["draw", "typed"],
@@ -2329,7 +2421,7 @@ function bmiResultHTML() {
   var color = cat.tone === "alert" ? "var(--clay)" : cat.tone === "watch" ? "var(--amber)" : "var(--line)";
   return '<div class="resultcard" style="border-color:' + color + ';">' +
     '<span class="eyebrow-soft">Body mass index</span>' +
-    '<div style="display:flex;align-items:baseline;gap:12px;margin-top:8px;">' +
+    '<div style="display:flex;align-items:baseline;gap:12px;margin-top:8px;flex-wrap:wrap;row-gap:6px;">' +
       '<span class="bignum">' + r.bmi.toFixed(1) + "</span>" +
       '<span class="bigunit">kg/m²</span>' +
       '<span class="chip" style="margin-left:auto;">' + esc(cat.label) + "</span>" +
@@ -2355,22 +2447,32 @@ var STEPS = [
   {
     key: "patient", label: "Patient & physical", tag: "Record · ASA · BMI",
     render: function () {
-      var units = get("units") || "metric";
-      var fields = units === "imperial"
-        ? '<div class="grid2">' +
-            '<div class="field"><span class="flabel">Weight</span><div class="grid2 keep2" style="gap:10px;">' +
-              '<input type="number" inputmode="decimal" data-field="wtSt" min="0" max="60" placeholder="st" aria-label="Weight in stone" />' +
-              '<input type="number" inputmode="decimal" data-field="wtLb" min="0" max="13" placeholder="lbs" aria-label="Weight in pounds" />' +
-            "</div></div>" +
-            '<div class="field"><span class="flabel">Height</span><div class="grid2 keep2" style="gap:10px;">' +
-              '<input type="number" inputmode="decimal" data-field="htFt" min="1" max="8" placeholder="ft" aria-label="Height in feet" />' +
-              '<input type="number" inputmode="decimal" data-field="htIn" min="0" max="11" placeholder="in" aria-label="Height in inches" />' +
-            "</div></div>" +
-          "</div>"
-        : '<div class="grid2 keep2">' +
-            textField("wtKg", "Weight (kg)", { type: "number", numeric: true, step: "0.1", min: 1, max: 400, placeholder: "e.g. 78" }) +
-            textField("htCm", "Height (cm)", { type: "number", numeric: true, step: "0.1", min: 40, max: 250, placeholder: "e.g. 172" }) +
-          "</div>";
+      /* Weight and height each in their own units (21 Dec 2026): patients
+         often know one metric and the other imperial. */
+      var num = function (key, ph, label, attrs) {
+        return '<input type="number" inputmode="decimal" data-field="' + key + '" placeholder="' + ph + '"' +
+          ' aria-label="' + label + '"' + (attrs || "") + " />";
+      };
+      var fields = '<div class="grid2 keep2">' +
+        '<div class="field">' +
+          '<div class="unithead"><span class="flabel" id="wt_label">Weight</span>' +
+            unitSwitch("wtUnits", WT_UNITS, weightUnits(), "Weight units") + "</div>" +
+          (weightUnits() === "kg"
+            ? num("wtKg", "kg", "Weight in kilograms", ' step="0.1" min="1" max="400"')
+            : '<div class="grid2 keep2" style="gap:8px;">' +
+                num("wtSt", "st", "Weight, stone", ' min="0" max="60"') +
+                num("wtLb", "lb", "Weight, pounds", ' step="0.5" min="0"') + "</div>") +
+        "</div>" +
+        '<div class="field">' +
+          '<div class="unithead"><span class="flabel" id="ht_label">Height</span>' +
+            unitSwitch("htUnits", HT_UNITS, heightUnits(), "Height units") + "</div>" +
+          (heightUnits() === "cm"
+            ? num("htCm", "cm", "Height in centimetres", ' step="0.1" min="40" max="250"')
+            : '<div class="grid2 keep2" style="gap:8px;">' +
+                num("htFt", "ft", "Height, feet", ' min="1" max="8"') +
+                num("htIn", "in", "Height, inches", ' step="0.5" min="0" max="11.5"') + "</div>") +
+        "</div>" +
+      "</div>";
 
       return '<h2 class="step" tabindex="-1">Patient &amp; physical status</h2>' +
         '<p class="lede">Who this record is about, and the physical findings that bear on sedation.</p>' +
@@ -2400,10 +2502,8 @@ var STEPS = [
         '<h3 class="block">ASA classification</h3>' +
         radioList("asa", ASA) +
         '<h3 class="block">Height &amp; weight</h3>' +
-        '<div class="opts-row" style="margin-top:14px;">' +
-          '<button type="button" class="opt opt-compact" aria-pressed="' + (units === "metric") + '" data-act="radio" data-key="units" data-val="metric">Metric</button>' +
-          '<button type="button" class="opt opt-compact" aria-pressed="' + (units === "imperial") + '" data-act="radio" data-key="units" data-val="imperial">Imperial</button>' +
-        "</div>" + fields +
+        '<p class="lede">Each in the units the patient knows it in. Switching converts anything already entered.</p>' +
+        fields +
         '<div data-live="bmi" aria-live="polite">' + bmiResultHTML() + "</div>" +
 
         '<h3 class="block">Baseline observations</h3>' +
@@ -2589,7 +2689,7 @@ var STEPS = [
       var mdasResult = t.complete
         ? '<div class="resultcard" aria-live="polite" style="border-color:' + (t.sum >= 19 ? "var(--clay)" : "var(--line)") + ';">' +
             '<span class="eyebrow-soft">Total MDAS score</span>' +
-            '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
+            '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap;row-gap:6px;">' +
               '<span class="bignum">' + t.sum + '</span><span class="bigunit">/ 25</span>' +
               (t.sum >= 19 ? '<span class="chip" style="margin-left:auto;color:var(--clay);background:var(--alert-bg);border-color:#C43A3255;">Severe dental phobia</span>' : "") +
             "</div>" +
@@ -2600,7 +2700,7 @@ var STEPS = [
 
       var part1 = '<div class="panel">' +
         '<span class="eyebrow-soft">Part 1 · Anxiety</span>' +
-        '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
+        '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap;row-gap:6px;">' +
           '<span style="font-family:var(--serif);font-size:26px;font-weight:600;color:var(--ink);">' +
             (p.p1 == null ? "—" : p.p1) + "</span>" +
           '<span style="font-size:13px;color:var(--soft);">' +
@@ -2619,7 +2719,7 @@ var STEPS = [
             var band = iosnBand(total);
             return '<div class="resultcard" aria-live="polite" style="border-color:' + band.color + ';">' +
               '<span class="eyebrow-soft">Total IOSN score</span>' +
-              '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;">' +
+              '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap;row-gap:6px;">' +
                 '<span class="bignum">' + total + '</span><span class="bigunit">/ 12</span>' +
                 '<span class="chip" style="margin-left:auto;">' + esc(band.label) + " need</span>" +
               "</div>" +
@@ -3700,7 +3800,8 @@ root.addEventListener("click", function (e) {
   if (act === "radio") {
     var k = el.getAttribute("data-key"), v = el.getAttribute("data-val");
     /* Tapping a chosen option clears it, except units, which always have a value */
-    set(k, (get(k) === v && k !== "units") ? undefined : v);
+    if (k === "wtUnits" || k === "htUnits") { switchUnits(k, v); render(false); return; }
+    set(k, (get(k) === v && UNIT_KEYS.indexOf(k) < 0) ? undefined : v);
     render(false); return;
   }
 

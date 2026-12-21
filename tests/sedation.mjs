@@ -1041,6 +1041,54 @@ async function testQuickPhrases() {
     t === 'LL8 surgical removal. Alternatives discussed, including local anaesthetic alone and general anaesthesia; the patient prefers sedation.', t);
 }
 
+async function testMixedUnits() {
+  section('Weight and height each in their own units');
+  const ctx = await boot();
+  const d = ctx.doc;
+  const w = ctx.win;
+  await begin(ctx);
+  const bmi = () => { const b = w.eval('computeBMI()'); return b ? b.bmi : null; };
+
+  ok('kilograms and centimetres to begin with, as before',
+    !!d.querySelector('[data-field="wtKg"]') && !!d.querySelector('[data-field="htCm"]'));
+  field(d, 'wtKg', '78');
+  radio(d, 'htUnits', 'ftin'); await tick(15);
+  ok('height can go to feet and inches while weight stays in kilograms',
+    !!d.querySelector('[data-field="wtKg"]') && !!d.querySelector('[data-field="htFt"]'));
+  field(d, 'htFt', '5'); field(d, 'htIn', '9');
+  ok('and the BMI comes from the two together', bmi() === 25.4, bmi());
+
+  radio(d, 'wtUnits', 'stlb'); await tick(15);
+  ok('switching the weight converts what was entered (78 kg is 12 st 4 lb)',
+    d.querySelector('[data-field="wtSt"]').value === '12' && d.querySelector('[data-field="wtLb"]').value === '4',
+    `${d.querySelector('[data-field="wtSt"]').value} st ${d.querySelector('[data-field="wtLb"]').value} lb`);
+  ok('and the record holds one weight, not two', answers(ctx).wtKg === undefined);
+  radio(d, 'htUnits', 'cm'); await tick(15);
+  ok('stone and pounds work alongside centimetres (5 ft 9 in is 175 cm)',
+    d.querySelector('[data-field="htCm"]').value === '175' && bmi() === 25.5, `${answers(ctx).htCm} cm, BMI ${bmi()}`);
+  radio(d, 'wtUnits', 'kg'); await tick(15);
+  ok('and back to kilograms', d.querySelector('[data-field="wtKg"]').value === '78', d.querySelector('[data-field="wtKg"]').value);
+  radio(d, 'wtUnits', 'kg'); await tick(15);
+  ok('tapping the unit already chosen leaves it chosen',
+    !!d.querySelector('[data-field="wtKg"]') && answers(ctx).wtUnits === 'kg');
+
+  radio(d, 'wtUnits', 'stlb'); await tick(15);
+  field(d, 'wtSt', '70'); field(d, 'wtLb', '0');
+  ok('a weight in stone is still checked for typing errors, in kilograms',
+    w.eval('rangeWarnings()').some((m) => /Weight of 444\.5 kg is outside/.test(m)), w.eval('rangeWarnings()').join(' | '));
+
+  /* A record saved before 21 December 2026 has one `units` answer */
+  w.eval(`state.a = { units: "imperial", wtSt: "11", wtLb: "0", htFt: "5", htIn: "6" }; render(false);`);
+  await tick(20);
+  ok('an older imperial record still shows stone and feet, and still has a BMI',
+    !!d.querySelector('[data-field="wtSt"]') && !!d.querySelector('[data-field="htFt"]') && bmi() === 24.9, bmi());   // 69.9 kg, 1.676 m
+  radio(d, 'wtUnits', 'kg'); await tick(15);
+  ok('and switching one of them leaves the other as it was',
+    d.querySelector('[data-field="wtKg"]').value === '69.9' && !!d.querySelector('[data-field="htFt"]') &&
+    answers(ctx).units === undefined && answers(ctx).htUnits === 'ftin',
+    JSON.stringify(answers(ctx)));
+}
+
 async function run() {
   const t0 = Date.now();
   await testBoots();
@@ -1066,6 +1114,7 @@ async function run() {
   await testTypedDob();
   await testDeviceDefaults();
   await testQuickPhrases();
+  await testMixedUnits();
   console.log('\n' + '='.repeat(60));
   console.log(`  ${pass} passed, ${fail} failed   (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   if (fail) { console.log('\nFailed:\n' + failures.map((f) => '  - ' + f).join('\n')); process.exit(1); }
