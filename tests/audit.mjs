@@ -222,6 +222,8 @@ section('Saving to the account');
   ok('a case only on this device goes up to the account', acct.store.has(longId(1)) && Object.keys(t.A.pending()).length === 0, JSON.stringify([...acct.store.keys()]));
   ok('a case only in the account comes down to this device', t.A.visits().some((v) => v.id === longId(2)));
   ok('and the page says it is saved to the account', t.A.sync().state === 'ok' && /Saved to your account/.test(t.text()));
+  ok('without also warning that the cases exist only in this browser', !/exist only in this browser/.test(t.text()) && !t.$('#backup-nag'));
+  ok('and the intro does not say "this device only"', !/device only/.test(t.$('.intro').textContent));
 }
 {
   // newer wins, both ways

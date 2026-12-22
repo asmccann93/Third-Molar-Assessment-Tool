@@ -489,7 +489,7 @@
   </header>
 
   <p class="intro">Record each surgical appointment and its outcome at review, and see your own complication
-    rates beside the figures you quote patients. Cases are kept in this browser on this device only, with no
+    rates beside the figures you quote patients. Cases are saved in this browser and to your account, with no
     patient identifiers: just the date, the tooth or site, the procedure and what happened.</p>
 
   <nav class="tabs noprint" aria-label="Audit sections">
@@ -686,6 +686,9 @@ function setSync(state) {
   if (state === "ok") sync.at = Date.now();
   var el = document.getElementById("sync-line");
   if (el) el.outerHTML = syncLineHTML();
+  // The "only in this browser" warning stops being true once the account has them.
+  var nag = state === "ok" && document.getElementById("backup-nag");
+  if (nag) nag.parentNode.removeChild(nag);
 }
 
 function syncLineHTML() {
@@ -964,7 +967,7 @@ function renderCases() {
   var changedSince = visits.some(function (v) { return !last || v.updated > last; });
   var h = storageWarning() + syncLineHTML();
   if (visits.length && changedSince && sync.state !== "ok" && (!last || Date.now() - last > 30 * 864e5)) {
-    h += '<div class="notice">' + (last ? "Your last backup was more than a month ago." : "You have not backed up these cases yet.") +
+    h += '<div class="notice" id="backup-nag">' + (last ? "Your last backup was more than a month ago." : "You have not backed up these cases yet.") +
       ' They exist only in this browser. <a href="#backup">Back up now</a>.</div>';
   }
   h += '<div class="stat-row"><div class="stat"><span class="k">Appointments</span><span class="v">' + visits.length + '</span></div>' +
