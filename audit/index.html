@@ -511,7 +511,7 @@
 <script>
 "use strict";
 
-var APP_VERSION = "0.1.1";
+var APP_VERSION = "0.2.0";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- what can be recorded ----------
@@ -662,6 +662,140 @@ function sanitizeVisit(v) {
 }
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+/* ---------- saving to the account (0.2.0) ----------
+   The device copy is always written first, so nothing waits on the network
+   and the audit works without signal. Each change is then copied to the
+   account through /api/audit. Appointments changed here and not yet confirmed
+   by the account are "pending"; a deleted appointment leaves a tombstone so
+   other devices learn of the deletion. Whichever copy has the later "updated"
+   time wins, here and on the server. */
+var TOMB_KEY = "osa.audit.tomb.v1", PENDING_KEY = "osa.audit.pending.v1";
+var tomb = load(TOMB_KEY, {}) || {};
+var pending = load(PENDING_KEY, {}) || {};
+var sync = { state: "idle", at: null };
+var syncing = false, retryTimer = null;
+var SYNC_ID = /^[A-Za-z0-9_-]{4,40}$/;
+
+function markChanged(id) { pending[id] = 1; save(PENDING_KEY, pending); }
+function markDeleted(id) { tomb[id] = Date.now(); pending[id] = 1; save(TOMB_KEY, tomb); save(PENDING_KEY, pending); }
+function pendingCount() { return Object.keys(pending).length; }
+
+function setSync(state) {
+  sync.state = state;
+  if (state === "ok") sync.at = Date.now();
+  var el = document.getElementById("sync-line");
+  if (el) el.outerHTML = syncLineHTML();
+}
+
+function syncLineHTML() {
+  var n = pendingCount();
+  var t = {
+    idle: "Saved on this device.",
+    checking: "Checking your account\u2026",
+    ok: "Saved to your account" + (n ? " (" + n + " waiting to save)" : "") +
+      (sync.at ? ", " + new Date(sync.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "") + ".",
+    unconfigured: "Saved on this device only. Saving to your account has not been set up yet.",
+    signedout: "Saved on this device. Sign in again to save to your account.",
+    offline: "Saved on this device. It will be saved to your account when you are back online.",
+    error: "Saved on this device. Your account could not be reached, so it will try again shortly."
+  }[sync.state] || "";
+  var cls = sync.state === "ok" && !n ? "notice info" : sync.state === "ok" || sync.state === "checking" || sync.state === "idle" ? "notice info" : "notice";
+  return '<div id="sync-line" class="' + cls + '" role="status">' + esc(t) + '</div>';
+}
+
+/* Fold the account's copy into this device's. */
+function mergeRemote(remote) {
+  var changed = false;
+  var byId = {};
+  visits.forEach(function (v) { byId[v.id] = v; });
+  remote.forEach(function (r) {
+    var local = byId[r.id];
+    var gone = tomb[r.id];
+    if (r.deleted) {
+      if (local && local.updated <= r.updated) {
+        visits = visits.filter(function (v) { return v.id !== r.id; });
+        delete byId[r.id]; delete pending[r.id]; changed = true;
+      }
+      if (!gone || gone < r.updated) { tomb[r.id] = r.updated; if (!local) delete pending[r.id]; }
+      return;
+    }
+    if (gone && gone >= r.updated) return;              // deleted here, after the account's copy
+    if (!local) {
+      var clean = sanitizeVisit(r);
+      if (clean) { clean.updated = r.updated; visits.push(clean); byId[r.id] = clean; changed = true; }
+      if (gone) delete tomb[r.id];
+      return;
+    }
+    if (r.updated > local.updated) {
+      var c2 = sanitizeVisit(r);
+      if (c2) { c2.updated = r.updated; visits[visits.indexOf(local)] = c2; byId[r.id] = c2; delete pending[r.id]; changed = true; }
+    } else if (r.updated === local.updated) {
+      delete pending[r.id];
+    }
+  });
+  // Anything here that the account does not have, or has an older copy of, goes up.
+  var remoteAt = {};
+  remote.forEach(function (r) { remoteAt[r.id] = r.updated; });
+  visits.forEach(function (v) { if (!(v.id in remoteAt) || remoteAt[v.id] < v.updated) pending[v.id] = 1; });
+  Object.keys(tomb).forEach(function (id) { if (!(id in remoteAt) || remoteAt[id] < tomb[id]) pending[id] = 1; });
+  save(KEY, visits); save(TOMB_KEY, tomb); save(PENDING_KEY, pending);
+  return changed;
+}
+
+function outgoing() {
+  var byId = {};
+  visits.forEach(function (v) { byId[v.id] = v; });
+  return Object.keys(pending).filter(function (id) { return SYNC_ID.test(id); }).map(function (id) {
+    if (byId[id]) return byId[id];
+    if (tomb[id]) return { id: id, deleted: true, updated: tomb[id] };
+    return null;
+  }).filter(Boolean);
+}
+
+function syncNow() {
+  if (syncing) return Promise.resolve();
+  if (typeof fetch !== "function") return Promise.resolve();
+  if (typeof navigator !== "undefined" && navigator.onLine === false) { setSync("offline"); return Promise.resolve(); }
+  syncing = true;
+  if (sync.state !== "ok") setSync("checking");
+  var done = function (state) {
+    syncing = false; setSync(state);
+    if (state === "error") { clearTimeout(retryTimer); retryTimer = setTimeout(syncNow, 60000); }
+  };
+  return fetch("/api/audit", { headers: { accept: "application/json" }, credentials: "same-origin" })
+    .then(function (r) {
+      if (r.status === 401 || r.status === 403) return { stop: "signedout" };
+      if (!r.ok) return { stop: "error" };
+      return r.json();
+    })
+    .then(function (data) {
+      if (data.stop) return data.stop;
+      if (!data.configured) return "unconfigured";
+      var redraw = mergeRemote(Array.isArray(data.visits) ? data.visits : []);
+      if (redraw && !F) route();
+      var batch = outgoing();
+      var chunks = [];
+      for (var i = 0; i < batch.length; i += 200) chunks.push(batch.slice(i, i + 200));
+      return chunks.reduce(function (p, chunk) {
+        return p.then(function (state) {
+          if (state !== "ok") return state;
+          return fetch("/api/audit", {
+            method: "POST", credentials: "same-origin",
+            headers: { "content-type": "application/json", accept: "application/json" },
+            body: JSON.stringify({ visits: chunk })
+          }).then(function (r) {
+            if (r.status === 401 || r.status === 403) return "signedout";
+            if (!r.ok) return "error";
+            chunk.forEach(function (v) { delete pending[v.id]; });
+            save(PENDING_KEY, pending);
+            return "ok";
+          });
+        });
+      }, Promise.resolve("ok"));
+    })
+    .then(done, function () { done("error"); });
+}
 function today() {
   var d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -828,8 +962,8 @@ function renderCases() {
   var teeth = visits.reduce(function (n, v) { return n + v.items.length; }, 0);
   var last = load(BACKUP_KEY, null);
   var changedSince = visits.some(function (v) { return !last || v.updated > last; });
-  var h = storageWarning();
-  if (visits.length && changedSince && (!last || Date.now() - last > 30 * 864e5)) {
+  var h = storageWarning() + syncLineHTML();
+  if (visits.length && changedSince && sync.state !== "ok" && (!last || Date.now() - last > 30 * 864e5)) {
     h += '<div class="notice">' + (last ? "Your last backup was more than a month ago." : "You have not backed up these cases yet.") +
       ' They exist only in this browser. <a href="#backup">Back up now</a>.</div>';
   }
@@ -1033,6 +1167,8 @@ function saveForm() {
   var i = visits.findIndex(function (v) { return v.id === rec.id; });
   if (i >= 0) visits[i] = rec; else visits.push(rec);
   if (!save(KEY, visits)) { errors = ["This browser would not save the appointment."]; renderForm(); return; }
+  markChanged(rec.id);
+  syncNow();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   location.hash = "#cases";
 }
@@ -1126,8 +1262,11 @@ function benchRows() {
 
 function renderBackup() {
   var last = load(BACKUP_KEY, null);
-  var h = storageWarning() + '<section class="card"><h2 class="block">Back up your cases</h2>' +
-    '<p class="lede">Cases are kept only in this browser on this device. The sign-in protects this page, not the stored cases: they stay here after you sign out, until you delete them. Clearing the browser\'s data deletes them, and Safari on an iPhone or iPad may clear them if the site is not opened for a week or more, unless it has been added to the home screen. Save a backup file regularly, somewhere safe.</p>' +
+  var h = storageWarning() + '<section class="card"><h2 class="block">Your account</h2>' + syncLineHTML() +
+    '<p class="lede">Each appointment is saved in this browser first, then to your account, so it is there on any device you sign in on and survives the browser\'s data being cleared. A copy stays on this device too, including after you sign out.</p>' +
+    '<div class="form-actions"><button type="button" class="btn-quiet" id="sync-now">Save to my account now</button></div></section>' +
+    '<section class="card"><h2 class="block">Back up your cases</h2>' +
+    '<p class="lede">A backup file is a second copy you keep yourself. Without account saving, cases are kept only in this browser: clearing its data deletes them, and Safari on an iPhone or iPad may clear them if the site is not opened for a week or more, unless it has been added to the home screen.</p>' +
     '<p class="field-hint">' + (last ? "Last backup: " + esc(new Date(last).toLocaleString("en-GB")) : "No backup made from this browser yet.") + '</p>' +
     '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn-primary" id="export-json">Save a backup file</button>' +
     '<button type="button" class="btn-quiet" id="import-json">Restore from a backup</button>' +
@@ -1144,7 +1283,7 @@ function renderBackup() {
     }).join("") +
     '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn-quiet" id="reset-bench">Restore the consent form figures</button></div></section>';
 
-  h += '<section class="card"><h2 class="block">Delete everything</h2><p class="lede">Removes every appointment from this browser. Save a backup first if you may want them back.</p>' +
+  h += '<section class="card"><h2 class="block">Delete everything</h2><p class="lede">Removes every appointment from this browser and, once it is set up, from your account. Save a backup first if you may want them back.</p>' +
     '<button type="button" class="btn-danger' + (wipeArmed ? " armed" : "") + '" id="wipe" style="margin-left:0">' +
     (wipeArmed ? "Tap again to delete all " + visits.length + " appointments" : "Delete all appointments") + '</button></section>';
   view.innerHTML = h;
@@ -1190,8 +1329,8 @@ function importText(text) {
   var added = 0, updated = 0, kept = 0;
   incoming.forEach(function (v) {
     var i = visits.findIndex(function (x) { return x.id === v.id; });
-    if (i < 0) { visits.push(v); added++; }
-    else if (v.updated > visits[i].updated) { visits[i] = v; updated++; }
+    if (i < 0) { visits.push(v); added++; pending[v.id] = 1; delete tomb[v.id]; }
+    else if (v.updated > visits[i].updated) { visits[i] = v; updated++; pending[v.id] = 1; }
     else kept++;
   });
   if (data.bench && typeof data.bench === "object") {
@@ -1201,7 +1340,8 @@ function importText(text) {
     });
     save(BENCH_KEY, bench);
   }
-  save(KEY, visits);
+  save(KEY, visits); save(PENDING_KEY, pending); save(TOMB_KEY, tomb);
+  if (added || updated) syncNow();
   return { added: added, updated: updated, kept: kept, skipped: data.visits.length - incoming.length };
 }
 
@@ -1244,7 +1384,7 @@ document.addEventListener("click", function (e) {
     if (b.id === "delete") {
       if (!deleteArmed) { deleteArmed = true; renderForm("#delete"); return; }
       visits = visits.filter(function (x) { return x.id !== F.id; });
-      save(KEY, visits); location.hash = "#cases"; return;
+      save(KEY, visits); markDeleted(F.id); syncNow(); location.hash = "#cases"; return;
     }
   }
 
@@ -1265,10 +1405,12 @@ document.addEventListener("click", function (e) {
   }
   if (b.id === "export-csv") { download("complication-audit-" + today() + ".csv", toCSV(), "text/csv"); return; }
   if (b.id === "import-json") { document.getElementById("import-file").click(); return; }
+  if (b.id === "sync-now") { syncNow(); return; }
   if (b.id === "reset-bench") { bench = {}; save(BENCH_KEY, bench); renderBackup(); return; }
   if (b.id === "wipe") {
     if (!wipeArmed) { wipeArmed = true; renderBackup(); return; }
-    visits = []; save(KEY, visits); wipeArmed = false; renderBackup();
+    visits.forEach(function (v) { markDeleted(v.id); });
+    visits = []; save(KEY, visits); wipeArmed = false; renderBackup(); syncNow();
     document.getElementById("backup-msg").textContent = "All appointments deleted.";
     return;
   }
@@ -1317,11 +1459,14 @@ document.addEventListener("change", function (e) {
 window.addEventListener("hashchange", function () { if (!/^#(new|edit)/.test(location.hash)) F = null; });
 
 route();
+syncNow();
+window.addEventListener("online", syncNow);
 
 /* For the test suite. Not used by the page. */
 window.__audit = {
   visits: function () { return visits; }, computeRates: computeRates, wilson: wilson, verdict: verdict,
-  toCSV: toCSV, importText: importText, backupJSON: backupJSON, sanitizeVisits: sanitizeVisits, benchFor: benchFor
+  toCSV: toCSV, importText: importText, backupJSON: backupJSON, sanitizeVisits: sanitizeVisits, benchFor: benchFor,
+  syncNow: syncNow, sync: function () { return sync; }, pending: function () { return pending; }, tomb: function () { return tomb; }
 };
 </script>
 <footer class="osft">

@@ -141,6 +141,9 @@ jobs:
       - name: Complication audit, in jsdom
         run: node tests/audit.mjs
 
+      - name: Complication audit account storage (/api/audit)
+        run: node tests/audit-api.mjs
+
       # The browser suites. Until 21 Dec 2026 these were run by hand only, on
       # the belief that this runner had no browser; it has Chrome, which the
       # implant viewer step above already uses. tests/browser-shim.cjs points

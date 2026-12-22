@@ -419,9 +419,11 @@
     <p><strong>Implant case assessment</strong> is a preview, open only to its author. It asks for a sign-in
       to reach it, but what is entered, and any scan opened in it, stays on the device.</p>
     <p><strong>Complication audit</strong> needs a sign-in and is kept to the practice's account administrator.
-      It keeps the appointments recorded in it in the browser, on the device used: dates, teeth or sites,
-      procedures and outcomes, never a patient's name or number. They stay on that device, including after
-      signing out, and leave it only if a backup or spreadsheet file is saved.</p>
+      It records dates, teeth or sites, procedures and outcomes, never a patient's name or number. Each
+      appointment is kept in the browser on the device used, including after signing out, and is also saved
+      to the administrator's account in a database hosted in Europe (Upstash, through Vercel), so that it is
+      available on any device they sign in on. Nothing else is sent anywhere unless a backup or spreadsheet
+      file is saved.</p>
     <p><strong>AI Notes</strong> is used only by staff at the developer's own practice. It records a consent
       discussion; the recording is sent to a transcription service and the transcript to an AI service to
       draft a note, both processing it in Europe. Nothing from a consultation is kept after the session

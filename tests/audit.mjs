@@ -25,13 +25,16 @@ const section = (t) => console.log(`\n${t}`);
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const near = (a, b, tol = 0.0005) => Math.abs(a - b) < tol;
 
-function boot(seed) {
+function boot(seed, server, opts = {}) {
   const errors = [];
   const dom = new JSDOM(html, {
     runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://oralsurgeryassess.com/audit/',
     beforeParse(win) {
       win.scrollTo = () => {}; win.print = () => {};
       if (seed) win.localStorage.setItem('osa.audit.v1', JSON.stringify(seed));
+      if (opts.storage) for (const [k, v] of Object.entries(opts.storage)) win.localStorage.setItem(k, v);
+      if (opts.offline) Object.defineProperty(win.navigator, 'onLine', { get: () => !!opts.online?.(), configurable: true });
+      if (server) win.fetch = server.fetch;
       win.addEventListener('error', (e) => errors.push(e.message));
     }
   });
@@ -178,12 +181,108 @@ section('Backup, restore and CSV');
   ok('with a fixed header and no identifiers', lines[0].startsWith('appointment,date,iv_sedation') && !/Jane|Smith|0101011234/.test(csv));
 }
 
+/* A fake /api/audit: keeps the newer copy of each entry, as the server does. */
+function fakeAccount({ configured = true, status = 200 } = {}) {
+  const store = new Map();
+  const log = [];
+  const res = (code, body) => ({ ok: code >= 200 && code < 300, status: code, json: async () => body });
+  return {
+    store, log,
+    fetch: async (url, o = {}) => {
+      const method = (o.method || 'GET').toUpperCase();
+      log.push(method + ' ' + url);
+      if (url !== '/api/audit') return res(404, {});
+      if (status !== 200) return res(status, { error: 'x' });
+      if (!configured) return res(200, { configured: false });
+      if (method === 'GET') return res(200, { configured: true, visits: [...store.values()] });
+      const body = JSON.parse(o.body);
+      for (const v of body.visits) { const have = store.get(v.id); if (!have || have.updated < v.updated) store.set(v.id, v); }
+      return res(200, { configured: true, written: body.visits.length });
+    }
+  };
+}
+const longId = (n) => 'audit' + String(n).padStart(6, '0');
+const T0 = 1766400000000;  // 22 Dec 2026
+const sv = (id, over = {}) => ({ id, date: '2026-11-02', sedation: false, sedEvents: {}, reviewed: '2026-11-12', updated: T0,
+  items: [{ id: id + 'i', proc: 'ltm', tooth: '48', ianRisk: 'standard', lingRisk: 'standard', smoker: false, comps: {} }], ...over });
+
+section('Saving to the account');
+{
+  const acct = fakeAccount({ configured: false });
+  const t = boot([sv(longId(1))], acct);
+  await tick(30);
+  ok('no database yet: says it is saving on this device only', t.A.sync().state === 'unconfigured' &&
+    /Saving to your account has not been set up yet/.test(t.text()), t.A.sync().state);
+}
+{
+  const acct = fakeAccount();
+  acct.store.set(longId(2), sv(longId(2), { date: '2026-10-05' }));
+  const t = boot([sv(longId(1))], acct);
+  await tick(40);
+  ok('a case only on this device goes up to the account', acct.store.has(longId(1)) && Object.keys(t.A.pending()).length === 0, JSON.stringify([...acct.store.keys()]));
+  ok('a case only in the account comes down to this device', t.A.visits().some((v) => v.id === longId(2)));
+  ok('and the page says it is saved to the account', t.A.sync().state === 'ok' && /Saved to your account/.test(t.text()));
+}
+{
+  // newer wins, both ways
+  const acct = fakeAccount();
+  acct.store.set(longId(3), sv(longId(3), { updated: T0 + 5000, reviewed: '2026-11-20' }));
+  acct.store.set(longId(4), sv(longId(4), { updated: T0 }));
+  const t = boot([sv(longId(3), { updated: T0 }), sv(longId(4), { updated: T0 + 9000, reviewed: '2026-12-01' })], acct);
+  await tick(40);
+  ok('a newer copy in the account replaces this device\'s', t.A.visits().find((v) => v.id === longId(3)).reviewed === '2026-11-20');
+  ok('a newer copy here replaces the account\'s', acct.store.get(longId(4)).reviewed === '2026-12-01');
+}
+{
+  // a deletion travels, and is not undone by the other device
+  const acct = fakeAccount();
+  const a = boot([sv(longId(5)), sv(longId(6))], acct);
+  await tick(40);
+  await a.go('#edit/' + longId(5));
+  a.$('#delete').click(); a.$('#delete').click(); await tick(40);
+  ok('deleting here sends a tombstone to the account', acct.store.get(longId(5))?.deleted === true, JSON.stringify(acct.store.get(longId(5))));
+  const b = boot([sv(longId(5)), sv(longId(6))], acct);   // another device still holding it
+  await tick(40);
+  ok('another device drops it instead of putting it back', !b.A.visits().some((v) => v.id === longId(5)) && b.A.visits().some((v) => v.id === longId(6)));
+  ok('and does not resend it', acct.store.get(longId(5)).deleted === true);
+}
+{
+  const acct = fakeAccount({ status: 401 });
+  const t = boot([sv(longId(7))], acct);
+  await tick(30);
+  ok('signed out: asks to sign in again, keeps the case here', t.A.sync().state === 'signedout' && t.A.visits().length === 1);
+}
+{
+  let online = false;
+  const acct = fakeAccount();
+  const t = boot([sv(longId(8))], acct, { offline: true, online: () => online });
+  await tick(30);
+  ok('offline: saved here and waiting', t.A.sync().state === 'offline' && !acct.store.size, t.A.sync().state);
+  online = true; t.win.dispatchEvent(new t.win.Event('online')); await tick(40);
+  ok('back online: it catches up by itself', acct.store.has(longId(8)) && t.A.sync().state === 'ok', t.A.sync().state);
+}
+{
+  // a case saved in the form goes up straight away
+  const acct = fakeAccount();
+  const t = boot(null, acct);
+  await tick(30);
+  await t.go('#new');
+  t.btn('sedation', null, null, 'no'); t.btn('proc', 0, null, 'simple');
+  const tooth = t.$('#tooth-0'); tooth.value = '24'; tooth.dispatchEvent(new t.win.Event('input', { bubbles: true })); await tick();
+  t.$('#save').click(); await tick(50);
+  const id = t.A.visits()[0].id;
+  ok('a new case reaches the account when it is saved', acct.store.has(id) && acct.store.get(id).items[0].tooth === '24');
+  ok('its id is one the server accepts', /^[A-Za-z0-9_-]{4,40}$/.test(id) && /^[A-Za-z0-9_-]{4,40}$/.test(t.A.visits()[0].items[0].id));
+}
+
 section('Page');
 {
   const t = boot();
   ok('no script errors', t.errors.length === 0, t.errors.join(' | '));
   const app = html.slice(html.indexOf('var APP_VERSION'), html.indexOf('<footer class="osft">'));
-  ok('the audit script sends nothing anywhere', app.length > 1000 && !/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(app));
+  const calls = app.match(/fetch\(\s*"[^"]*"/g) || [];
+  ok('the audit script talks only to its own endpoint', app.length > 1000 && calls.length >= 2 &&
+    calls.every((c) => /fetch\(\s*"\/api\/audit"/.test(c)) && !/XMLHttpRequest|sendBeacon|WebSocket/.test(app), calls.join(' '));
 }
 
 console.log(`\n==============================================\n  ${pass} passed, ${fail} failed\n==============================================`);
