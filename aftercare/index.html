@@ -240,11 +240,10 @@
   .lf-cols h3 { font-family:var(--serif); font-size:17px; font-weight:600; margin:16px 0 6px; color:var(--navy); }
   .lf-cols ul { margin:0; padding-left:18px; }
   .lf-cols li { font-size:14.5px; line-height:1.55; margin-bottom:6px; color:var(--ink); }
-  .lf-alerts { margin-top:12px; gap:12px; }
+  .lf-alerts { margin-top:12px; gap:12px; grid-template-columns:1fr; }
+  .lf-ooh { font-size:14.5px; font-weight:600; color:var(--navy); margin:8px 0 2px; }
   .lf-box { border:1.5px solid var(--chip-line); background:var(--tint-soft); border-radius:8px; padding:4px 14px 10px; }
   .lf-box h3 { margin-top:10px; }
-  .lf-urgent { border-color:#E3A9B1; background:var(--alert-bg); }
-  .lf-urgent h3 { color:var(--clay); }
   .lf-contact { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:10px; margin-top:14px; }
   .lf-contact > div { border:1.5px solid var(--navy); border-radius:8px; padding:9px 12px; min-height:58px; }
   .lf-contact .k { display:block; font-family:var(--mono); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
@@ -259,6 +258,8 @@
     .leaflet:last-of-type { break-after:auto; }
     body[data-print="extraction"] #leaflet-sedation, body[data-print="sedation"] #leaflet-extraction { display:none !important; }
     .lf-cols { grid-template-columns:1fr 1fr !important; }
+    .lf-alerts { grid-template-columns:1fr !important; }
+    .lf-ooh { font-size:13.2px; }
     .lf-contact { grid-template-columns:1.4fr 1fr 1fr !important; }
     .lf-cols li { font-size:13.2px; line-height:1.42; margin-bottom:4px; }
     .lf-cols h3 { font-size:16px; margin:11px 0 4px; }
@@ -433,9 +434,6 @@
       <input class="text-in" id="p-name" type="text" autocomplete="organization" maxlength="80" /></div>
     <div class="field"><label class="field-label" for="p-phone">Phone number</label>
       <input class="text-in" id="p-phone" type="text" inputmode="tel" autocomplete="off" maxlength="40" /></div>
-    <div class="field"><label class="field-label" for="p-ooh">Out-of-hours number</label>
-      <div class="field-hint">The number patients should call when the practice is closed.</div>
-      <input class="text-in" id="p-ooh" type="text" inputmode="tel" autocomplete="off" maxlength="40" /></div>
   </section>
 
   <nav class="toc noprint" aria-label="Leaflets">
@@ -511,21 +509,14 @@
           <li>swelling gets worse after the third day, or you feel unwell or feverish</li>
           <li>your lip, chin or tongue still feels numb the day after your treatment</li>
         </ul>
-      </section>
-      <section class="lf-box lf-urgent">
-        <h3>Call 999 or go to A&amp;E if</h3>
-        <ul>
-          <li>you have difficulty breathing or swallowing</li>
-          <li>swelling spreads to your eye or down your neck</li>
-          <li>bleeding is heavy and will not stop</li>
-        </ul>
+        <p class="lf-ooh">If we are closed, phone NHS 24 on 111.</p>
       </section>
     </div>
 
     <div class="lf-contact">
       <div><span class="k">Practice</span><span class="v" data-fill="p-name"></span></div>
       <div><span class="k">Phone</span><span class="v" data-fill="p-phone"></span></div>
-      <div><span class="k">Out of hours</span><span class="v" data-fill="p-ooh"></span></div>
+      <div><span class="k">When we are closed</span><span class="v">NHS 24 on 111</span></div>
     </div>
   </article>
 
@@ -586,20 +577,14 @@
           <li>you keep being sick</li>
           <li>the place where the needle went in becomes red, swollen or painful</li>
         </ul>
-      </section>
-      <section class="lf-box lf-urgent">
-        <h3>Call 999 if</h3>
-        <ul>
-          <li>they have difficulty breathing</li>
-          <li>they cannot be woken</li>
-        </ul>
+        <p class="lf-ooh">If we are closed, phone NHS 24 on 111.</p>
       </section>
     </div>
 
     <div class="lf-contact">
       <div><span class="k">Practice</span><span class="v" data-fill="p-name"></span></div>
       <div><span class="k">Phone</span><span class="v" data-fill="p-phone"></span></div>
-      <div><span class="k">Out of hours</span><span class="v" data-fill="p-ooh"></span></div>
+      <div><span class="k">When we are closed</span><span class="v">NHS 24 on 111</span></div>
     </div>
   </article>
 
@@ -616,7 +601,7 @@
 
 /* The practice's details are copied into both leaflets as they are typed.
    Nothing is stored: a reload starts blank, by design. */
-var FIELDS = ["p-name", "p-phone", "p-ooh"];
+var FIELDS = ["p-name", "p-phone"];
 
 function fill() {
   FIELDS.forEach(function (id) {
