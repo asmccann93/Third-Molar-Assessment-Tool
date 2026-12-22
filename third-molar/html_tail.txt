@@ -5,12 +5,19 @@
     <p>Chairside decision-support tools for oral surgery and dental sedation. They support clinical
       judgement and do not replace it.</p>
     <p>Developed by Aiden McCann &middot; Dentist with special interest in oral surgery</p>
-    <nav class="osft-links" aria-label="Site">
+    <nav class="osft-links" aria-label="Tools">
       <a href="/third-molar/">Third Molar</a>
       <a href="/sedation/">Sedation</a>
       <a href="/local-anaesthetic/">Local Anaesthetic</a>
       <a href="/asa-assessment/">ASA Assessment</a>
-      <a href="/#data">How your data is handled</a>
+      <a href="/anticoagulants/">Anticoagulants</a>
+      <a href="/mronj/">MRONJ Risk</a>
+      <a href="/aftercare/">Aftercare leaflets</a>
+    </nav>
+    <nav class="osft-links osft-site" aria-label="About this site">
+      <a href="/about/">About the tools</a>
+      <a href="/terms/">Terms of use</a>
+      <a href="/privacy/">Privacy</a>
     </nav>
   </div>
 </footer>

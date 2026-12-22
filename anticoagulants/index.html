@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0F2F63" />
+<meta name="color-scheme" content="light only" />
+<title>Anticoagulants and Antiplatelets &middot; Oral Surgery Assess</title>
+<meta name="description" content="Plans dental treatment for patients taking anticoagulants or antiplatelet drugs: bleeding risk, dose timing, INR and when to seek advice." />
+<link rel="canonical" href="https://oralsurgeryassess.com/anticoagulants/" />
+<meta name="author" content="Aiden McCann" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Oral Surgery Assess" />
+<meta property="og:title" content="Anticoagulants and Antiplatelets" />
+<meta property="og:description" content="Plans dental treatment for patients taking anticoagulants or antiplatelet drugs: bleeding risk, dose timing, INR and when to seek advice." />
+<meta property="og:url" content="https://oralsurgeryassess.com/anticoagulants/" />
+<meta property="og:image" content="https://oralsurgeryassess.com/share-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Anticoagulants and Antiplatelets" />
+<meta name="twitter:description" content="Plans dental treatment for patients taking anticoagulants or antiplatelet drugs: bleeding risk, dose timing, INR and when to seek advice." />
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+<style>
+  /* Self-hosted fonts, added 21 Aug 2026. Previously these came from Google's
+     servers, so on a first visit without a connection the headings fell back to
+     Georgia and the body to the system sans - the site looked different in exactly
+     the situation the offline support exists for. Same files, same licence (OFL),
+     now served from this origin and cached by each tool's service worker. */
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/source-serif-4-500.woff2") format("woff2");}
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/source-serif-4-600.woff2") format("woff2");}
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/source-serif-4-700.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-500.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-600.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-700.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-500.woff2") format("woff2");}
+</style>
+<style>
+  :root {
+    color-scheme: light only;
+    --ink:#0F2F63; --soft:#3F5A8A; --muted:#4A6FA5;
+    --bg:#FFFFFF; --surface:#FFFFFF;
+    --line:#D6DCE8; --accent:#1E4D9B; --navy:#0F2F63;
+    --clay:#A11D2E; --amber:#8A5200;
+    --tint:#E8EEF9; --tint-soft:#F2F7FE; --chip-bg:#E7EEF9; --chip-line:#C9D9F0;
+    --alert-bg:#FDF2F2; --amber-bg:#FDF6EA; --amber-line:#EBD3A8; --ok-bg:#EEF6F1; --ok-line:#BFDCCB; --ok:#1D6B45;
+    --placeholder:#5C7BAE;
+    --serif:"Source Serif 4","Iowan Old Style",Georgia,ui-serif,serif;
+    --sans:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",monospace;
+  }
+  *, *::before, *::after { box-sizing:border-box; }
+  html { background:#FFFFFF; }
+  body { margin:0; background:#FFFFFF; font-family:var(--sans); color:var(--ink); -webkit-text-size-adjust:100%; }
+  @media (prefers-color-scheme: dark) {
+    html, body, .shell { background:#FFFFFF !important; color:var(--ink) !important; }
+  }
+  button { font:inherit; cursor:pointer; }
+
+  .shell { padding:40px 20px 24px; }
+  .wrap-narrow { max-width:660px; margin:0 auto; }
+
+  header.app { margin-bottom:22px; }
+  .eyebrow-top { font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--accent); text-transform:uppercase; }
+  h1.app { font-family:var(--serif); font-size:28px; color:var(--ink); margin:6px 0 0; font-weight:700; line-height:1.2; }
+  .byline { font-size:13px; color:var(--soft); margin-top:4px; }
+  p.intro { font-size:15.5px; line-height:1.7; color:var(--soft); margin:0 0 24px; max-width:62ch; }
+
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:22px; margin-bottom:18px; }
+  .card.accented { border-color:var(--navy); border-width:1.5px; }
+  .card.empty { border-style:dashed; text-align:center; color:var(--soft); font-size:15px; line-height:1.6; }
+  h2.block { font-family:var(--serif); font-size:19px; color:var(--ink); margin:0 0 4px; font-weight:600; }
+  p.lede { font-size:14px; color:var(--soft); margin:0 0 14px; line-height:1.55; }
+
+  .field { margin-bottom:20px; }
+  .field:last-child { margin-bottom:0; }
+  .field.sub { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); margin-bottom:0; }
+  .field-label { font-size:15px; font-weight:600; color:var(--ink); }
+  .field-label.mt { margin-top:14px; }
+  .field-label label { cursor:pointer; }
+  .field-hint { font-size:13px; color:var(--soft); margin-top:3px; line-height:1.5; }
+  .weight-row { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  input.weight { font-family:var(--mono); font-size:22px; width:140px; padding:10px 12px; border-radius:8px;
+    border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
+  input.weight.short { width:120px; }
+  input.weight:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  input.weight[aria-invalid="true"] { border-color:var(--clay); }
+  input.weight::placeholder { color:var(--placeholder); }
+
+  .opts-row { display:flex; gap:10px; margin-top:8px; }
+  .opts-row.wrap { flex-wrap:wrap; }
+  .opt { display:flex; align-items:center; justify-content:center; text-align:center; font-size:14.5px; line-height:1.35;
+    font-weight:600; padding:12px 14px; border-radius:8px; border:1.5px solid var(--line); min-height:46px;
+    background:var(--surface); color:var(--ink); flex:1 1 140px; }
+  .opt:hover { border-color:var(--chip-line); background:var(--tint-soft); }
+  .opt[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .opt:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .med-group { border:1.5px solid var(--line); border-radius:12px; overflow:hidden; margin-top:10px; }
+  .med-group + .med-group { margin-top:12px; }
+  .med-head { font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); background:var(--tint-soft); padding:9px 14px; border-bottom:1px solid var(--line); }
+  .med-row { display:flex; align-items:flex-start; gap:12px; width:100%; text-align:left;
+    background:var(--surface); border:none; border-bottom:1px solid var(--line); padding:12px 14px; }
+  .med-row:last-child { border-bottom:none; }
+  .med-row.solo { border:1.5px solid var(--line); border-radius:12px; }
+  .med-row:hover { background:var(--tint-soft); }
+  .med-row[aria-pressed="true"] { background:var(--tint); }
+  .med-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .med-check { flex-shrink:0; width:19px; height:19px; margin-top:1px; border-radius:5px;
+    border:1.5px solid var(--line); background:var(--surface); position:relative; }
+  .med-row[aria-pressed="true"] .med-check { background:var(--navy); border-color:var(--navy); }
+  .med-row[aria-pressed="true"] .med-check::after { content:""; position:absolute;
+    left:6px; top:2px; width:4px; height:9px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .med-name { display:block; font-size:14.5px; font-weight:600; color:var(--ink); line-height:1.35; }
+  .med-eg { display:block; font-size:12.5px; color:var(--soft); line-height:1.5; margin-top:2px; }
+
+  details.ranges { margin-top:12px; font-size:13.5px; color:var(--soft); }
+  details.ranges summary { cursor:pointer; font-weight:600; color:var(--accent); }
+  details.ranges table { border-collapse:collapse; width:100%; margin-top:10px; font-size:13px; }
+  details.ranges th, details.ranges td { text-align:left; vertical-align:top; padding:7px 8px; border-bottom:1px solid var(--line); line-height:1.45; }
+  details.ranges thead th { font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  details.ranges tbody th { color:var(--ink); font-weight:600; }
+
+  .result .res-eyebrow { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .result .res-head { font-family:var(--serif); font-size:24px; line-height:1.25; margin:6px 0 0; color:var(--navy); }
+  .result .res-sub { font-size:15px; line-height:1.6; color:var(--ink); margin:8px 0 0; }
+  .result.level-ok { border-color:var(--ok); }
+  .result.level-ok .res-head { color:var(--ok); }
+  .result.level-adjust .res-head { color:var(--navy); }
+  .result.level-consult { border-color:var(--amber); }
+  .result.level-consult .res-head { color:var(--amber); }
+  .result.level-stop { border-color:var(--clay); }
+  .result.level-stop .res-head { color:var(--clay); }
+  .res-facts { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .res-facts > div { flex:1 1 200px; border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .res-facts .k { display:block; font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .res-facts .v { display:block; font-size:14px; font-weight:600; margin-top:3px; line-height:1.4; }
+  .plan-sec { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .plan-sec h3 { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 8px; font-weight:500; }
+  .plan-sec ul { margin:0; padding-left:20px; }
+  .plan-sec li { font-size:14.5px; line-height:1.6; margin:0 0 7px; color:var(--ink); }
+  .plan-sec.warn { background:var(--amber-bg); border:1px solid var(--amber-line); border-radius:8px; padding:12px 14px; }
+  .plan-sec.warn h3 { color:var(--amber); }
+  .plan-sec.key { background:var(--tint-soft); border:1px solid var(--chip-line); border-radius:8px; padding:12px 14px; }
+  .plan-sec.key h3 { color:var(--accent); }
+  .res-link { font-size:13.5px; color:var(--soft); margin:6px 0 0; }
+  .res-link a, .prose a { color:var(--accent); }
+
+  .actions { display:flex; flex-wrap:wrap; gap:12px; margin:4px 0 8px; }
+  .btn-quiet { font-size:14px; font-weight:600; color:var(--ink); background:var(--surface);
+    border:1.5px solid var(--line); border-radius:8px; padding:11px 18px; }
+  .btn-quiet:hover { border-color:var(--navy); }
+  .btn-quiet:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .btn-primary { font-size:14px; font-weight:600; color:#fff; background:var(--navy); border:1.5px solid var(--navy);
+    border-radius:8px; padding:11px 18px; }
+  .btn-primary:hover { background:#0A2350; }
+  .btn-primary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .copy-msg { font-size:13.5px; color:var(--ok); min-height:20px; margin-bottom:18px; }
+
+  .sources ol.refs { margin:8px 0 0; padding-left:20px; }
+  .sources ol.refs li { font-size:13px; line-height:1.6; color:var(--soft); margin-bottom:6px; }
+  .disclaimer { font-size:13px; color:var(--soft); line-height:1.7; border-top:1px solid var(--line); padding-top:16px; margin:0; }
+
+  /* Prose pages: about, terms, privacy. */
+  .prose h2 { font-family:var(--serif); font-size:21px; font-weight:600; margin:34px 0 8px; line-height:1.3; }
+  .prose h3 { font-family:var(--serif); font-size:17px; font-weight:600; margin:22px 0 6px; }
+  .prose p, .prose li { font-size:15px; line-height:1.7; color:var(--soft); }
+  .prose p { margin:0 0 12px; max-width:66ch; }
+  .prose ul { padding-left:20px; margin:0 0 12px; }
+  .prose li { margin-bottom:6px; }
+  .prose strong { color:var(--ink); }
+  .updated { font-family:var(--mono); font-size:11.5px; letter-spacing:.04em; color:var(--muted); margin-top:8px; }
+  .toc { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
+  .toc a { font-size:13px; font-weight:600; color:var(--soft); text-decoration:none; border:1px solid var(--line);
+    border-radius:999px; padding:6px 12px; }
+  .toc a:hover { border-color:var(--chip-line); background:var(--tint-soft); color:var(--navy); }
+  .tool-about { border:1px solid var(--line); border-radius:12px; padding:20px 22px; margin-top:16px; }
+  .tool-about h2 { display:flex; align-items:center; gap:12px; margin:0 0 4px; font-family:var(--serif); font-size:20px; }
+  .tool-about h2 svg { width:32px; height:32px; flex-shrink:0; }
+  .tool-about .ver { font-family:var(--mono); font-size:11.5px; color:var(--muted); letter-spacing:.04em; }
+  .tool-about dl { margin:12px 0 0; }
+  .tool-about dt { font-family:var(--mono); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-top:12px; }
+  .tool-about dd { margin:4px 0 0; font-size:14.5px; line-height:1.65; color:var(--ink); }
+  .tool-about dd ul { margin:2px 0 0; padding-left:18px; }
+  .tool-about dd li { font-size:14px; line-height:1.6; color:var(--soft); margin-bottom:4px; }
+  .tool-about a.open { display:inline-block; margin-top:14px; font-size:14px; font-weight:600; color:var(--accent); text-decoration:none; }
+  .tool-about a.open:hover { text-decoration:underline; }
+
+  a, button { -webkit-tap-highlight-color:rgba(15,47,99,0.08); }
+  ::selection { background:var(--tint); color:var(--navy); }
+
+  @media print {
+    .noprint { display:none !important; }
+    body { background:#fff !important; }
+    .shell { padding:0; }
+    .card { break-inside:avoid; }
+    .med-group, #card-drugs, #card-proc, #card-patient, #card-detail, p.intro { display:none !important; }
+  }
+
+  /* Tool switcher - the same rules as every other page. */
+  .ostb { position:sticky;top:0;z-index:50; display:flex; align-items:center; gap:4px; flex-wrap:wrap;
+    font-family:var(--sans); background:#FFFFFF; border-bottom:1px solid var(--line);
+    padding:8px clamp(16px,4vw,32px); }
+  .ostb-label { font-family:var(--mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-right:10px; }
+  .ostb a { font-size:13px; font-weight:600; color:var(--soft); text-decoration:none;
+    padding:6px 12px; border-radius:7px; border:1px solid transparent; line-height:1.2; }
+  .ostb a:hover { color:var(--navy); background:#EDF3FC; }
+  .ostb a[aria-current="page"] { color:var(--navy); background:var(--tint); border-color:var(--chip-line); }
+  .ostb a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media print { .ostb { display:none !important; } }
+  @media (max-width:480px) {
+    .ostb { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .ostb::-webkit-scrollbar { display:none; }
+    .ostb-label { display:none; }
+    .ostb a { white-space:nowrap; }
+  }
+</style>
+<script>
+  // Service workers need http/https. Opening this file straight from disk
+  // (file://) previews fine, but registration is impossible there, so don't
+  // attempt it and don't warn about it either.
+  (function () {
+    var served = location.protocol === "http:" || location.protocol === "https:";
+    if (!("serviceWorker" in navigator) || !served) return;
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function (err) {
+        console.info("Offline support unavailable (" + ((err && err.message) || err) +
+          "). The calculator itself is unaffected.");
+      });
+    });
+  })();
+</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+  /* Offline notice. Self-contained and independent of the tool's own code, so it
+     works the same on every page and survives a rebuild. */
+  .osoff{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:none;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    font-size:13.5px;line-height:1.45;text-align:center;
+    color:#FFFFFF;background:#0F2F63;padding:10px 16px;}
+  @media print{.osoff{display:none !important;}}
+</style>
+<script>
+  // The service worker keeps these tools usable without a connection, but nothing
+  // on screen said so - a clinician could not tell a live page from a cached one.
+  // navigator.onLine reports whether the device has a network interface, not
+  // whether the server is reachable, so this is deliberately worded as "offline"
+  // rather than claiming the content is stale.
+  (function () {
+    var el = null;
+    function ensure() {
+      if (el || !document.body) return el;
+      el = document.createElement("div");
+      el.className = "osoff";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.textContent = "Offline \u2014 you are seeing the saved copy of this page. It stays fully usable.";
+      document.body.appendChild(el);
+      return el;
+    }
+    function update() {
+      var n = ensure();
+      if (n) n.style.display = navigator.onLine ? "none" : "block";
+    }
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", update);
+    } else {
+      update();
+    }
+  })();
+</script>
+<style>
+  /* Interaction polish. Self-contained like the offline notice above, so it
+     applies identically on all five pages without touching any tool's own code.
+
+     This block sits after each page's own stylesheet, so where it repeats a
+     property the page already sets, it wins. The transition below therefore
+     names background-color and border-color as well as transform, so it adds
+     the press feedback without discarding hover behaviour the pages already had. */
+
+  a, button, [role="button"], input, select, textarea, label, summary {
+    -webkit-tap-highlight-color: rgba(15, 47, 99, 0.08);
+  }
+
+  button, [role="button"], a.tool, .ostb a {
+    transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease;
+  }
+  /* Nothing on the site acknowledged a touch until the next screen appeared.
+     One pixel of travel is enough to feel like the tap registered. */
+  button:not(:disabled):active,
+  [role="button"]:active,
+  a.tool:active,
+  .ostb a:active {
+    transform: translateY(1px);
+  }
+
+  /* Switcher links were about 29px tall. Touch devices get a full 44px target;
+     pointer devices keep the compact bar. */
+  .ostb a { display: inline-flex; align-items: center; }
+  @media (pointer: coarse) {
+    .ostb a { min-height: 44px; padding-left: 14px; padding-right: 14px; }
+  }
+
+  /* Figures should not change width as they change value. */
+  input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"],
+  table, td, th, output {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  /* The switcher is sticky now, so an in-page jump would land under it.
+     The third molar tool alone has 26 anchor links. */
+  html { scroll-padding-top: 56px; }
+  @media (pointer: coarse) { html { scroll-padding-top: 72px; } }
+
+  ::selection { background: #E8EEF9; color: #0F2F63; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<style>
+  /* Site identity (21 Dec 2026): the tooth mark and the site's name at the
+     head of the bar, and a footer on the public pages. Self-contained like the
+     switcher and the offline notice, so every page carries the same block. The
+     mark is the hub's own app icon, traced to vector so it stays sharp. */
+  .ostb a.ostb-brand{display:inline-flex;align-items:center;gap:9px;margin-right:10px;padding:4px 6px 4px 0;
+    border:none;background:none;text-decoration:none;color:#0F2F63;}
+  .ostb a.ostb-brand:hover{background:none;color:#0F2F63;}
+  .ostb-brand svg{width:26px;height:26px;display:block;flex-shrink:0;}
+  .ostb-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;
+    letter-spacing:-.005em;white-space:nowrap;}
+  .ostb-sep{width:1px;height:22px;background:#D6DCE8;margin:0 8px 0 2px;flex-shrink:0;}
+  @media (max-width:640px){ .ostb-brand span, .ostb-sep{display:none;} }
+  .osft{border-top:1px solid #D6DCE8;margin-top:40px;padding:28px clamp(16px,4vw,32px) 40px;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color:#3F5A8A;}
+  .osft-in{max-width:660px;margin:0 auto;display:grid;gap:10px;}
+  .osft a.osft-brand{display:inline-flex;align-items:center;gap:9px;width:max-content;text-decoration:none;color:#0F2F63;}
+  .osft-brand svg{width:26px;height:26px;display:block;}
+  .osft-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;}
+  .osft p{margin:0;font-size:13px;line-height:1.6;max-width:66ch;}
+  .osft-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px;font-size:13px;}
+  .osft-links a{color:#1E4D9B;font-weight:500;text-decoration:none;}
+  .osft-links a:hover{text-decoration:underline;text-underline-offset:2px;}
+  .osft-links a:focus-visible, .osft a.osft-brand:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:4px;}
+  @media print{ .osft{display:none !important;} }
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+</style>
+<nav class="ostb" aria-label="Assessment tools">
+  <a class="ostb-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a><span class="ostb-sep" aria-hidden="true"></span>
+  <a href="/">Overview</a>
+  <a href="/third-molar/">Third Molar</a>
+  <a href="/sedation/">Sedation</a>
+  <a href="/local-anaesthetic/">Local Anaesthetic</a>
+  <a href="/asa-assessment/">ASA Assessment</a>
+  <a href="/anticoagulants/" aria-current="page">Anticoagulants</a>
+  <a href="/mronj/">MRONJ Risk</a>
+  <a href="/implant/">Implant (preview)</a>
+  <a href="/ai-notes/">AI Notes</a>
+</nav>
+
+<div class="shell">
+<div class="wrap-narrow">
+
+  <header class="app">
+    <div class="eyebrow-top">Oral surgery &middot; Chairside support tool</div>
+    <h1 class="app">Anticoagulants and Antiplatelets</h1>
+    <div class="byline">Developed by Aiden McCann &middot; v<span id="ver"></span></div>
+  </header>
+
+  <p class="intro">Plans dental treatment for a patient taking an anticoagulant or antiplatelet drug:
+    whether their medication should be interrupted, what to tell them about the day, and what to have
+    ready in the surgery. Nothing entered here is saved or leaves this device.</p>
+
+  <section class="card" id="card-drugs">
+    <h2 class="block">Medication</h2>
+    <p class="lede">Select every anticoagulant and antiplatelet drug the patient takes, including aspirin
+      bought over the counter.</p>
+    <div id="drug-opts"></div>
+    <div id="drug-detail"></div>
+  </section>
+
+  <section class="card" id="card-proc">
+    <h2 class="block">Planned procedure</h2>
+    <p class="lede">Select everything planned for this visit. The plan follows the procedure with the
+      highest bleeding risk.</p>
+    <div id="proc-opts"></div>
+  </section>
+
+  <section class="card" id="card-patient">
+    <h2 class="block">Patient</h2>
+    <p class="lede">Select any that apply. Leave blank if none do.</p>
+    <div id="patient-opts"></div>
+  </section>
+
+  <div id="result" aria-live="polite"></div>
+
+  <div class="actions noprint">
+    <button type="button" class="btn-quiet" id="clear">Clear</button>
+    <button type="button" class="btn-quiet" id="copy">Copy plan</button>
+    <button type="button" class="btn-quiet" id="print">Print</button>
+  </div>
+  <div id="copy-msg" class="copy-msg noprint" role="status"></div>
+
+  <section class="card noprint sources">
+    <h2 class="block">Based on</h2>
+    <ol class="refs">
+      <li>Scottish Dental Clinical Effectiveness Programme. Management of Dental Patients Taking
+        Anticoagulants or Antiplatelet Drugs. 2nd ed. Dundee: SDCEP; 2022.</li>
+      <li>Scottish Dental Clinical Effectiveness Programme. Management of Dental Patients Taking
+        Anticoagulants or Antiplatelet Drugs: Quick Reference Guide. 2nd ed. Dundee: SDCEP; 2022.</li>
+    </ol>
+  </section>
+
+  <p class="disclaimer">
+    This is a chairside decision-support tool. It is not designed to replace clinical
+    judgement, a full history and examination, advice from the patient's prescriber, or the consent process.
+  </p>
+
+</div>
+</div>
+
+<script>
+"use strict";
+
+var APP_VERSION = "0.1.0";
+document.getElementById("ver").textContent = APP_VERSION;
+
+/* ---------- clinical content ----------
+   Source: SDCEP, Management of Dental Patients Taking Anticoagulants or
+   Antiplatelet Drugs, 2nd edition (March 2022), and its Quick Reference Guide.
+   Wording is risk-then-action, with no citation in the advice itself; the
+   sources are listed once at the foot of the page. Drafted 22 December 2026. */
+
+var DRUGS = [
+  { id: "apixaban", name: "Apixaban", eg: "Eliquis \u00b7 twice daily", cls: "doac", bd: true },
+  { id: "dabigatran", name: "Dabigatran", eg: "Pradaxa \u00b7 twice daily", cls: "doac", bd: true },
+  { id: "rivaroxaban", name: "Rivaroxaban", eg: "Xarelto \u00b7 usually once daily", cls: "doac" },
+  { id: "edoxaban", name: "Edoxaban", eg: "Lixiana \u00b7 once daily", cls: "doac" },
+  { id: "warfarin", name: "Warfarin", eg: "", cls: "vka" },
+  { id: "acenocoumarol", name: "Acenocoumarol", eg: "Sinthrome", cls: "vka" },
+  { id: "phenindione", name: "Phenindione", eg: "", cls: "vka" },
+  { id: "dalteparin", name: "Dalteparin", eg: "Fragmin \u00b7 injection", cls: "lmwh" },
+  { id: "enoxaparin", name: "Enoxaparin", eg: "Clexane, Inhixa \u00b7 injection", cls: "lmwh" },
+  { id: "tinzaparin", name: "Tinzaparin", eg: "Innohep \u00b7 injection", cls: "lmwh" },
+  { id: "aspirin", name: "Aspirin", eg: "including aspirin bought over the counter", cls: "ap" },
+  { id: "clopidogrel", name: "Clopidogrel", eg: "", cls: "ap" },
+  { id: "prasugrel", name: "Prasugrel", eg: "Efient", cls: "ap" },
+  { id: "ticagrelor", name: "Ticagrelor", eg: "Brilique", cls: "ap" },
+  { id: "dipyridamole", name: "Dipyridamole", eg: "Persantin", cls: "ap" }
+];
+var DRUG_GROUPS = [
+  { cls: "doac", head: "Direct oral anticoagulants (DOACs)" },
+  { cls: "vka", head: "Vitamin K antagonists" },
+  { cls: "lmwh", head: "Low molecular weight heparins" },
+  { cls: "ap", head: "Antiplatelet drugs" }
+];
+
+/* SDCEP Table 1. risk: 0 unlikely to cause bleeding, 1 likely to bleed with a
+   low risk of post-operative complications, 2 likely to bleed with a higher risk. */
+var PROCS = [
+  { id: "la-inf", risk: 0, name: "Local anaesthetic by infiltration, intraligamentary or mental nerve block" },
+  { id: "la-idb", risk: 0, name: "Local anaesthetic by inferior dental block or another regional block" },
+  { id: "bpe", risk: 0, name: "Basic periodontal examination (BPE)" },
+  { id: "supra", risk: 0, name: "Supragingival removal of plaque, calculus and stain" },
+  { id: "resto-supra", risk: 0, name: "Restorations with supragingival margins", eg: "direct or indirect" },
+  { id: "endo", risk: 0, name: "Orthograde root canal treatment" },
+  { id: "pros", risk: 0, name: "Impressions and other prosthetic procedures" },
+  { id: "ortho", risk: 0, name: "Fitting and adjusting orthodontic appliances" },
+  { id: "simple-ext", risk: 1, name: "Simple extractions", eg: "1 to 3 teeth, with a restricted wound size" },
+  { id: "id", risk: 1, name: "Incision and drainage of an intraoral swelling" },
+  { id: "six-point", risk: 1, name: "Detailed six-point periodontal examination" },
+  { id: "rsd", risk: 1, name: "Root surface debridement" },
+  { id: "resto-sub", risk: 1, name: "Restorations with subgingival margins", eg: "direct or indirect" },
+  { id: "complex-ext", risk: 2, name: "Complex extractions", eg: "adjacent extractions leaving a large wound, or more than 3 teeth at once" },
+  { id: "flap", risk: 2, name: "Flap procedures", eg: "surgical extractions, periodontal, preprosthetic or periradicular surgery, crown lengthening, implant placement" },
+  { id: "gingival", risk: 2, name: "Gingival recontouring" },
+  { id: "biopsy", risk: 2, name: "Biopsy" }
+];
+var PROC_GROUPS = [
+  { risk: 0, head: "Unlikely to cause bleeding" },
+  { risk: 1, head: "Likely to cause bleeding \u00b7 low risk of complications" },
+  { risk: 2, head: "Likely to cause bleeding \u00b7 higher risk of complications" }
+];
+
+var PATIENT = [
+  { id: "valve", grp: "keep", name: "Prosthetic metal heart valve" },
+  { id: "stent", grp: "keep", name: "Coronary stent" },
+  { id: "vte", grp: "keep", name: "Pulmonary embolism or deep vein thrombosis in the last 3 months" },
+  { id: "cardioversion", grp: "keep", name: "Anticoagulated for cardioversion" },
+  { id: "renal", grp: "cond", name: "Chronic kidney failure" },
+  { id: "liver", grp: "cond", name: "Liver disease" },
+  { id: "haemmalig", grp: "cond", name: "Blood cancer or myelodysplastic disorder" },
+  { id: "chemo", grp: "cond", name: "Recent or current chemotherapy or radiotherapy" },
+  { id: "hf", grp: "cond", name: "Advanced heart failure" },
+  { id: "coag", grp: "cond", name: "Inherited bleeding disorder", eg: "haemophilia, von Willebrand disease" },
+  { id: "platelet", grp: "cond", name: "Platelet disorder, inherited or acquired", eg: "immune thrombocytopenia" },
+  { id: "ctd", grp: "cond", name: "Connective tissue disorder", eg: "Ehlers-Danlos syndrome" },
+  { id: "cytotoxic", grp: "meds", name: "Cytotoxic or bone marrow-suppressing drugs", eg: "methotrexate, azathioprine" },
+  { id: "biologic", grp: "meds", name: "Biologic immunosuppressants", eg: "infliximab, adalimumab" },
+  { id: "nsaid", grp: "meds", name: "Regular NSAIDs", eg: "ibuprofen, diclofenac, naproxen" },
+  { id: "ssri", grp: "meds", name: "SSRIs or SNRIs", eg: "sertraline, fluoxetine, venlafaxine, duloxetine" },
+  { id: "carbamazepine", grp: "meds", name: "Carbamazepine" },
+  { id: "herbal", grp: "meds", name: "Herbal products", eg: "St John's wort, ginkgo biloba, garlic supplements" },
+  { id: "bleedhx", grp: "other", name: "Prolonged bleeding before", eg: "after dental treatment, surgery or an injury" },
+  { id: "timelimited", grp: "other", name: "The medication is a set course, not lifelong" },
+  { id: "remote", grp: "other", name: "A long way from emergency care" }
+];
+var PATIENT_GROUPS = [
+  { grp: "keep", head: "Treatment that must not be interrupted" },
+  { grp: "cond", head: "Conditions that may increase bleeding risk" },
+  { grp: "meds", head: "Other medicines that may increase bleeding risk" },
+  { grp: "other", head: "Other" }
+];
+
+/* Interactions with drugs a dentist might prescribe (SDCEP Appendix 4). */
+var INTERACTIONS = {
+  doac: [
+    "NSAIDs such as ibuprofen, diclofenac and aspirin add to the bleeding risk. Use paracetamol instead.",
+    "Macrolide antibiotics (clarithromycin, erythromycin, azithromycin) may increase the bleeding risk. Choose another antibiotic where one is suitable.",
+    "Carbamazepine may lower DOAC levels and so its effect."
+  ],
+  edoxaban: [
+    "Erythromycin raises edoxaban levels. If it is needed, discuss reducing the edoxaban dose with the patient's doctor first."
+  ],
+  vka: [
+    "Metronidazole markedly increases the anticoagulant effect. If it is needed, tell the patient their INR may rise and let their GP or anticoagulation service know so it can be checked.",
+    "Other antibiotics (penicillins, macrolides, clindamycin, tetracyclines) can raise the INR in a minority of patients. Do not withhold one that is clinically needed; tell the patient and the anticoagulation service instead.",
+    "Miconazole, including the oral gel, causes a clinically important rise in the INR. Avoid it.",
+    "Fluconazole increases the anticoagulant effect.",
+    "NSAIDs add to the bleeding risk. Use paracetamol instead.",
+    "Carbamazepine may reduce the anticoagulant effect."
+  ],
+  lmwh: [
+    "NSAIDs add to the bleeding risk. Use paracetamol instead."
+  ],
+  aspirin: [
+    "NSAIDs add to the bleeding risk, and regular ibuprofen may blunt aspirin's antiplatelet effect. Use paracetamol instead."
+  ],
+  clopidogrel: [
+    "NSAIDs add to the bleeding risk. Use paracetamol instead.",
+    "Erythromycin may reduce clopidogrel's effect. Fluconazole reduces it too and should be avoided."
+  ],
+  prasugrel: [
+    "NSAIDs add to the bleeding risk. Use paracetamol instead."
+  ],
+  ticagrelor: [
+    "NSAIDs add to the bleeding risk. Use paracetamol instead.",
+    "Clarithromycin raises ticagrelor levels and should be avoided; azithromycin may raise them too.",
+    "Carbamazepine should be avoided with ticagrelor."
+  ],
+  dipyridamole: [
+    "Aspirin adds to the bleeding risk."
+  ]
+};
+
+/* ---------- state ---------- */
+
+var S;
+function reset() {
+  S = { drugs: {}, procs: {}, patient: {}, rivaTime: null, edoxTime: null, inr: "", inrWhen: null, lmwhDose: null };
+}
+reset();
+
+function chosen(list, map) { return list.filter(function (x) { return map[x.id]; }); }
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function listOf(names) {
+  return names.length < 2 ? names.join("") :
+    names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+}
+
+/* ---------- the plan ---------- */
+
+function parseInr(raw) {
+  var t = String(raw || "").trim().replace(",", ".");
+  if (!t) return { empty: true };
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(t)) return { bad: true };
+  var v = parseFloat(t);
+  if (v < 0.8 || v > 15) return { bad: true };
+  return { value: v };
+}
+
+function plan() {
+  var drugs = chosen(DRUGS, S.drugs);
+  var procs = chosen(PROCS, S.procs);
+  var pt = S.patient;
+  if (!drugs.length) return { empty: "Select the patient's medication to see a plan." };
+  if (!procs.length) return { empty: "Select the planned procedure to see a plan." };
+
+  var risk = Math.max.apply(null, procs.map(function (p) { return p.risk; }));
+  var of = function (cls) { return drugs.filter(function (d) { return d.cls === cls; }); };
+  var doac = of("doac"), vka = of("vka"), lmwh = of("lmwh"), ap = of("ap");
+  var anticoag = doac.concat(vka, lmwh);
+  var aspirinOnly = !anticoag.length && ap.length === 1 && ap[0].id === "aspirin";
+  var keep = chosen(PATIENT, pt).filter(function (p) { return p.grp === "keep"; });
+  var conds = chosen(PATIENT, pt).filter(function (p) { return p.grp === "cond"; });
+  var meds = chosen(PATIENT, pt).filter(function (p) { return p.grp === "meds"; });
+  var names = function (xs) { return xs.map(function (x) { return x.name.toLowerCase(); }); };
+
+  var r = { risk: risk, consult: [], before: [], day: [], during: [], after: [], cautions: [], prescribing: [] };
+
+  /* Prescribing interactions apply whatever the procedure. */
+  var seen = {};
+  function addRx(key) {
+    (INTERACTIONS[key] || []).forEach(function (t) { if (!seen[t]) { seen[t] = 1; r.prescribing.push(t); } });
+  }
+  if (doac.length) addRx("doac");
+  if (S.drugs.edoxaban) addRx("edoxaban");
+  if (vka.length) addRx("vka");
+  if (lmwh.length) addRx("lmwh");
+  ap.forEach(function (d) { addRx(d.id); });
+
+  /* ---- procedures unlikely to cause bleeding ---- */
+  if (risk === 0) {
+    r.level = "ok";
+    r.headline = "Treat without interrupting medication";
+    r.sub = "The procedures selected are unlikely to cause bleeding.";
+    r.during.push("Use an aspirating syringe and a local anaesthetic with a vasoconstrictor unless one is contraindicated.");
+    if (S.procs["la-idb"]) {
+      r.during.push("Where infiltration or an intraligamentary injection will work, prefer it to a regional block.");
+      if (vka.length) {
+        r.before.push("An inferior dental block has not been shown to carry a significant bleeding risk in an anticoagulated patient. If the INR may be unstable, or there are signs of over-anticoagulation such as unexplained bruising, check the INR first and give the block only if it is below 4.");
+      }
+    }
+    return r;
+  }
+
+  /* ---- procedures likely to cause bleeding ---- */
+
+  // Reasons to take advice before treating.
+  if (anticoag.length && ap.length) {
+    r.consult.push("The patient takes an anticoagulant and an antiplatelet together, which raises the bleeding risk in a way that depends on the combination and the reason for it. Ask the prescriber how the combination bears on this procedure, and do not stop either drug without written advice from the patient's cardiologist.");
+  }
+  if (anticoag.length > 1) {
+    r.consult.push("More than one anticoagulant is recorded (" + listOf(names(anticoag)) + "). This usually means a switch or bridging is under way. Ask the prescriber what the patient is taking on the day of treatment.");
+  }
+  if (lmwh.length && S.lmwhDose !== "proph") {
+    r.consult.push(S.lmwhDose === "treat"
+      ? "The low molecular weight heparin is at a treatment dose. Ask the prescriber how to manage it around this procedure."
+      : "It is not known whether the low molecular weight heparin is at a prophylactic or a treatment dose. Check the dose against the ranges shown above, or ask the prescriber; a treatment dose needs their advice.");
+  }
+  if (conds.length) {
+    r.consult.push("The patient has " + listOf(names(conds)) + ", which may add to the bleeding risk. Ask their GP or specialist how far the condition affects bleeding before treating.");
+  }
+  if (meds.length) {
+    r.consult.push("The patient also takes " + listOf(names(meds)) + ", which may add to the bleeding risk. Ask the prescriber how it bears on this procedure.");
+  }
+
+  // Warfarin and other vitamin K antagonists: the INR decides.
+  var inr = parseInr(S.inr), inrStop = false, inrMissing = false;
+  if (vka.length) {
+    if (inr.bad) {
+      return { empty: "Enter the INR as a number, for example 2.4." };
+    }
+    if (!inr.empty && inr.value >= 4) {
+      inrStop = true;
+    } else if (!inr.empty && !S.inrWhen) {
+      return { empty: "Select when the INR was measured." };
+    } else if (inr.empty || S.inrWhen === "old") {
+      inrMissing = true;
+      r.before.push(inr.empty
+        ? "Check the INR, ideally within 24 hours before treatment. Up to 72 hours before is acceptable if the patient is stably anticoagulated."
+        : "Recheck the INR: it should be measured within 24 hours of treatment, or within 72 hours if the patient is stably anticoagulated.");
+    }
+  }
+
+  // DOAC timing on the day.
+  var adjust = [];
+  if (doac.length && risk === 2) {
+    for (var i = 0; i < doac.length; i++) {
+      var d = doac[i];
+      var time = d.bd ? "bd" : (d.id === "rivaroxaban" ? S.rivaTime : S.edoxTime);
+      if (!time) return { empty: "Select when the patient takes " + d.name.toLowerCase() + "." };
+      if (time === "bd" && !d.bd) {
+        r.consult.push("Rivaroxaban is recorded as taken twice a day. The standard timing advice assumes once-daily dosing, so ask the prescriber how to time it around this procedure.");
+        continue;
+      }
+      if (time === "bd") adjust.push("Miss the morning dose of " + d.name.toLowerCase() + " on the day of treatment, and take the usual evening dose.");
+      else if (time === "am") adjust.push("Delay the morning dose of " + d.name.toLowerCase() + " until 4 hours after bleeding has stopped.");
+      else adjust.push("Take the usual evening dose of " + d.name.toLowerCase() + ", but no earlier than 4 hours after bleeding has stopped.");
+    }
+  }
+  if (adjust.length && keep.length) {
+    r.consult.push("The patient has " + listOf(names(keep)) + ". Anticoagulation must not be interrupted, so do not ask them to miss or delay a dose. Ask the prescriber how to manage this higher-risk procedure.");
+    adjust = [];
+  }
+
+  // Headline, in order of precedence.
+  if (inrStop) {
+    r.level = "stop";
+    r.headline = "Delay invasive treatment";
+    r.sub = "The INR is " + inr.value + ", which is 4 or above. Delay treatment, or refer the patient if it is urgent.";
+  } else if (r.consult.length) {
+    r.level = "consult";
+    r.headline = "Seek advice before treating";
+    r.sub = "Speak to the patient's prescriber, GP or specialist first, for the reasons below. Do not stop or change the medication without their advice.";
+  } else if (inrMissing) {
+    r.level = "consult";
+    r.headline = "Check the INR before treating";
+    r.sub = "If it is below 4, treat without interrupting warfarin.";
+  } else if (adjust.length) {
+    r.level = "adjust";
+    r.headline = "Adjust the dose on the day";
+    r.sub = "This procedure has a higher risk of bleeding. Give the patient the instruction below in advance, in writing.";
+  } else {
+    r.level = "ok";
+    r.headline = "Treat without interrupting medication";
+    r.sub = vka.length ? "The INR is " + inr.value + ", which is below 4." : "";
+  }
+
+  r.day = adjust;
+  if (adjust.length) r.day.push("From the next day, return to the usual schedule.");
+
+  r.before.unshift("Plan treatment early in the day and early in the week, so there is time to deal with bleeding.");
+  if (pt.timelimited) {
+    r.before.push("The medication is a set course. If the treatment is not urgent, consider waiting until the course has finished.");
+  }
+  r.during.push("Limit the area treated first and check for bleeding before going further. Stage extensive or complex work over more than one visit.");
+  r.during.push("Treat as atraumatically as possible, using an aspirating syringe and a local anaesthetic with a vasoconstrictor unless one is contraindicated.");
+  r.during.push(aspirinOnly
+    ? "Use local measures to stop bleeding as needed: pressure, and packing or sutures where the socket warrants them."
+    : "Strongly consider packing the socket and suturing.");
+  r.during.push("Do not let the patient leave until bleeding has stopped.");
+  if (ap.length && !aspirinOnly && !anticoag.length) {
+    r.cautions.push(ap.length > 1
+      ? "Dual antiplatelet therapy prolongs bleeding. Expect it, and allow time for the socket to settle before the patient leaves."
+      : "Expect bleeding to be prolonged with " + ap[0].name.toLowerCase() + ". Allow time for the socket to settle before the patient leaves.");
+  }
+  if (pt.bleedhx) {
+    r.cautions.push("A history of prolonged bleeding predicts complications. Ask what happened and how it was managed, treat conservatively, and consider asking the patient's GP or specialist for advice first.");
+  }
+  if (pt.remote) {
+    r.cautions.push("The patient is a long way from emergency care. Put extra weight on preventing bleeding: a limited first area, packing and sutures, and bleeding stopped before they leave.");
+  }
+
+  r.after.push("Recommend paracetamol for pain, unless it is contraindicated, rather than ibuprofen, aspirin or another NSAID.");
+  r.after.push("Give written aftercare advice and a number to call if bleeding starts again, including out of hours.");
+  return r;
+}
+
+/* ---------- rendering ---------- */
+
+function rowsHTML(items, map, attr) {
+  return items.map(function (x) {
+    var on = !!map[x.id];
+    return '<button type="button" class="med-row" data-' + attr + '="' + x.id + '" aria-pressed="' + on + '">' +
+      '<span class="med-check" aria-hidden="true"></span><span>' +
+      '<span class="med-name">' + esc(x.name) + '</span>' +
+      (x.eg ? '<span class="med-eg">' + esc(x.eg) + '</span>' : '') +
+      '</span></button>';
+  }).join("");
+}
+
+function renderDrugs() {
+  document.getElementById("drug-opts").innerHTML = DRUG_GROUPS.map(function (g) {
+    var items = DRUGS.filter(function (d) { return d.cls === g.cls; });
+    return '<div class="med-group" role="group" aria-label="' + esc(g.head) + '"><div class="med-head">' + esc(g.head) + '</div>' +
+      rowsHTML(items, S.drugs, "drug") + '</div>';
+  }).join("");
+}
+
+function optsHTML(name, opts, current) {
+  return '<div class="opts-row wrap">' + opts.map(function (o) {
+    return '<button type="button" class="opt" data-' + name + '="' + o[0] + '" aria-pressed="' + (current === o[0]) + '">' + esc(o[1]) + '</button>';
+  }).join("") + '</div>';
+}
+
+function renderDetail() {
+  var h = "";
+  if (S.drugs.rivaroxaban) {
+    h += '<div class="field sub"><div class="field-label">When does the patient take rivaroxaban?</div>' +
+      optsHTML("riva", [["am", "Morning"], ["pm", "Evening"], ["bd", "Twice a day"]], S.rivaTime) + '</div>';
+  }
+  if (S.drugs.edoxaban) {
+    h += '<div class="field sub"><div class="field-label">When does the patient take edoxaban?</div>' +
+      optsHTML("edox", [["am", "Morning"], ["pm", "Evening"]], S.edoxTime) + '</div>';
+  }
+  if (S.drugs.warfarin || S.drugs.acenocoumarol || S.drugs.phenindione) {
+    var bad = parseInr(S.inr).bad;
+    h += '<div class="field sub"><div class="field-label"><label for="inr">Most recent INR</label></div>' +
+      '<div class="weight-row"><input class="weight short" id="inr" type="text" inputmode="decimal" autocomplete="off" ' +
+      'spellcheck="false" placeholder="e.g. 2.5" aria-invalid="' + bad + '" value="' + esc(S.inr) + '" /></div>' +
+      '<div class="field-label mt">When was it measured?</div>' +
+      optsHTML("inrwhen", [["24h", "In the last 24 hours"], ["72h", "In the last 72 hours, INR stable"], ["old", "Longer ago, or INR not stable"]], S.inrWhen) +
+      '</div>';
+  }
+  if (S.drugs.dalteparin || S.drugs.enoxaparin || S.drugs.tinzaparin) {
+    h += '<div class="field sub"><div class="field-label">Low molecular weight heparin dose</div>' +
+      optsHTML("lmwh", [["proph", "Prophylactic"], ["treat", "Treatment"], ["unsure", "Not sure"]], S.lmwhDose) +
+      '<details class="ranges"><summary>Dose ranges</summary><table><thead><tr><th></th><th>Prophylactic</th><th>Treatment</th></tr></thead><tbody>' +
+      '<tr><th>Dalteparin</th><td>2,500 to 5,000 units once daily</td><td>7,500 to 18,000 units once daily, or 5,000 to 10,000 units twice daily</td></tr>' +
+      '<tr><th>Enoxaparin</th><td>2,000 to 4,000 units (20 to 40 mg) once daily</td><td>150 units/kg once daily, or 100 units/kg twice daily</td></tr>' +
+      '<tr><th>Tinzaparin</th><td>3,500 to 4,500 units once daily</td><td>175 units/kg once daily</td></tr>' +
+      '</tbody></table><p class="field-hint">Doses may be adjusted for kidney impairment or a body weight under 50 kg or over 100 kg.</p></details></div>';
+  }
+  var host = document.getElementById("drug-detail");
+  var focused = document.activeElement && document.activeElement.id === "inr";
+  var caret = focused ? document.activeElement.selectionStart : null;
+  host.innerHTML = h;
+  if (focused) {
+    var el = document.getElementById("inr");
+    if (el) { el.focus(); try { el.setSelectionRange(caret, caret); } catch (e) {} }
+  }
+}
+
+function renderProcs() {
+  document.getElementById("proc-opts").innerHTML = PROC_GROUPS.map(function (g) {
+    var items = PROCS.filter(function (p) { return p.risk === g.risk; });
+    return '<div class="med-group" role="group" aria-label="' + esc(g.head) + '"><div class="med-head">' + esc(g.head) + '</div>' +
+      rowsHTML(items, S.procs, "proc") + '</div>';
+  }).join("");
+}
+
+function renderPatient() {
+  document.getElementById("patient-opts").innerHTML = PATIENT_GROUPS.map(function (g) {
+    var items = PATIENT.filter(function (p) { return p.grp === g.grp; });
+    return '<div class="med-group" role="group" aria-label="' + esc(g.head) + '"><div class="med-head">' + esc(g.head) + '</div>' +
+      rowsHTML(items, S.patient, "pt") + '</div>';
+  }).join("");
+}
+
+var RISK_TEXT = ["Unlikely to cause bleeding", "Likely to cause bleeding, low risk of complications", "Likely to cause bleeding, higher risk of complications"];
+
+function section(title, items, cls) {
+  if (!items.length) return "";
+  return '<div class="plan-sec ' + (cls || "") + '"><h3>' + esc(title) + '</h3><ul>' +
+    items.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
+}
+
+function renderResult() {
+  var host = document.getElementById("result");
+  var p = plan();
+  if (p.empty) {
+    host.innerHTML = '<section class="card empty">' + esc(p.empty) + "</section>";
+    return;
+  }
+  var drugs = chosen(DRUGS, S.drugs).map(function (d) { return d.name; });
+  var h = '<section class="card accented result level-' + p.level + '">' +
+    '<div class="res-eyebrow">Plan</div>' +
+    '<h2 class="res-head">' + esc(p.headline) + "</h2>" +
+    (p.sub ? '<p class="res-sub">' + esc(p.sub) + "</p>" : "") +
+    '<div class="res-facts"><div><span class="k">Medication</span><span class="v">' + esc(listOf(drugs)) + '</span></div>' +
+    '<div><span class="k">Procedure</span><span class="v">' + esc(RISK_TEXT[p.risk]) + "</span></div></div>" +
+    section("Take advice first", p.consult, "warn") +
+    section("Before the appointment", p.before) +
+    section("Tell the patient", p.day, "key") +
+    section("During treatment", p.during) +
+    section("Watch for", p.cautions, "warn") +
+    section("Afterwards", p.after) +
+    (p.after.length ? '<p class="res-link noprint">The <a href="/aftercare/">aftercare leaflets</a> on this site have space for your contact details.</p>' : "") +
+    section("If you prescribe", p.prescribing) +
+    "</section>";
+  host.innerHTML = h;
+}
+
+function planText() {
+  var p = plan();
+  if (p.empty) return "";
+  var lines = ["Anticoagulants and antiplatelets: plan", ""];
+  lines.push(p.headline + (p.sub ? ". " + p.sub : ""));
+  lines.push("Medication: " + listOf(chosen(DRUGS, S.drugs).map(function (d) { return d.name; })));
+  lines.push("Procedure: " + RISK_TEXT[p.risk]);
+  [["Take advice first", p.consult], ["Before the appointment", p.before], ["Tell the patient", p.day],
+   ["During treatment", p.during], ["Watch for", p.cautions], ["Afterwards", p.after], ["If you prescribe", p.prescribing]]
+    .forEach(function (s) {
+      if (!s[1].length) return;
+      lines.push("", s[0] + ":");
+      s[1].forEach(function (t) { lines.push("- " + t); });
+    });
+  lines.push("", "Oral Surgery Assess, Anticoagulants and Antiplatelets v" + APP_VERSION);
+  return lines.join("\n");
+}
+
+function renderAll() { renderDrugs(); renderDetail(); renderProcs(); renderPatient(); renderResult(); }
+
+/* ---------- events ---------- */
+
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("button");
+  if (!b) return;
+  var d = b.dataset;
+  if (d.drug) { S.drugs[d.drug] = !S.drugs[d.drug]; renderDrugs(); renderDetail(); renderResult(); restoreFocus("drug", d.drug); return; }
+  if (d.proc) { S.procs[d.proc] = !S.procs[d.proc]; renderProcs(); renderResult(); restoreFocus("proc", d.proc); return; }
+  if (d.pt) { S.patient[d.pt] = !S.patient[d.pt]; renderPatient(); renderResult(); restoreFocus("pt", d.pt); return; }
+  if (d.riva) { S.rivaTime = d.riva; renderDetail(); renderResult(); restoreFocus("riva", d.riva); return; }
+  if (d.edox) { S.edoxTime = d.edox; renderDetail(); renderResult(); restoreFocus("edox", d.edox); return; }
+  if (d.inrwhen) { S.inrWhen = d.inrwhen; renderDetail(); renderResult(); restoreFocus("inrwhen", d.inrwhen); return; }
+  if (d.lmwh) { S.lmwhDose = d.lmwh; renderDetail(); renderResult(); restoreFocus("lmwh", d.lmwh); return; }
+});
+
+function restoreFocus(attr, val) {
+  var el = document.querySelector('[data-' + attr + '="' + val + '"]');
+  if (el) el.focus({ preventScroll: true });
+}
+
+document.addEventListener("input", function (e) {
+  if (e.target.id === "inr") {
+    S.inr = e.target.value;
+    e.target.setAttribute("aria-invalid", String(!!parseInr(S.inr).bad));
+    renderResult();
+  }
+});
+
+document.getElementById("clear").addEventListener("click", function () {
+  reset(); renderAll(); window.scrollTo({ top: 0 });
+});
+document.getElementById("print").addEventListener("click", function () { window.print(); });
+document.getElementById("copy").addEventListener("click", function () {
+  var msg = document.getElementById("copy-msg");
+  var t = planText();
+  if (!t) { msg.textContent = "Complete the form to copy a plan."; return; }
+  function done() { msg.textContent = "Plan copied."; }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = t; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (err) { msg.textContent = "Copy failed. Select the plan and copy it by hand."; }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+  else fallback();
+});
+
+renderAll();
+
+/* For the test suite. Not used by the page. */
+window.__ac = { S: function () { return S; }, plan: plan, planText: planText, reset: reset, renderAll: renderAll };
+</script>
+<footer class="osft">
+  <div class="osft-in">
+    <a class="osft-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a>
+    <p>Chairside decision-support tools for oral surgery and dental sedation. They support clinical
+      judgement and do not replace it.</p>
+    <p>Developed by Aiden McCann &middot; Dentist with special interest in oral surgery</p>
+    <nav class="osft-links" aria-label="Tools">
+      <a href="/third-molar/">Third Molar</a>
+      <a href="/sedation/">Sedation</a>
+      <a href="/local-anaesthetic/">Local Anaesthetic</a>
+      <a href="/asa-assessment/">ASA Assessment</a>
+      <a href="/anticoagulants/">Anticoagulants</a>
+      <a href="/mronj/">MRONJ Risk</a>
+      <a href="/aftercare/">Aftercare leaflets</a>
+    </nav>
+    <nav class="osft-links osft-site" aria-label="About this site">
+      <a href="/about/">About the tools</a>
+      <a href="/terms/">Terms of use</a>
+      <a href="/privacy/">Privacy</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -27,7 +27,7 @@
       ]
     },
     {
-      "source": "/(third-molar|sedation|local-anaesthetic|asa-assessment)/:path*",
+      "source": "/(third-molar|sedation|local-anaesthetic|asa-assessment|anticoagulants|mronj|aftercare|about|terms|privacy)/:path*",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },

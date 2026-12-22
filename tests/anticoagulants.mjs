@@ -1,0 +1,217 @@
+// tests/anticoagulants.mjs — the anticoagulants and antiplatelets planner, in jsdom.
+//
+//   npm install jsdom@30.1.3 --no-save && node tests/anticoagulants.mjs
+//
+// Pins the plan to SDCEP's Management of Dental Patients Taking Anticoagulants
+// or Antiplatelet Drugs (2nd edition, 2022): procedures unlikely to bleed are
+// treated without interruption; for procedures likely to bleed, DOACs are left
+// alone at low risk and timed around a higher-risk procedure (twice-daily drugs
+// miss the morning dose, once-daily drugs wait until 4 hours after haemostasis);
+// warfarin turns on an INR of 4 measured within 24 (or 72, stable) hours; a
+// prophylactic LMWH is left alone and a treatment dose goes to the prescriber;
+// antiplatelets are never interrupted; an anticoagulant with an antiplatelet,
+// a listed condition or medicine, or a patient whose anticoagulation must not be
+// interrupted sends the clinician to take advice instead of an answer.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const html = readFileSync(join(here, '..', 'anticoagulants', 'index.html'), 'utf8');
+let pass = 0, fail = 0;
+const ok = (label, cond, detail = '') => { cond ? pass++ : fail++; console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${label}${!cond && detail ? '  — ' + detail : ''}`); };
+const section = (t) => console.log(`\n${t}`);
+
+function boot() {
+  const errors = [];
+  const dom = new JSDOM(html, {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://oralsurgeryassess.com/anticoagulants/',
+    beforeParse(win) {
+      win.scrollTo = () => {}; win.print = () => {};
+      Object.defineProperty(win.navigator, 'serviceWorker', { value: undefined, configurable: true });
+      win.addEventListener('error', (e) => errors.push(e.message));
+    }
+  });
+  const win = dom.window, doc = win.document;
+  const $ = (sel) => doc.querySelector(sel);
+  const click = (sel) => { const el = $(sel); if (!el) throw new Error('no element ' + sel); el.click(); };
+  const ui = {
+    drug: (id) => click(`[data-drug="${id}"]`),
+    proc: (id) => click(`[data-proc="${id}"]`),
+    pt: (id) => click(`[data-pt="${id}"]`),
+    riva: (v) => click(`[data-riva="${v}"]`),
+    edox: (v) => click(`[data-edox="${v}"]`),
+    lmwh: (v) => click(`[data-lmwh="${v}"]`),
+    inrWhen: (v) => click(`[data-inrwhen="${v}"]`),
+    inr(v) { const i = $('#inr'); i.value = String(v); i.dispatchEvent(new win.Event('input', { bubbles: true })); },
+    result: () => $('#result').textContent.replace(/\s+/g, ' '),
+    head: () => ($('#result .res-head') || {}).textContent || '',
+    plan: () => win.__ac.plan()
+  };
+  return { win, doc, $, ui, errors };
+}
+
+section('Before anything is chosen');
+{
+  const { ui } = boot();
+  ok('asks for the medication first', /Select the patient's medication/.test(ui.result()));
+  ui.drug('apixaban');
+  ok('then for the procedure', /Select the planned procedure/.test(ui.result()));
+}
+
+section('Procedures unlikely to cause bleeding');
+{
+  const { ui } = boot();
+  ui.drug('warfarin'); ui.proc('resto-supra');
+  ok('are treated without interrupting medication, whatever the drug', ui.head() === 'Treat without interrupting medication', ui.head());
+  ok('with no INR demanded for a supragingival restoration', !/Check the INR/.test(ui.result()));
+  ui.proc('la-idb');
+  ok('an inferior dental block stays in this group', ui.head() === 'Treat without interrupting medication');
+  ok('but on warfarin it carries the INR caveat for an unstable patient',
+    /check the INR first and give the block only if it is below 4/.test(ui.result()));
+  ok('and the advice to prefer infiltration where it will work', /prefer it to a regional block/.test(ui.result()));
+}
+
+section('DOACs');
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.proc('simple-ext');
+  ok('a low-risk procedure: no interruption', ui.head() === 'Treat without interrupting medication', ui.head());
+  ok('with sutures and packing strongly considered', /Strongly consider packing the socket and suturing/.test(ui.result()));
+  ok('and paracetamol rather than an NSAID afterwards', /paracetamol for pain/.test(ui.result()));
+  ui.proc('flap');
+  ok('a higher-risk procedure: adjust the dose', ui.head() === 'Adjust the dose on the day', ui.head());
+  ok('apixaban (twice daily): miss the morning dose, take the evening dose',
+    /Miss the morning dose of apixaban on the day of treatment, and take the usual evening dose/.test(ui.result()));
+  ok('and back to the usual schedule the next day', /return to the usual schedule/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('rivaroxaban'); ui.proc('complex-ext');
+  ok('once-daily rivaroxaban asks when it is taken before advising', /Select when the patient takes rivaroxaban/.test(ui.result()));
+  ui.riva('am');
+  ok('morning dose: delay until 4 hours after bleeding has stopped',
+    /Delay the morning dose of rivaroxaban until 4 hours after bleeding has stopped/.test(ui.result()));
+  ui.riva('pm');
+  ok('evening dose: as usual, but no earlier than 4 hours after haemostasis',
+    /Take the usual evening dose of rivaroxaban, but no earlier than 4 hours after bleeding has stopped/.test(ui.result()));
+  ui.riva('bd');
+  ok('twice-daily rivaroxaban is outside the standard advice, so take advice', ui.head() === 'Seek advice before treating' &&
+    /assumes once-daily dosing/.test(ui.result()), ui.head());
+}
+{
+  const { ui } = boot();
+  ui.drug('edoxaban'); ui.proc('biopsy'); ui.edox('am');
+  ok('edoxaban follows the once-daily rule', /Delay the morning dose of edoxaban until 4 hours/.test(ui.result()));
+  ok('and erythromycin is flagged for a dose discussion if prescribed', /Erythromycin raises edoxaban levels/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('dabigatran'); ui.proc('flap'); ui.pt('valve');
+  ok('a metal valve: no missed dose, take advice instead', ui.head() === 'Seek advice before treating' &&
+    /must not be interrupted, so do not ask them to miss or delay a dose/.test(ui.result()) &&
+    !/Miss the morning dose/.test(ui.result()), ui.result().slice(0, 300));
+}
+
+section('Warfarin and the INR');
+{
+  const { ui } = boot();
+  ui.drug('warfarin'); ui.proc('simple-ext');
+  ok('no INR yet: check it first', ui.head() === 'Check the INR before treating' && /ideally within 24 hours/.test(ui.result()), ui.head());
+  ui.inr('2.6');
+  ok('an INR without a date asks when it was measured', /Select when the INR was measured/.test(ui.result()));
+  ui.inrWhen('24h');
+  ok('2.6 in the last 24 hours: treat without interrupting', ui.head() === 'Treat without interrupting medication' && /The INR is 2.6, which is below 4/.test(ui.result()), ui.result().slice(0, 200));
+  ui.inrWhen('72h');
+  ok('72 hours with a stable INR is still acceptable', ui.head() === 'Treat without interrupting medication');
+  ui.inrWhen('old');
+  ok('older, or unstable: recheck', ui.head() === 'Check the INR before treating' && /Recheck the INR/.test(ui.result()));
+  ui.inrWhen('24h'); ui.inr('3.9');
+  ok('3.9 is still below the threshold', ui.head() === 'Treat without interrupting medication');
+  ui.inr('4');
+  ok('4.0 delays invasive treatment', ui.head() === 'Delay invasive treatment' && /refer the patient if it is urgent/.test(ui.result()), ui.head());
+  ui.inr('4.8'); ui.proc('flap');
+  ok('and so does 4.8 for a higher-risk procedure', ui.head() === 'Delay invasive treatment');
+  ui.inr('abc');
+  ok('a non-number is refused, not guessed', /Enter the INR as a number/.test(ui.result()));
+  ui.inr('2,4');
+  ok('a decimal comma is read as a point', ui.head() === 'Treat without interrupting medication', ui.head());
+  ok('metronidazole and miconazole are flagged for prescribing',
+    /Metronidazole markedly increases/.test(ui.result()) && /Miconazole, including the oral gel/.test(ui.result()));
+}
+
+section('Low molecular weight heparins');
+{
+  const { ui } = boot();
+  ui.drug('enoxaparin'); ui.proc('simple-ext');
+  ok('dose not stated: take advice', ui.head() === 'Seek advice before treating' && /prophylactic or a treatment dose/.test(ui.result()));
+  ui.lmwh('proph');
+  ok('prophylactic: treat without interrupting', ui.head() === 'Treat without interrupting medication', ui.head());
+  ui.lmwh('treat');
+  ok('treatment dose: ask the prescriber', ui.head() === 'Seek advice before treating' && /treatment dose/.test(ui.result()));
+}
+
+section('Antiplatelets');
+{
+  const { ui } = boot();
+  ui.drug('aspirin'); ui.proc('flap');
+  ok('aspirin alone: never interrupted, even for a higher-risk procedure', ui.head() === 'Treat without interrupting medication', ui.head());
+  ok('local measures rather than routine packing and sutures', /Use local measures to stop bleeding as needed/.test(ui.result()) &&
+    !/Strongly consider packing/.test(ui.result()));
+  ui.drug('clopidogrel');
+  ok('dual antiplatelet therapy: still not interrupted', ui.head() === 'Treat without interrupting medication');
+  ok('but prolonged bleeding is expected, and packing and sutures come back', /Dual antiplatelet therapy prolongs bleeding/.test(ui.result()) &&
+    /Strongly consider packing/.test(ui.result()));
+}
+
+section('Combinations and patient factors');
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.drug('clopidogrel'); ui.proc('simple-ext');
+  ok('an anticoagulant with an antiplatelet: take advice', ui.head() === 'Seek advice before treating' &&
+    /written advice from the patient's cardiologist/.test(ui.result()), ui.head());
+}
+{
+  const { ui } = boot();
+  ui.drug('warfarin'); ui.drug('dalteparin'); ui.proc('simple-ext'); ui.inr('2.5'); ui.inrWhen('24h'); ui.lmwh('proph');
+  ok('two anticoagulants (bridging): take advice', ui.head() === 'Seek advice before treating' && /bridging/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.proc('simple-ext'); ui.pt('liver');
+  ok('liver disease: ask the GP or specialist first', ui.head() === 'Seek advice before treating' && /liver disease/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.proc('simple-ext'); ui.pt('ssri');
+  ok('an SSRI: ask the prescriber', ui.head() === 'Seek advice before treating' && /ssris or snris/i.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.proc('simple-ext'); ui.pt('bleedhx'); ui.pt('remote'); ui.pt('timelimited');
+  ok('bleeding history, distance and a set course are cautions, not a refusal', ui.head() === 'Treat without interrupting medication');
+  ok('each is named', /history of prolonged bleeding/.test(ui.result()) && /long way from emergency care/.test(ui.result()) &&
+    /consider waiting until the course has finished/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('warfarin'); ui.proc('flap'); ui.inr('5'); ui.inrWhen('24h'); ui.drug('aspirin');
+  ok('a high INR outranks the advice to consult', ui.head() === 'Delay invasive treatment');
+}
+
+section('Page');
+{
+  const { ui, win, doc, errors } = boot();
+  ui.drug('apixaban'); ui.proc('flap');
+  const t = win.__ac.planText();
+  ok('the copied plan carries the headline and the dose instruction', /Adjust the dose on the day/.test(t) && /Miss the morning dose of apixaban/.test(t));
+  ok('and the version', /v0\.1\.0/.test(t));
+  doc.querySelector('#clear').click();
+  ok('Clear empties everything', /Select the patient's medication/.test(ui.result()) && !doc.querySelector('[aria-pressed="true"]'));
+  ok('the page stores nothing', !/localStorage|sessionStorage|indexedDB/.test(html.replace(/\/\*[\s\S]*?\*\//g, '')));
+  ok('no script errors', errors.length === 0, errors.join(' | '));
+}
+
+console.log(`\n==============================================\n  ${pass} passed, ${fail} failed\n==============================================`);
+process.exit(fail ? 1 : 0);

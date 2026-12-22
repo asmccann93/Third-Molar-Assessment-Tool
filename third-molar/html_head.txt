@@ -247,6 +247,8 @@
   .osft-links a:hover{text-decoration:underline;text-underline-offset:2px;}
   .osft-links a:focus-visible, .osft a.osft-brand:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:4px;}
   @media print{ .osft{display:none !important;} }
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
 </style>
 <style>
   /* The third molar app paints its own pale page; carry it on under the footer
@@ -260,6 +262,8 @@
   <a href="/sedation/">Sedation</a>
   <a href="/local-anaesthetic/">Local Anaesthetic</a>
   <a href="/asa-assessment/">ASA Assessment</a>
+  <a href="/anticoagulants/">Anticoagulants</a>
+  <a href="/mronj/">MRONJ Risk</a>
   <a href="/implant/">Implant (preview)</a>
   <a href="/ai-notes/">AI Notes</a>
 </nav>

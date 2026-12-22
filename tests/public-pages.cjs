@@ -1,6 +1,8 @@
 /* Public pages in a real browser (21 December 2026).
  *
  * The hub, the local anaesthetic calculator, the ASA tool and the 404 page had
+ * (and, from 22 December 2026, the anticoagulant and MRONJ tools, the aftercare
+ * leaflets and the about, terms and privacy pages)
  * no browser test at all, so nothing ever ran them under the headers vercel.json
  * gives them. This opens each, does the first thing a clinician would, and
  * checks the page threw nothing. Run it through tests/browser-shim.cjs (as CI
@@ -64,7 +66,7 @@ const server = http.createServer((req, res) => {
 
     section('Overview');
     await page.goto(base + '/', { waitUntil: 'load' });
-    ok('the hub lists the four public tools', (await page.locator('a[href="/third-molar/"], a[href="/sedation/"], a[href="/local-anaesthetic/"], a[href="/asa-assessment/"]').count()) >= 4);
+    ok('the hub lists the six public tools and the leaflets', (await page.locator('main a[href="/third-molar/"], main a[href="/sedation/"], main a[href="/local-anaesthetic/"], main a[href="/asa-assessment/"], main a[href="/anticoagulants/"], main a[href="/mronj/"], main a[href="/aftercare/"]').count()) === 7);
     ok('and says how visits are counted', /Vercel Web Analytics/.test(await page.textContent('main')));
     ok('and that the sedation form keeps your own name and usual choices only if asked',
       /your own name and usual choices, only if you\s+ask it to/.test(await page.textContent('main')));
@@ -82,6 +84,39 @@ const server = http.createServer((req, res) => {
     await page.click('[data-act="begin"]');
     await page.waitForTimeout(150);
     ok('Begin opens the first section', /Section 1 of/i.test(await page.textContent('#root')));
+
+    section('Anticoagulants and antiplatelets');
+    await page.goto(base + '/anticoagulants/', { waitUntil: 'load' });
+    await page.click('[data-drug="apixaban"]');
+    await page.click('[data-proc="flap"]');
+    await page.waitForTimeout(100);
+    ok('a DOAC and a flap procedure give a dose instruction',
+      /Miss the morning dose of apixaban/.test((await page.textContent('#result')) || ''));
+
+    section('MRONJ risk');
+    await page.goto(base + '/mronj/', { waitUntil: 'load' });
+    await page.click('[data-drug="zoledronic"]');
+    await page.click('[data-reason="cancer"]');
+    await page.click('[data-previous="no"]');
+    await page.click('[data-stage="established"]');
+    await page.waitForTimeout(100);
+    ok('a bisphosphonate for cancer is higher risk', /Higher risk of MRONJ/.test((await page.textContent('#result')) || ''));
+
+    section('Aftercare leaflets');
+    await page.goto(base + '/aftercare/', { waitUntil: 'load' });
+    await page.fill('#p-phone', '0141 000 0000');
+    await page.locator('#p-phone').dispatchEvent('input');
+    ok('the practice phone number appears on both leaflets',
+      (await page.locator('[data-fill="p-phone"]', { hasText: '0141 000 0000' }).count()) === 2);
+
+    section('About, terms and privacy');
+    for (const [href, title] of [['/about/', 'About the tools'], ['/terms/', 'Terms of use'], ['/privacy/', 'Privacy']]) {
+      const resp = await page.goto(base + href, { waitUntil: 'load' });
+      ok(`${href} opens with its title`, resp.status() === 200 && (await page.textContent('h1')).trim() === title);
+    }
+    await page.goto(base + '/about/', { waitUntil: 'load' });
+    ok('the about page covers every public tool',
+      (await page.locator('.tool-about').count()) === 7);
 
     section('Not found');
     const nf = await page.goto(base + '/no-such-page/', { waitUntil: 'load' });

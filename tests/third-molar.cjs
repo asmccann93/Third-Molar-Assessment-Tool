@@ -113,6 +113,11 @@ async function run(page, base, a) {
   // mouth opening
   await ynNth(page, 0, a.limitedOpening ? 'Yes' : 'No'); await next(page);
 
+  // crown state (v1.7.0) - multi-select, clinical rather than radiographic, so it
+  // is shown on the provisional path too.
+  for (const c of a.crownState || []) await clickText(page, c);
+  await next(page);
+
   await clickText(page, a.root); await next(page);                   // root morphology
   await clickText(page, a.angulation); await next(page);             // angulation
 
@@ -441,10 +446,69 @@ async function readSummary(page) {
     s = await readSummary(page);
     ok('coronectomy is still prompted by a deep impaction with a predictive sign',
       /Coronectomy should be considered/.test(s.body), '');
-    ok('and the tooth-related contraindications it cannot check are named as such',
-      /this tool does not ask about any of them/.test(s.body), '');
+    ok('and the absence of a tooth-related contraindication is stated, not caveated',
+      /No tooth-related contraindication to coronectomy was recorded/.test(s.body) &&
+      !/this tool does not ask about any of them/.test(s.body), '');
     ok('with no patient-related contraindication claimed when none is recorded',
       !/this record includes/.test(s.body), '');
+    ok('and the crown row reads none recorded',
+      /Condition of the crown\s*\n?\s*None recorded/.test(s.body), '');
+
+    /* v1.7.0: the four tooth-related contraindications used to be named and then
+       disclaimed; the tool now holds the answer, so a recorded one has to invert
+       the recommendation rather than sit underneath it as a footnote. */
+    await run(page, base, { ...coronectomyCase, crownState: ['Carious or unrestorable crown'] });
+    s = await readSummary(page);
+    ok('a carious crown stops the tool recommending coronectomy',
+      !/Coronectomy should be considered/.test(s.body) &&
+      /Coronectomy would ordinarily be considered here/.test(s.body), '');
+    ok('and the contraindication is named back, in the singular',
+      /this record includes a carious or unrestorable crown/.test(s.body) &&
+      /which is a tooth-related contraindication RCS England lists/.test(s.body), '');
+    ok('the efficacy figures are withheld for an operation that should not be offered',
+      !/89% reduction/.test(s.body), '');
+    ok('the crown is separately flagged as liable to fracture, without saying crown twice',
+      /recorded as carious or unrestorable\. A crown in this condition is liable to fracture under an elevator/.test(s.body), '');
+
+    await run(page, base, { ...coronectomyCase,
+      crownState: ['Carious or unrestorable crown', 'Mobile', 'Apical disease'] });
+    s = await readSummary(page);
+    ok('several contraindications are listed and agree in the plural',
+      /a carious or unrestorable crown, a mobile tooth and apical disease/.test(s.body) &&
+      /which are tooth-related contraindications RCS England lists/.test(s.body), '');
+
+    /* A crown state with no RCS flag must not suppress the recommendation. */
+    await run(page, base, { ...coronectomyCase,
+      crownState: ['Heavily restored or structurally weakened crown'] });
+    s = await readSummary(page);
+    ok('a weakened but not contraindicating crown leaves coronectomy on the table',
+      /Coronectomy should be considered/.test(s.body) &&
+      /recorded as heavily restored or structurally weakened\./.test(s.body), '');
+
+    /* A record saved before v1.7.0 has no crownState. It must not be read as
+       "none present": the question was never asked. */
+    await run(page, base, coronectomyCase);
+    await page.waitForTimeout(200);
+    const pre17 = await page.evaluate(() => {
+      const K = 'third-molar-assessment-state-v1';
+      const saved = JSON.parse(localStorage.getItem(K));
+      delete saved.answers.crownState;
+      delete saved.answers.crownStateUnasked;
+      localStorage.setItem(K, JSON.stringify(saved));
+      return 'ok';
+    });
+    ok('the saved record could be reduced to a pre-v1.7.0 shape', pre17 === 'ok', pre17);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    const resume17 = page.locator('button:has-text("Resume")').first();
+    if (await resume17.count()) { await resume17.click(); await page.waitForTimeout(500); }
+    const old17 = await page.locator('#root').innerText();
+    ok('an older record says the crown was not asked, rather than none present',
+      /Not asked \(recorded before this question existed\)/.test(old17) &&
+      !/No tooth-related contraindication to coronectomy was recorded/.test(old17), old17.slice(0, 200));
+    ok('and hands the contraindication check back to the clinician',
+      /recorded before the tool asked about the condition of the crown/.test(old17) &&
+      /check them before offering the procedure/.test(old17), '');
 
     await run(page, base, { ...coronectomyCase, medical: true,
       medicalItems: ['Type 1 or type 2 diabetes'] });

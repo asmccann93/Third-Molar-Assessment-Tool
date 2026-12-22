@@ -71,6 +71,7 @@ server.listen(0, '127.0.0.1', async () => {
   await go();
   await yn(0, 'Yes'); await yn(1, 'Yes'); await yn(2, 'Yes'); await go();
   await yn(0, 'Yes'); await go();
+  await ct('Carious or unrestorable crown'); await go();   // crown state (v1.7.0)
   await ct('Curved'); await go();
   if (ARCH === 'upper') {
     await ct('Mesio-angular'); await go();

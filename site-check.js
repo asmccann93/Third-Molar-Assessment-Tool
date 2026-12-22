@@ -46,6 +46,18 @@ const TOOLS = [
   { name: "Sedation", dir: "sedation", href: "/sedation/" },
   { name: "Local Anaesthetic", dir: "local-anaesthetic", href: "/local-anaesthetic/" },
   { name: "ASA Assessment", dir: "asa-assessment", href: "/asa-assessment/" },
+  { name: "Anticoagulants", dir: "anticoagulants", href: "/anticoagulants/" },
+  { name: "MRONJ Risk", dir: "mronj", href: "/mronj/" },
+];
+
+/* Public pages that are not tools (22 December 2026): no switcher entry of
+   their own and no offline worker, but the same bar and footer as everywhere
+   else, listed in the sitemap, and covered by the public security headers. */
+const CONTENT = [
+  { name: "Aftercare leaflets", dir: "aftercare", href: "/aftercare/" },
+  { name: "About the tools", dir: "about", href: "/about/" },
+  { name: "Terms of use", dir: "terms", href: "/terms/" },
+  { name: "Privacy", dir: "privacy", href: "/privacy/" },
 ];
 
 /* The private tool. Not a member of TOOLS on purpose - see the header note.
@@ -345,7 +357,7 @@ async function checkHubWorker() {
   /* Activation clears every older hub cache (older ones may hold a cached
      /api/auth or a gated page) and nobody else's. */
   if (handlers.activate && hubCache) {
-    keys = ["tma-hub-v1", "tma-hub-v14", hubCache, "tm-v1-4-25-g", "sedation-v11", "la-v0-14-2-i", "asa-v14"];
+    keys = ["tma-hub-v1", "tma-hub-v14", hubCache, "tm-v1-4-25-g", "sedation-v11", "la-v0-14-2-i", "asa-v14", "anticoag-v0-1-0", "mronj-v0-1-0"];
     let done = null;
     handlers.activate({ waitUntil: (p) => { done = Promise.resolve(p); } });
     if (done) await done.catch(() => {});
@@ -545,6 +557,36 @@ const UTILITY = [
   notes.push("Utility pages (staff accounts, setup): noindex, off every bar and the hub, same-origin only, storing nothing");
 }
 
+/* --- 7. content pages ------------------------------------------------------- */
+{
+  const pub = (JSON.parse(read(path.join(root, "vercel.json")) || "{}").headers || [])
+    .map((h) => h.source);
+  for (const page of CONTENT) {
+    const html = read(path.join(root, page.dir, "index.html"));
+    if (!html) { problems.push(`${page.name}: no index.html at ${page.dir}/index.html`); continue; }
+    const bar = navBar(html);
+    if (!bar) { problems.push(`${page.name}: the switcher bar is missing.`); continue; }
+    for (const other of TOOLS.concat([GATED], PREVIEW)) {
+      if (!barLinks(bar, other.href)) problems.push(`${page.name}: the switcher has no link to ${other.name} (${other.href}).`);
+    }
+    if (barCurrent(bar)) problems.push(`${page.name}: marks "${barCurrent(bar)}" as the current page, but it is not a tool.`);
+    if (!/<footer class="osft">/.test(html)) problems.push(`${page.name}: has no site footer.`);
+    if (sitemap && !sitemap.includes(`https://oralsurgeryassess.com${page.href}<`)) problems.push(`${page.name}: is not in sitemap.xml.`);
+    if (!pub.some((src) => src.includes(page.dir))) problems.push(`${page.name}: no vercel.json header rule covers ${page.href}.`);
+    if (/serviceWorker\s*\.\s*register/.test(stripComments(html))) problems.push(`${page.name}: registers a service worker; content pages have none.`);
+  }
+  // Every public page's footer links to every content page.
+  for (const page of TOOLS.map((t) => ({ name: t.name, file: path.join(root, t.dir, "index.html") }))
+    .concat(CONTENT.map((c) => ({ name: c.name, file: path.join(root, c.dir, "index.html") })),
+      [{ name: "404.html", file: path.join(root, "404.html") }])) {
+    const html = read(page.file);
+    const foot = html && (html.match(/<footer class="osft">[\s\S]*?<\/footer>/) || [""])[0];
+    if (!foot) { problems.push(`${page.name}: has no site footer.`); continue; }
+    for (const c of CONTENT) if (!foot.includes(`href="${c.href}"`)) problems.push(`${page.name}: its footer has no link to ${c.name}.`);
+  }
+  notes.push("Content pages (aftercare, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
+}
+
 /* --- report --- */
 checkHubWorker().then(report, (err) => {
   problems.push(`Hub sw.js check crashed: ${err && err.stack}`);
@@ -572,6 +614,6 @@ function report() {
     process.exit(1);
   }
 
-  console.log("\n  Site check passed: hub and four tools, switchers complete, caches in step,\n  AI Notes and the implant preview listed on the hub and in every bar, gated and storing nothing.\n");
+  console.log("\n  Site check passed: hub and six tools, switchers complete, caches in step, content pages wired,\n  AI Notes and the implant preview listed on the hub and in every bar, gated and storing nothing.\n");
   process.exit(0);
 }

@@ -89,7 +89,10 @@ const A4 = { format: 'A4', printBackground: false,
       const labels = await page.$$eval('.rail-label', (es) => es.map((e) => e.textContent.trim()));
       const i = labels.findIndex((l) => new RegExp(re, 'i').test(l));
       if (i < 0) throw new Error(`no step ${re} — have ${labels.join(', ')}`);
-      await (await page.$$('[data-act="goto"]'))[i].click();
+      // A locator, not a held element handle: typing schedules a redraw of the
+      // step rail, and a handle taken just before it can be detached by the
+      // time it is clicked (failed this way on 22 December 2026).
+      await page.locator('[data-act="goto"]').nth(i).click();
       await page.waitForTimeout(140);
     };
 

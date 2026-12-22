@@ -43,6 +43,7 @@ srv.listen(0,'127.0.0.1',async()=>{
  await yn(0,'Yes');await ct('Haemophilia or von Willebrand disease');await go();
  await yn(0,'Yes');await yn(1,'Yes');await yn(2,'Yes');await go();
  await yn(0,'Yes');await go();
+ await ct('Carious or unrestorable crown');await go();   // crown state (v1.7.0)
  await ct('Curved');await go();
  await ct('Disto-angular');await go();
  await ct('Below the cervical line');await go();

@@ -132,6 +132,12 @@ jobs:
       - name: Sedation pre-assessment, in jsdom
         run: node tests/sedation.mjs
 
+      - name: Anticoagulants and antiplatelets, in jsdom
+        run: node tests/anticoagulants.mjs
+
+      - name: MRONJ risk, in jsdom
+        run: node tests/mronj.mjs
+
       # The browser suites. Until 21 Dec 2026 these were run by hand only, on
       # the belief that this runner had no browser; it has Chrome, which the
       # implant viewer step above already uses. tests/browser-shim.cjs points
@@ -225,7 +231,7 @@ jobs:
           # the same reason as ai-notes: its worker is network-only and has no
           # CACHE to bump, and site-check.js refuses one if it appears. Put it
           # back, with the viewer.js rule below, when the gate comes off.
-          for dir in "." "third-molar" "sedation" "local-anaesthetic" "asa-assessment"; do
+          for dir in "." "third-molar" "sedation" "local-anaesthetic" "asa-assessment" "anticoagulants" "mronj"; do
             if [ "$dir" = "." ]; then idx="index.html"; sw="sw.js";
             else idx="$dir/index.html"; sw="$dir/sw.js"; fi
             if [ ! -f "$idx" ]; then continue; fi

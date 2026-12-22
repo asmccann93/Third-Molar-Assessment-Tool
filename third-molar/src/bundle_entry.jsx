@@ -279,6 +279,51 @@ const RCS_IAN_IDS = IAN_SIGNS.filter((sign) => sign.rcs).map((sign) => sign.id);
    and are asked on their own steps, so the finding reads them from there rather
    than asking twice. None of these carries points or sets a referral level:
    they predict a complication, not the difficulty of the extraction. */
+/* Added 13 December 2026 (v1.7.0; rebuilt into the committed source 22 December
+   2026, the original build never having reached the repository). RCS England's
+   parameters of care list four tooth-related contraindications to coronectomy -
+   a non-vital or carious third molar, a mobile tooth, apical disease, and an
+   associated cyst or tumour. Until this question existed the coronectomy finding
+   named all four and then admitted the tool asked about none of them, handing the
+   check back to the clinician at precisely the moment it was offering the
+   procedure.
+
+   Clinical, not radiographic: caries, breakdown and mobility are visible without
+   a film, so this is deliberately outside RADIOGRAPHIC_KEYS and is asked on the
+   provisional path too. Apical disease and an associated lesion normally need a
+   radiograph but belong to the same contraindication set, so they are listed
+   here rather than split across two steps.
+
+   No points and no referral floor. These bear on whether coronectomy is
+   available and on whether the crown survives elevation. Neither is a measured
+   contribution to surgical difficulty, and the three-factor score is not
+   reopened without evidence that survives adjustment - the standard sinus
+   proximity was held to in November.
+
+   `coronectomy` marks the RCS contraindications; `fragile` marks the states that
+   predict the crown failing under an elevator. An item can carry both. `label`
+   is for the checkbox and the summary row; `noun` (RCS's own wording) and `adj`
+   are for sentences, because a lower-cased label reads "recorded as carious or
+   unrestorable crown". */
+const CROWN_STATE = [
+  { id: "cariousUnrestorable", label: "Carious or unrestorable crown", coronectomy: true, fragile: true,
+    noun: "a carious or unrestorable crown", adj: "carious or unrestorable" },
+  { id: "nonVital", label: "Non-vital or root-filled", coronectomy: true,
+    noun: "a non-vital or root-filled tooth" },
+  { id: "mobile", label: "Mobile", coronectomy: true,
+    noun: "a mobile tooth" },
+  { id: "apicalDisease", label: "Apical disease", coronectomy: true,
+    noun: "apical disease" },
+  { id: "associatedLesion", label: "Associated cyst or tumour", coronectomy: true,
+    noun: "an associated cyst or tumour" },
+  { id: "heavilyRestored", label: "Heavily restored or structurally weakened crown", fragile: true,
+    adj: "heavily restored or structurally weakened" },
+];
+
+/* "a, b and c" - a label list reads as a sentence, not as a form field. */
+const asList = (xs) =>
+  xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+
 const TUBEROSITY_RISKS = [
   { id: "overErupted", label: "Over-erupted or unopposed" },
   { id: "ankylosis", label: "Ankylosis or hypercementosis suspected" },
@@ -293,6 +338,7 @@ const STEPS = [
   { key: "medicalHistory", label: "Relevant medical history", tag: "" },
   { key: "socialHistory", label: "Smoking and alcohol history", tag: "" },
   { key: "mouthOpening", label: "Mouth opening", tag: "" },
+  { key: "crownState", label: "Condition of the crown", tag: "" },
   { key: "rootMorphology", label: "Root morphology", tag: "" },
   { key: "angulation", label: "Angulation of impaction", tag: "" },
   { key: "secondMolarRelation", label: "Relationship to the second molar", tag: "", arch: "upper" },
@@ -720,7 +766,7 @@ async function buildAndDownloadPdf(score, findings, responseRows, radiographImag
   URL.revokeObjectURL(url);
 }
 
-const APP_VERSION = "1.6.1";
+const APP_VERSION = "1.7.0";
 const STORAGE_KEY = "third-molar-assessment-state-v1";
 const HISTORY_KEY = "third-molar-assessment-history-v1";
 /* The clinician's own name, not patient data and not part of any one assessment,
@@ -782,6 +828,12 @@ const sanitizeAnswers = (a) => {
     medicalItems: keepKnownIds(MEDICAL_ITEMS_ALL, a.medicalItems),
     ianSigns: keepKnownIds(IAN_SIGNS, a.ianSigns),
     tuberosityRisk: keepKnownIds(TUBEROSITY_RISKS, a.tuberosityRisk),
+    crownState: keepKnownIds(CROWN_STATE, a.crownState),
+    /* A record saved before v1.7.0 has no crownState at all. Reading that as an
+       empty list would let the summary claim "no tooth-related contraindication
+       was recorded" for a question that was never asked, so the gap is carried
+       as a flag until the step is answered (the unreadableAnswers pattern). */
+    crownStateUnasked: a.crownStateUnasked === true || !Array.isArray(a.crownState),
   };
 };
 
@@ -874,6 +926,8 @@ const INITIAL_ANSWERS = {
   ianSigns: [],
   tuberosityRisk: [],
   mouthOpening: null,
+  crownState: [],
+  crownStateUnasked: false,
   assessor: "",
 };
 
@@ -1183,6 +1237,8 @@ function ThirdMolarAssessment() {
       return {
         ...a,
         [key]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id],
+        // Answering the crown step is what the "not asked" summary row asks for.
+        ...(key === "crownState" ? { crownStateUnasked: false } : {}),
       };
     });
 
@@ -1288,7 +1344,7 @@ function ThirdMolarAssessment() {
     if (finished || openedFromHistory) return false;
     return Object.keys(INITIAL_ANSWERS).some((k) => {
       // The assessor name is remembered between assessments, so it is not work.
-      if (k === "tooth" || k === "unreadableAnswers" || k === "assessor") return false;
+      if (k === "tooth" || k === "unreadableAnswers" || k === "crownStateUnasked" || k === "assessor") return false;
       const v = answers[k];
       if (Array.isArray(v)) return v.length > 0;
       return v !== INITIAL_ANSWERS[k];
@@ -1394,6 +1450,8 @@ function ThirdMolarAssessment() {
       case "secondMolarRelation":
         return answers.secondMolarRelation !== null;
       case "tuberosityRisk":
+        return true;
+      case "crownState":
         return true;
       case "ianSigns":
         return true;
@@ -1801,17 +1859,48 @@ function ThirdMolarAssessment() {
       if (meds.includes("diabetes")) coronectomyCautions.push("diabetes");
       if (meds.includes("chemoRadio")) coronectomyCautions.push("chemotherapy or head and neck radiotherapy");
       if (meds.includes("adrenal")) coronectomyCautions.push("long-term corticosteroid therapy");
+      /* The tooth-related contraindications, read from the crown state question.
+         Where one is present the finding stops recommending the procedure rather
+         than recommending it with a footnote, and the efficacy figures are left
+         out: the size of a benefit is moot for an operation that should not be
+         offered. */
+      const toothContra = CROWN_STATE
+        .filter((c) => c.coronectomy && answers.crownState.includes(c.id))
+        .map((c) => c.noun);
       findings.push({
         level: "amber",
         text: `${
           deepWithSign
             ? "Deep impaction combined with a radiographic sign that RCS England associates with nerve injury is recorded."
             : "Two or more of the radiographic signs that RCS England associates with nerve injury are recorded."
-        } Coronectomy should be considered and discussed with the patient as an alternative to complete extraction, where the crown can be removed without mobilising the roots. Pooled comparative data show an approximately 89% reduction in neurosensory loss relative to complete extraction, with reoperation for root retrieval required in around 1% of cases and retained roots migrating about 2 mm over two years before stabilising.${
-          coronectomyCautions.length
-            ? ` Weigh that against the patient-related contraindications RCS lists, of which this record includes ${coronectomyCautions.join(" and ")}.`
-            : ""
-        } A non-vital or carious third molar, a mobile tooth, apical disease, or an associated cyst or tumour are tooth-related contraindications; this tool does not ask about any of them, so check them before offering the procedure.`,
+        } ${
+          toothContra.length
+            ? `Coronectomy would ordinarily be considered here as an alternative to complete extraction, but this record includes ${asList(toothContra)}, ${toothContra.length > 1 ? "which are tooth-related contraindications" : "which is a tooth-related contraindication"} RCS England lists, and complete extraction is likely to be the appropriate option.`
+            : `Coronectomy should be considered and discussed with the patient as an alternative to complete extraction, where the crown can be removed without mobilising the roots. Pooled comparative data show an approximately 89% reduction in neurosensory loss relative to complete extraction, with reoperation for root retrieval required in around 1% of cases and retained roots migrating about 2 mm over two years before stabilising.${
+                coronectomyCautions.length
+                  ? ` Weigh that against the patient-related contraindications RCS lists, of which this record includes ${coronectomyCautions.join(" and ")}.`
+                  : ""
+              }${
+                answers.crownStateUnasked
+                  ? " This assessment was recorded before the tool asked about the condition of the crown. A non-vital or carious third molar, a mobile tooth, apical disease, or an associated cyst or tumour are tooth-related contraindications; check them before offering the procedure."
+                  : " No tooth-related contraindication to coronectomy was recorded on this assessment."
+              }`
+        }`,
+      });
+    }
+
+    /* Separate from the coronectomy check above: this one is about the crown
+       surviving an elevator, not about which operation is available. */
+    const fragileCrown = CROWN_STATE.filter(
+      (c) => c.fragile && answers.crownState.includes(c.id)
+    ).map((c) => c.adj);
+    if (fragileCrown.length) {
+      findings.push({
+        level: "amber",
+        text:
+          "The crown is recorded as " +
+          asList(fragileCrown) +
+          ". A crown in this condition is liable to fracture under an elevator, turning a planned forceps extraction into a surgical one part-way through. Plan for a flap and sectioning from the outset, and consent for a surgical removal rather than a simple one.",
       });
     }
 
@@ -2118,6 +2207,14 @@ function ThirdMolarAssessment() {
               ? "Yes, 14 units per week or fewer"
               : "Yes"
           : answers.alcohol,
+      ],
+      [
+        "Condition of the crown",
+        answers.crownState.length
+          ? answers.crownState.map((id) => labelFor(CROWN_STATE, id)).join(", ")
+          : answers.crownStateUnasked
+          ? "Not asked (recorded before this question existed)"
+          : "None recorded",
       ],
       ["Root morphology", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("rootMorphology", answers.rootMorphology)],
       ["Angulation of impaction", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("angulation", answers.angulation)],
@@ -2956,6 +3053,23 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
             items={TUBEROSITY_RISKS}
             values={answers.tuberosityRisk}
             onToggle={(id) => toggleInList("tuberosityRisk", id)}
+          />
+        </>
+      );
+
+    case "crownState":
+      return (
+        <>
+          <h2 style={qStyle}>Please select any of the following that are present</h2>
+          <p style={helperStyle}>
+            Clinical condition of the third molar itself. These are recorded as warnings and
+            bear on whether coronectomy is available; they carry no points and do not change
+            the suggested provider.
+          </p>
+          <MultiSelect
+            items={CROWN_STATE}
+            values={answers.crownState}
+            onToggle={(id) => toggleInList("crownState", id)}
           />
         </>
       );

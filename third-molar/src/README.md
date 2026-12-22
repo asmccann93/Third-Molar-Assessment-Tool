@@ -195,3 +195,36 @@ SDCEP MRONJ (2017, reviewed and extant March 2024, with a March 2024
 supplement); SDCEP anticoagulants 2nd edition; and the CBCT position, which
 already matched RCS's grade A "not routinely" and grade B2 "may be useful where
 it would change management".
+
+## What changed on 22 December 2026 (v1.7.0)
+
+**New question: condition of the crown**, designed and approved on 13 December
+2026. That build was delivered as a zip but never committed, so this is a
+rebuild of the same design onto the committed v1.6.1 source (which had first
+been confirmed to rebuild byte-for-byte to the live bundle).
+
+- Six states of the third molar itself: carious or unrestorable, non-vital or
+  root-filled, mobile, apical disease, an associated cyst or tumour, and a
+  heavily restored or structurally weakened crown. Multi-select, last of the
+  clinical questions, deliberately outside `RADIOGRAPHIC_KEYS` so the
+  provisional path asks it too.
+- No points and no referral floor (an associated cyst or tumour was considered
+  for a floor and left out on purpose).
+- **The coronectomy finding checks its own contraindications.** A recorded RCS
+  tooth-related contraindication inverts the finding: it names the
+  contraindication, says complete extraction is likely to be the appropriate
+  option, and withholds the efficacy figures. With none recorded it says so.
+- **Crown fracture finding** for a carious, unrestorable or heavily restored
+  crown: plan a flap and sectioning, consent for surgical removal.
+- **Labels and sentences are separate.** Each item carries `noun` (RCS's
+  wording) and `adj` for sentences, joined by `asList`, so nothing reads
+  "recorded as carious or unrestorable crown".
+- **Older saved records.** A record from before v1.7.0 has no `crownState`.
+  `sanitizeAnswers` sets `crownStateUnasked`, so the summary row reads "Not
+  asked (recorded before this question existed)" and the coronectomy finding
+  hands the contraindication check back, instead of claiming none was found.
+  Toggling an item on the step retires the flag; `hasWorkInProgress` ignores it.
+
+Tests: every walk gained the new step; `third-molar.cjs` has 80 checks (was 70),
+covering the inversion, singular and plural wording, the withheld figures, a
+weakened-but-not-contraindicating crown, and the pre-v1.7.0 record.

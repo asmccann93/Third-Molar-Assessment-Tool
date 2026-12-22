@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0F2F63" />
+<meta name="color-scheme" content="light only" />
+<title>Privacy &middot; Oral Surgery Assess</title>
+<meta name="description" content="How Oral Surgery Assess handles information: what stays on your device, what is counted, and the tools that need a sign-in." />
+<link rel="canonical" href="https://oralsurgeryassess.com/privacy/" />
+<meta name="author" content="Aiden McCann" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Oral Surgery Assess" />
+<meta property="og:title" content="Privacy" />
+<meta property="og:description" content="How Oral Surgery Assess handles information: what stays on your device, what is counted, and the tools that need a sign-in." />
+<meta property="og:url" content="https://oralsurgeryassess.com/privacy/" />
+<meta property="og:image" content="https://oralsurgeryassess.com/share-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Privacy" />
+<meta name="twitter:description" content="How Oral Surgery Assess handles information: what stays on your device, what is counted, and the tools that need a sign-in." />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<style>
+  /* Self-hosted fonts, added 21 Aug 2026. Previously these came from Google's
+     servers, so on a first visit without a connection the headings fell back to
+     Georgia and the body to the system sans - the site looked different in exactly
+     the situation the offline support exists for. Same files, same licence (OFL),
+     now served from this origin and cached by each tool's service worker. */
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/source-serif-4-500.woff2") format("woff2");}
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/source-serif-4-600.woff2") format("woff2");}
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/source-serif-4-700.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-500.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-600.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-700.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-500.woff2") format("woff2");}
+</style>
+<style>
+  :root {
+    color-scheme: light only;
+    --ink:#0F2F63; --soft:#3F5A8A; --muted:#4A6FA5;
+    --bg:#FFFFFF; --surface:#FFFFFF;
+    --line:#D6DCE8; --accent:#1E4D9B; --navy:#0F2F63;
+    --clay:#A11D2E; --amber:#8A5200;
+    --tint:#E8EEF9; --tint-soft:#F2F7FE; --chip-bg:#E7EEF9; --chip-line:#C9D9F0;
+    --alert-bg:#FDF2F2; --amber-bg:#FDF6EA; --amber-line:#EBD3A8; --ok-bg:#EEF6F1; --ok-line:#BFDCCB; --ok:#1D6B45;
+    --placeholder:#5C7BAE;
+    --serif:"Source Serif 4","Iowan Old Style",Georgia,ui-serif,serif;
+    --sans:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",monospace;
+  }
+  *, *::before, *::after { box-sizing:border-box; }
+  html { background:#FFFFFF; }
+  body { margin:0; background:#FFFFFF; font-family:var(--sans); color:var(--ink); -webkit-text-size-adjust:100%; }
+  @media (prefers-color-scheme: dark) {
+    html, body, .shell { background:#FFFFFF !important; color:var(--ink) !important; }
+  }
+  button { font:inherit; cursor:pointer; }
+
+  .shell { padding:40px 20px 24px; }
+  .wrap-narrow { max-width:660px; margin:0 auto; }
+
+  header.app { margin-bottom:22px; }
+  .eyebrow-top { font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--accent); text-transform:uppercase; }
+  h1.app { font-family:var(--serif); font-size:28px; color:var(--ink); margin:6px 0 0; font-weight:700; line-height:1.2; }
+  .byline { font-size:13px; color:var(--soft); margin-top:4px; }
+  p.intro { font-size:15.5px; line-height:1.7; color:var(--soft); margin:0 0 24px; max-width:62ch; }
+
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:22px; margin-bottom:18px; }
+  .card.accented { border-color:var(--navy); border-width:1.5px; }
+  .card.empty { border-style:dashed; text-align:center; color:var(--soft); font-size:15px; line-height:1.6; }
+  h2.block { font-family:var(--serif); font-size:19px; color:var(--ink); margin:0 0 4px; font-weight:600; }
+  p.lede { font-size:14px; color:var(--soft); margin:0 0 14px; line-height:1.55; }
+
+  .field { margin-bottom:20px; }
+  .field:last-child { margin-bottom:0; }
+  .field.sub { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); margin-bottom:0; }
+  .field-label { font-size:15px; font-weight:600; color:var(--ink); }
+  .field-label.mt { margin-top:14px; }
+  .field-label label { cursor:pointer; }
+  .field-hint { font-size:13px; color:var(--soft); margin-top:3px; line-height:1.5; }
+  .weight-row { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  input.weight { font-family:var(--mono); font-size:22px; width:140px; padding:10px 12px; border-radius:8px;
+    border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
+  input.weight.short { width:120px; }
+  input.weight:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  input.weight[aria-invalid="true"] { border-color:var(--clay); }
+  input.weight::placeholder { color:var(--placeholder); }
+
+  .opts-row { display:flex; gap:10px; margin-top:8px; }
+  .opts-row.wrap { flex-wrap:wrap; }
+  .opt { display:flex; align-items:center; justify-content:center; text-align:center; font-size:14.5px; line-height:1.35;
+    font-weight:600; padding:12px 14px; border-radius:8px; border:1.5px solid var(--line); min-height:46px;
+    background:var(--surface); color:var(--ink); flex:1 1 140px; }
+  .opt:hover { border-color:var(--chip-line); background:var(--tint-soft); }
+  .opt[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .opt:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .med-group { border:1.5px solid var(--line); border-radius:12px; overflow:hidden; margin-top:10px; }
+  .med-group + .med-group { margin-top:12px; }
+  .med-head { font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); background:var(--tint-soft); padding:9px 14px; border-bottom:1px solid var(--line); }
+  .med-row { display:flex; align-items:flex-start; gap:12px; width:100%; text-align:left;
+    background:var(--surface); border:none; border-bottom:1px solid var(--line); padding:12px 14px; }
+  .med-row:last-child { border-bottom:none; }
+  .med-row.solo { border:1.5px solid var(--line); border-radius:12px; }
+  .med-row:hover { background:var(--tint-soft); }
+  .med-row[aria-pressed="true"] { background:var(--tint); }
+  .med-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .med-check { flex-shrink:0; width:19px; height:19px; margin-top:1px; border-radius:5px;
+    border:1.5px solid var(--line); background:var(--surface); position:relative; }
+  .med-row[aria-pressed="true"] .med-check { background:var(--navy); border-color:var(--navy); }
+  .med-row[aria-pressed="true"] .med-check::after { content:""; position:absolute;
+    left:6px; top:2px; width:4px; height:9px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .med-name { display:block; font-size:14.5px; font-weight:600; color:var(--ink); line-height:1.35; }
+  .med-eg { display:block; font-size:12.5px; color:var(--soft); line-height:1.5; margin-top:2px; }
+
+  details.ranges { margin-top:12px; font-size:13.5px; color:var(--soft); }
+  details.ranges summary { cursor:pointer; font-weight:600; color:var(--accent); }
+  details.ranges table { border-collapse:collapse; width:100%; margin-top:10px; font-size:13px; }
+  details.ranges th, details.ranges td { text-align:left; vertical-align:top; padding:7px 8px; border-bottom:1px solid var(--line); line-height:1.45; }
+  details.ranges thead th { font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  details.ranges tbody th { color:var(--ink); font-weight:600; }
+
+  .result .res-eyebrow { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .result .res-head { font-family:var(--serif); font-size:24px; line-height:1.25; margin:6px 0 0; color:var(--navy); }
+  .result .res-sub { font-size:15px; line-height:1.6; color:var(--ink); margin:8px 0 0; }
+  .result.level-ok { border-color:var(--ok); }
+  .result.level-ok .res-head { color:var(--ok); }
+  .result.level-adjust .res-head { color:var(--navy); }
+  .result.level-consult { border-color:var(--amber); }
+  .result.level-consult .res-head { color:var(--amber); }
+  .result.level-stop { border-color:var(--clay); }
+  .result.level-stop .res-head { color:var(--clay); }
+  .res-facts { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .res-facts > div { flex:1 1 200px; border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .res-facts .k { display:block; font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .res-facts .v { display:block; font-size:14px; font-weight:600; margin-top:3px; line-height:1.4; }
+  .plan-sec { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .plan-sec h3 { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 8px; font-weight:500; }
+  .plan-sec ul { margin:0; padding-left:20px; }
+  .plan-sec li { font-size:14.5px; line-height:1.6; margin:0 0 7px; color:var(--ink); }
+  .plan-sec.warn { background:var(--amber-bg); border:1px solid var(--amber-line); border-radius:8px; padding:12px 14px; }
+  .plan-sec.warn h3 { color:var(--amber); }
+  .plan-sec.key { background:var(--tint-soft); border:1px solid var(--chip-line); border-radius:8px; padding:12px 14px; }
+  .plan-sec.key h3 { color:var(--accent); }
+  .res-link { font-size:13.5px; color:var(--soft); margin:6px 0 0; }
+  .res-link a, .prose a { color:var(--accent); }
+
+  .actions { display:flex; flex-wrap:wrap; gap:12px; margin:4px 0 8px; }
+  .btn-quiet { font-size:14px; font-weight:600; color:var(--ink); background:var(--surface);
+    border:1.5px solid var(--line); border-radius:8px; padding:11px 18px; }
+  .btn-quiet:hover { border-color:var(--navy); }
+  .btn-quiet:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .btn-primary { font-size:14px; font-weight:600; color:#fff; background:var(--navy); border:1.5px solid var(--navy);
+    border-radius:8px; padding:11px 18px; }
+  .btn-primary:hover { background:#0A2350; }
+  .btn-primary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .copy-msg { font-size:13.5px; color:var(--ok); min-height:20px; margin-bottom:18px; }
+
+  .sources ol.refs { margin:8px 0 0; padding-left:20px; }
+  .sources ol.refs li { font-size:13px; line-height:1.6; color:var(--soft); margin-bottom:6px; }
+  .disclaimer { font-size:13px; color:var(--soft); line-height:1.7; border-top:1px solid var(--line); padding-top:16px; margin:0; }
+
+  /* Prose pages: about, terms, privacy. */
+  .prose h2 { font-family:var(--serif); font-size:21px; font-weight:600; margin:34px 0 8px; line-height:1.3; }
+  .prose h3 { font-family:var(--serif); font-size:17px; font-weight:600; margin:22px 0 6px; }
+  .prose p, .prose li { font-size:15px; line-height:1.7; color:var(--soft); }
+  .prose p { margin:0 0 12px; max-width:66ch; }
+  .prose ul { padding-left:20px; margin:0 0 12px; }
+  .prose li { margin-bottom:6px; }
+  .prose strong { color:var(--ink); }
+  .updated { font-family:var(--mono); font-size:11.5px; letter-spacing:.04em; color:var(--muted); margin-top:8px; }
+  .toc { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
+  .toc a { font-size:13px; font-weight:600; color:var(--soft); text-decoration:none; border:1px solid var(--line);
+    border-radius:999px; padding:6px 12px; }
+  .toc a:hover { border-color:var(--chip-line); background:var(--tint-soft); color:var(--navy); }
+  .tool-about { border:1px solid var(--line); border-radius:12px; padding:20px 22px; margin-top:16px; }
+  .tool-about h2 { display:flex; align-items:center; gap:12px; margin:0 0 4px; font-family:var(--serif); font-size:20px; }
+  .tool-about h2 svg { width:32px; height:32px; flex-shrink:0; }
+  .tool-about .ver { font-family:var(--mono); font-size:11.5px; color:var(--muted); letter-spacing:.04em; }
+  .tool-about dl { margin:12px 0 0; }
+  .tool-about dt { font-family:var(--mono); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-top:12px; }
+  .tool-about dd { margin:4px 0 0; font-size:14.5px; line-height:1.65; color:var(--ink); }
+  .tool-about dd ul { margin:2px 0 0; padding-left:18px; }
+  .tool-about dd li { font-size:14px; line-height:1.6; color:var(--soft); margin-bottom:4px; }
+  .tool-about a.open { display:inline-block; margin-top:14px; font-size:14px; font-weight:600; color:var(--accent); text-decoration:none; }
+  .tool-about a.open:hover { text-decoration:underline; }
+
+  a, button { -webkit-tap-highlight-color:rgba(15,47,99,0.08); }
+  ::selection { background:var(--tint); color:var(--navy); }
+
+  @media print {
+    .noprint { display:none !important; }
+    body { background:#fff !important; }
+    .shell { padding:0; }
+    .card { break-inside:avoid; }
+    .med-group, #card-drugs, #card-proc, #card-patient, #card-detail, p.intro { display:none !important; }
+  }
+
+  /* Tool switcher - the same rules as every other page. */
+  .ostb { position:sticky;top:0;z-index:50; display:flex; align-items:center; gap:4px; flex-wrap:wrap;
+    font-family:var(--sans); background:#FFFFFF; border-bottom:1px solid var(--line);
+    padding:8px clamp(16px,4vw,32px); }
+  .ostb-label { font-family:var(--mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-right:10px; }
+  .ostb a { font-size:13px; font-weight:600; color:var(--soft); text-decoration:none;
+    padding:6px 12px; border-radius:7px; border:1px solid transparent; line-height:1.2; }
+  .ostb a:hover { color:var(--navy); background:#EDF3FC; }
+  .ostb a[aria-current="page"] { color:var(--navy); background:var(--tint); border-color:var(--chip-line); }
+  .ostb a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media print { .ostb { display:none !important; } }
+  @media (max-width:480px) {
+    .ostb { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .ostb::-webkit-scrollbar { display:none; }
+    .ostb-label { display:none; }
+    .ostb a { white-space:nowrap; }
+  }
+</style>
+
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+  /* Offline notice. Self-contained and independent of the tool's own code, so it
+     works the same on every page and survives a rebuild. */
+  .osoff{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:none;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    font-size:13.5px;line-height:1.45;text-align:center;
+    color:#FFFFFF;background:#0F2F63;padding:10px 16px;}
+  @media print{.osoff{display:none !important;}}
+</style>
+<script>
+  // The service worker keeps these tools usable without a connection, but nothing
+  // on screen said so - a clinician could not tell a live page from a cached one.
+  // navigator.onLine reports whether the device has a network interface, not
+  // whether the server is reachable, so this is deliberately worded as "offline"
+  // rather than claiming the content is stale.
+  (function () {
+    var el = null;
+    function ensure() {
+      if (el || !document.body) return el;
+      el = document.createElement("div");
+      el.className = "osoff";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.textContent = "Offline \u2014 you are seeing the saved copy of this page. It stays fully usable.";
+      document.body.appendChild(el);
+      return el;
+    }
+    function update() {
+      var n = ensure();
+      if (n) n.style.display = navigator.onLine ? "none" : "block";
+    }
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", update);
+    } else {
+      update();
+    }
+  })();
+</script>
+<style>
+  /* Interaction polish. Self-contained like the offline notice above, so it
+     applies identically on all five pages without touching any tool's own code.
+
+     This block sits after each page's own stylesheet, so where it repeats a
+     property the page already sets, it wins. The transition below therefore
+     names background-color and border-color as well as transform, so it adds
+     the press feedback without discarding hover behaviour the pages already had. */
+
+  a, button, [role="button"], input, select, textarea, label, summary {
+    -webkit-tap-highlight-color: rgba(15, 47, 99, 0.08);
+  }
+
+  button, [role="button"], a.tool, .ostb a {
+    transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease;
+  }
+  /* Nothing on the site acknowledged a touch until the next screen appeared.
+     One pixel of travel is enough to feel like the tap registered. */
+  button:not(:disabled):active,
+  [role="button"]:active,
+  a.tool:active,
+  .ostb a:active {
+    transform: translateY(1px);
+  }
+
+  /* Switcher links were about 29px tall. Touch devices get a full 44px target;
+     pointer devices keep the compact bar. */
+  .ostb a { display: inline-flex; align-items: center; }
+  @media (pointer: coarse) {
+    .ostb a { min-height: 44px; padding-left: 14px; padding-right: 14px; }
+  }
+
+  /* Figures should not change width as they change value. */
+  input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"],
+  table, td, th, output {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  /* The switcher is sticky now, so an in-page jump would land under it.
+     The third molar tool alone has 26 anchor links. */
+  html { scroll-padding-top: 56px; }
+  @media (pointer: coarse) { html { scroll-padding-top: 72px; } }
+
+  ::selection { background: #E8EEF9; color: #0F2F63; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<style>
+  /* Site identity (21 Dec 2026): the tooth mark and the site's name at the
+     head of the bar, and a footer on the public pages. Self-contained like the
+     switcher and the offline notice, so every page carries the same block. The
+     mark is the hub's own app icon, traced to vector so it stays sharp. */
+  .ostb a.ostb-brand{display:inline-flex;align-items:center;gap:9px;margin-right:10px;padding:4px 6px 4px 0;
+    border:none;background:none;text-decoration:none;color:#0F2F63;}
+  .ostb a.ostb-brand:hover{background:none;color:#0F2F63;}
+  .ostb-brand svg{width:26px;height:26px;display:block;flex-shrink:0;}
+  .ostb-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;
+    letter-spacing:-.005em;white-space:nowrap;}
+  .ostb-sep{width:1px;height:22px;background:#D6DCE8;margin:0 8px 0 2px;flex-shrink:0;}
+  @media (max-width:640px){ .ostb-brand span, .ostb-sep{display:none;} }
+  .osft{border-top:1px solid #D6DCE8;margin-top:40px;padding:28px clamp(16px,4vw,32px) 40px;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color:#3F5A8A;}
+  .osft-in{max-width:660px;margin:0 auto;display:grid;gap:10px;}
+  .osft a.osft-brand{display:inline-flex;align-items:center;gap:9px;width:max-content;text-decoration:none;color:#0F2F63;}
+  .osft-brand svg{width:26px;height:26px;display:block;}
+  .osft-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;}
+  .osft p{margin:0;font-size:13px;line-height:1.6;max-width:66ch;}
+  .osft-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px;font-size:13px;}
+  .osft-links a{color:#1E4D9B;font-weight:500;text-decoration:none;}
+  .osft-links a:hover{text-decoration:underline;text-underline-offset:2px;}
+  .osft-links a:focus-visible, .osft a.osft-brand:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:4px;}
+  @media print{ .osft{display:none !important;} }
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+</style>
+<nav class="ostb" aria-label="Assessment tools">
+  <a class="ostb-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a><span class="ostb-sep" aria-hidden="true"></span>
+  <a href="/">Overview</a>
+  <a href="/third-molar/">Third Molar</a>
+  <a href="/sedation/">Sedation</a>
+  <a href="/local-anaesthetic/">Local Anaesthetic</a>
+  <a href="/asa-assessment/">ASA Assessment</a>
+  <a href="/anticoagulants/">Anticoagulants</a>
+  <a href="/mronj/">MRONJ Risk</a>
+  <a href="/implant/">Implant (preview)</a>
+  <a href="/ai-notes/">AI Notes</a>
+</nav>
+
+<div class="shell">
+<div class="wrap-narrow">
+
+  <header class="app">
+    <div class="eyebrow-top">Oral Surgery Assess</div>
+    <h1 class="app">Privacy</h1>
+    <div class="updated">Last updated 22 December 2026</div>
+  </header>
+
+  <div class="prose">
+    <p>This notice explains what happens to information on the Oral Surgery Assess website. The site is run
+      by Aiden McCann, who is responsible for it.</p>
+
+    <h2>The public tools keep what you enter on your device</h2>
+    <p>The third molar, sedation, local anaesthetic, ASA, anticoagulant and MRONJ tools, and the aftercare
+      leaflets, run entirely in your browser. Nothing you enter is sent to this website or to anyone else,
+      and none of them stores a patient's name or other identifiers.</p>
+    <ul>
+      <li><strong>Third molar assessment.</strong> Saves your progress and your recent assessments in your
+        browser, on the device you are using, so that you can pick one up again.</li>
+      <li><strong>Sedation pre-assessment.</strong> Saves a working copy, and your own name and usual
+        choices, only if you ask it to. A working copy holds clinical answers but no name, date of birth,
+        address, phone number, escort contact or signatures.</li>
+      <li><strong>The other tools and the leaflets</strong> store nothing at all.</li>
+    </ul>
+    <p>Anything a tool has saved can be removed with the tool's own Clear buttons, or by clearing this site's
+      data in your browser's settings.</p>
+
+    <h2>Offline copies</h2>
+    <p>Each tool keeps a copy of its own page in your browser so that it works without a connection. These
+      copies hold the page itself, never anything you have typed.</p>
+
+    <h2>Counting visits</h2>
+    <p>Page visits are counted with Vercel Web Analytics, which sets no cookies and does not identify you.
+      It records the page visited, the site you came from, a rough location and the type of browser and
+      device. It never records anything typed into a tool.</p>
+
+    <h2>Hosting</h2>
+    <p>The site is hosted by Vercel. Like any web host, Vercel processes technical information such as your
+      IP address in order to deliver pages and keep the service secure. The fonts are served from this site
+      itself, so no font provider sees your visit.</p>
+
+    <h2>The tools that need a sign-in</h2>
+    <p><strong>Implant case assessment</strong> is a preview, open only to its author. It asks for a sign-in
+      to reach it, but what is entered, and any scan opened in it, stays on the device.</p>
+    <p><strong>AI Notes</strong> is used only by staff at the developer's own practice. It records a consent
+      discussion; the recording is sent to a transcription service and the transcript to an AI service to
+      draft a note, both processing it in Europe. Nothing from a consultation is kept after the session
+      ends. Staff sign-in details are kept only so that staff can sign in. Patients are told how their
+      recording is handled through that practice's own privacy notice.</p>
+
+    <h2>Your rights</h2>
+    <p>Under UK data protection law you can ask what information is held about you, and ask for it to be
+      corrected or deleted. For the public tools there is nothing to ask for: no information about you
+      leaves your device. You also have the right to complain to the Information Commissioner's Office
+      (ico.org.uk).</p>
+    <!--CONTACT-->
+  </div>
+
+</div>
+</div>
+<footer class="osft">
+  <div class="osft-in">
+    <a class="osft-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a>
+    <p>Chairside decision-support tools for oral surgery and dental sedation. They support clinical
+      judgement and do not replace it.</p>
+    <p>Developed by Aiden McCann &middot; Dentist with special interest in oral surgery</p>
+    <nav class="osft-links" aria-label="Tools">
+      <a href="/third-molar/">Third Molar</a>
+      <a href="/sedation/">Sedation</a>
+      <a href="/local-anaesthetic/">Local Anaesthetic</a>
+      <a href="/asa-assessment/">ASA Assessment</a>
+      <a href="/anticoagulants/">Anticoagulants</a>
+      <a href="/mronj/">MRONJ Risk</a>
+      <a href="/aftercare/">Aftercare leaflets</a>
+    </nav>
+    <nav class="osft-links osft-site" aria-label="About this site">
+      <a href="/about/">About the tools</a>
+      <a href="/terms/">Terms of use</a>
+      <a href="/privacy/">Privacy</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
