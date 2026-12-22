@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0F2F63" />
+<meta name="color-scheme" content="light only" />
+<title>Complication Audit &middot; Oral Surgery Assess</title>
+<meta name="description" content="Record your surgical outcomes on your own device and see your complication rates beside the figures you quote patients." />
+<link rel="canonical" href="https://oralsurgeryassess.com/audit/" />
+<meta name="author" content="Aiden McCann" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Oral Surgery Assess" />
+<meta property="og:title" content="Complication Audit" />
+<meta property="og:description" content="Record your surgical outcomes on your own device and see your complication rates beside the figures you quote patients." />
+<meta property="og:url" content="https://oralsurgeryassess.com/audit/" />
+<meta property="og:image" content="https://oralsurgeryassess.com/share-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Complication Audit" />
+<meta name="twitter:description" content="Record your surgical outcomes on your own device and see your complication rates beside the figures you quote patients." />
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+<style>
+  /* Self-hosted fonts, added 21 Aug 2026. Previously these came from Google's
+     servers, so on a first visit without a connection the headings fell back to
+     Georgia and the body to the system sans - the site looked different in exactly
+     the situation the offline support exists for. Same files, same licence (OFL),
+     now served from this origin and cached by each tool's service worker. */
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/source-serif-4-500.woff2") format("woff2");}
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/source-serif-4-600.woff2") format("woff2");}
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/source-serif-4-700.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-500.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-600.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-700.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-500.woff2") format("woff2");}
+</style>
+<style>
+  :root {
+    color-scheme: light only;
+    --ink:#0F2F63; --soft:#3F5A8A; --muted:#4A6FA5;
+    --bg:#FFFFFF; --surface:#FFFFFF;
+    --line:#D6DCE8; --accent:#1E4D9B; --navy:#0F2F63;
+    --clay:#A11D2E; --amber:#8A5200;
+    --tint:#E8EEF9; --tint-soft:#F2F7FE; --chip-bg:#E7EEF9; --chip-line:#C9D9F0;
+    --alert-bg:#FDF2F2; --amber-bg:#FDF6EA; --amber-line:#EBD3A8; --ok-bg:#EEF6F1; --ok-line:#BFDCCB; --ok:#1D6B45;
+    --placeholder:#5C7BAE;
+    --serif:"Source Serif 4","Iowan Old Style",Georgia,ui-serif,serif;
+    --sans:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",monospace;
+  }
+  *, *::before, *::after { box-sizing:border-box; }
+  html { background:#FFFFFF; }
+  body { margin:0; background:#FFFFFF; font-family:var(--sans); color:var(--ink); -webkit-text-size-adjust:100%; }
+  @media (prefers-color-scheme: dark) {
+    html, body, .shell { background:#FFFFFF !important; color:var(--ink) !important; }
+  }
+  button { font:inherit; cursor:pointer; }
+
+  .shell { padding:40px 20px 24px; }
+  .wrap-narrow { max-width:660px; margin:0 auto; }
+
+  header.app { margin-bottom:22px; }
+  .eyebrow-top { font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--accent); text-transform:uppercase; }
+  h1.app { font-family:var(--serif); font-size:28px; color:var(--ink); margin:6px 0 0; font-weight:700; line-height:1.2; }
+  .byline { font-size:13px; color:var(--soft); margin-top:4px; }
+  p.intro { font-size:15.5px; line-height:1.7; color:var(--soft); margin:0 0 24px; max-width:62ch; }
+
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:22px; margin-bottom:18px; }
+  .card.accented { border-color:var(--navy); border-width:1.5px; }
+  .card.empty { border-style:dashed; text-align:center; color:var(--soft); font-size:15px; line-height:1.6; }
+  h2.block { font-family:var(--serif); font-size:19px; color:var(--ink); margin:0 0 4px; font-weight:600; }
+  p.lede { font-size:14px; color:var(--soft); margin:0 0 14px; line-height:1.55; }
+
+  .field { margin-bottom:20px; }
+  .field:last-child { margin-bottom:0; }
+  .field.sub { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); margin-bottom:0; }
+  .field-label { font-size:15px; font-weight:600; color:var(--ink); }
+  .field-label.mt { margin-top:14px; }
+  .field-label label { cursor:pointer; }
+  .field-hint { font-size:13px; color:var(--soft); margin-top:3px; line-height:1.5; }
+  .weight-row { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  input.weight { font-family:var(--mono); font-size:22px; width:140px; padding:10px 12px; border-radius:8px;
+    border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
+  input.weight.short { width:120px; }
+  input.weight:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  input.weight[aria-invalid="true"] { border-color:var(--clay); }
+  input.weight::placeholder { color:var(--placeholder); }
+
+  .opts-row { display:flex; gap:10px; margin-top:8px; }
+  .opts-row.wrap { flex-wrap:wrap; }
+  .opt { display:flex; align-items:center; justify-content:center; text-align:center; font-size:14.5px; line-height:1.35;
+    font-weight:600; padding:12px 14px; border-radius:8px; border:1.5px solid var(--line); min-height:46px;
+    background:var(--surface); color:var(--ink); flex:1 1 140px; }
+  .opt:hover { border-color:var(--chip-line); background:var(--tint-soft); }
+  .opt[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .opt:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .med-group { border:1.5px solid var(--line); border-radius:12px; overflow:hidden; margin-top:10px; }
+  .med-group + .med-group { margin-top:12px; }
+  .med-head { font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); background:var(--tint-soft); padding:9px 14px; border-bottom:1px solid var(--line); }
+  .med-row { display:flex; align-items:flex-start; gap:12px; width:100%; text-align:left;
+    background:var(--surface); border:none; border-bottom:1px solid var(--line); padding:12px 14px; }
+  .med-row:last-child { border-bottom:none; }
+  .med-row.solo { border:1.5px solid var(--line); border-radius:12px; }
+  .med-row:hover { background:var(--tint-soft); }
+  .med-row[aria-pressed="true"] { background:var(--tint); }
+  .med-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .med-check { flex-shrink:0; width:19px; height:19px; margin-top:1px; border-radius:5px;
+    border:1.5px solid var(--line); background:var(--surface); position:relative; }
+  .med-row[aria-pressed="true"] .med-check { background:var(--navy); border-color:var(--navy); }
+  .med-row[aria-pressed="true"] .med-check::after { content:""; position:absolute;
+    left:6px; top:2px; width:4px; height:9px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .med-name { display:block; font-size:14.5px; font-weight:600; color:var(--ink); line-height:1.35; }
+  .med-eg { display:block; font-size:12.5px; color:var(--soft); line-height:1.5; margin-top:2px; }
+
+  details.ranges { margin-top:12px; font-size:13.5px; color:var(--soft); }
+  details.ranges summary { cursor:pointer; font-weight:600; color:var(--accent); }
+  details.ranges table { border-collapse:collapse; width:100%; margin-top:10px; font-size:13px; }
+  details.ranges th, details.ranges td { text-align:left; vertical-align:top; padding:7px 8px; border-bottom:1px solid var(--line); line-height:1.45; }
+  details.ranges thead th { font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  details.ranges tbody th { color:var(--ink); font-weight:600; }
+
+  .result .res-eyebrow { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .result .res-head { font-family:var(--serif); font-size:24px; line-height:1.25; margin:6px 0 0; color:var(--navy); }
+  .result .res-sub { font-size:15px; line-height:1.6; color:var(--ink); margin:8px 0 0; }
+  .result.level-ok { border-color:var(--ok); }
+  .result.level-ok .res-head { color:var(--ok); }
+  .result.level-adjust .res-head { color:var(--navy); }
+  .result.level-consult { border-color:var(--amber); }
+  .result.level-consult .res-head { color:var(--amber); }
+  .result.level-stop { border-color:var(--clay); }
+  .result.level-stop .res-head { color:var(--clay); }
+  .res-facts { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .res-facts > div { flex:1 1 200px; border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .res-facts .k { display:block; font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .res-facts .v { display:block; font-size:14px; font-weight:600; margin-top:3px; line-height:1.4; }
+  .plan-sec { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .plan-sec h3 { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 8px; font-weight:500; }
+  .plan-sec ul { margin:0; padding-left:20px; }
+  .plan-sec li { font-size:14.5px; line-height:1.6; margin:0 0 7px; color:var(--ink); }
+  .plan-sec.warn { background:var(--amber-bg); border:1px solid var(--amber-line); border-radius:8px; padding:12px 14px; }
+  .plan-sec.warn h3 { color:var(--amber); }
+  .plan-sec.key { background:var(--tint-soft); border:1px solid var(--chip-line); border-radius:8px; padding:12px 14px; }
+  .plan-sec.key h3 { color:var(--accent); }
+  .res-link { font-size:13.5px; color:var(--soft); margin:6px 0 0; }
+  .res-link a, .prose a { color:var(--accent); }
+
+  .actions { display:flex; flex-wrap:wrap; gap:12px; margin:4px 0 8px; }
+  .btn-quiet { font-size:14px; font-weight:600; color:var(--ink); background:var(--surface);
+    border:1.5px solid var(--line); border-radius:8px; padding:11px 18px; }
+  .btn-quiet:hover { border-color:var(--navy); }
+  .btn-quiet:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .btn-primary { font-size:14px; font-weight:600; color:#fff; background:var(--navy); border:1.5px solid var(--navy);
+    border-radius:8px; padding:11px 18px; }
+  .btn-primary:hover { background:#0A2350; }
+  .btn-primary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .copy-msg { font-size:13.5px; color:var(--ok); min-height:20px; margin-bottom:18px; }
+
+  .sources ol.refs { margin:8px 0 0; padding-left:20px; }
+  .sources ol.refs li { font-size:13px; line-height:1.6; color:var(--soft); margin-bottom:6px; }
+  .disclaimer { font-size:13px; color:var(--soft); line-height:1.7; border-top:1px solid var(--line); padding-top:16px; margin:0; }
+
+  /* Prose pages: about, terms, privacy. */
+  .prose h2 { font-family:var(--serif); font-size:21px; font-weight:600; margin:34px 0 8px; line-height:1.3; }
+  .prose h3 { font-family:var(--serif); font-size:17px; font-weight:600; margin:22px 0 6px; }
+  .prose p, .prose li { font-size:15px; line-height:1.7; color:var(--soft); }
+  .prose p { margin:0 0 12px; max-width:66ch; }
+  .prose ul { padding-left:20px; margin:0 0 12px; }
+  .prose li { margin-bottom:6px; }
+  .prose strong { color:var(--ink); }
+  .updated { font-family:var(--mono); font-size:11.5px; letter-spacing:.04em; color:var(--muted); margin-top:8px; }
+  .toc { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
+  .toc a { font-size:13px; font-weight:600; color:var(--soft); text-decoration:none; border:1px solid var(--line);
+    border-radius:999px; padding:6px 12px; }
+  .toc a:hover { border-color:var(--chip-line); background:var(--tint-soft); color:var(--navy); }
+  .tool-about { border:1px solid var(--line); border-radius:12px; padding:20px 22px; margin-top:16px; }
+  .tool-about h2 { display:flex; align-items:center; gap:12px; margin:0 0 4px; font-family:var(--serif); font-size:20px; }
+  .tool-about h2 svg { width:32px; height:32px; flex-shrink:0; }
+  .tool-about .ver { font-family:var(--mono); font-size:11.5px; color:var(--muted); letter-spacing:.04em; }
+  .tool-about dl { margin:12px 0 0; }
+  .tool-about dt { font-family:var(--mono); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-top:12px; }
+  .tool-about dd { margin:4px 0 0; font-size:14.5px; line-height:1.65; color:var(--ink); }
+  .tool-about dd ul { margin:2px 0 0; padding-left:18px; }
+  .tool-about dd li { font-size:14px; line-height:1.6; color:var(--soft); margin-bottom:4px; }
+  .tool-about a.open { display:inline-block; margin-top:14px; font-size:14px; font-weight:600; color:var(--accent); text-decoration:none; }
+  .tool-about a.open:hover { text-decoration:underline; }
+
+  a, button { -webkit-tap-highlight-color:rgba(15,47,99,0.08); }
+  ::selection { background:var(--tint); color:var(--navy); }
+
+  @media print {
+    .noprint { display:none !important; }
+    body { background:#fff !important; }
+    .shell { padding:0; }
+    .card { break-inside:avoid; }
+    .med-group, #card-drugs, #card-proc, #card-patient, #card-detail, p.intro { display:none !important; }
+  }
+
+  /* Tool switcher - the same rules as every other page. */
+  .ostb { position:sticky;top:0;z-index:50; display:flex; align-items:center; gap:4px; flex-wrap:wrap;
+    font-family:var(--sans); background:#FFFFFF; border-bottom:1px solid var(--line);
+    padding:8px clamp(16px,4vw,32px); }
+  .ostb-label { font-family:var(--mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-right:10px; }
+  .ostb a { font-size:13px; font-weight:600; color:var(--soft); text-decoration:none;
+    padding:6px 12px; border-radius:7px; border:1px solid transparent; line-height:1.2; }
+  .ostb a:hover { color:var(--navy); background:#EDF3FC; }
+  .ostb a[aria-current="page"] { color:var(--navy); background:var(--tint); border-color:var(--chip-line); }
+  .ostb a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media print { .ostb { display:none !important; } }
+  @media (max-width:480px) {
+    .ostb { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .ostb::-webkit-scrollbar { display:none; }
+    .ostb-label { display:none; }
+    .ostb a { white-space:nowrap; }
+  }
+  .tabs { display:flex; gap:6px; margin:0 0 18px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .tabs a { font-size:14px; font-weight:600; color:var(--soft); text-decoration:none; padding:10px 14px;
+    border-bottom:2.5px solid transparent; margin-bottom:-1px; }
+  .tabs a[aria-current="page"] { color:var(--navy); border-bottom-color:var(--navy); }
+  .tabs a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .bar-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+  .stat-row { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+  .stat { flex:1 1 90px; min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px 12px; }
+  .stat .k { display:block; font-family:var(--mono); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+  .stat .v { display:block; font-family:var(--serif); font-size:26px; font-weight:700; color:var(--navy); margin-top:2px; }
+  .notice { border:1.5px solid var(--amber-line); background:var(--amber-bg); border-radius:8px; padding:11px 14px;
+    font-size:14px; line-height:1.55; color:var(--ink); margin-bottom:14px; }
+  .notice.info { border-color:var(--chip-line); background:var(--tint-soft); }
+  .notice a, .notice button.linkish { color:var(--accent); font-weight:600; }
+  button.linkish { background:none; border:none; padding:0; text-decoration:underline; font-size:inherit; }
+
+  .filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .chip { font-size:13px; font-weight:600; padding:7px 12px; border-radius:999px; border:1.5px solid var(--line);
+    background:var(--surface); color:var(--soft); }
+  .chip[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .chip:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .case-list { list-style:none; margin:0; padding:0; }
+  .case-row { display:block; width:100%; text-align:left; background:var(--surface); border:1px solid var(--line);
+    border-radius:12px; padding:13px 15px; margin-bottom:10px; color:var(--ink); }
+  .case-row:hover { border-color:var(--chip-line); background:var(--tint-soft); }
+  .case-row:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .case-top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .case-date { font-family:var(--mono); font-size:13px; color:var(--muted); }
+  .case-teeth { display:block; font-size:15px; font-weight:600; margin-top:4px; line-height:1.4; }
+  .case-meta { display:block; font-size:13px; color:var(--soft); margin-top:3px; line-height:1.45; }
+  .status { font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; padding:3px 8px;
+    border-radius:999px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .status.pending { color:var(--amber); border-color:var(--amber-line); background:var(--amber-bg); }
+  .status.nerve { color:var(--clay); border-color:#E3A9B1; background:var(--alert-bg); }
+  .status.done { color:var(--ok); border-color:var(--ok-line); background:var(--ok-bg); }
+
+  .item-card { border:1.5px solid var(--line); border-radius:12px; padding:16px; margin-top:14px; }
+  .item-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; }
+  .item-head h3 { font-family:var(--serif); font-size:17px; margin:0; color:var(--navy); }
+  .opts-row.procs .opt { flex:1 1 130px; font-size:14px; flex-direction:column; }
+  .item-card .opts-row:not(.procs) .opt, #view .card > .opts-row .opt, #view .field > .opts-row .opt { flex:1 1 90px; }
+  .opt small { display:block; font-weight:500; font-size:12px; opacity:.85; margin-top:2px; }
+  .tooth-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  input.tooth { font-family:var(--mono); font-size:20px; width:84px; padding:9px 10px; border-radius:8px;
+    border:1.5px solid var(--line); text-align:center; color:var(--ink); }
+  input.tooth[aria-invalid="true"], input.date-in[aria-invalid="true"] { border-color:var(--clay); }
+  input.date-in { font-family:var(--sans); font-size:16px; padding:10px 12px; border-radius:8px; border:1.5px solid var(--line);
+    color:var(--ink); background:var(--surface); margin-top:8px; min-height:46px; }
+  input.tooth:focus-visible, input.date-in:focus-visible, input.bench:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .quick { font-family:var(--mono); font-size:14px; font-weight:600; padding:9px 12px; border-radius:8px;
+    border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
+  .quick[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .err { font-size:13px; color:var(--clay); margin-top:6px; }
+  .errors { border:1.5px solid #E3A9B1; background:var(--alert-bg); border-radius:8px; padding:10px 14px; margin-bottom:14px; }
+  .errors ul { margin:4px 0 0; padding-left:18px; }
+  .errors li { font-size:14px; color:var(--clay); line-height:1.5; }
+  .nerve-out { margin:6px 0 4px 31px; }
+  .nerve-out .opts-row { margin-top:6px; gap:8px; }
+  .nerve-out .opt { flex:1 1 120px; min-height:40px; padding:8px 10px; font-size:13px; }
+  .sub-label { font-family:var(--mono); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin:16px 0 4px; }
+  .form-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:4px; }
+  .btn-danger { font-size:14px; font-weight:600; color:var(--clay); background:var(--surface); border:1.5px solid #E3A9B1;
+    border-radius:8px; padding:11px 18px; margin-left:auto; }
+  .btn-danger.armed { background:var(--clay); color:#fff; border-color:var(--clay); }
+
+  .rate-sec { margin-top:6px; }
+  .rate-sec h3 { font-family:var(--serif); font-size:18px; margin:0; color:var(--navy); }
+  .rate-sec .n { font-size:13px; color:var(--soft); margin:2px 0 8px; }
+  .rate { border-top:1px solid var(--line); padding:11px 0; display:grid; grid-template-columns:1fr auto; gap:4px 12px; }
+  .rate .lbl { font-size:14.5px; font-weight:600; color:var(--ink); line-height:1.4; }
+  .rate .val { font-family:var(--mono); font-size:14px; font-weight:500; color:var(--navy); text-align:right; white-space:nowrap; }
+  .rate .det { grid-column:1 / -1; font-size:13px; color:var(--soft); line-height:1.5; }
+  .verdict { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; margin-left:4px;
+    border:1px solid var(--line); color:var(--soft); }
+  .verdict.below { color:var(--ok); border-color:var(--ok-line); background:var(--ok-bg); }
+  .verdict.above { color:var(--clay); border-color:#E3A9B1; background:var(--alert-bg); }
+  .verdict.unsure { color:var(--amber); border-color:var(--amber-line); background:var(--amber-bg); }
+  .period select, .bench-row input { font:inherit; }
+  .period select { font-size:15px; padding:9px 12px; border-radius:8px; border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
+  .bench-row { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center; border-top:1px solid var(--line); padding:9px 0; }
+  .bench-row span { font-size:14px; line-height:1.4; }
+  .bench-row label { font-size:13px; color:var(--soft); white-space:nowrap; }
+  input.bench { font-family:var(--mono); font-size:15px; width:96px; padding:7px 9px; border-radius:8px; border:1.5px solid var(--line); }
+  .backup-msg { font-size:14px; color:var(--ok); min-height:20px; margin-top:10px; }
+  .backup-msg.bad { color:var(--clay); }
+  input[type="file"].hidden-file { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  @media print {
+    .tabs, .bar-actions, .filters, .form-actions, #view .noprint { display:none !important; }
+  }
+</style>
+<script>
+  // Service workers need http/https. Opening this file straight from disk
+  // (file://) previews fine, but registration is impossible there, so don't
+  // attempt it and don't warn about it either.
+  (function () {
+    var served = location.protocol === "http:" || location.protocol === "https:";
+    if (!("serviceWorker" in navigator) || !served) return;
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function (err) {
+        console.info("Offline support unavailable (" + ((err && err.message) || err) +
+          "). The calculator itself is unaffected.");
+      });
+    });
+  })();
+</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+  /* Offline notice. Self-contained and independent of the tool's own code, so it
+     works the same on every page and survives a rebuild. */
+  .osoff{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:none;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    font-size:13.5px;line-height:1.45;text-align:center;
+    color:#FFFFFF;background:#0F2F63;padding:10px 16px;}
+  @media print{.osoff{display:none !important;}}
+</style>
+<script>
+  // The service worker keeps these tools usable without a connection, but nothing
+  // on screen said so - a clinician could not tell a live page from a cached one.
+  // navigator.onLine reports whether the device has a network interface, not
+  // whether the server is reachable, so this is deliberately worded as "offline"
+  // rather than claiming the content is stale.
+  (function () {
+    var el = null;
+    function ensure() {
+      if (el || !document.body) return el;
+      el = document.createElement("div");
+      el.className = "osoff";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.textContent = "Offline \u2014 you are seeing the saved copy of this page. It stays fully usable.";
+      document.body.appendChild(el);
+      return el;
+    }
+    function update() {
+      var n = ensure();
+      if (n) n.style.display = navigator.onLine ? "none" : "block";
+    }
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", update);
+    } else {
+      update();
+    }
+  })();
+</script>
+<style>
+  /* Interaction polish. Self-contained like the offline notice above, so it
+     applies identically on all five pages without touching any tool's own code.
+
+     This block sits after each page's own stylesheet, so where it repeats a
+     property the page already sets, it wins. The transition below therefore
+     names background-color and border-color as well as transform, so it adds
+     the press feedback without discarding hover behaviour the pages already had. */
+
+  a, button, [role="button"], input, select, textarea, label, summary {
+    -webkit-tap-highlight-color: rgba(15, 47, 99, 0.08);
+  }
+
+  button, [role="button"], a.tool, .ostb a {
+    transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease;
+  }
+  /* Nothing on the site acknowledged a touch until the next screen appeared.
+     One pixel of travel is enough to feel like the tap registered. */
+  button:not(:disabled):active,
+  [role="button"]:active,
+  a.tool:active,
+  .ostb a:active {
+    transform: translateY(1px);
+  }
+
+  /* Switcher links were about 29px tall. Touch devices get a full 44px target;
+     pointer devices keep the compact bar. */
+  .ostb a { display: inline-flex; align-items: center; }
+  @media (pointer: coarse) {
+    .ostb a { min-height: 44px; padding-left: 14px; padding-right: 14px; }
+  }
+
+  /* Figures should not change width as they change value. */
+  input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"],
+  table, td, th, output {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  /* The switcher is sticky now, so an in-page jump would land under it.
+     The third molar tool alone has 26 anchor links. */
+  html { scroll-padding-top: 56px; }
+  @media (pointer: coarse) { html { scroll-padding-top: 72px; } }
+
+  ::selection { background: #E8EEF9; color: #0F2F63; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<style>
+  /* Site identity (21 Dec 2026): the tooth mark and the site's name at the
+     head of the bar, and a footer on the public pages. Self-contained like the
+     switcher and the offline notice, so every page carries the same block. The
+     mark is the hub's own app icon, traced to vector so it stays sharp. */
+  .ostb a.ostb-brand{display:inline-flex;align-items:center;gap:9px;margin-right:10px;padding:4px 6px 4px 0;
+    border:none;background:none;text-decoration:none;color:#0F2F63;}
+  .ostb a.ostb-brand:hover{background:none;color:#0F2F63;}
+  .ostb-brand svg{width:26px;height:26px;display:block;flex-shrink:0;}
+  .ostb-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;
+    letter-spacing:-.005em;white-space:nowrap;}
+  .ostb-sep{width:1px;height:22px;background:#D6DCE8;margin:0 8px 0 2px;flex-shrink:0;}
+  @media (max-width:640px){ .ostb-brand span, .ostb-sep{display:none;} }
+  .osft{border-top:1px solid #D6DCE8;margin-top:40px;padding:28px clamp(16px,4vw,32px) 40px;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color:#3F5A8A;}
+  .osft-in{max-width:660px;margin:0 auto;display:grid;gap:10px;}
+  .osft a.osft-brand{display:inline-flex;align-items:center;gap:9px;width:max-content;text-decoration:none;color:#0F2F63;}
+  .osft-brand svg{width:26px;height:26px;display:block;}
+  .osft-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;}
+  .osft p{margin:0;font-size:13px;line-height:1.6;max-width:66ch;}
+  .osft-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px;font-size:13px;}
+  .osft-links a{color:#1E4D9B;font-weight:500;text-decoration:none;}
+  .osft-links a:hover{text-decoration:underline;text-underline-offset:2px;}
+  .osft-links a:focus-visible, .osft a.osft-brand:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:4px;}
+  @media print{ .osft{display:none !important;} }
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+</style>
+<nav class="ostb" aria-label="Assessment tools">
+  <a class="ostb-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a><span class="ostb-sep" aria-hidden="true"></span>
+  <a href="/">Overview</a>
+  <a href="/third-molar/">Third Molar</a>
+  <a href="/sedation/">Sedation</a>
+  <a href="/local-anaesthetic/">Local Anaesthetic</a>
+  <a href="/asa-assessment/">ASA Assessment</a>
+  <a href="/anticoagulants/">Anticoagulants</a>
+  <a href="/mronj/">MRONJ Risk</a>
+  <a href="/audit/" aria-current="page">Audit</a>
+  <a href="/implant/">Implant (preview)</a>
+  <a href="/ai-notes/">AI Notes</a>
+</nav>
+
+<div class="shell">
+<div class="wrap-narrow">
+
+  <header class="app">
+    <div class="eyebrow-top">Oral surgery &middot; Your outcomes</div>
+    <h1 class="app">Complication Audit</h1>
+    <div class="byline">Developed by Aiden McCann &middot; v<span id="ver"></span></div>
+  </header>
+
+  <p class="intro">Record each surgical appointment and its outcome at review, and see your own complication
+    rates beside the figures you quote patients. Cases are kept in this browser on this device only, with no
+    patient identifiers: just the date, the tooth or site, the procedure and what happened.</p>
+
+  <nav class="tabs noprint" aria-label="Audit sections">
+    <a href="#cases" data-tab="cases">Cases</a>
+    <a href="#rates" data-tab="rates">Your rates</a>
+    <a href="#backup" data-tab="backup">Backup and settings</a>
+  </nav>
+
+  <div id="view" aria-live="polite"></div>
+
+  <p class="disclaimer">
+    An audit aid for your own practice. Rates from small numbers of cases are uncertain, which is why each
+    is shown with its range. Do not enter names, dates of birth or patient numbers anywhere in this tool.
+  </p>
+
+</div>
+</div>
+
+<script>
+"use strict";
+
+var APP_VERSION = "0.1.0";
+document.getElementById("ver").textContent = APP_VERSION;
+
+/* ---------- what can be recorded ----------
+   One record per appointment ("visit"): its date, whether it was under IV
+   sedation, any sedation events, and one entry per tooth or implant site.
+   Rates are per tooth or site for surgery, and per sedation appointment for
+   sedation events. Nothing that identifies a patient is stored: a case is
+   found again by its date and tooth. */
+
+var PROCS = [
+  { id: "ltm", name: "Lower third molar", sub: "surgical removal", teeth: ["38", "48"] },
+  { id: "coronectomy", name: "Coronectomy", sub: "lower third molar", teeth: ["38", "48"] },
+  { id: "upper", name: "Upper surgical extraction", sub: "including upper third molars", arch: "upper" },
+  { id: "lower", name: "Lower surgical extraction", sub: "other lower teeth", arch: "lower" },
+  { id: "simple", name: "Simple extraction", sub: "forceps or elevator" },
+  { id: "implant", name: "Implant placement", sub: "one entry per implant" },
+  { id: "sinus", name: "Sinus lift", sub: "lateral or crestal", arch: "upper", posterior: true },
+  { id: "graft", name: "Bone graft", sub: "GBR or block graft" }
+];
+
+var COMPS = {
+  ian: { label: "Lip and chin altered sensation", nerve: true, arch: "lower" },
+  lingual: { label: "Tongue altered sensation", nerve: true, arch: "lower" },
+  dry_socket: { label: "Dry socket" },
+  infection: { label: "Infection needing treatment" },
+  bleed: { label: "Bleeding needing a return visit" },
+  adjacent: { label: "Damage to the next tooth or a restoration" },
+  root_left: { label: "Root fragment left in place" },
+  jaw_fracture: { label: "Jaw fracture" },
+  roots_loose: { label: "Roots came loose and were removed" },
+  second_op: { label: "Second operation to remove roots" },
+  oac: { label: "Opening into the sinus", arch: "upper" },
+  tuberosity: { label: "Tuberosity fracture" },
+  displaced: { label: "Tooth or root displaced into the sinus or soft tissues" },
+  early_fail: { label: "Implant failed before loading" },
+  late_fail: { label: "Implant failed after loading" },
+  dehiscence: { label: "Wound breakdown or exposure" },
+  membrane: { label: "Sinus membrane perforation", arch: "upper" },
+  sinusitis: { label: "Sinus infection after surgery" },
+  graft_loss: { label: "Graft lost or failed" },
+  other: { label: "Another complication" }
+};
+
+var PROC_COMPS = {
+  ltm: ["ian", "lingual", "dry_socket", "infection", "bleed", "adjacent", "root_left", "jaw_fracture", "other"],
+  coronectomy: ["roots_loose", "second_op", "ian", "lingual", "dry_socket", "infection", "bleed", "other"],
+  upper: ["oac", "tuberosity", "displaced", "root_left", "dry_socket", "infection", "bleed", "adjacent", "other"],
+  lower: ["ian", "root_left", "dry_socket", "infection", "bleed", "adjacent", "other"],
+  simple: ["dry_socket", "infection", "bleed", "oac", "root_left", "adjacent", "other"],
+  implant: ["early_fail", "late_fail", "infection", "dehiscence", "ian", "membrane", "bleed", "other"],
+  sinus: ["membrane", "sinusitis", "graft_loss", "infection", "bleed", "other"],
+  graft: ["graft_loss", "dehiscence", "infection", "ian", "bleed", "other"]
+};
+
+var SED = [
+  { id: "desat", label: "Oxygen saturation fell below 90%" },
+  { id: "verbal", label: "Loss of verbal contact" },
+  { id: "flumazenil", label: "Flumazenil given" },
+  { id: "inadequate", label: "Sedation not enough; treatment not completed" },
+  { id: "paradoxical", label: "Paradoxical reaction" },
+  { id: "vomit", label: "Vomiting" },
+  { id: "cannula", label: "Cannula problem" },
+  { id: "recovery", label: "Prolonged recovery" },
+  { id: "other", label: "Another sedation event" }
+];
+
+var NERVE_OUT = [
+  ["resolved", "Resolved"],
+  ["ongoing", "Still present, under 6 months"],
+  ["persistent", "Present at 6 months or more"]
+];
+
+/* The figures quoted on the consent forms, as "up to 1 in N". Editable under
+   Backup and settings; an empty value means no figure is quoted. */
+var DEFAULT_BENCH = {
+  "ltm:ian:standard:any": 20, "ltm:ian:standard:persistent": 100,
+  "ltm:ian:increased:any": 5, "ltm:ian:increased:persistent": 25,
+  "ltm:lingual:standard:any": 20, "ltm:lingual:standard:persistent": 100,
+  "ltm:lingual:increased:any": 5, "ltm:lingual:increased:persistent": 50,
+  "ltm:dry_socket": 3, "ltm:infection": 10, "ltm:jaw_fracture": 20000,
+  "coronectomy:roots_loose": 10, "coronectomy:second_op": 20,
+  "coronectomy:ian:any": 100, "coronectomy:ian:persistent": 500,
+  "coronectomy:lingual:any": 100,
+  "coronectomy:dry_socket": 50, "coronectomy:infection": 20,
+  "upper:oac": 20
+};
+
+/* ---------- storage ---------- */
+
+var KEY = "osa.audit.v1", BENCH_KEY = "osa.audit.bench.v1", BACKUP_KEY = "osa.audit.backup.v1";
+var storageOK = true;
+
+function load(key, fallback) {
+  try {
+    var raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) { storageOK = false; return fallback; }
+}
+function save(key, value) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) { storageOK = false; return false; }
+}
+
+var visits = sanitizeVisits(load(KEY, []));
+var bench = load(BENCH_KEY, null) || {};
+function benchFor(key) {
+  if (Object.prototype.hasOwnProperty.call(bench, key)) return bench[key];
+  return DEFAULT_BENCH[key] || null;
+}
+
+/* Keep only what this tool writes, so an imported or hand-edited file cannot
+   smuggle other fields (a name, a note) into storage or the CSV. */
+function sanitizeVisits(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(sanitizeVisit).filter(Boolean);
+}
+function isDate(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)); }
+function sanitizeVisit(v) {
+  if (!v || typeof v !== "object" || !isDate(v.date) || !Array.isArray(v.items)) return null;
+  var items = v.items.map(function (it) {
+    if (!it || !PROC_COMPS[it.proc] || !/^[1-4][1-8]$/.test(String(it.tooth || ""))) return null;
+    var comps = {};
+    PROC_COMPS[it.proc].forEach(function (c) {
+      var val = it.comps && it.comps[c];
+      if (COMPS[c].nerve) { if (val === "resolved" || val === "ongoing" || val === "persistent") comps[c] = val; }
+      else if (val === true) comps[c] = true;
+    });
+    return {
+      id: typeof it.id === "string" ? it.id.slice(0, 40) : uid(),
+      proc: it.proc, tooth: String(it.tooth),
+      ianRisk: it.ianRisk === "standard" || it.ianRisk === "increased" ? it.ianRisk : null,
+      lingRisk: it.lingRisk === "standard" || it.lingRisk === "increased" ? it.lingRisk : null,
+      smoker: it.smoker === true ? true : it.smoker === false ? false : null,
+      comps: comps
+    };
+  }).filter(Boolean);
+  if (!items.length) return null;
+  var sed = {};
+  if (v.sedation === true && v.sedEvents && typeof v.sedEvents === "object") {
+    SED.forEach(function (s) { if (v.sedEvents[s.id] === true) sed[s.id] = true; });
+  }
+  return {
+    id: typeof v.id === "string" ? v.id.slice(0, 40) : uid(),
+    date: v.date, sedation: v.sedation === true, sedEvents: sed, items: items,
+    reviewed: isDate(v.reviewed) ? v.reviewed : null,
+    updated: typeof v.updated === "number" ? v.updated : Date.now()
+  };
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function today() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function procOf(id) { return PROCS.filter(function (p) { return p.id === id; })[0]; }
+function archOf(tooth) { return /^[12]/.test(tooth) ? "upper" : "lower"; }
+function fmtDate(iso) {
+  var d = new Date(iso + "T12:00:00");
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+function compsFor(item) {
+  return (PROC_COMPS[item.proc] || []).filter(function (c) {
+    if (c === "lingual" && item.proc !== "ltm" && item.proc !== "coronectomy") return false;
+    var a = COMPS[c].arch;
+    return !a || !item.tooth || !/^[1-4][1-8]$/.test(item.tooth) || archOf(item.tooth) === a;
+  });
+}
+function pendingNerve(v) {
+  return v.items.some(function (it) { return it.comps.ian === "ongoing" || it.comps.lingual === "ongoing"; });
+}
+
+/* ---------- statistics ---------- */
+
+/* Wilson score interval: honest at small numbers and at 0 or 100%. */
+function wilson(x, n) {
+  if (!n) return null;
+  var z = 1.96, p = x / n, z2 = z * z;
+  var centre = (p + z2 / (2 * n)) / (1 + z2 / n);
+  var half = (z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / (1 + z2 / n);
+  return { lo: Math.max(0, centre - half), hi: Math.min(1, centre + half) };
+}
+
+function verdict(x, n, benchN) {
+  if (!benchN || !n) return null;
+  var b = 1 / benchN, ci = wilson(x, n);
+  if (ci.hi < b) return { cls: "below", text: "Below the figure you quote" };
+  if (ci.lo > b) return { cls: "above", text: "Above the figure you quote" };
+  return x / n > b
+    ? { cls: "unsure", text: "Higher so far; too few cases to be sure" }
+    : { cls: "unsure", text: "Too few cases yet to show it is lower" };
+}
+
+function inPeriod(v, period) {
+  if (!period || period === "all") return true;
+  if (period === "12m") {
+    var d = new Date(); d.setFullYear(d.getFullYear() - 1);
+    return v.date >= d.toISOString().slice(0, 10);
+  }
+  return v.date.slice(0, 4) === period;
+}
+
+/* Rates for every procedure with at least one reviewed case.
+   - Only reviewed appointments count: an unreviewed case has no outcome yet.
+   - A nerve change counts towards "any" at once; towards "6 months or more"
+     only once its outcome is known, so an ongoing case leaves that
+     denominator until it resolves or reaches 6 months.
+   - Arch-specific complications (sinus, nerve) only count teeth in that arch. */
+function computeRates(list, period) {
+  var chosen = list.filter(function (v) { return inPeriod(v, period); });
+  var out = { procs: [], pending: 0, sedation: null, total: chosen.length };
+  out.pending = chosen.filter(function (v) { return !v.reviewed; }).length;
+
+  PROCS.forEach(function (p) {
+    var items = [];
+    chosen.forEach(function (v) {
+      if (!v.reviewed) return;
+      v.items.forEach(function (it) { if (it.proc === p.id) items.push(it); });
+    });
+    if (!items.length) return;
+    var rows = [];
+    var row = function (key, label, pool, test, sub) {
+      var n = pool.length, x = pool.filter(test).length;
+      var b = benchFor(key);
+      rows.push({ key: key, label: label, sub: sub || "", x: x, n: n, ci: wilson(x, n), bench: b, verdict: verdict(x, n, b) });
+    };
+    PROC_COMPS[p.id].forEach(function (c) {
+      var def = COMPS[c];
+      if (c === "lingual" && p.id !== "ltm" && p.id !== "coronectomy") return;
+      var pool = items.filter(function (it) { return !def.arch || archOf(it.tooth) === def.arch; });
+      if (!pool.length) return;
+      if (def.nerve) {
+        var tiers = p.id === "ltm" ? ["standard", "increased"] : [null];
+        tiers.forEach(function (tier) {
+          var riskKey = c === "ian" ? "ianRisk" : "lingRisk";
+          var tp = tier ? pool.filter(function (it) { return it[riskKey] === tier; }) : pool;
+          if (!tp.length) return;
+          var base = p.id + ":" + c + (tier ? ":" + tier : "");
+          var tierLabel = tier ? (tier === "standard" ? ", standard risk" : ", increased risk") : "";
+          row(base + ":any", def.label + tierLabel, tp, function (it) { return !!it.comps[c]; }, "any, however long it lasted");
+          var known = tp.filter(function (it) { return it.comps[c] !== "ongoing"; });
+          var waiting = tp.length - known.length;
+          if (known.length) {
+            row(base + ":persistent", def.label + tierLabel, known, function (it) { return it.comps[c] === "persistent"; },
+              "present at 6 months or more" + (waiting ? " (" + waiting + " still under 6 months, not counted)" : ""));
+          }
+        });
+        return;
+      }
+      row(p.id + ":" + c, def.label, pool, function (it) { return !!it.comps[c]; });
+      if (c === "dry_socket") {
+        var smokers = pool.filter(function (it) { return it.smoker === true; });
+        var non = pool.filter(function (it) { return it.smoker === false; });
+        if (smokers.length && non.length) {
+          row(p.id + ":dry_socket:smokers", def.label, smokers, function (it) { return !!it.comps[c]; }, "in smokers and vapers");
+          row(p.id + ":dry_socket:non", def.label, non, function (it) { return !!it.comps[c]; }, "in non-smokers");
+        }
+      }
+    });
+    out.procs.push({ id: p.id, name: p.name, n: items.length, rows: rows });
+  });
+
+  var sedVisits = chosen.filter(function (v) { return v.sedation; });
+  if (sedVisits.length) {
+    out.sedation = {
+      n: sedVisits.length,
+      rows: SED.map(function (s) {
+        var x = sedVisits.filter(function (v) { return v.sedEvents[s.id]; }).length;
+        return { key: "sedation:" + s.id, label: s.label, x: x, n: sedVisits.length, ci: wilson(x, sedVisits.length), bench: null, verdict: null };
+      })
+    };
+  }
+  return out;
+}
+
+/* ---------- views ---------- */
+
+var view = document.getElementById("view");
+var F = null;           // the appointment being edited
+var errors = [];
+var filter = "all";
+var period = "all";
+var deleteArmed = false, wipeArmed = false;
+
+function route() {
+  var h = location.hash.replace(/^#/, "") || "cases";
+  var parts = h.split("/");
+  var tab = parts[0];
+  document.querySelectorAll(".tabs a").forEach(function (a) {
+    var on = a.dataset.tab === tab || (a.dataset.tab === "cases" && (tab === "new" || tab === "edit"));
+    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  deleteArmed = false; wipeArmed = false;
+  if (tab === "new") { startForm(null); renderForm(); }
+  else if (tab === "edit") {
+    var v = visits.filter(function (x) { return x.id === parts[1]; })[0];
+    if (!v) { location.hash = "#cases"; return; }
+    startForm(v); renderForm();
+  }
+  else if (tab === "rates") renderRates();
+  else if (tab === "backup") renderBackup();
+  else renderCases();
+}
+
+function storageWarning() {
+  return storageOK ? "" : '<div class="notice">This browser is not letting the page save. Cases cannot be kept here: try a normal (not private) window.</div>';
+}
+
+function renderCases() {
+  var pending = visits.filter(function (v) { return !v.reviewed; }).length;
+  var nerve = visits.filter(pendingNerve).length;
+  var teeth = visits.reduce(function (n, v) { return n + v.items.length; }, 0);
+  var last = load(BACKUP_KEY, null);
+  var changedSince = visits.some(function (v) { return !last || v.updated > last; });
+  var h = storageWarning();
+  if (visits.length && changedSince && (!last || Date.now() - last > 30 * 864e5)) {
+    h += '<div class="notice">' + (last ? "Your last backup was more than a month ago." : "You have not backed up these cases yet.") +
+      ' They exist only in this browser. <a href="#backup">Back up now</a>.</div>';
+  }
+  h += '<div class="stat-row"><div class="stat"><span class="k">Appointments</span><span class="v">' + visits.length + '</span></div>' +
+    '<div class="stat"><span class="k">Teeth and sites</span><span class="v">' + teeth + '</span></div>' +
+    '<div class="stat"><span class="k">Awaiting review</span><span class="v">' + pending + '</span></div></div>';
+  h += '<div class="bar-actions"><a class="btn-primary" href="#new" style="text-decoration:none">Add an appointment</a></div>';
+  if (!visits.length) {
+    h += '<section class="card empty">No appointments recorded yet. Add one after each surgical appointment, then open it again at review to record the outcome.</section>';
+    view.innerHTML = h; return;
+  }
+  h += '<div class="filters" role="group" aria-label="Show">' +
+    [["all", "All"], ["pending", "Awaiting review (" + pending + ")"], ["nerve", "Nerve outcome due (" + nerve + ")"]].map(function (f) {
+      return '<button type="button" class="chip" data-filter="' + f[0] + '" aria-pressed="' + (filter === f[0]) + '">' + esc(f[1]) + '</button>';
+    }).join("") + '</div>';
+  var list = visits.slice().filter(function (v) {
+    return filter === "pending" ? !v.reviewed : filter === "nerve" ? pendingNerve(v) : true;
+  }).sort(function (a, b) {
+    if (!a.reviewed !== !b.reviewed) return a.reviewed ? 1 : -1;
+    return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+  });
+  h += '<ul class="case-list">' + list.map(function (v) {
+    var status = !v.reviewed ? '<span class="status pending">Awaiting review</span>' :
+      pendingNerve(v) ? '<span class="status nerve">Nerve outcome due</span>' : '<span class="status done">Reviewed</span>';
+    var teethTxt = v.items.map(function (it) { return it.tooth + " " + procOf(it.proc).name.toLowerCase(); }).join(", ");
+    var ncomp = v.items.reduce(function (n, it) { return n + Object.keys(it.comps).length; }, 0) + Object.keys(v.sedEvents).length;
+    var meta = (v.sedation ? "IV sedation \u00b7 " : "") +
+      (v.reviewed ? (ncomp ? ncomp + (ncomp === 1 ? " complication" : " complications") : "No complications") + " \u00b7 reviewed " + fmtDate(v.reviewed)
+        : (ncomp ? ncomp + " recorded so far" : "Not yet reviewed"));
+    return '<li><button type="button" class="case-row" data-open="' + v.id + '"><span class="case-top"><span class="case-date">' +
+      esc(fmtDate(v.date)) + '</span>' + status + '</span><span class="case-teeth">' + esc(teethTxt) + '</span><span class="case-meta">' +
+      esc(meta) + '</span></button></li>';
+  }).join("") + '</ul>';
+  view.innerHTML = h;
+}
+
+/* ---------- the form ---------- */
+
+function blankItem() { return { id: uid(), proc: null, tooth: "", ianRisk: null, lingRisk: null, smoker: null, comps: {} }; }
+function startForm(v) {
+  errors = [];
+  F = v ? JSON.parse(JSON.stringify(v)) : { id: null, date: today(), sedation: null, sedEvents: {}, items: [blankItem()], reviewed: null };
+  F.reviewedOn = !!F.reviewed;
+}
+
+/* Every form button carries data-act (what it sets), and data-i (which tooth
+   or site), data-c (which complication) and data-v (the value) as needed. */
+function sel(act, i, c, v) {
+  return '[data-act="' + act + '"]' + (i != null ? '[data-i="' + i + '"]' : '') + (c != null ? '[data-c="' + c + '"]' : '') +
+    (v != null ? '[data-v="' + v + '"]' : '');
+}
+function attrs(act, i, c, v) {
+  return ' data-act="' + act + '"' + (i != null ? ' data-i="' + i + '"' : '') + (c != null ? ' data-c="' + esc(c) + '"' : '') +
+    (v != null ? ' data-v="' + esc(v) + '"' : '');
+}
+function opts(act, list, current, extra, i, c) {
+  return '<div class="opts-row wrap' + (extra ? " " + extra : "") + '">' + list.map(function (o) {
+    return '<button type="button" class="opt"' + attrs(act, i, c, o[0]) + ' aria-pressed="' + (current === o[0]) + '">' + o[1] + '</button>';
+  }).join("") + '</div>';
+}
+function check(act, i, c, on, label, eg) {
+  return '<button type="button" class="med-row"' + attrs(act, i, c, null) + ' aria-pressed="' + !!on + '">' +
+    '<span class="med-check" aria-hidden="true"></span><span><span class="med-name">' + esc(label) + '</span>' +
+    (eg ? '<span class="med-eg">' + esc(eg) + '</span>' : '') + '</span></button>';
+}
+
+function itemHTML(it, i) {
+  var p = it.proc ? procOf(it.proc) : null;
+  var h = '<div class="item-card" data-item="' + i + '"><div class="item-head"><h3>Tooth or site ' + (i + 1) + '</h3>' +
+    (F.items.length > 1 ? '<button type="button" class="linkish"' + attrs("remove", i) + '>Remove</button>' : '') + '</div>';
+  h += '<div class="field-label">Procedure</div>' + opts("proc", PROCS.map(function (q) {
+    return [q.id, esc(q.name) + '<small>' + esc(q.sub) + '</small>'];
+  }), it.proc, "procs", i);
+  if (!p) return h + '</div>';
+
+  h += '<div class="field-label mt"><label for="tooth-' + i + '">Tooth or site (FDI)</label></div><div class="tooth-row">' +
+    '<input class="tooth" id="tooth-' + i + '" data-tooth="' + i + '" inputmode="numeric" maxlength="2" autocomplete="off" value="' +
+    esc(it.tooth) + '" aria-invalid="' + (!!it.tooth && !toothOK(it)) + '" />';
+  if (p.teeth) h += p.teeth.map(function (t) {
+    return '<button type="button" class="quick"' + attrs("quick", i, null, t) + ' aria-pressed="' + (it.tooth === t) + '">' + t + '</button>';
+  }).join("");
+  h += '</div>';
+  if (it.tooth && !toothOK(it)) h += '<div class="err">' + esc(toothMessage(it)) + '</div>';
+
+  if (it.proc === "ltm") {
+    h += '<div class="field-label mt">Lip and chin nerve risk on the radiograph</div>' +
+      opts("ian", [["standard", "Standard"], ["increased", "Increased"]], it.ianRisk, "", i) +
+      '<div class="field-hint">Increased: a warning sign on the radiograph, or the roots touching the canal on CBCT.</div>' +
+      '<div class="field-label mt">Tongue nerve risk</div>' +
+      opts("ling", [["standard", "Standard"], ["increased", "Increased"]], it.lingRisk, "", i) +
+      '<div class="field-hint">Increased: a distoangular or deeply buried tooth, so bone is removed on the tongue side.</div>';
+  }
+  if (["ltm", "coronectomy", "upper", "lower", "simple"].indexOf(it.proc) >= 0) {
+    h += '<div class="field-label mt">Smokes or vapes</div>' +
+      opts("smoker", [["yes", "Yes"], ["no", "No"], ["unknown", "Not recorded"]],
+        it.smoker === true ? "yes" : it.smoker === false ? "no" : "unknown", "", i);
+  }
+
+  h += '<div class="sub-label">Complications &middot; at the time or at review</div><div class="med-group">';
+  compsFor(it).forEach(function (c) {
+    var on = !!it.comps[c];
+    h += check("comp", i, c, on, COMPS[c].label);
+    if (COMPS[c].nerve && on) {
+      h += '<div class="nerve-out"><div class="field-hint">Outcome</div>' +
+        opts("nerve", NERVE_OUT.map(function (o) { return [o[0], o[1]]; }), it.comps[c], "", i, c) + '</div>';
+    }
+  });
+  h += '</div></div>';
+  return h;
+}
+
+function toothOK(it) {
+  if (!/^[1-4][1-8]$/.test(it.tooth)) return false;
+  var p = procOf(it.proc);
+  if (p.teeth) return p.teeth.indexOf(it.tooth) >= 0;
+  if (p.arch && archOf(it.tooth) !== p.arch) return false;
+  if (p.posterior && Number(it.tooth[1]) < 4) return false;
+  return true;
+}
+function toothMessage(it) {
+  var p = procOf(it.proc);
+  if (!/^[1-4][1-8]$/.test(it.tooth)) return "Enter an FDI number from 11 to 48, such as 46.";
+  if (p.teeth) return p.name + " is recorded on " + p.teeth.join(" or ") + ".";
+  if (p.posterior) return "A sinus lift is recorded on an upper premolar or molar site (14 to 18, 24 to 28).";
+  return p.name + " is recorded on an " + p.arch + " tooth.";
+}
+
+function renderForm(focusSel) {
+  var editing = !!F.id;
+  var h = storageWarning();
+  if (errors.length) h += '<div class="errors" role="alert"><strong>Before saving:</strong><ul>' +
+    errors.map(function (e) { return "<li>" + esc(e) + "</li>"; }).join("") + '</ul></div>';
+  h += '<section class="card"><h2 class="block">' + (editing ? "Appointment" : "New appointment") + '</h2>' +
+    '<div class="field"><label class="field-label" for="f-date">Date of surgery</label><br><input class="date-in" type="date" id="f-date" value="' +
+    esc(F.date) + '" max="' + today() + '" /></div>' +
+    '<div class="field"><div class="field-label">Under IV sedation</div>' +
+    opts("sedation", [["yes", "Yes"], ["no", "No"]], F.sedation === true ? "yes" : F.sedation === false ? "no" : null) + '</div></section>';
+
+  h += '<section class="card"><h2 class="block">Teeth and sites</h2><p class="lede">One entry per tooth removed or implant placed.</p>' +
+    F.items.map(itemHTML).join("") +
+    '<div class="form-actions" style="margin-top:14px"><button type="button" class="btn-quiet" id="add-item">Add another tooth or site</button></div></section>';
+
+  if (F.sedation === true) {
+    h += '<section class="card"><h2 class="block">IV sedation events</h2><p class="lede">Leave blank if there were none.</p><div class="med-group">' +
+      SED.map(function (s) { return check("sed", null, s.id, F.sedEvents[s.id], s.label); }).join("") + '</div></section>';
+  }
+
+  h += '<section class="card"><h2 class="block">Review</h2><p class="lede">Rates only count reviewed appointments. Mark it reviewed once you have seen the patient afterwards, even if nothing went wrong.</p>' +
+    opts("reviewed", [["no", "Not reviewed yet"], ["yes", "Reviewed"]], F.reviewedOn ? "yes" : "no");
+  if (F.reviewedOn) h += '<div class="field"><label class="field-label mt" for="f-reviewed" style="display:block">Review date</label><input class="date-in" type="date" id="f-reviewed" value="' +
+    esc(F.reviewed || today()) + '" max="' + today() + '" /></div>';
+  h += '</section>';
+
+  h += '<div class="form-actions"><button type="button" class="btn-primary" id="save">Save</button>' +
+    '<a class="btn-quiet" href="#cases" style="text-decoration:none">Cancel</a>' +
+    (editing ? '<button type="button" class="btn-danger' + (deleteArmed ? " armed" : "") + '" id="delete">' +
+      (deleteArmed ? "Tap again to delete" : "Delete appointment") + '</button>' : '') + '</div>';
+  view.innerHTML = h;
+  if (focusSel) {
+    var el = document.querySelector(focusSel);
+    if (el) el.focus({ preventScroll: true });
+  }
+}
+
+function validate() {
+  var e = [];
+  if (!isDate(F.date)) e.push("Enter the date of surgery.");
+  else if (F.date > today()) e.push("The date of surgery cannot be in the future.");
+  if (F.sedation === null) e.push("Say whether the appointment was under IV sedation.");
+  F.items.forEach(function (it, i) {
+    var n = F.items.length > 1 ? " (tooth or site " + (i + 1) + ")" : "";
+    if (!it.proc) { e.push("Choose the procedure" + n + "."); return; }
+    if (!toothOK(it)) e.push(toothMessage(it).replace(/\.$/, "") + n + ".");
+    if (it.proc === "ltm" && !it.ianRisk) e.push("Record the lip and chin nerve risk" + n + ".");
+    if (it.proc === "ltm" && !it.lingRisk) e.push("Record the tongue nerve risk" + n + ".");
+    compsFor(it).forEach(function (c) {
+      if (COMPS[c].nerve && it.comps[c] === true) e.push("Record the outcome of the " + COMPS[c].label.toLowerCase() + n + ".");
+    });
+  });
+  if (F.reviewedOn) {
+    if (!isDate(F.reviewed)) e.push("Enter the review date.");
+    else if (isDate(F.date) && F.reviewed < F.date) e.push("The review date is before the date of surgery.");
+  }
+  return e;
+}
+
+function saveForm() {
+  if (F.reviewedOn && !F.reviewed) F.reviewed = today();
+  errors = validate();
+  if (errors.length) { renderForm(); window.scrollTo({ top: 0 }); return; }
+  // drop complications that no longer apply (procedure or arch changed)
+  F.items.forEach(function (it) {
+    var allowed = compsFor(it);
+    Object.keys(it.comps).forEach(function (c) { if (allowed.indexOf(c) < 0) delete it.comps[c]; });
+    if (it.proc !== "ltm") { it.ianRisk = null; it.lingRisk = null; }
+  });
+  var rec = sanitizeVisit({
+    id: F.id || uid(), date: F.date, sedation: F.sedation === true, sedEvents: F.sedation ? F.sedEvents : {},
+    items: F.items, reviewed: F.reviewedOn ? F.reviewed : null, updated: Date.now()
+  });
+  var i = visits.findIndex(function (v) { return v.id === rec.id; });
+  if (i >= 0) visits[i] = rec; else visits.push(rec);
+  if (!save(KEY, visits)) { errors = ["This browser would not save the appointment."]; renderForm(); return; }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  location.hash = "#cases";
+}
+
+/* ---------- rates ---------- */
+
+function pct(x) { return (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%"; }
+function oneIn(x, n) { return x ? "about 1 in " + Math.max(1, Math.round(n / x)) : "none in " + n; }
+
+function rateHTML(r) {
+  var det = r.x + " of " + r.n + " \u00b7 " + oneIn(r.x, r.n);
+  if (r.ci) det += " \u00b7 range " + pct(r.ci.lo) + " to " + pct(r.ci.hi);
+  if (r.bench) det += " \u00b7 you quote up to 1 in " + Number(r.bench).toLocaleString("en-GB");
+  return '<div class="rate"><span class="lbl">' + esc(r.label) + (r.sub ? ' <span class="med-eg" style="display:inline">' + esc(r.sub) + '</span>' : '') +
+    '</span><span class="val">' + pct(r.n ? r.x / r.n : 0) + '</span><span class="det">' + esc(det) +
+    (r.verdict ? ' <span class="verdict ' + r.verdict.cls + '">' + esc(r.verdict.text) + '</span>' : '') + '</span></div>';
+}
+
+function periods() {
+  var years = {};
+  visits.forEach(function (v) { years[v.date.slice(0, 4)] = 1; });
+  return [["all", "All time"], ["12m", "Last 12 months"]].concat(Object.keys(years).sort().reverse().map(function (y) { return [y, y]; }));
+}
+
+function renderRates() {
+  var R = computeRates(visits, period);
+  var h = '<div class="bar-actions period"><label class="field-label" for="period">Period</label><select id="period">' +
+    periods().map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === period ? " selected" : "") + '>' + esc(p[1]) + '</option>'; }).join("") +
+    '</select><button type="button" class="btn-quiet" id="copy-rates">Copy</button><button type="button" class="btn-quiet" id="print-rates">Print</button></div>';
+  if (R.pending) h += '<div class="notice info">' + R.pending + (R.pending === 1 ? " appointment is" : " appointments are") +
+    ' awaiting review and not counted. <a href="#cases">Review them</a>.</div>';
+  if (!R.procs.length && !R.sedation) {
+    h += '<section class="card empty">No reviewed appointments' + (period === "all" ? "" : " in this period") + ' yet.</section>';
+    view.innerHTML = h + '<div id="copy-msg" class="copy-msg" role="status"></div>'; return;
+  }
+  h += '<p class="field-hint" style="margin:0 0 12px">Each rate shows the range it probably lies in (95% confidence). With few cases the range is wide, so a rate is only called below or above the figure you quote when the whole range is.</p>';
+  R.procs.forEach(function (p) {
+    h += '<section class="card rate-sec"><h3>' + esc(p.name) + '</h3><p class="n">' + p.n + (p.n === 1 ? " tooth or site" : " teeth or sites") + ' reviewed' +
+      (p.n < 30 ? " \u00b7 fewer than 30, so treat these rates with caution" : "") + '</p>' + p.rows.map(rateHTML).join("") + '</section>';
+  });
+  if (R.sedation) {
+    h += '<section class="card rate-sec"><h3>IV sedation</h3><p class="n">' + R.sedation.n + (R.sedation.n === 1 ? " appointment" : " appointments") +
+      ' under sedation</p>' + R.sedation.rows.map(rateHTML).join("") + '</section>';
+  }
+  view.innerHTML = h + '<div id="copy-msg" class="copy-msg" role="status"></div>';
+}
+
+function ratesText() {
+  var R = computeRates(visits, period);
+  var label = periods().filter(function (p) { return p[0] === period; })[0][1];
+  var lines = ["Complication audit: " + label, ""];
+  R.procs.forEach(function (p) {
+    lines.push(p.name + " (" + p.n + " reviewed)");
+    p.rows.forEach(function (r) {
+      lines.push("- " + r.label + (r.sub ? " (" + r.sub + ")" : "") + ": " + r.x + " of " + r.n + " (" + pct(r.n ? r.x / r.n : 0) +
+        (r.ci ? ", range " + pct(r.ci.lo) + " to " + pct(r.ci.hi) : "") + ")" + (r.bench ? "; quoted up to 1 in " + r.bench : ""));
+    });
+    lines.push("");
+  });
+  if (R.sedation) {
+    lines.push("IV sedation (" + R.sedation.n + " appointments)");
+    R.sedation.rows.forEach(function (r) { lines.push("- " + r.label + ": " + r.x + " of " + r.n); });
+    lines.push("");
+  }
+  if (R.pending) lines.push(R.pending + " appointments awaiting review, not counted.");
+  lines.push("Oral Surgery Assess, Complication Audit v" + APP_VERSION);
+  return lines.join("\n");
+}
+
+/* ---------- backup and settings ---------- */
+
+function benchRows() {
+  var rows = [];
+  PROCS.forEach(function (p) {
+    PROC_COMPS[p.id].forEach(function (c) {
+      var def = COMPS[c];
+      if (c === "other") return;
+      if (c === "lingual" && p.id !== "ltm" && p.id !== "coronectomy") return;
+      if (def.nerve) {
+        (p.id === "ltm" ? ["standard", "increased"] : [null]).forEach(function (t) {
+          ["any", "persistent"].forEach(function (k) {
+            var key = p.id + ":" + c + (t ? ":" + t : "") + ":" + k;
+            rows.push([key, p.name + ": " + def.label.toLowerCase() + (t ? ", " + t + " risk" : "") + (k === "any" ? ", any" : ", 6 months or more")]);
+          });
+        });
+      } else rows.push([p.id + ":" + c, p.name + ": " + def.label.toLowerCase()]);
+    });
+  });
+  return rows;
+}
+
+function renderBackup() {
+  var last = load(BACKUP_KEY, null);
+  var h = storageWarning() + '<section class="card"><h2 class="block">Back up your cases</h2>' +
+    '<p class="lede">Cases are kept only in this browser on this device. Clearing the browser\'s data deletes them, and Safari on an iPhone or iPad may clear them if the site is not opened for a week or more, unless it has been added to the home screen. Save a backup file regularly, somewhere safe.</p>' +
+    '<p class="field-hint">' + (last ? "Last backup: " + esc(new Date(last).toLocaleString("en-GB")) : "No backup made from this browser yet.") + '</p>' +
+    '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn-primary" id="export-json">Save a backup file</button>' +
+    '<button type="button" class="btn-quiet" id="import-json">Restore from a backup</button>' +
+    '<button type="button" class="btn-quiet" id="export-csv">Export for a spreadsheet</button></div>' +
+    '<input type="file" id="import-file" class="hidden-file" accept="application/json,.json" tabindex="-1" aria-hidden="true" />' +
+    '<div id="backup-msg" class="backup-msg" role="status"></div>' +
+    '<p class="field-hint" style="margin-top:10px">Restoring adds the appointments in the file to those already here; where the same appointment is in both, the more recently changed copy is kept.</p></section>';
+
+  h += '<section class="card"><h2 class="block">The figures you quote</h2><p class="lede">Each rate is compared with the figure on your consent form, as "up to 1 in N". These start as the figures on your forms; change any to match what you tell patients, or clear it to compare with nothing.</p>' +
+    benchRows().map(function (r) {
+      var v = benchFor(r[0]);
+      return '<div class="bench-row"><span>' + esc(r[1]) + '</span><label>1 in <input class="bench" inputmode="numeric" data-bench="' + esc(r[0]) +
+        '" value="' + (v ? v : "") + '" aria-label="' + esc(r[1]) + ', 1 in" /></label></div>';
+    }).join("") +
+    '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn-quiet" id="reset-bench">Restore the consent form figures</button></div></section>';
+
+  h += '<section class="card"><h2 class="block">Delete everything</h2><p class="lede">Removes every appointment from this browser. Save a backup first if you may want them back.</p>' +
+    '<button type="button" class="btn-danger' + (wipeArmed ? " armed" : "") + '" id="wipe" style="margin-left:0">' +
+    (wipeArmed ? "Tap again to delete all " + visits.length + " appointments" : "Delete all appointments") + '</button></section>';
+  view.innerHTML = h;
+}
+
+function download(name, text, type) {
+  var blob = new Blob([text], { type: type });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+}
+
+function backupJSON() {
+  return JSON.stringify({ app: "oral-surgery-assess-audit", format: 1, exported: new Date().toISOString(), visits: visits, bench: bench }, null, 1);
+}
+
+function csvCell(s) { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function toCSV() {
+  var head = ["appointment", "date", "iv_sedation", "sedation_events", "reviewed", "procedure", "tooth", "nerve_risk", "tongue_nerve_risk",
+    "smokes_or_vapes", "complications", "lip_chin_outcome", "tongue_outcome"];
+  var rows = [head.join(",")];
+  visits.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (v, vi) {
+    v.items.forEach(function (it) {
+      var comps = Object.keys(it.comps).filter(function (c) { return !COMPS[c].nerve; }).map(function (c) { return COMPS[c].label; });
+      ["ian", "lingual"].forEach(function (c) { if (it.comps[c]) comps.push(COMPS[c].label); });
+      rows.push([vi + 1, v.date, v.sedation ? "yes" : "no",
+        Object.keys(v.sedEvents).map(function (s) { return SED.filter(function (x) { return x.id === s; })[0].label; }).join("; "),
+        v.reviewed || "", procOf(it.proc).name, it.tooth, it.ianRisk || "", it.lingRisk || "",
+        it.smoker === true ? "yes" : it.smoker === false ? "no" : "", comps.join("; "), it.comps.ian || "", it.comps.lingual || ""
+      ].map(csvCell).join(","));
+    });
+  });
+  return rows.join("\n") + "\n";
+}
+
+function importText(text) {
+  var data;
+  try { data = JSON.parse(text); } catch (e) { return { error: "That file is not a backup from this tool." }; }
+  if (!data || data.app !== "oral-surgery-assess-audit" || !Array.isArray(data.visits)) return { error: "That file is not a backup from this tool." };
+  var incoming = sanitizeVisits(data.visits);
+  var added = 0, updated = 0, kept = 0;
+  incoming.forEach(function (v) {
+    var i = visits.findIndex(function (x) { return x.id === v.id; });
+    if (i < 0) { visits.push(v); added++; }
+    else if (v.updated > visits[i].updated) { visits[i] = v; updated++; }
+    else kept++;
+  });
+  if (data.bench && typeof data.bench === "object") {
+    Object.keys(data.bench).forEach(function (k) {
+      var n = data.bench[k];
+      if (n === null || (typeof n === "number" && n >= 1 && n <= 1e6)) bench[k] = n;
+    });
+    save(BENCH_KEY, bench);
+  }
+  save(KEY, visits);
+  return { added: added, updated: updated, kept: kept, skipped: data.visits.length - incoming.length };
+}
+
+/* ---------- events ---------- */
+
+window.addEventListener("hashchange", route);
+
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("button");
+  if (!b) return;
+  var d = b.dataset;
+  if (d.filter) { filter = d.filter; renderCases(); return; }
+  if (d.open) { location.hash = "#edit/" + d.open; return; }
+
+  if (F && location.hash.match(/^#(new|edit)/)) {
+    var act = d.act, i = d.i != null ? +d.i : null, c = d.c, v = d.v, it = i != null ? F.items[i] : null;
+    if (act === "proc") {
+      if (it.proc !== v) {
+        it.proc = v; it.comps = {};
+        var fixed = procOf(v).teeth;
+        if (fixed && fixed.indexOf(it.tooth) < 0) it.tooth = "";
+      }
+      renderForm(sel("proc", i, null, v)); return;
+    }
+    if (act === "ian") { it.ianRisk = v; renderForm(sel(act, i, null, v)); return; }
+    if (act === "ling") { it.lingRisk = v; renderForm(sel(act, i, null, v)); return; }
+    if (act === "smoker") { it.smoker = v === "yes" ? true : v === "no" ? false : null; renderForm(sel(act, i, null, v)); return; }
+    if (act === "quick") { it.tooth = v; renderForm(sel(act, i, null, v)); return; }
+    if (act === "comp") {
+      if (it.comps[c]) delete it.comps[c]; else it.comps[c] = true;  // a nerve change then asks for its outcome
+      renderForm(sel(act, i, c)); return;
+    }
+    if (act === "nerve") { it.comps[c] = v; renderForm(sel(act, i, c, v)); return; }
+    if (act === "sedation") { F.sedation = v === "yes"; renderForm(sel(act, null, null, v)); return; }
+    if (act === "sed") { if (F.sedEvents[c]) delete F.sedEvents[c]; else F.sedEvents[c] = true; renderForm(sel(act, null, c)); return; }
+    if (act === "reviewed") { F.reviewedOn = v === "yes"; if (F.reviewedOn && !F.reviewed) F.reviewed = today(); renderForm(sel(act, null, null, v)); return; }
+    if (act === "remove") { F.items.splice(i, 1); renderForm(); return; }
+    if (b.id === "add-item") { F.items.push(blankItem()); renderForm(sel("proc", F.items.length - 1, null, "ltm")); return; }
+    if (b.id === "save") { saveForm(); return; }
+    if (b.id === "delete") {
+      if (!deleteArmed) { deleteArmed = true; renderForm("#delete"); return; }
+      visits = visits.filter(function (x) { return x.id !== F.id; });
+      save(KEY, visits); location.hash = "#cases"; return;
+    }
+  }
+
+  if (b.id === "copy-rates") {
+    var msg = document.getElementById("copy-msg"), t = ratesText();
+    var done = function () { msg.textContent = "Rates copied."; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { msg.textContent = "Copy failed."; });
+    else msg.textContent = "Copy is not available in this browser.";
+    return;
+  }
+  if (b.id === "print-rates") { window.print(); return; }
+  if (b.id === "export-json") {
+    download("complication-audit-backup-" + today() + ".json", backupJSON(), "application/json");
+    save(BACKUP_KEY, Date.now());
+    renderBackup();
+    document.getElementById("backup-msg").textContent = "Backup file saved with " + visits.length + (visits.length === 1 ? " appointment." : " appointments.");
+    return;
+  }
+  if (b.id === "export-csv") { download("complication-audit-" + today() + ".csv", toCSV(), "text/csv"); return; }
+  if (b.id === "import-json") { document.getElementById("import-file").click(); return; }
+  if (b.id === "reset-bench") { bench = {}; save(BENCH_KEY, bench); renderBackup(); return; }
+  if (b.id === "wipe") {
+    if (!wipeArmed) { wipeArmed = true; renderBackup(); return; }
+    visits = []; save(KEY, visits); wipeArmed = false; renderBackup();
+    document.getElementById("backup-msg").textContent = "All appointments deleted.";
+    return;
+  }
+});
+
+document.addEventListener("input", function (e) {
+  var t = e.target;
+  if (!F) {
+    if (t.dataset && t.dataset.bench !== undefined) {
+      var raw = t.value.replace(/[^\d]/g, "");
+      if (raw === "") bench[t.dataset.bench] = null;
+      else bench[t.dataset.bench] = Math.min(1e6, Math.max(1, parseInt(raw, 10)));
+      save(BENCH_KEY, bench);
+    }
+    return;
+  }
+  if (t.id === "f-date") F.date = t.value;
+  if (t.id === "f-reviewed") F.reviewed = t.value;
+  if (t.dataset && t.dataset.tooth !== undefined) {
+    var it = F.items[+t.dataset.tooth];
+    it.tooth = t.value.replace(/\D/g, "").slice(0, 2);
+    if (t.value !== it.tooth) t.value = it.tooth;
+    // redraw once the number is complete, so arch-specific complications update
+    if (it.tooth.length === 2 || it.tooth.length === 0) renderForm("#tooth-" + t.dataset.tooth);
+  }
+});
+
+document.addEventListener("change", function (e) {
+  var t = e.target;
+  if (t.id === "period") { period = t.value; renderRates(); return; }
+  if (t.id === "import-file" && t.files && t.files[0]) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var r = importText(String(reader.result));
+      renderBackup();
+      var msg = document.getElementById("backup-msg");
+      if (r.error) { msg.textContent = r.error; msg.className = "backup-msg bad"; return; }
+      msg.textContent = "Restored: " + r.added + " added, " + r.updated + " updated, " + r.kept + " already up to date" +
+        (r.skipped ? ", " + r.skipped + " unreadable and skipped" : "") + ".";
+    };
+    reader.readAsText(t.files[0]);
+  }
+});
+
+/* Leaving the form, the working copy goes. */
+window.addEventListener("hashchange", function () { if (!/^#(new|edit)/.test(location.hash)) F = null; });
+
+route();
+
+/* For the test suite. Not used by the page. */
+window.__audit = {
+  visits: function () { return visits; }, computeRates: computeRates, wilson: wilson, verdict: verdict,
+  toCSV: toCSV, importText: importText, backupJSON: backupJSON, sanitizeVisits: sanitizeVisits, benchFor: benchFor
+};
+</script>
+<footer class="osft">
+  <div class="osft-in">
+    <a class="osft-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a>
+    <p>Chairside decision-support tools for oral surgery and dental sedation. They support clinical
+      judgement and do not replace it.</p>
+    <p>Developed by Aiden McCann &middot; Dentist with special interest in oral surgery</p>
+    <nav class="osft-links" aria-label="Tools">
+      <a href="/third-molar/">Third Molar</a>
+      <a href="/sedation/">Sedation</a>
+      <a href="/local-anaesthetic/">Local Anaesthetic</a>
+      <a href="/asa-assessment/">ASA Assessment</a>
+      <a href="/anticoagulants/">Anticoagulants</a>
+      <a href="/mronj/">MRONJ Risk</a>
+      <a href="/audit/">Complication Audit</a>
+      <a href="/aftercare/">Aftercare leaflets</a>
+    </nav>
+    <nav class="osft-links osft-site" aria-label="About this site">
+      <a href="/about/">About the tools</a>
+      <a href="/terms/">Terms of use</a>
+      <a href="/privacy/">Privacy</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

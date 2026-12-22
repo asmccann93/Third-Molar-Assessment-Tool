@@ -1,6 +1,6 @@
 /* Sedation Pre-Assessment — offline support.
    Bump CACHE when index.html changes, or clients will keep serving the old copy. */
-var CACHE = "sedation-v19";
+var CACHE = "sedation-v20";
 
 var SHELL = [
   "./",
