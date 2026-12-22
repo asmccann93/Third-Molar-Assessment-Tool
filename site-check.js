@@ -48,7 +48,6 @@ const TOOLS = [
   { name: "ASA Assessment", dir: "asa-assessment", href: "/asa-assessment/" },
   { name: "Anticoagulants", dir: "anticoagulants", href: "/anticoagulants/" },
   { name: "MRONJ Risk", dir: "mronj", href: "/mronj/" },
-  { name: "Complication Audit", dir: "audit", href: "/audit/" },
 ];
 
 /* Public pages that are not tools (22 December 2026): no switcher entry of
@@ -245,6 +244,12 @@ for (const tool of TOOLS) {
 
 const PREVIEW = [{ name: "Implant", dir: "implant", href: "/implant/", gate: "IMPLANT_USERS" }];
 
+/* Gated tools whose purpose is to keep records in the browser (22 December
+   2026: the complication audit). Unlike AI Notes and the implant preview they
+   DO use local storage, by design, so that rule does not apply; everything else
+   about a gated page does. */
+const SIGNED_IN = [{ name: "Complication Audit", dir: "audit", href: "/audit/" }];
+
 /* --- 3e. the hub's worker must not cache a gated tool, or the API -------------
    Its scope is the whole origin, so on the very first visit to a gated page,
    before that page's own worker has installed, the hub worker is the one that
@@ -319,7 +324,7 @@ async function checkHubWorker() {
      deeper (a .png under it included, which the asset rule would otherwise
      take), and the whole of /api/. As a navigation and as a subresource. */
   const hands_off = [];
-  for (const gated of [GATED].concat(PREVIEW)) {
+  for (const gated of [GATED].concat(PREVIEW, SIGNED_IN)) {
     const bare = gated.href.replace(/\/$/, "");
     hands_off.push(bare, gated.href, gated.href + "index.html", gated.href + "icon.png", bare + "?x=1");
   }
@@ -381,7 +386,7 @@ const notFound = read(path.join(root, "404.html"));
 const notFoundBar = navBar(notFound);
 if (notFound && !notFoundBar) problems.push(`404.html: the switcher bar is missing.`);
 if (notFoundBar) {
-  for (const other of TOOLS.concat([GATED], PREVIEW)) {
+  for (const other of TOOLS.concat([GATED], PREVIEW, SIGNED_IN)) {
     if (!barLinks(notFoundBar, other.href)) {
       problems.push(`404.html: the switcher has no link to ${other.name} (${other.href}).`);
     }
@@ -491,6 +496,73 @@ for (const tool of PREVIEW) {
   notes.push(`${tool.name}: in preview, gated (noindex, not in the sitemap, no offline copy, linked from every bar, tagged on the hub)`);
 }
 
+/* --- 5b. gated tools that keep records on the device ---------------------------
+   Gated exactly like the preview (middleware matcher and its own restriction,
+   noindex, out of the sitemap, robots, a gated header block, NO offline copy of
+   the page, a complete bar, linked from every other bar, a hub card that says
+   a sign-in is needed, and not in the public footer). Local storage is allowed:
+   it is what the tool is for, and the page says the cases stay on the device. */
+for (const tool of SIGNED_IN) {
+  const index = read(path.join(root, tool.dir, "index.html"));
+  if (!index) { notes.push(`${tool.name}: not present in this tree, skipped`); continue; }
+  const live = index.replace(/<!--[\s\S]*?-->/g, "");
+  if (!/<meta name="robots" content="noindex/.test(live)) problems.push(`${tool.name}: is gated but has no noindex meta tag.`);
+  if (sitemap && sitemap.includes(tool.href)) problems.push(`${tool.name}: is gated but listed in sitemap.xml.`);
+  const robots = read(path.join(root, "robots.txt")) || "";
+  if (!robots.includes(`Disallow: ${tool.href}`)) problems.push(`${tool.name}: robots.txt does not disallow ${tool.href}.`);
+  const swRaw = read(path.join(root, tool.dir, "sw.js"));
+  const sw = swRaw && stripComments(swRaw);
+  if (!swRaw) {
+    problems.push(`${tool.name}: sw.js is missing. Without it the hub worker at scope "/" claims this path and will cache the page.`);
+  } else {
+    if (cacheNameOf(sw)) problems.push(`${tool.name}: sw.js declares a CACHE name. While the tool is gated this worker must be network-only.`);
+    if (/respondWith/.test(sw)) problems.push(`${tool.name}: sw.js calls respondWith. It must hand every request straight back to the browser.`);
+    if (/caches\s*\.\s*(open|match|put|add)/.test(sw)) problems.push(`${tool.name}: sw.js fills a cache. While the tool is gated it may only delete.`);
+  }
+  const mw = read(path.join(root, "middleware.js")) || "";
+  if (!mw.includes(`'${tool.href}:path*'`)) problems.push(`${tool.name}: middleware.js does not gate ${tool.href}. It would be open to anyone with the link.`);
+  if (!mw.includes(`'${tool.href}': {`)) problems.push(`${tool.name}: middleware.js has no restriction for ${tool.href}, so any signed-in colleague could open it.`);
+  if (!mw.includes(`'${tool.href}sw.js'`)) problems.push(`${tool.name}: middleware.js does not leave ${tool.href}sw.js open, so a browser holding the old caching worker cannot fetch the one that clears it.`);
+  let rules = [];
+  try { rules = JSON.parse(read(path.join(root, "vercel.json")) || "{}").headers || []; } catch { /* reported by Vercel */ }
+  const own = rules.find((h) => h.source === `${tool.href}:path*`);
+  const val = (k) => ((own && own.headers.find((h) => h.key.toLowerCase() === k)) || {}).value || "";
+  if (!own) problems.push(`${tool.name}: vercel.json has no header block for ${tool.href}:path*.`);
+  else {
+    if (!/noindex/.test(val("x-robots-tag"))) problems.push(`${tool.name}: its vercel.json block does not send X-Robots-Tag: noindex.`);
+    if (!/no-store/.test(val("cache-control"))) problems.push(`${tool.name}: its vercel.json block does not send Cache-Control: no-store.`);
+  }
+  if (rules.some((h) => h.source !== `${tool.href}:path*` && h.source.includes(tool.dir))) {
+    problems.push(`${tool.name}: another vercel.json block also matches ${tool.href}; the public headers must not apply to a gated page.`);
+  }
+  const ownBar = navBar(index);
+  if (!ownBar) problems.push(`${tool.name}: the switcher bar is missing from index.html`);
+  for (const other of ownBar ? TOOLS.concat([GATED], PREVIEW, SIGNED_IN) : []) {
+    if (!barLinks(ownBar, other.href)) problems.push(`${tool.name}: its switcher has no link to ${other.name} (${other.href}).`);
+  }
+  if (ownBar && barCurrent(ownBar) !== tool.href) problems.push(`${tool.name}: its own switcher link is not marked aria-current="page".`);
+  for (const other of TOOLS.concat([GATED], PREVIEW)) {
+    const otherBar = navBar(read(path.join(root, other.dir, "index.html")));
+    if (otherBar && !barLinks(otherBar, tool.href)) {
+      problems.push(`${other.name}: the switcher has no link to ${tool.name} (${tool.href}). That tool will vanish from the bar on this page only.`);
+    }
+  }
+  const card = hubCard(tool.href);
+  if (hub && !card) problems.push(`${tool.name}: has no card on the hub.`);
+  else if (card && !/Sign-in required/.test(card)) problems.push(`${tool.name}: its hub card does not say a sign-in is required.`);
+  if (hubLive) {
+    const body = (hubLive.split("<main")[1] || "");
+    const chairside = (body.split('<h2 class="tools-head">Sign-in required</h2>')[0] || "");
+    if (chairside.includes(`href="${tool.href}"`)) problems.push(`${tool.name}: is listed among the public tools on the hub, not under Sign-in required.`);
+  }
+  for (const page of TOOLS.concat([{ name: "404.html", dir: "." }])) {
+    const html = read(page.dir === "." ? path.join(root, "404.html") : path.join(root, page.dir, "index.html"));
+    const foot = html && (html.match(/<footer class="osft">[\s\S]*?<\/footer>/) || [""])[0];
+    if (foot && foot.includes(`href="${tool.href}"`)) problems.push(`${page.name}: its footer links to ${tool.name}, a gated tool. The footer lists the public tools only.`);
+  }
+  notes.push(`${tool.name}: gated to the admin (noindex, not in the sitemap, no offline copy of the page, records kept on the device)`);
+}
+
 /* --- 6. utility pages under the gated tool ------------------------------------
    Staff accounts (25 September 2026) added two pages that are not tools: the
    admin page, where the owner adds and removes staff, and the setup page a
@@ -508,7 +580,7 @@ const UTILITY = [
   const headers = read(path.join(root, "vercel.json")) || "";
   let headerRules = [];
   try { headerRules = JSON.parse(headers).headers || []; } catch { /* reported by Vercel, not here */ }
-  const allBars = TOOLS.concat([GATED], PREVIEW).map((t) => ({ name: t.name, bar: navBar(read(path.join(root, t.dir, "index.html"))) }))
+  const allBars = TOOLS.concat([GATED], PREVIEW, SIGNED_IN).map((t) => ({ name: t.name, bar: navBar(read(path.join(root, t.dir, "index.html"))) }))
     .concat([{ name: "404.html", bar: notFoundBar }]);
   for (const page of UTILITY) {
     const index = read(path.join(root, page.dir, "index.html"));
@@ -567,7 +639,7 @@ const UTILITY = [
     if (!html) { problems.push(`${page.name}: no index.html at ${page.dir}/index.html`); continue; }
     const bar = navBar(html);
     if (!bar) { problems.push(`${page.name}: the switcher bar is missing.`); continue; }
-    for (const other of TOOLS.concat([GATED], PREVIEW)) {
+    for (const other of TOOLS.concat([GATED], PREVIEW, SIGNED_IN)) {
       if (!barLinks(bar, other.href)) problems.push(`${page.name}: the switcher has no link to ${other.name} (${other.href}).`);
     }
     if (barCurrent(bar)) problems.push(`${page.name}: marks "${barCurrent(bar)}" as the current page, but it is not a tool.`);
@@ -615,6 +687,6 @@ function report() {
     process.exit(1);
   }
 
-  console.log("\n  Site check passed: hub and seven tools, switchers complete, caches in step, content pages wired,\n  AI Notes and the implant preview listed on the hub and in every bar, gated and storing nothing.\n");
+  console.log("\n  Site check passed: hub and six public tools, switchers complete, caches in step, content pages wired,\n  AI Notes and the implant preview listed on the hub and in every bar, gated and storing nothing.\n");
   process.exit(0);
 }

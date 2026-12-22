@@ -1383,7 +1383,7 @@ async function testMiddleware() {
   );
 
   ok('matcher covers the gated tools and the API, and nothing else',
-    JSON.stringify(config.matcher) === JSON.stringify(['/ai-notes/:path*', '/implant/:path*', '/api/:path*']),
+    JSON.stringify(config.matcher) === JSON.stringify(['/ai-notes/:path*', '/implant/:path*', '/audit/:path*', '/api/:path*']),
     JSON.stringify(config.matcher));
 
   let r = await middleware(req('/ai-notes/'));
@@ -2477,6 +2477,21 @@ async function testAccountFlows() {
     r = await gate('/ai-notes/admin', { cookie: await cookieFor('MM', 3) });
     ok('and without the trailing slash', r?.status === 403, String(r?.status));
     ok('admin page, as an admin: allowed', (await gate('/ai-notes/admin/', { cookie: amCookie })) === undefined);
+
+    /* ---------- the complication audit: the admin's own (22 December 2026) ---------- */
+    r = await gate('/audit/');
+    ok('audit, signed out: 401 and the sign-in form, naming the tool', r?.status === 401 && (await r.text()).includes('Complication Audit'), String(r?.status));
+    r = await gate('/audit/', { cookie: await cookieFor('MM', 3) });
+    ok('audit, as a clinician: 403, not the sign-in form again', r?.status === 403 && (await r.text()).includes('account administrator'), String(r?.status));
+    for (const p of ['/audit', '/AUDIT/', '/%61udit/', '/audit/index.html']) {
+      const rr = await gate(p, { cookie: await cookieFor('MM', 3) });
+      ok(`${p} is shut to a clinician too`, rr?.status === 403 || rr?.status === 400, `${p} ${rr?.status}`);
+    }
+    ok('audit, as the admin: allowed', (await gate('/audit/', { cookie: amCookie })) === undefined);
+    ok('and without the slash', (await gate('/audit', { cookie: amCookie })) === undefined);
+    ok('its worker is reachable without a session, so the old caching one can be replaced',
+      (await gate('/audit/sw.js', { accept: '*/*' })) === undefined);
+    ok('but nothing else under it is', (await gate('/audit/other.js', { accept: '*/*' }))?.status === 401);
     for (const p of ['/ai-notes/setup/', '/ai-notes/setup', '/ai-notes/setup/index.html', '/api/account']) {
       ok(`${p} is reachable without a session`, (await gate(p, { accept: '*/*' })) === undefined);
     }

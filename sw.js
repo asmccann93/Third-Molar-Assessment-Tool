@@ -1,9 +1,9 @@
-const CACHE = "tma-hub-v20";
+const CACHE = "tma-hub-v21";
 
 /* Paths this worker must never handle: the gated tools, bare or slashed, and
    the API. site-check.js runs this worker against these paths, bare, slashed
    and deeper, and fails if it answers any of them. */
-const SKIP = ["/ai-notes", "/implant", "/api"];
+const SKIP = ["/ai-notes", "/implant", "/audit", "/api"];
 const skipped = (path) => SKIP.some((p) => path === p || path.startsWith(p + "/"));
 
 /* What the cache-first branch may store: the hub's own static files. */

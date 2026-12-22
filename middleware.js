@@ -1,7 +1,12 @@
 // middleware.js  (project root — Vercel Edge Middleware)
 //
-// Gates /ai-notes/, /implant/ and /api/ only. Everything else on the site is
-// untouched.
+// Gates /ai-notes/, /implant/, /audit/ and /api/ only. Everything else on the
+// site is untouched.
+//
+// /audit/ (the complication audit, gated 22 December 2026) is for the practice's
+// account administrator only. Its cases live in the browser on the device, so
+// on a shared surgery computer anyone who could open the page could read them;
+// keeping the page to the admin keeps them to the clinician whose audit it is.
 //
 // /implant/ is gated more tightly than /ai-notes/: a valid session is not
 // enough, the person behind it must be named in IMPLANT_USERS. The clinical
@@ -30,7 +35,7 @@
 import { resolveSession, storeState, appUsersSet } from './api/_store.mjs';
 import { readCookie } from './api/_session.mjs';
 
-export const config = { matcher: ['/ai-notes/:path*', '/implant/:path*', '/api/:path*'] };
+export const config = { matcher: ['/ai-notes/:path*', '/implant/:path*', '/audit/:path*', '/api/:path*'] };
 
 // "AM, SM" -> ['AM','SM']. Case and spacing are the author's business, not the
 // reader's, so both are normalised before comparing.
@@ -52,6 +57,12 @@ const RESTRICTED = {
         : allowed.length ? 'This tool is not available to you at the moment.' : 'This tool is closed: no one is on its access list yet.';
     },
     blurb: 'It is a preview: every clinical figure in it is a draft awaiting review, so it is kept to its author until that review is done.'
+  },
+  '/audit/': {
+    name: 'Complication Audit',
+    json: 'not_permitted',
+    check: (session) => (session.admin ? null : 'The audit is kept to the practice\u2019s account administrator.'),
+    blurb: 'It shows one clinician\u2019s cases, which are stored on this device.'
   },
   '/ai-notes/admin/': {
     name: 'Staff accounts',
@@ -82,6 +93,8 @@ const OPEN_PATHS = new Set([
   '/ai-notes/setup/index.html',
   '/ai-notes/sw.js',      // service worker script; contains nothing, but registration
                           // must not depend on cookie freshness
+  '/audit/sw.js',         // network-only worker that evicts the caching one the
+                          // audit shipped with before it was gated; same reason
   '/implant/sw.js',       // the replacement worker: it exists to evict the caching
                           // one installed before the tool was gated, so it must be
                           // fetchable by a browser that has no session
@@ -103,7 +116,7 @@ function normalisePath(pathname) {
   try { resolved = new URL(decoded.replace(/\\/g, '/').replace(/\/{2,}/g, '/'), 'https://x.invalid').pathname; } catch { return null; }
   return resolved.toLowerCase();
 }
-const GUARDED = ['/ai-notes', '/implant', '/api'];
+const GUARDED = ['/ai-notes', '/implant', '/audit', '/api'];
 const underGuard = (p) => GUARDED.some((g) => p === g || p.indexOf(g + '/') === 0);
 // Encoded slashes, backslashes and dots, or a doubled slash: no page or route
 // here has a use for them, and each is a way of making one path look like

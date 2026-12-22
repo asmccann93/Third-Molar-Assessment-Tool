@@ -1,4 +1,4 @@
-const CACHE = "tm-v1-7-0-b";
+const CACHE = "tm-v1-7-0-c";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

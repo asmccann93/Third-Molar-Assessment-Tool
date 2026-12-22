@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0F2F63" />
 <meta name="color-scheme" content="light only" />
+<meta name="robots" content="noindex, nofollow" />
 <title>Complication Audit &middot; Oral Surgery Assess</title>
 <meta name="description" content="Record your surgical outcomes on your own device and see your complication rates beside the figures you quote patients." />
 <link rel="canonical" href="https://oralsurgeryassess.com/audit/" />
@@ -510,7 +511,7 @@
 <script>
 "use strict";
 
-var APP_VERSION = "0.1.0";
+var APP_VERSION = "0.1.1";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- what can be recorded ----------
@@ -1126,7 +1127,7 @@ function benchRows() {
 function renderBackup() {
   var last = load(BACKUP_KEY, null);
   var h = storageWarning() + '<section class="card"><h2 class="block">Back up your cases</h2>' +
-    '<p class="lede">Cases are kept only in this browser on this device. Clearing the browser\'s data deletes them, and Safari on an iPhone or iPad may clear them if the site is not opened for a week or more, unless it has been added to the home screen. Save a backup file regularly, somewhere safe.</p>' +
+    '<p class="lede">Cases are kept only in this browser on this device. The sign-in protects this page, not the stored cases: they stay here after you sign out, until you delete them. Clearing the browser\'s data deletes them, and Safari on an iPhone or iPad may clear them if the site is not opened for a week or more, unless it has been added to the home screen. Save a backup file regularly, somewhere safe.</p>' +
     '<p class="field-hint">' + (last ? "Last backup: " + esc(new Date(last).toLocaleString("en-GB")) : "No backup made from this browser yet.") + '</p>' +
     '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn-primary" id="export-json">Save a backup file</button>' +
     '<button type="button" class="btn-quiet" id="import-json">Restore from a backup</button>' +
@@ -1336,7 +1337,6 @@ window.__audit = {
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
-      <a href="/audit/">Complication Audit</a>
       <a href="/aftercare/">Aftercare leaflets</a>
     </nav>
     <nav class="osft-links osft-site" aria-label="About this site">

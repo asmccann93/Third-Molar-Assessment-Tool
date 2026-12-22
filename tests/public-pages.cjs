@@ -66,7 +66,7 @@ const server = http.createServer((req, res) => {
 
     section('Overview');
     await page.goto(base + '/', { waitUntil: 'load' });
-    ok('the hub lists the seven public tools and the leaflets', (await page.locator('main a[href="/third-molar/"], main a[href="/sedation/"], main a[href="/local-anaesthetic/"], main a[href="/asa-assessment/"], main a[href="/anticoagulants/"], main a[href="/mronj/"], main a[href="/audit/"], main a[href="/aftercare/"]').count()) === 8);
+    ok('the hub lists the six public tools and the leaflets', (await page.locator('main a[href="/third-molar/"], main a[href="/sedation/"], main a[href="/local-anaesthetic/"], main a[href="/asa-assessment/"], main a[href="/anticoagulants/"], main a[href="/mronj/"], main a[href="/aftercare/"]').count()) === 7);
     ok('and says how visits are counted', /Vercel Web Analytics/.test(await page.textContent('main')));
     ok('and that the sedation form keeps your own name and usual choices only if asked',
       /your own name and usual choices, only if you\s+ask it to/.test(await page.textContent('main')));
@@ -116,7 +116,7 @@ const server = http.createServer((req, res) => {
     }
     await page.goto(base + '/about/', { waitUntil: 'load' });
     ok('the about page covers every public tool',
-      (await page.locator('.tool-about').count()) === 8);
+      (await page.locator('.tool-about').count()) === 7);
 
     section('Not found');
     const nf = await page.goto(base + '/no-such-page/', { waitUntil: 'load' });

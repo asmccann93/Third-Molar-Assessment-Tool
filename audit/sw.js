@@ -1,55 +1,30 @@
-/* Complication Audit - service worker.
-   Bump CACHE whenever index.html changes, or installed browsers keep serving
-   the old copy. Only this tool's caches are removed on activate: the other
-   tools share this origin and own their own. */
-const CACHE = "audit-v0-1-0";
-const ASSETS = ["./", "./index.html", "./apple-touch-icon.png", "./favicon-32.png"];
+// audit/sw.js
+//
+// Network-only service worker, scope /audit/.
+//
+// The audit is behind a sign-in (22 December 2026), so it keeps no offline copy
+// of the page: a cached page would open without the sign-in on any device that
+// signed in once. This worker exists to be that absence, and to clear the cache
+// the audit's first, caching worker left behind (prefix audit-). The cases
+// themselves are in the browser's local storage, which this worker never
+// touches.
+//
+// Do not add a cache here while the tool is gated.
 
-self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE)
-      .then((c) => Promise.all(ASSETS.map((u) => c.add(u).catch(() => null))))
-      .then(() => self.skipWaiting())
-  );
+self.addEventListener('install', () => {
+  self.skipWaiting();
 });
 
-self.addEventListener("activate", (e) => {
-  e.waitUntil(
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(
-        keys.filter((k) => k.indexOf("audit-") === 0 && k !== CACHE).map((k) => caches.delete(k))
-      ))
+      .then((keys) => Promise.all(keys.filter((k) => k.indexOf('audit-') === 0).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
-  const url = new URL(e.request.url);
-  if (url.origin !== self.location.origin) return;
-  if (e.request.mode === "navigate") {
-    e.respondWith(
-      fetch(e.request)
-        .then((resp) => {
-          if (resp && resp.ok) {
-            const copy = resp.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return resp;
-        })
-        .catch(() => caches.match(e.request).then((r) => r || caches.match("./index.html")))
-    );
-    return;
-  }
-  e.respondWith(
-    caches.match(e.request).then((cached) =>
-      cached || fetch(e.request).then((resp) => {
-        if (resp && resp.ok) {
-          const copy = resp.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return resp;
-      })
-    )
-  );
+self.addEventListener('fetch', () => {
+  // Nothing intercepted, nothing stored: every request goes to the network,
+  // and therefore through the gate.
+  return;
 });
