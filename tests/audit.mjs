@@ -5,7 +5,7 @@
 // What this pins:
 // - a case is saved only when complete, and stores no field beyond the ones
 //   the tool writes (an imported "name" is dropped);
-// - rates count reviewed appointments only; a nerve change counts towards
+// - every appointment counts (there is no review step); a nerve change counts towards
 //   "any" at once and towards "6 months or more" only once its outcome is
 //   known; arch-specific complications only count teeth in that arch;
 //   sedation events are per appointment, not per tooth;
@@ -64,13 +64,12 @@ section('Recording an appointment');
   t.btn('proc', 0, null, 'ltm');
   t.btn('quick', 0, null, '48');
   t.$('#save').click(); await tick();
-  ok('a lower third molar needs both nerve risks', /Record the lip and chin nerve risk/.test(t.text()) && /Record the tongue nerve risk/.test(t.text()));
+  ok('a lower third molar needs both nerve risks', /Record the inferior alveolar nerve risk/.test(t.text()) && /Record the lingual nerve risk/.test(t.text()));
   t.btn('ian', 0, null, 'increased'); t.btn('ling', 0, null, 'standard');
   t.btn('comp', 0, 'ian');
   t.$('#save').click(); await tick();
-  ok('a nerve change needs its outcome', /Record the outcome of the lip and chin altered sensation/.test(t.text()));
+  ok('a nerve change needs its outcome', /Record the outcome of the inferior alveolar nerve altered sensation/.test(t.text()));
   t.btn('nerve', 0, 'ian', 'ongoing');
-  t.btn('reviewed', null, null, 'yes');
   t.$("#save").click(); await tick(30);
   const saved = t.A.visits();
   ok('then it saves', saved.length === 1 && saved[0].items[0].tooth === '48' && saved[0].items[0].comps.ian === 'ongoing', JSON.stringify(saved));
@@ -80,6 +79,23 @@ section('Recording an appointment');
   const keys = Object.keys(stored[0]).sort().join(',');
   ok('and no fields beyond the tool\'s own', keys === 'date,id,items,reviewed,sedEvents,sedation,updated', keys);
   ok('only osa.audit keys are written', Object.keys(t.win.localStorage).every((k) => k.startsWith('osa.audit.')));
+  ok('there is no review step: nothing waits on one', !/review/i.test(t.text()), t.text().match(/.{30}review.{30}/i));
+  await t.go('#edit/' + saved[0].id);
+  ok('the form has no review section', !/review/i.test(t.text()) && !t.$('#f-reviewed'));
+  ok('the nerves are named properly', /Inferior alveolar nerve risk/.test(t.text()) && /Lingual nerve risk/.test(t.text()) &&
+    /Lingual nerve altered sensation/.test(t.text()) && !/tongue|lip and chin/i.test(t.text()));
+}
+{
+  const t = boot([visit([ltm({ comps: { dry_socket: true } })], { reviewed: null }), visit([ltm()], { reviewed: null })]);
+  await t.go('#cases');
+  ok('the list offers the appointments with a complication', /With a complication \(1\)/.test(t.text()));
+  t.$('[data-filter="comp"]').click(); await tick();
+  ok('and filters to them', t.win.document.querySelectorAll('.case-row').length === 1 && /Complication/.test(t.$('.case-row').textContent));
+  await t.go('#rates');
+  ok('both count in the rates', /2 teeth or sites/.test(t.text()) && !/awaiting review/i.test(t.text()));
+  ok('which say a complication counts once it is added, including later reports', /reports later/.test(t.text()));
+  const head = t.A.toCSV().split('\n')[0];
+  ok('the spreadsheet names the nerves and has no review column', /ian_risk/.test(head) && /lingual_nerve_risk/.test(head) && !/review|tongue|lip/.test(head), head);
 }
 {
   const t = boot();
@@ -122,7 +138,7 @@ section('Rates');
     visit([ltm({ comps: { ian: 'persistent' } })]),
     visit([ltm({ comps: { ian: 'resolved' } })]),
     visit([ltm({ ianRisk: 'increased', comps: { ian: 'resolved' } })]),
-    visit([ltm({ comps: { dry_socket: true } })], { reviewed: null }),            // not reviewed
+    visit([ltm({ comps: { dry_socket: true } })], { reviewed: null }),            // never reviewed: still counts
     visit([{ id: 'u1', proc: 'simple', tooth: '16', smoker: true, comps: { oac: true, dry_socket: true } },
            { id: 'u2', proc: 'simple', tooth: '46', smoker: false, comps: {} }], { sedation: true, sedEvents: { desat: true } })
   ];
@@ -130,13 +146,13 @@ section('Rates');
   const R = A.computeRates(A.visits(), 'all');
   const L = R.procs.find((p) => p.id === 'ltm');
   const row = (p, key) => p.rows.find((r) => r.key === key);
-  ok('unreviewed appointments are counted as pending, not in the rates', R.pending === 1 && L.n === 6, `pending ${R.pending}, n ${L.n}`);
+  ok('an appointment counts whether or not the patient was seen again', R.pending === undefined && L.n === 7, `n ${L.n}`);
   const ds = row(L, 'ltm:dry_socket');
-  ok('dry socket: 1 of 6 reviewed', ds.x === 1 && ds.n === 6, JSON.stringify(ds));
+  ok('dry socket: 2 of 7', ds.x === 2 && ds.n === 7, JSON.stringify(ds));
   const anyStd = row(L, 'ltm:ian:standard:any');
-  ok('lip and chin, standard risk, any: 3 of 5', anyStd.x === 3 && anyStd.n === 5, JSON.stringify(anyStd));
+  ok('inferior alveolar nerve, standard risk, any: 3 of 6', anyStd.x === 3 && anyStd.n === 6, JSON.stringify(anyStd));
   const permStd = row(L, 'ltm:ian:standard:persistent');
-  ok('6 months or more: the ongoing case leaves the denominator (1 of 4)', permStd.x === 1 && permStd.n === 4 && /1 still under 6 months/.test(permStd.sub), JSON.stringify(permStd));
+  ok('6 months or more: the ongoing case leaves the denominator (1 of 5)', permStd.x === 1 && permStd.n === 5 && /1 still under 6 months/.test(permStd.sub), JSON.stringify(permStd));
   const anyInc = row(L, 'ltm:ian:increased:any');
   ok('increased-risk teeth are rated separately (1 of 1)', anyInc.x === 1 && anyInc.n === 1);
   const S = R.procs.find((p) => p.id === 'simple');

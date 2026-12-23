@@ -488,7 +488,7 @@
     <div class="byline">Developed by Aiden McCann &middot; v<span id="ver"></span></div>
   </header>
 
-  <p class="intro">Record each surgical appointment and its outcome at review, and see your own complication
+  <p class="intro">Record each surgical appointment, add any complication when it happens or is reported to you, and see your own complication
     rates beside the figures you quote patients. Cases are saved in this browser and to your account, with no
     patient identifiers: just the date, the tooth or site, the procedure and what happened.</p>
 
@@ -511,7 +511,7 @@
 <script>
 "use strict";
 
-var APP_VERSION = "0.2.0";
+var APP_VERSION = "0.3.0";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- what can be recorded ----------
@@ -533,8 +533,8 @@ var PROCS = [
 ];
 
 var COMPS = {
-  ian: { label: "Lip and chin altered sensation", nerve: true, arch: "lower" },
-  lingual: { label: "Tongue altered sensation", nerve: true, arch: "lower" },
+  ian: { label: "Inferior alveolar nerve altered sensation", nerve: true, arch: "lower" },
+  lingual: { label: "Lingual nerve altered sensation", nerve: true, arch: "lower" },
   dry_socket: { label: "Dry socket" },
   infection: { label: "Infection needing treatment" },
   bleed: { label: "Bleeding needing a return visit" },
@@ -819,6 +819,9 @@ function compsFor(item) {
     return !a || !item.tooth || !/^[1-4][1-8]$/.test(item.tooth) || archOf(item.tooth) === a;
   });
 }
+function hasComp(v) {
+  return Object.keys(v.sedEvents).length > 0 || v.items.some(function (it) { return Object.keys(it.comps).length > 0; });
+}
 function pendingNerve(v) {
   return v.items.some(function (it) { return it.comps.ian === "ongoing" || it.comps.lingual === "ongoing"; });
 }
@@ -853,21 +856,20 @@ function inPeriod(v, period) {
   return v.date.slice(0, 4) === period;
 }
 
-/* Rates for every procedure with at least one reviewed case.
-   - Only reviewed appointments count: an unreviewed case has no outcome yet.
+/* Rates for every procedure with at least one recorded case.
+   - Every appointment counts from the day it is recorded; a complication
+     counts once it is added, whether at the time or when it is reported later.
    - A nerve change counts towards "any" at once; towards "6 months or more"
      only once its outcome is known, so an ongoing case leaves that
      denominator until it resolves or reaches 6 months.
    - Arch-specific complications (sinus, nerve) only count teeth in that arch. */
 function computeRates(list, period) {
   var chosen = list.filter(function (v) { return inPeriod(v, period); });
-  var out = { procs: [], pending: 0, sedation: null, total: chosen.length };
-  out.pending = chosen.filter(function (v) { return !v.reviewed; }).length;
+  var out = { procs: [], sedation: null, total: chosen.length };
 
   PROCS.forEach(function (p) {
     var items = [];
     chosen.forEach(function (v) {
-      if (!v.reviewed) return;
       v.items.forEach(function (it) { if (it.proc === p.id) items.push(it); });
     });
     if (!items.length) return;
@@ -960,7 +962,7 @@ function storageWarning() {
 }
 
 function renderCases() {
-  var pending = visits.filter(function (v) { return !v.reviewed; }).length;
+  var withComp = visits.filter(hasComp).length;
   var nerve = visits.filter(pendingNerve).length;
   var teeth = visits.reduce(function (n, v) { return n + v.items.length; }, 0);
   var last = load(BACKUP_KEY, null);
@@ -972,30 +974,28 @@ function renderCases() {
   }
   h += '<div class="stat-row"><div class="stat"><span class="k">Appointments</span><span class="v">' + visits.length + '</span></div>' +
     '<div class="stat"><span class="k">Teeth and sites</span><span class="v">' + teeth + '</span></div>' +
-    '<div class="stat"><span class="k">Awaiting review</span><span class="v">' + pending + '</span></div></div>';
+    '<div class="stat"><span class="k">Nerve outcome due</span><span class="v">' + nerve + '</span></div></div>';
   h += '<div class="bar-actions"><a class="btn-primary" href="#new" style="text-decoration:none">Add an appointment</a></div>';
   if (!visits.length) {
-    h += '<section class="card empty">No appointments recorded yet. Add one after each surgical appointment, then open it again at review to record the outcome.</section>';
+    h += '<section class="card empty">No appointments recorded yet. Add one after each surgical appointment. If a patient or their dentist reports a complication later, open the appointment and add it.</section>';
     view.innerHTML = h; return;
   }
   h += '<div class="filters" role="group" aria-label="Show">' +
-    [["all", "All"], ["pending", "Awaiting review (" + pending + ")"], ["nerve", "Nerve outcome due (" + nerve + ")"]].map(function (f) {
+    [["all", "All"], ["comp", "With a complication (" + withComp + ")"], ["nerve", "Nerve outcome due (" + nerve + ")"]].map(function (f) {
       return '<button type="button" class="chip" data-filter="' + f[0] + '" aria-pressed="' + (filter === f[0]) + '">' + esc(f[1]) + '</button>';
     }).join("") + '</div>';
   var list = visits.slice().filter(function (v) {
-    return filter === "pending" ? !v.reviewed : filter === "nerve" ? pendingNerve(v) : true;
+    return filter === "comp" ? hasComp(v) : filter === "nerve" ? pendingNerve(v) : true;
   }).sort(function (a, b) {
-    if (!a.reviewed !== !b.reviewed) return a.reviewed ? 1 : -1;
     return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
   });
   h += '<ul class="case-list">' + list.map(function (v) {
-    var status = !v.reviewed ? '<span class="status pending">Awaiting review</span>' :
-      pendingNerve(v) ? '<span class="status nerve">Nerve outcome due</span>' : '<span class="status done">Reviewed</span>';
+    var status = pendingNerve(v) ? '<span class="status nerve">Nerve outcome due</span>' :
+      hasComp(v) ? '<span class="status pending">Complication</span>' : '';
     var teethTxt = v.items.map(function (it) { return it.tooth + " " + procOf(it.proc).name.toLowerCase(); }).join(", ");
     var ncomp = v.items.reduce(function (n, it) { return n + Object.keys(it.comps).length; }, 0) + Object.keys(v.sedEvents).length;
     var meta = (v.sedation ? "IV sedation \u00b7 " : "") +
-      (v.reviewed ? (ncomp ? ncomp + (ncomp === 1 ? " complication" : " complications") : "No complications") + " \u00b7 reviewed " + fmtDate(v.reviewed)
-        : (ncomp ? ncomp + " recorded so far" : "Not yet reviewed"));
+      (ncomp ? ncomp + (ncomp === 1 ? " complication" : " complications") + " recorded" : "No complications recorded");
     return '<li><button type="button" class="case-row" data-open="' + v.id + '"><span class="case-top"><span class="case-date">' +
       esc(fmtDate(v.date)) + '</span>' + status + '</span><span class="case-teeth">' + esc(teethTxt) + '</span><span class="case-meta">' +
       esc(meta) + '</span></button></li>';
@@ -1009,7 +1009,6 @@ function blankItem() { return { id: uid(), proc: null, tooth: "", ianRisk: null,
 function startForm(v) {
   errors = [];
   F = v ? JSON.parse(JSON.stringify(v)) : { id: null, date: today(), sedation: null, sedEvents: {}, items: [blankItem()], reviewed: null };
-  F.reviewedOn = !!F.reviewed;
 }
 
 /* Every form button carries data-act (what it sets), and data-i (which tooth
@@ -1052,12 +1051,12 @@ function itemHTML(it, i) {
   if (it.tooth && !toothOK(it)) h += '<div class="err">' + esc(toothMessage(it)) + '</div>';
 
   if (it.proc === "ltm") {
-    h += '<div class="field-label mt">Lip and chin nerve risk on the radiograph</div>' +
+    h += '<div class="field-label mt">Inferior alveolar nerve risk on the radiograph</div>' +
       opts("ian", [["standard", "Standard"], ["increased", "Increased"]], it.ianRisk, "", i) +
       '<div class="field-hint">Increased: a warning sign on the radiograph, or the roots touching the canal on CBCT.</div>' +
-      '<div class="field-label mt">Tongue nerve risk</div>' +
+      '<div class="field-label mt">Lingual nerve risk</div>' +
       opts("ling", [["standard", "Standard"], ["increased", "Increased"]], it.lingRisk, "", i) +
-      '<div class="field-hint">Increased: a distoangular or deeply buried tooth, so bone is removed on the tongue side.</div>';
+      '<div class="field-hint">Increased: a distoangular or deeply buried tooth, so bone is removed lingually.</div>';
   }
   if (["ltm", "coronectomy", "upper", "lower", "simple"].indexOf(it.proc) >= 0) {
     h += '<div class="field-label mt">Smokes or vapes</div>' +
@@ -1065,7 +1064,7 @@ function itemHTML(it, i) {
         it.smoker === true ? "yes" : it.smoker === false ? "no" : "unknown", "", i);
   }
 
-  h += '<div class="sub-label">Complications &middot; at the time or at review</div><div class="med-group">';
+  h += '<div class="sub-label">Complications &middot; at the time or reported later</div><div class="med-group">';
   compsFor(it).forEach(function (c) {
     var on = !!it.comps[c];
     h += check("comp", i, c, on, COMPS[c].label);
@@ -1114,12 +1113,6 @@ function renderForm(focusSel) {
       SED.map(function (s) { return check("sed", null, s.id, F.sedEvents[s.id], s.label); }).join("") + '</div></section>';
   }
 
-  h += '<section class="card"><h2 class="block">Review</h2><p class="lede">Rates only count reviewed appointments. Mark it reviewed once you have seen the patient afterwards, even if nothing went wrong.</p>' +
-    opts("reviewed", [["no", "Not reviewed yet"], ["yes", "Reviewed"]], F.reviewedOn ? "yes" : "no");
-  if (F.reviewedOn) h += '<div class="field"><label class="field-label mt" for="f-reviewed" style="display:block">Review date</label><input class="date-in" type="date" id="f-reviewed" value="' +
-    esc(F.reviewed || today()) + '" max="' + today() + '" /></div>';
-  h += '</section>';
-
   h += '<div class="form-actions"><button type="button" class="btn-primary" id="save">Save</button>' +
     '<a class="btn-quiet" href="#cases" style="text-decoration:none">Cancel</a>' +
     (editing ? '<button type="button" class="btn-danger' + (deleteArmed ? " armed" : "") + '" id="delete">' +
@@ -1140,21 +1133,16 @@ function validate() {
     var n = F.items.length > 1 ? " (tooth or site " + (i + 1) + ")" : "";
     if (!it.proc) { e.push("Choose the procedure" + n + "."); return; }
     if (!toothOK(it)) e.push(toothMessage(it).replace(/\.$/, "") + n + ".");
-    if (it.proc === "ltm" && !it.ianRisk) e.push("Record the lip and chin nerve risk" + n + ".");
-    if (it.proc === "ltm" && !it.lingRisk) e.push("Record the tongue nerve risk" + n + ".");
+    if (it.proc === "ltm" && !it.ianRisk) e.push("Record the inferior alveolar nerve risk" + n + ".");
+    if (it.proc === "ltm" && !it.lingRisk) e.push("Record the lingual nerve risk" + n + ".");
     compsFor(it).forEach(function (c) {
       if (COMPS[c].nerve && it.comps[c] === true) e.push("Record the outcome of the " + COMPS[c].label.toLowerCase() + n + ".");
     });
   });
-  if (F.reviewedOn) {
-    if (!isDate(F.reviewed)) e.push("Enter the review date.");
-    else if (isDate(F.date) && F.reviewed < F.date) e.push("The review date is before the date of surgery.");
-  }
   return e;
 }
 
 function saveForm() {
-  if (F.reviewedOn && !F.reviewed) F.reviewed = today();
   errors = validate();
   if (errors.length) { renderForm(); window.scrollTo({ top: 0 }); return; }
   // drop complications that no longer apply (procedure or arch changed)
@@ -1165,7 +1153,7 @@ function saveForm() {
   });
   var rec = sanitizeVisit({
     id: F.id || uid(), date: F.date, sedation: F.sedation === true, sedEvents: F.sedation ? F.sedEvents : {},
-    items: F.items, reviewed: F.reviewedOn ? F.reviewed : null, updated: Date.now()
+    items: F.items, reviewed: F.reviewed || null, updated: Date.now()
   });
   var i = visits.findIndex(function (v) { return v.id === rec.id; });
   if (i >= 0) visits[i] = rec; else visits.push(rec);
@@ -1201,15 +1189,14 @@ function renderRates() {
   var h = '<div class="bar-actions period"><label class="field-label" for="period">Period</label><select id="period">' +
     periods().map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === period ? " selected" : "") + '>' + esc(p[1]) + '</option>'; }).join("") +
     '</select><button type="button" class="btn-quiet" id="copy-rates">Copy</button><button type="button" class="btn-quiet" id="print-rates">Print</button></div>';
-  if (R.pending) h += '<div class="notice info">' + R.pending + (R.pending === 1 ? " appointment is" : " appointments are") +
-    ' awaiting review and not counted. <a href="#cases">Review them</a>.</div>';
   if (!R.procs.length && !R.sedation) {
-    h += '<section class="card empty">No reviewed appointments' + (period === "all" ? "" : " in this period") + ' yet.</section>';
+    h += '<section class="card empty">No appointments' + (period === "all" ? "" : " in this period") + ' yet.</section>';
     view.innerHTML = h + '<div id="copy-msg" class="copy-msg" role="status"></div>'; return;
   }
-  h += '<p class="field-hint" style="margin:0 0 12px">Each rate shows the range it probably lies in (95% confidence). With few cases the range is wide, so a rate is only called below or above the figure you quote when the whole range is.</p>';
+  h += '<p class="field-hint" style="margin:0 0 12px">Each rate shows the range it probably lies in (95% confidence). With few cases the range is wide, so a rate is only called below or above the figure you quote when the whole range is.</p>' +
+    '<p class="field-hint" style="margin:0 0 12px">Every appointment counts, but a complication only counts once it is added here. Add any that a patient or their dentist reports later: one that never comes back to you makes the rate look lower than it is.</p>';
   R.procs.forEach(function (p) {
-    h += '<section class="card rate-sec"><h3>' + esc(p.name) + '</h3><p class="n">' + p.n + (p.n === 1 ? " tooth or site" : " teeth or sites") + ' reviewed' +
+    h += '<section class="card rate-sec"><h3>' + esc(p.name) + '</h3><p class="n">' + p.n + (p.n === 1 ? " tooth or site" : " teeth or sites") +
       (p.n < 30 ? " \u00b7 fewer than 30, so treat these rates with caution" : "") + '</p>' + p.rows.map(rateHTML).join("") + '</section>';
   });
   if (R.sedation) {
@@ -1224,7 +1211,7 @@ function ratesText() {
   var label = periods().filter(function (p) { return p[0] === period; })[0][1];
   var lines = ["Complication audit: " + label, ""];
   R.procs.forEach(function (p) {
-    lines.push(p.name + " (" + p.n + " reviewed)");
+    lines.push(p.name + " (" + p.n + (p.n === 1 ? " tooth or site)" : " teeth or sites)"));
     p.rows.forEach(function (r) {
       lines.push("- " + r.label + (r.sub ? " (" + r.sub + ")" : "") + ": " + r.x + " of " + r.n + " (" + pct(r.n ? r.x / r.n : 0) +
         (r.ci ? ", range " + pct(r.ci.lo) + " to " + pct(r.ci.hi) : "") + ")" + (r.bench ? "; quoted up to 1 in " + r.bench : ""));
@@ -1236,7 +1223,7 @@ function ratesText() {
     R.sedation.rows.forEach(function (r) { lines.push("- " + r.label + ": " + r.x + " of " + r.n); });
     lines.push("");
   }
-  if (R.pending) lines.push(R.pending + " appointments awaiting review, not counted.");
+  lines.push("Counts only the complications recorded, including those reported later.");
   lines.push("Oral Surgery Assess, Complication Audit v" + APP_VERSION);
   return lines.join("\n");
 }
@@ -1307,8 +1294,8 @@ function backupJSON() {
 
 function csvCell(s) { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function toCSV() {
-  var head = ["appointment", "date", "iv_sedation", "sedation_events", "reviewed", "procedure", "tooth", "nerve_risk", "tongue_nerve_risk",
-    "smokes_or_vapes", "complications", "lip_chin_outcome", "tongue_outcome"];
+  var head = ["appointment", "date", "iv_sedation", "sedation_events", "procedure", "tooth", "ian_risk", "lingual_nerve_risk",
+    "smokes_or_vapes", "complications", "ian_outcome", "lingual_nerve_outcome"];
   var rows = [head.join(",")];
   visits.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (v, vi) {
     v.items.forEach(function (it) {
@@ -1316,7 +1303,7 @@ function toCSV() {
       ["ian", "lingual"].forEach(function (c) { if (it.comps[c]) comps.push(COMPS[c].label); });
       rows.push([vi + 1, v.date, v.sedation ? "yes" : "no",
         Object.keys(v.sedEvents).map(function (s) { return SED.filter(function (x) { return x.id === s; })[0].label; }).join("; "),
-        v.reviewed || "", procOf(it.proc).name, it.tooth, it.ianRisk || "", it.lingRisk || "",
+        procOf(it.proc).name, it.tooth, it.ianRisk || "", it.lingRisk || "",
         it.smoker === true ? "yes" : it.smoker === false ? "no" : "", comps.join("; "), it.comps.ian || "", it.comps.lingual || ""
       ].map(csvCell).join(","));
     });
@@ -1380,7 +1367,6 @@ document.addEventListener("click", function (e) {
     if (act === "nerve") { it.comps[c] = v; renderForm(sel(act, i, c, v)); return; }
     if (act === "sedation") { F.sedation = v === "yes"; renderForm(sel(act, null, null, v)); return; }
     if (act === "sed") { if (F.sedEvents[c]) delete F.sedEvents[c]; else F.sedEvents[c] = true; renderForm(sel(act, null, c)); return; }
-    if (act === "reviewed") { F.reviewedOn = v === "yes"; if (F.reviewedOn && !F.reviewed) F.reviewed = today(); renderForm(sel(act, null, null, v)); return; }
     if (act === "remove") { F.items.splice(i, 1); renderForm(); return; }
     if (b.id === "add-item") { F.items.push(blankItem()); renderForm(sel("proc", F.items.length - 1, null, "ltm")); return; }
     if (b.id === "save") { saveForm(); return; }
@@ -1431,7 +1417,6 @@ document.addEventListener("input", function (e) {
     return;
   }
   if (t.id === "f-date") F.date = t.value;
-  if (t.id === "f-reviewed") F.reviewed = t.value;
   if (t.dataset && t.dataset.tooth !== undefined) {
     var it = F.items[+t.dataset.tooth];
     it.tooth = t.value.replace(/\D/g, "").slice(0, 2);
