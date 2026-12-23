@@ -966,6 +966,16 @@ label.pmpr input { margin-top: 4px; }
   box-shadow: 0 4px 16px rgb(0 0 0 / .18);
 }
 </style>
+<style id="ostb-one">
+  /* One bar (23 Dec 2026): a single line at every width. Narrow screens
+     scroll it sideways; the script under the bar centres the current entry. */
+  .ostb { flex-wrap:nowrap !important; overflow-x:auto; overflow-y:hidden;
+    scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .ostb::-webkit-scrollbar { display:none; }
+  .ostb a { white-space:nowrap; flex-shrink:0; }
+  .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
+  @media (max-width: 1000px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+</style>
 </head>
 
 <body>
@@ -1008,14 +1018,13 @@ label.pmpr input { margin-top: 4px; }
   <a href="/third-molar/">Third Molar</a>
   <a href="/sedation/">Sedation</a>
   <a href="/local-anaesthetic/">Local Anaesthetic</a>
-  <a href="/asa-assessment/">ASA Assessment</a>
+  <a href="/asa-assessment/">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
-  <a href="/mronj/">MRONJ Risk</a>
-  <a href="/audit/">Audit</a>
-  <a href="/implant/">Implant (preview)</a>
-  <a href="/ai-notes/" aria-current="page">AI Notes</a>
+  <a href="/mronj/">MRONJ</a>
+  <a href="/aftercare/">Leaflets</a>
+  <a href="/#sign-in" aria-current="true">Sign-in tools</a>
 </nav>
-
+<script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script>
 <div id="recbar" class="hidden" role="status">
   <span class="dot" aria-hidden="true"></span>
   <span id="recbar-label">Recording — conversation only</span>

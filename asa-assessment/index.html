@@ -111,10 +111,26 @@
   .btn.primary:hover{background:#0A2350;}
 
   .progress{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
-  .rail{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:26px;}
-  .rail span{font-family:var(--mono);font-size:10.5px;padding:5px 10px;border-radius:999px;background:#F2F5FA;color:var(--muted);border:1px solid transparent;}
-  .rail span.on{background:var(--accent);color:#fff;border-color:var(--accent);}
-  .rail span.done{background:var(--tint);color:var(--soft);border-color:var(--chip-line);}
+  /* Progress, as the sedation form shows it (23 Dec 2026): a step count and
+     a segmented bar, in place of the row of abbreviated chips. */
+  .segs{display:flex;gap:4px;margin:0 0 26px;}
+  .segs span{flex:1;height:5px;border-radius:999px;background:#E2E8F2;}
+  .segs span.done{background:var(--chip-line);}
+  .segs span.on{background:var(--navy);}
+  /* Back and Continue stay on screen, with what is left on this step. */
+  .nav.pinned{position:sticky;bottom:0;z-index:20;align-items:center;background:var(--surface);
+    margin-top:34px;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));
+    box-shadow:0 0 0 100vmax var(--surface);clip-path:inset(0 -100vmax);}
+  .nav.pinned .btn.primary{margin-left:auto;}
+  .nav.pinned .btn{width:auto;}
+  .seekbtn{display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-size:13px;font-weight:600;
+    color:var(--accent);background:var(--tint-soft);border:1px solid var(--chip-line);border-radius:999px;
+    padding:7px 12px;white-space:nowrap;cursor:pointer;min-height:36px;}
+  .stepdone{font-size:13px;color:var(--soft);white-space:nowrap;}
+  html{scroll-padding-bottom:90px;}
+  @keyframes seek{0%,55%{box-shadow:0 0 0 3px rgba(30,77,155,.35);}100%{box-shadow:0 0 0 3px rgba(30,77,155,0);}}
+  .seek{animation:seek 1.6s ease-out;border-radius:8px;}
+  @media (max-width:380px){.nav.pinned{gap:8px;}.nav.pinned .btn{padding:12px 14px;}}
 
   .card{border:1.5px solid var(--chip-line);background:var(--tint-soft);border-radius:12px;padding:20px;margin:20px 0;}
   .card.alert{border-color:#E9C2C2;background:var(--alert-bg);}
@@ -255,6 +271,16 @@
     }
   }
 </style>
+<style id="ostb-one">
+  /* One bar (23 Dec 2026): a single line at every width. Narrow screens
+     scroll it sideways; the script under the bar centres the current entry. */
+  .ostb { flex-wrap:nowrap !important; overflow-x:auto; overflow-y:hidden;
+    scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .ostb::-webkit-scrollbar { display:none; }
+  .ostb a { white-space:nowrap; flex-shrink:0; }
+  .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
+  @media (max-width: 1000px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+</style>
 </head>
 <body>
 <style>
@@ -291,14 +317,13 @@
   <a href="/third-molar/">Third Molar</a>
   <a href="/sedation/">Sedation</a>
   <a href="/local-anaesthetic/">Local Anaesthetic</a>
-  <a href="/asa-assessment/" aria-current="page">ASA Assessment</a>
+  <a href="/asa-assessment/" aria-current="page">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
-  <a href="/mronj/">MRONJ Risk</a>
-  <a href="/audit/">Audit</a>
-  <a href="/implant/">Implant (preview)</a>
-  <a href="/ai-notes/">AI Notes</a>
+  <a href="/mronj/">MRONJ</a>
+  <a href="/aftercare/">Leaflets</a>
+  <a href="/#sign-in">Sign-in tools</a>
 </nav>
-<div id="root"></div>
+<script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script><div id="root"></div>
 <script>
 /* ============================================================
    ASA Assessment — oralsurgeryassess.com/asa-assessment/
@@ -312,7 +337,7 @@
    Deliberately holds no patient identifiers, writes nothing to
    storage, and produces no export. It is a chairside check.
    ============================================================ */
-var VERSION = "0.1.0";
+var VERSION = "0.2.0";
 
 /* ---------- ASA classes.
    Definitions are those of the American Society of Anesthesiologists,
@@ -537,23 +562,18 @@ function h(html){ document.getElementById("root").innerHTML = html; }
 
 function coverHTML(){
   return '<header class="app">' +
-    '<div class="eyebrow-top">ASA Assessment \u00b7 Adult conscious sedation</div>' +
-    '<h1 class="app" tabindex="-1">ASA physical status</h1>' +
+    '<div class="eyebrow-top">Oral Surgery \u00b7 Chairside support tool</div>' +
+    '<h1 class="app" tabindex="-1">ASA Assessment</h1>' +
     '<div class="byline">Developed by Aiden McCann \u00b7 v' + VERSION + '</div>' +
     '</header>' +
-    '<p class="lede">A guided assessment of <strong>ASA physical status</strong> for adult patients being ' +
-      'considered for dental conscious sedation. It works through ' +
-      (['one','two','three','four','five','six','seven','eight','nine','ten'][SECTIONS.length - 1] || SECTIONS.length) +
-      ' domains, suggests a grade from what ' +
-      'you record, and shows the findings behind the suggestion \u2014 which you then confirm or override.</p>' +
-    '<p class="lede">The confirmed grade is mapped to the sedation setting the patient is suited to, and any ' +
-      'factors that affect suitability without changing the grade are listed separately.</p>' +
-    '<div class="infobox"><p><strong>Adults aged 16 and over.</strong> The operator-sedationist model in primary ' +
-      'care applies to this age group; sedation for younger patients follows separate pathways.</p></div>' +
-    '<div class="infobox"><p>Nothing is saved. This tool holds no patient identifiers, stores nothing on the ' +
-      'device, and produces no export \u2014 it is a chairside check. Use the print option if you need a copy.</p></div>' +
+    '<p class="lede">Suggests an <strong>ASA physical status</strong> grade for adults being considered for dental ' +
+      'conscious sedation, in ' + (['one','two','three','four','five','six','seven','eight','nine','ten'][SECTIONS.length - 1] || SECTIONS.length) +
+      ' short steps. You confirm or change the grade, and the summary gives the sedation setting it suits.</p>' +
+    '<div class="infobox"><p><strong>Adults aged 16 and over.</strong> Nothing is saved: the tool holds no patient ' +
+      'identifiers and stores nothing on the device. Use Print if you need a copy.</p></div>' +
     '<div class="nav" style="border-top:none;padding-top:0;">' +
-      '<button type="button" class="btn primary" data-act="begin">Begin assessment</button>' +
+      '<button type="button" class="btn primary" data-act="begin">' + (Object.keys(answers).length ? 'Carry on' : 'Begin assessment') + '</button>' +
+      (Object.keys(answers).length ? '<button type="button" class="btn" data-act="restart">Start again</button>' : '') +
     '</div>' +
     '<p class="disclaim">ASA physical status is a clinical judgement made by the treating clinician; it is not ' +
       'derived from a score or formula. This tool supports that judgement and does not replace it, a full ' +
@@ -562,8 +582,8 @@ function coverHTML(){
 
 function haltHTML(){
   return '<header class="app">' +
-    '<div class="eyebrow-top">ASA Assessment</div>' +
-    '<h1 class="app">ASA physical status</h1>' +
+    '<div class="eyebrow-top">Oral Surgery \u00b7 Chairside support tool</div>' +
+    '<h1 class="app">ASA Assessment</h1>' +
     '<div class="byline">Developed by Aiden McCann \u00b7 v' + VERSION + '</div>' +
     '</header>' +
     '<span class="eyebrow">Outside the scope of this tool</span>' +
@@ -586,25 +606,31 @@ function headerHTML(){
 }
 
 function railHTML(){
-  var out = '<div class="rail">';
+  var out = '<div class="segs" aria-hidden="true">';
   SECTIONS.forEach(function(s, i){
     var cls = i === step && !showResult ? "on" : (i < step || showResult ? "done" : "");
-    out += '<span class="' + cls + '">' + esc(s.chip) + '</span>';
+    out += '<span class="' + cls + '"></span>';
   });
-  out += '<span class="' + (showResult ? "on" : "") + '">Result</span>';
   return out + '</div>';
+}
+
+/* Questions still unanswered in one section, in the order they appear. */
+function sectionGaps(i){
+  return SECTIONS[i].qs.filter(function(q){
+    return q.type === "bmi" ? bmiValue() === null : answers[q.id] === undefined;
+  });
 }
 
 function sectionHTML(){
   var sec = SECTIONS[step];
   var out = headerHTML();
-  out += '<div class="progress">Section ' + (step + 1) + ' of ' + SECTIONS.length + '</div>';
+  out += '<div class="progress">Step ' + (step + 1) + ' of ' + SECTIONS.length + '</div>';
   out += railHTML();
   out += '<h2 class="q" tabindex="-1">' + esc(sec.title) + '</h2>';
   if (sec.helper) out += '<p class="helper">' + esc(sec.helper) + '</p>';
 
   sec.qs.forEach(function(q){
-    out += '<div class="field">';
+    out += '<div class="field" data-field="' + esc(q.id) + '">';
     out += '<span class="label">' + esc(q.label) + '</span>';
     if (q.type === "bmi") {
       out += '<div class="num">' +
@@ -626,8 +652,11 @@ function sectionHTML(){
     out += '</div>';
   });
 
-  out += '<div class="nav noprint">';
-  if (step > 0) out += '<button type="button" class="btn" data-act="back">Back</button>';
+  var left = sectionGaps(step).length;
+  out += '<div class="nav pinned noprint">';
+  out += '<button type="button" class="btn" data-act="back">Back</button>';
+  out += left ? '<button type="button" class="seekbtn" data-act="seek">' + left + ' to answer \u2193</button>'
+              : '<span class="stepdone">All answered</span>';
   out += '<button type="button" class="btn primary" data-act="next">' +
          (step === SECTIONS.length - 1 ? "See suggested grade" : "Continue") + '</button>';
   out += '</div>';
@@ -799,7 +828,7 @@ document.addEventListener("click", function(e){
     SECTIONS.forEach(function(sec){ sec.qs.forEach(function(q){
       if (q.id === t.dataset.q && q.opts) q.opts.forEach(function(o){ if (o.v === t.dataset.v) chosen = o; });
     }); });
-    if (chosen && chosen.halt) { halted = true; render(); return; }
+    if (chosen && chosen.halt) { halted = true; try { history.pushState({ asa: 1, started: true, step: step, result: false, halt: true }, ""); } catch (err) {} render(); return; }
     if (showResult) { suggested = computeSuggestion(); }
     render();
     return;
@@ -816,22 +845,57 @@ document.addEventListener("click", function(e){
       confirmedGrade = null;
       showResult = true;
     } else { step++; }
+    remember();
     render();
   } else if (act === "back") {
+    // In step with the browser's own Back (23 Dec 2026): one history entry per screen.
+    if (history.state && history.state.asa) { history.back(); return; }
     if (showResult) { showResult = false; step = SECTIONS.length - 1; }
     else if (step > 0) { step--; }
+    else { started = false; }
     render();
+  } else if (act === "seek") {
+    var miss = sectionGaps(step)[0];
+    var box = miss && document.querySelector('[data-field="' + miss.id + '"]');
+    if (box) {
+      box.scrollIntoView({ block: "center", behavior: "smooth" });
+      box.classList.remove("seek"); void box.offsetWidth; box.classList.add("seek");
+      var first = box.querySelector("button, input");
+      if (first) first.focus({ preventScroll: true });
+    }
   } else if (act === "begin") {
-    started = true; render();
+    started = true; remember(); render();
   } else if (act === "unhalt") {
     // a mis-tap on "under 16" shouldn't cost every other answer
-    delete answers.age16; halted = false; render();
+    delete answers.age16;
+    if (history.state && history.state.halt) { history.back(); return; }
+    halted = false; render();
   } else if (act === "restart") {
     answers = {}; bmi = { h: "", w: "" }; step = 0;
     started = false; halted = false;
     showResult = false; confirmedGrade = null; suggested = null;
+    try { history.replaceState(null, ""); } catch (err) { /* file:// */ }
     render();
   }
+});
+
+/* Browser Back and Forward move between the screens of the assessment
+   (23 Dec 2026). Each screen pushes one entry; the answers live in memory,
+   so going back and forward again keeps them. Back from the first step
+   shows the start page, which offers to carry on. */
+function remember(){
+  var st = { asa: 1, started: started, step: step, result: showResult };
+  try { history.pushState(st, ""); } catch (err) { /* file:// or a sandbox */ }
+}
+window.addEventListener("popstate", function(e){
+  var st = e.state;
+  halted = !!(st && st.halt && answers.age16 !== undefined);
+  if (!st || !st.asa) { started = false; showResult = false; step = 0; }
+  else {
+    started = st.started; step = st.step; showResult = st.result;
+    if (showResult) suggested = computeSuggestion();
+  }
+  render();
 });
 
 document.addEventListener("input", function(e){

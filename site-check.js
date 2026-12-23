@@ -99,9 +99,35 @@ const navBar = (html) => {
 };
 const barLinks = (bar, href) => bar.includes(`href="${href}"`);
 const barCurrent = (bar) => {
-  const m = bar.match(/href="([^"]+)"\s+aria-current="page"/);
+  const m = bar.match(/href="([^"]+)"\s+aria-current="(?:page|true)"/);
   return m ? m[1] : null;
 };
+
+/* The bar (23 December 2026): every page carries the same one. It lists the
+   public tools, the leaflets, and one "Sign-in tools" link to the hub's
+   Sign-in required section, so a visitor is not offered three tools they
+   cannot open and the bar fits on one line. The gated tools sit behind that
+   link; on their own pages it is the link marked current. */
+const SIGN_IN = "/#sign-in";
+const BAR = TOOLS.map((t) => ({ name: t.name, href: t.href }))
+  .concat([{ name: "Leaflets", href: "/aftercare/" }, { name: "Sign-in tools", href: SIGN_IN }]);
+const GATED_HREFS = ["/ai-notes/", "/implant/", "/audit/"];
+function checkBar(name, bar, currentHref) {
+  if (!bar) { problems.push(`${name}: the switcher bar is missing.`); return; }
+  for (const other of BAR) {
+    if (!barLinks(bar, other.href)) {
+      problems.push(`${name}: the switcher has no link to ${other.name} (${other.href}). That entry will vanish from the bar on this page only.`);
+    }
+  }
+  for (const g of GATED_HREFS) {
+    if (barLinks(bar, g)) problems.push(`${name}: the switcher links straight to ${g}. Sign-in tools are reached through ${SIGN_IN}, which keeps the bar short.`);
+  }
+  const links = (bar.match(/<a\b/g) || []).length - 1; // less the brand mark
+  if (links !== BAR.length) problems.push(`${name}: the switcher has ${links} links besides the brand mark; it should have exactly ${BAR.length}.`);
+  const marked = barCurrent(bar);
+  if (currentHref && marked !== currentHref) problems.push(`${name}: aria-current is on "${marked}" but should be on "${currentHref}".`);
+  if (!currentHref && marked) problems.push(`${name}: marks "${marked}" as current, but this page has no entry of its own.`);
+}
 
 const previous = fs.existsSync(FINGERPRINTS) ? JSON.parse(read(FINGERPRINTS)) : {};
 const current = {};
@@ -138,26 +164,8 @@ for (const tool of TOOLS) {
   }
 
   /* --- 2. switcher completeness and current-page marking --- */
-  const bar = navBar(index);
-  if (!bar) {
-    problems.push(`${tool.name}: the switcher bar is missing from index.html`);
-  } else {
-    for (const other of TOOLS) {
-      if (!barLinks(bar, other.href)) {
-        problems.push(
-          `${tool.name}: the switcher has no link to ${other.name} (${other.href}). ` +
-            `That tool will vanish from the bar on this page only.`
-        );
-      }
-    }
-    const marked = barCurrent(bar);
-    if (!marked) problems.push(`${tool.name}: no switcher link is marked aria-current="page"`);
-    else if (marked !== tool.href) {
-      problems.push(
-        `${tool.name}: aria-current is on "${marked}" but this page is "${tool.href}"`
-      );
-    }
-  }
+  checkBar(tool.name, navBar(index), tool.href);
+  if (!/ostbFit|ostb-fit/.test(index)) problems.push(`${tool.name}: the bar has no script to bring the current tool into view on a phone.`);
 }
 
 /* --- 3. the private tool ---------------------------------------------------
@@ -172,23 +180,8 @@ if (!gatedIndex) {
 } else {
   current[GATED.dir] = { hash: hash(gatedIndex), cache: null };
 
-  /* 3a. Its own switcher carries every public tool, and marks itself. This is
-     the one page whose bar differs from the other five. */
-  const gatedBar = navBar(gatedIndex);
-  if (!gatedBar) {
-    problems.push(`${GATED.name}: the switcher bar is missing from index.html`);
-  } else {
-    for (const other of TOOLS) {
-      if (!barLinks(gatedBar, other.href)) {
-        problems.push(`${GATED.name}: the switcher has no link to ${other.name} (${other.href})`);
-      }
-    }
-    const marked = barCurrent(gatedBar);
-    if (!marked) problems.push(`${GATED.name}: no switcher link is marked aria-current="page"`);
-    else if (marked !== GATED.href) {
-      problems.push(`${GATED.name}: aria-current is on "${marked}" but this page is "${GATED.href}"`);
-    }
-  }
+  /* 3a. The same bar as everywhere, with Sign-in tools marked current. */
+  checkBar(GATED.name, navBar(gatedIndex), SIGN_IN);
 
   /* 3b. It must persist nothing. The other tools are checked for HAVING a cache;
      this one is checked for having none. An offline-first cache on a page that
@@ -228,17 +221,13 @@ if (sitemap && sitemap.includes(GATED.dir)) {
   );
 }
 
-/* --- 4. the gated tool is in every public bar --------------------------------
-   Same failure mode as check 2, for the one entry TOOLS does not cover: a page
-   deployed with a five-entry bar drops AI Notes on that page only. Until
-   2 September 2026 this check asserted the opposite. */
-for (const tool of TOOLS) {
-  const bar = navBar(read(path.join(root, tool.dir, "index.html")));
-  if (bar && !barLinks(bar, GATED.href)) {
-    problems.push(
-      `${tool.name}: the switcher has no link to ${GATED.name} (${GATED.href}). ` +
-        `That tool will vanish from the bar on this page only.`
-    );
+/* --- 4. the hub section the Sign-in tools link points at ----------------------
+   Since 23 December 2026 no bar links to a gated tool directly; they are all
+   reached through the hub's Sign-in required section, so it must exist. */
+{
+  const hubHtml = read(path.join(root, "index.html")) || "";
+  if (!/id="sign-in"/.test(hubHtml.replace(/<!--[\s\S]*?-->/g, ""))) {
+    problems.push(`Hub: has no element with id="sign-in", so every bar's Sign-in tools link lands at the top of the page.`);
   }
 }
 
@@ -385,13 +374,7 @@ async function checkHubWorker() {
 const notFound = read(path.join(root, "404.html"));
 const notFoundBar = navBar(notFound);
 if (notFound && !notFoundBar) problems.push(`404.html: the switcher bar is missing.`);
-if (notFoundBar) {
-  for (const other of TOOLS.concat([GATED], PREVIEW, SIGNED_IN)) {
-    if (!barLinks(notFoundBar, other.href)) {
-      problems.push(`404.html: the switcher has no link to ${other.name} (${other.href}).`);
-    }
-  }
-}
+if (notFoundBar) checkBar("404.html", notFoundBar, null);
 
 /* --- 4b. both extra tools have a card on the hub ------------------------------
    The bar is easy to miss on a phone, where it scrolls. Since 20 September 2026
@@ -463,27 +446,12 @@ for (const tool of PREVIEW) {
   for (const api of ["localStorage", "sessionStorage", "indexedDB"]) {
     if (new RegExp(`\\b${api}\\b`).test(code)) problems.push(`${tool.name}: index.html references ${api}. It promises to store nothing.`);
   }
-  const ownBar = navBar(index);
-  if (!ownBar) problems.push(`${tool.name}: the switcher bar is missing from index.html`);
-  for (const other of ownBar ? TOOLS.concat([GATED, tool]) : []) {
-    if (!barLinks(ownBar, other.href)) {
-      problems.push(`${tool.name}: its switcher has no link to ${other.name} (${other.href}).`);
-    }
-  }
-  if (ownBar && barCurrent(ownBar) !== tool.href) problems.push(`${tool.name}: its own switcher link is not marked aria-current="page".`);
-  // Linked from every other bar, exactly like a launched tool: the same
-  // failure mode as check 4, so it is checked the same way.
-  for (const other of TOOLS.concat([GATED])) {
-    const otherBar = navBar(read(path.join(root, other.dir, "index.html")));
-    if (otherBar && !barLinks(otherBar, tool.href)) {
-      problems.push(`${other.name}: the switcher has no link to ${tool.name} (${tool.href}). That tool will vanish from the bar on this page only.`);
-    }
-  }
+  checkBar(tool.name, navBar(index), SIGN_IN);
   // The banner is what tells a colleague the figures are drafts. It is the
   // whole reason the tool can be listed at all while it is in preview.
   const banner = live.match(/<div class="preview"[^>]*>([\s\S]*?)<\/div>/);
   if (!banner || !/not for clinical use/i.test(banner[1]) || !/draft/i.test(banner[1])) {
-    problems.push(`${tool.name}: is linked from every bar but its preview banner is gone. Restore it, or launch the tool properly (move it into TOOLS).`);
+    problems.push(`${tool.name}: is listed on the hub but its preview banner is gone. Restore it, or launch the tool properly (move it into TOOLS).`);
   }
   const card = hubCard(tool.href);
   if (hub && !card) {
@@ -493,7 +461,7 @@ for (const tool of PREVIEW) {
   } else if (card && !/Sign-in required/.test(card)) {
     problems.push(`${tool.name}: its hub card does not say a sign-in is required, so the passcode prompt will look like a fault.`);
   }
-  notes.push(`${tool.name}: in preview, gated (noindex, not in the sitemap, no offline copy, linked from every bar, tagged on the hub)`);
+  notes.push(`${tool.name}: in preview, gated (noindex, not in the sitemap, no offline copy, reached from every bar through Sign-in tools, tagged on the hub)`);
 }
 
 /* --- 5b. gated tools that keep records on the device ---------------------------
@@ -535,24 +503,13 @@ for (const tool of SIGNED_IN) {
   if (rules.some((h) => h.source !== `${tool.href}:path*` && h.source.includes(tool.dir))) {
     problems.push(`${tool.name}: another vercel.json block also matches ${tool.href}; the public headers must not apply to a gated page.`);
   }
-  const ownBar = navBar(index);
-  if (!ownBar) problems.push(`${tool.name}: the switcher bar is missing from index.html`);
-  for (const other of ownBar ? TOOLS.concat([GATED], PREVIEW, SIGNED_IN) : []) {
-    if (!barLinks(ownBar, other.href)) problems.push(`${tool.name}: its switcher has no link to ${other.name} (${other.href}).`);
-  }
-  if (ownBar && barCurrent(ownBar) !== tool.href) problems.push(`${tool.name}: its own switcher link is not marked aria-current="page".`);
-  for (const other of TOOLS.concat([GATED], PREVIEW)) {
-    const otherBar = navBar(read(path.join(root, other.dir, "index.html")));
-    if (otherBar && !barLinks(otherBar, tool.href)) {
-      problems.push(`${other.name}: the switcher has no link to ${tool.name} (${tool.href}). That tool will vanish from the bar on this page only.`);
-    }
-  }
+  checkBar(tool.name, navBar(index), SIGN_IN);
   const card = hubCard(tool.href);
   if (hub && !card) problems.push(`${tool.name}: has no card on the hub.`);
   else if (card && !/Sign-in required/.test(card)) problems.push(`${tool.name}: its hub card does not say a sign-in is required.`);
   if (hubLive) {
     const body = (hubLive.split("<main")[1] || "");
-    const chairside = (body.split('<h2 class="tools-head">Sign-in required</h2>')[0] || "");
+    const chairside = (body.split('Sign-in required</h2>')[0] || "");
     if (chairside.includes(`href="${tool.href}"`)) problems.push(`${tool.name}: is listed among the public tools on the hub, not under Sign-in required.`);
   }
   for (const page of TOOLS.concat([{ name: "404.html", dir: "." }])) {
@@ -639,10 +596,7 @@ const UTILITY = [
     if (!html) { problems.push(`${page.name}: no index.html at ${page.dir}/index.html`); continue; }
     const bar = navBar(html);
     if (!bar) { problems.push(`${page.name}: the switcher bar is missing.`); continue; }
-    for (const other of TOOLS.concat([GATED], PREVIEW, SIGNED_IN)) {
-      if (!barLinks(bar, other.href)) problems.push(`${page.name}: the switcher has no link to ${other.name} (${other.href}).`);
-    }
-    if (barCurrent(bar)) problems.push(`${page.name}: marks "${barCurrent(bar)}" as the current page, but it is not a tool.`);
+    checkBar(page.name, bar, page.href === "/aftercare/" ? "/aftercare/" : null);
     if (!/<footer class="osft">/.test(html)) problems.push(`${page.name}: has no site footer.`);
     if (sitemap && !sitemap.includes(`https://oralsurgeryassess.com${page.href}<`)) problems.push(`${page.name}: is not in sitemap.xml.`);
     if (!pub.some((src) => src.includes(page.dir))) problems.push(`${page.name}: no vercel.json header rule covers ${page.href}.`);
@@ -687,6 +641,6 @@ function report() {
     process.exit(1);
   }
 
-  console.log("\n  Site check passed: hub and six public tools, switchers complete, caches in step, content pages wired,\n  AI Notes and the implant preview listed on the hub and in every bar, gated and storing nothing.\n");
+  console.log("\n  Site check passed: hub and six public tools, one bar on every page, caches in step, content pages wired,\n  the sign-in tools listed on the hub and reached through every bar, gated and storing nothing.\n");
   process.exit(0);
 }

@@ -2044,7 +2044,10 @@ function bodyAt(src, from) {
 }
 
 function pageScript() {
-  return html.match(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/)[1];
+  // The page's own script: the first inline one that is not the shared bar's
+  // small "ostbFit" script (23 Dec 2026), which sits just under the nav.
+  const all = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  return all.find((s) => !s.startsWith('/* ostbFit'));
 }
 
 async function testEveryAsyncPathHonoursTheGeneration() {

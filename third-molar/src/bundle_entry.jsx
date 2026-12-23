@@ -672,7 +672,7 @@ async function buildAndDownloadPdf(score, findings, responseRows, radiographImag
     y -= gapAfter;
   }
 
-  drawParagraph("Third Molar Extraction Assessment", { size: 18, bold: true, gapAfter: 2 });
+  drawParagraph("Third Molar Assessment", { size: 18, bold: true, gapAfter: 2 });
   drawParagraph(`Tool version ${APP_VERSION}`, { size: 9.5, color: inkSoftColor, gapAfter: 8 });
   const assessmentDate = new Date(assessedOn || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   drawParagraph(
@@ -766,7 +766,7 @@ async function buildAndDownloadPdf(score, findings, responseRows, radiographImag
   URL.revokeObjectURL(url);
 }
 
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.8.0";
 const STORAGE_KEY = "third-molar-assessment-state-v1";
 const HISTORY_KEY = "third-molar-assessment-history-v1";
 /* The clinician's own name, not patient data and not part of any one assessment,
@@ -1078,7 +1078,7 @@ const MultiSelect = ({ items, values, onToggle }) => (
 
 
 const NavBar = ({ onBack, onNext, canGoBack, canGoNext, isLastStep }) => (
-  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 30 }}>
+  <div className="tma-nav" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 30 }}>
     <button
       type="button"
       onClick={onBack}
@@ -1097,6 +1097,12 @@ const NavBar = ({ onBack, onNext, canGoBack, canGoNext, isLastStep }) => (
     >
       <ArrowLeft size={16} /> Back
     </button>
+    {/* Continue used to sit greyed out with no reason given (23 Dec 2026). */}
+    {!canGoNext && (
+      <span style={{ fontFamily: sans, fontSize: 13, color: inkSoft, textAlign: "center", flex: 1, lineHeight: 1.4 }}>
+        Choose an answer to continue
+      </span>
+    )}
     <button
       type="button"
       onClick={onNext}
@@ -1416,6 +1422,38 @@ function ThirdMolarAssessment() {
     setStep(next);
   };
   const goBack = () => setStep((s) => Math.max(0, nextActiveIndex(s, -1)));
+
+  /* Browser Back and Forward move between screens (23 Dec 2026). Each screen
+     the clinician moves to adds one history entry; going back restores that
+     screen with the answers as they now stand. Back from the first screen of
+     an assessment returns to the cover, which offers Resume. */
+  const keyOf = (st) =>
+    st.refs ? "references" : !st.started ? "cover" : st.halted ? "halt" : st.finished ? "summary" : `step-${st.step}`;
+  const navSnap = { started, step, finished, halted, refs: showReferences };
+  const navKey = keyOf(navSnap);
+  useEffect(() => {
+    try {
+      const cur = window.history.state && window.history.state.tma;
+      if (cur && keyOf(cur) === navKey) return; // arrived here by Back or Forward
+      if (!cur) window.history.replaceState({ tma: navSnap }, "");
+      else window.history.pushState({ tma: navSnap }, "");
+    } catch (e) {
+      // file:// or a sandboxed frame: the in-page buttons still work
+    }
+  }, [navKey]);
+  useEffect(() => {
+    const onPop = (e) => {
+      const st = e.state && e.state.tma;
+      if (!st) return;
+      setShowReferences(!!st.refs);
+      setHalted(!!st.halted);
+      setFinished(!!st.finished);
+      setStarted(!!st.started);
+      if (typeof st.step === "number") setStep(validStepFor(answers, st.step));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [answers]);
 
   const canAdvance = () => {
     switch (STEPS[step].key) {
@@ -2017,33 +2055,14 @@ function ThirdMolarAssessment() {
     return (
       <Shell hideTitle>
         <div style={{ maxWidth: 620, margin: "0 auto" }}>
-          <h2 style={{ fontFamily: serif, fontSize: 30, lineHeight: 1.25, color: ink, margin: "8px 0 0" }}>
-            Third Molar Assessment Tool
-          </h2>
+          <h1 style={{ fontFamily: serif, fontSize: 30, lineHeight: 1.25, color: ink, margin: "8px 0 0" }}>
+            Third Molar Assessment
+          </h1>
 
           <p style={{ fontFamily: sans, fontSize: 15.5, lineHeight: 1.65, color: inkSoft, marginTop: 18 }}>
-            This chairside tool helps you assess upper and lower third molars quickly and
-            methodically when extraction is being considered. The summary indicates the anticipated
-            surgical difficulty, highlights any patient management issues or medical
-            contraindications, and recommends the most appropriate level of clinician to manage the
-            case.
-          </p>
-
-          <p
-            className="tma-install-hint"
-            style={{
-              fontFamily: sans,
-              fontSize: 14,
-              lineHeight: 1.6,
-              color: inkSoft,
-              background: "#EDF3FC",
-              border: `1px solid ${border}`,
-              borderRadius: 8,
-              padding: "12px 16px",
-              marginTop: 22,
-            }}
-          >
-            Add this app to your home screen for quick access.
+            Assesses an upper or lower third molar being considered for extraction, and gives the
+            expected surgical difficulty, any medical or management issues, and the level of clinician
+            suited to the case.
           </p>
 
           {savedHasProgress(saved) && (
@@ -2251,6 +2270,17 @@ function ThirdMolarAssessment() {
           ]),
       ["Restricted mouth opening", answers.mouthOpening],
     ];
+    const downloadPdf = async () => {
+      try {
+        await buildAndDownloadPdf(score, findings, responseRows, answers.radiographImage, answers.assessor, assessedOn || completedOn, {
+          noRadiograph: answers.radiograph === "No",
+          incomplete: incompleteScoreText(),
+          floor: referralFloor,
+        });
+      } catch (e) {
+        alert("Sorry \u2013 the PDF could not be generated. Please try again, or use the Print summary option instead.");
+      }
+    };
     return (
       <Shell wide>
         <div style={{ maxWidth: 680, margin: "0 auto" }}>
@@ -2261,6 +2291,16 @@ function ThirdMolarAssessment() {
           <h2 style={{ fontFamily: serif, fontSize: 28, color: ink, marginTop: 8 }}>
             Third molar surgical risk profile
           </h2>
+          {/* The two things done with a summary, at the top (23 Dec 2026); they
+              used to sit three screens down, at the very end. */}
+          <div className="tma-noprint" style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
+            <button type="button" onClick={downloadPdf} style={{ ...restartBtnStyle, marginTop: 0, color: "#fff", background: tealDeep }}>
+              <Download size={15} /> Download PDF
+            </button>
+            <button type="button" onClick={() => window.print()} style={{ ...restartBtnStyle, marginTop: 0 }}>
+              <Printer size={15} /> Print
+            </button>
+          </div>
           {assessedOn && (
             <div style={{ fontFamily: sans, fontSize: 13, color: inkSoft, marginTop: 6 }}>
               Previously recorded assessment – {new Date(assessedOn).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
@@ -2498,17 +2538,7 @@ function ThirdMolarAssessment() {
               <ArrowRight size={15} /> Assess other side
             </button>
             <button
-              onClick={async () => {
-                try {
-                  await buildAndDownloadPdf(score, findings, responseRows, answers.radiographImage, answers.assessor, assessedOn || completedOn, {
-                    noRadiograph: answers.radiograph === "No",
-                    incomplete: incompleteScoreText(),
-                    floor: referralFloor,
-                  });
-                } catch (e) {
-                  alert("Sorry \u2013 the PDF could not be generated. Please try again, or use the Print summary option instead.");
-                }
-              }}
+              onClick={downloadPdf}
               style={restartBtnStyle}
             >
               <Download size={15} /> Download PDF summary
@@ -2527,9 +2557,10 @@ function ThirdMolarAssessment() {
 
   /* ---------- question screen ---------- */
   const current = STEPS[step];
+  const shownSteps = STEPS.map((s, i) => i).filter((i) => !stepOtherArch(i));
 
   return (
-    <Shell wide>
+    <Shell wide compact>
       {restoredBanner}
       <div style={{ display: "flex", gap: 40, flexWrap: "wrap" }}>
         {/* rail */}
@@ -2570,6 +2601,26 @@ function ThirdMolarAssessment() {
 
         {/* question */}
         <div style={{ flex: 1, maxWidth: 520 }}>
+          {/* On a phone the rail gives way to a step count and a thin bar (23 Dec 2026). */}
+          <div className="tma-progress" style={{ marginBottom: 18 }}>
+            <div style={{ fontFamily: mono, fontSize: 11.5, letterSpacing: "0.07em", color: inkSoft, textTransform: "uppercase" }}>
+              Step {shownSteps.indexOf(step) + 1} of {shownSteps.length}
+            </div>
+            <div aria-hidden="true" style={{ display: "flex", gap: 3, marginTop: 8 }}>
+              {shownSteps.map((i) => (
+                <span
+                  key={i}
+                  style={{
+                    flex: 1,
+                    height: 5,
+                    borderRadius: 999,
+                    background: i === step ? tealDeep : i < step ? "#C9D6EC" : "#E2E8F2",
+                    opacity: stepSkipped(i) ? 0.4 : 1,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
           {current.tag && <Tag>{current.tag}</Tag>}
           <QuestionBody
             current={current}
@@ -3482,9 +3533,9 @@ const restartBtnStyle = {
   marginTop: 26,
 };
 
-function Shell({ children, wide, hideTitle }) {
+function Shell({ children, wide, hideTitle, compact }) {
   return (
-    <div
+    <div className="tma-shell"
       style={{
         minHeight: "100vh",
         background: bg,
@@ -3493,18 +3544,43 @@ function Shell({ children, wide, hideTitle }) {
       }}
     >
       <style>{`
+        .tma-progress {
+          display: none;
+        }
+        /* Phones (23 Dec 2026): the 13 numbered squares and the full header took
+           the top half of every step. A one-line header and a thin bar replace
+           them, and Back and Continue stay pinned to the foot of the screen. */
         @media (max-width: 700px) {
+          .tma-shell {
+            padding-top: 20px !important;
+          }
           .tma-rail {
-            width: 100% !important;
-            display: flex !important;
-            flex-wrap: wrap;
-            gap: 6px 12px;
-          }
-          .tma-rail > div {
-            margin-bottom: 6px !important;
-          }
-          .tma-rail-label {
             display: none !important;
+          }
+          .tma-progress {
+            display: block;
+          }
+          .tma-compact {
+            margin-bottom: 16px !important;
+          }
+          .tma-compact .tma-eyebrow,
+          .tma-compact .tma-byline {
+            display: none !important;
+          }
+          .tma-compact h1 {
+            font-size: 19px !important;
+            margin-top: 0 !important;
+          }
+          .tma-nav {
+            position: sticky;
+            bottom: 0;
+            z-index: 20;
+            background: ${bg};
+            margin-top: 24px !important;
+            padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+            border-top: 1px solid #d6dce8;
+            box-shadow: 0 0 0 100vmax ${bg};
+            clip-path: inset(0 -100vmax);
           }
           .tma-diagrams {
             flex-wrap: wrap !important;
@@ -3544,16 +3620,16 @@ function Shell({ children, wide, hideTitle }) {
         }
       `}</style>
       <div style={{ maxWidth: wide ? 900 : 640, margin: "0 auto" }}>
-        <header style={{ marginBottom: 34 }}>
-          <div style={{ fontFamily: mono, fontSize: 11, letterSpacing: "0.08em", color: teal, textTransform: "uppercase" }}>
+        <header className={compact ? "tma-head tma-compact" : "tma-head"} style={{ marginBottom: 34 }}>
+          <div className="tma-eyebrow" style={{ fontFamily: mono, fontSize: 11, letterSpacing: "0.08em", color: teal, textTransform: "uppercase" }}>
             Oral Surgery · Chairside support tool
           </div>
           {!hideTitle && (
             <h1 style={{ fontFamily: serif, fontSize: 26, color: ink, marginTop: 6 }}>
-              Third Molar Extraction Assessment
+              Third Molar Assessment
             </h1>
           )}
-          <div style={{ fontFamily: sans, fontSize: 13, color: inkSoft, marginTop: 4 }}>
+          <div className="tma-byline" style={{ fontFamily: sans, fontSize: 13, color: inkSoft, marginTop: 4 }}>
             Developed by Aiden McCann · v{APP_VERSION}
           </div>
         </header>

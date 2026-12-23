@@ -138,6 +138,9 @@ jobs:
       - name: MRONJ risk, in jsdom
         run: node tests/mronj.mjs
 
+      - name: ASA assessment, in jsdom
+        run: node tests/asa.mjs
+
       - name: Complication audit, in jsdom
         run: node tests/audit.mjs
 

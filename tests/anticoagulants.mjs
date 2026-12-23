@@ -206,9 +206,12 @@ section('Page');
   ui.drug('apixaban'); ui.proc('flap');
   const t = win.__ac.planText();
   ok('the copied plan carries the headline and the dose instruction', /Adjust the dose on the day/.test(t) && /Miss the morning dose of apixaban/.test(t));
-  ok('and the version', /v0\.1\.0/.test(t));
+  ok('and the version', /v0\.2\.0/.test(t));
   doc.querySelector('#clear').click();
-  ok('Clear empties everything', /Select the patient's medication/.test(ui.result()) && !doc.querySelector('[aria-pressed="true"]'));
+  ok('one tap on Clear only arms it', !/Select the patient/.test(ui.result()) && /Tap again/.test(doc.querySelector('#clear').textContent));
+  ok('the pinned answer shows while the plan is out of view', !!doc.querySelector('.peek') && /\S/.test(doc.querySelector('.peek-v').textContent));
+  doc.querySelector('#clear').click();
+  ok('a second tap clears everything', /Select the patient's medication/.test(ui.result()) && !doc.querySelector('[aria-pressed="true"]'));
   ok('the page stores nothing', !/localStorage|sessionStorage|indexedDB/.test(html.replace(/\/\*[\s\S]*?\*\//g, '')));
   ok('no script errors', errors.length === 0, errors.join(' | '));
 }

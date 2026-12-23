@@ -20,7 +20,7 @@ let pass = 0, fail = 0;
 const ok = (label, cond, detail = '') => { cond ? pass++ : fail++; console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${label}${!cond && detail ? '  — ' + detail : ''}`); };
 const section = (t) => console.log(`\n${t}`);
 
-function boot() {
+function boot(opts = {}) {
   const dom = new JSDOM(html, {
     runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://oralsurgeryassess.com/local-anaesthetic/',
     beforeParse(win) { win.scrollTo = () => {}; win.confirm = () => true; win.print = () => {};
@@ -36,7 +36,29 @@ function boot() {
     result() { return $('#result').textContent; },
     cautions() { return $('#mix-cautions').textContent; }
   };
+  // Since 23 Dec 2026 the patient group and the cardiac question start
+  // unanswered. Most checks below are about figures, so they answer Adult and
+  // No first, as a clinician would; { blank: true } leaves them unanswered.
+  if (!opts.blank) { ui.group('adult'); $('[data-cardiac="no"]').click(); }
   return { win, doc, $, ui };
+}
+
+section('Nothing is answered for the clinician');
+{
+  const { doc, $, ui } = boot({ blank: true });
+  ok('neither patient group nor the cardiac answer is chosen on arrival', !$('[data-group][aria-pressed="true"]') && !$('[data-cardiac][aria-pressed="true"]'));
+  ui.weight(70);
+  ok('a weight alone gives no dose, and says what is missing', /choose Adult or Child and answer the cardiac question/.test(ui.result()) && !/% of this patient/.test(ui.result()), ui.result());
+  ui.group('adult');
+  ok('then only the cardiac question', /To calculate the maximum dose, answer the cardiac question\./.test(ui.result()), ui.result());
+  $('[data-cardiac="no"]').click();
+  ok('once both are answered the dose appears', /of this patient/.test(ui.result()));
+  ok('and the pinned answer carries the load and what is left', /% of this patient\u2019s maximum/.test($('.peek-v').textContent) && /more cartridges of Lidocaine/.test($('.peek-v').textContent), $('.peek-v').textContent);
+  $('#clear').click();
+  ok('one tap on Clear only arms it', /of this patient/.test(ui.result()) && /Tap again/.test($('#clear').textContent));
+  $('#clear').click();
+  ok('the second clears, back to nothing answered', /enter the weight/.test(ui.result()) && !$('[data-group][aria-pressed="true"]') && !$('[data-cardiac][aria-pressed="true"]'), ui.result());
+  ok('and the pinned answer goes', $('.peek').hidden === true);
 }
 
 section('The agents, as signed off on 19 December 2026');
@@ -60,7 +82,7 @@ section('The agents, as signed off on 19 December 2026');
   ok('articaine in children stops at the licence cap of 385 mg (a heavy 80 kg child would otherwise get 400)', lim('artic4adr100', 80, true).maxMg === 385 && lim('artic4adr200', 80, true).maxMg === 385);
   ok('and an adult of the same weight still gets the adult cap of 500 mg', lim('artic4adr100', 80, false).maxMg === 500);
   ok('the adrenaline ceilings are unchanged: 200 µg, and 40 µg with cardiac disease', win.adrenalineCeiling(false) === 200 && win.adrenalineCeiling(true) === 40);
-  ok('the page version moved with the figures', win.APP_VERSION === '0.15.0');
+  ok('the page version is current (0.15.0 carried the 19 Dec figures; 0.16.0 is the 23 Dec ease-of-use change)', win.APP_VERSION === '0.16.0');
 }
 
 section('Where each figure comes from, on screen');

@@ -160,9 +160,12 @@ section('Page');
   const { ui, win, doc, errors } = boot();
   ui.drug('alendronate'); ui.benign({ years: 'under5' });
   const t = win.__mronj.planText();
-  ok('the copied text carries the risk group and the version', /Low risk of MRONJ/.test(t) && /v0\.1\.0/.test(t));
+  ok('the copied text carries the risk group and the version', /Low risk of MRONJ/.test(t) && /v0\.2\.0/.test(t));
   doc.querySelector('#clear').click();
-  ok('Clear empties everything', /Select the patient's drug history/.test(ui.result()) && !doc.querySelector('[aria-pressed="true"]'));
+  ok('one tap on Clear only arms it', !/Select the patient/.test(ui.result()) && /Tap again/.test(doc.querySelector('#clear').textContent));
+  ok('the pinned answer shows while the plan is out of view', !!doc.querySelector('.peek') && /\S/.test(doc.querySelector('.peek-v').textContent));
+  doc.querySelector('#clear').click();
+  ok('a second tap clears everything', /Select the patient's drug history/.test(ui.result()) && !doc.querySelector('[aria-pressed="true"]'));
   ok('the page stores nothing', !/localStorage|sessionStorage|indexedDB/.test(html.replace(/\/\*[\s\S]*?\*\//g, '')));
   ok('no script errors', errors.length === 0, errors.join(' | '));
 }

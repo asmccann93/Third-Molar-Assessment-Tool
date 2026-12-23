@@ -68,22 +68,27 @@ const server = http.createServer((req, res) => {
     await page.goto(base + '/', { waitUntil: 'load' });
     ok('the hub lists the six public tools and the leaflets', (await page.locator('main a[href="/third-molar/"], main a[href="/sedation/"], main a[href="/local-anaesthetic/"], main a[href="/asa-assessment/"], main a[href="/anticoagulants/"], main a[href="/mronj/"], main a[href="/aftercare/"]').count()) === 7);
     ok('and says how visits are counted', /Vercel Web Analytics/.test(await page.textContent('main')));
-    ok('and that the sedation form keeps your own name and usual choices only if asked',
-      /your own name and usual choices, only if you\s+ask it to/.test(await page.textContent('main')));
+    ok('and that the public tools keep what is entered on the device', /The public tools keep what you enter on\s+your device/.test(await page.textContent('main')));
+    ok('and lists the sign-in tools where every bar sends you', (await page.locator('#sign-in').count()) === 1 && (await page.locator('nav.ostb a[href="/#sign-in"]').count()) === 1);
 
     section('Local anaesthetic maximum dose');
     await page.goto(base + '/local-anaesthetic/', { waitUntil: 'load' });
     await page.fill('#weight', '70');
     await page.locator('#weight').dispatchEvent('input');
     await page.waitForTimeout(150);
+    const asked = (await page.textContent('#result')) || '';
+    ok('a weight alone asks for the patient group and the cardiac answer', /choose Adult or Child and answer the cardiac question/.test(asked), asked.slice(0, 160));
+    await page.click('[data-group="adult"]');
+    await page.click('[data-cardiac="no"]');
+    await page.waitForTimeout(150);
     const result = (await page.textContent('#result')) || '';
-    ok('a weight gives a maximum dose', /\bmg\b/.test(result), result.slice(0, 160));
+    ok('then gives a maximum dose', /\bmg\b/.test(result), result.slice(0, 160));
 
     section('ASA assessment');
     await page.goto(base + '/asa-assessment/', { waitUntil: 'load' });
     await page.click('[data-act="begin"]');
     await page.waitForTimeout(150);
-    ok('Begin opens the first section', /Section 1 of/i.test(await page.textContent('#root')));
+    ok('Begin opens the first step', /Step 1 of/i.test(await page.textContent('#root')));
 
     section('Anticoagulants and antiplatelets');
     await page.goto(base + '/anticoagulants/', { waitUntil: 'load' });
