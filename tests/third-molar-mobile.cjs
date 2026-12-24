@@ -27,15 +27,9 @@ srv.listen(0,'127.0.0.1',async()=>{
  for (const arch of ['lower','upper']) {
   const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});
   const p=await c.newPage();
-  const ct=async(t)=>{await p.locator(`button:has-text(${JSON.stringify(t)})`).first().click();await p.waitForTimeout(60);};
-  const yn=async(n,v)=>{await p.getByRole('button',{name:v,exact:true}).nth(n).click();await p.waitForTimeout(60);};
-  const go=async()=>{for(const L of ['Continue','See summary','Finish','Summary']){const x=p.locator(`button:has-text("${L}")`).first();
-    if(await x.count()&&await x.isVisible()){await x.click();await p.waitForTimeout(120);return;}}throw new Error('no nav');};
-  await p.goto(base+PAGE,{waitUntil:'load'});
-  await p.waitForSelector('button:has-text("assessment")',{timeout:15000});
-  const sn=p.locator('button:has-text("Start a new assessment")');
-  if(await sn.count())await sn.first().click();else await ct('Begin assessment');
-  await p.waitForTimeout(200);
+  const steps=require('./third-molar-steps.cjs');
+  const ct=(t)=>steps.tap(p,t), yn=(n,v)=>steps.yesNo(p,n,v), go=()=>steps.next(p);
+  await steps.install(p); await steps.begin(p,base+PAGE);
   await ct(arch==='upper'?'18 (upper right)':'38 (lower left)');await go();
   await yn(0,'Yes');await go();
   await yn(0,'Yes');await go();

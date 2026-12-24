@@ -1,7 +1,7 @@
 /* Third molar tool - offline support.
    Bump CACHE and the pdf.js version with APP_VERSION, or installed browsers keep
    serving the old copy. site-check.js fails if the three disagree. */
-const CACHE = "tm-v1-9-0";
+const CACHE = "tm-v1-10-0";
 
 /* How long to wait for the network before opening the saved copy. A practice
    Wi-Fi that is connected but not answering used to leave a blank page for as
@@ -25,7 +25,7 @@ const FONTS = [
   "ibm-plex-mono-400",
 ];
 const EXTRAS = [
-  "./pdf.js?v=1.9.0",
+  "./pdf.js?v=1.10.0",
   ...PICTURES.map((n) => `./img/${n}.webp`),
   ...FONTS.map((n) => `/fonts/${n}.woff2`),
   "./apple-touch-icon.png",

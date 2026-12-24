@@ -258,3 +258,51 @@ Four causes, four fixes. No clinical wording, question or score changed.
 
 `tests/third-molar-load.cjs` covers all of it, and `site-check.js` fails if the
 page grows past 400 KB or the offline list names a file that is not there.
+
+## What changed on 24 December 2026 (v1.10.0): fewer taps
+
+Counted by script on a phone and an iPad, answering the same cases the same way:
+
+| | v1.8.0 | v1.10.0 |
+| --- | --- | --- |
+| Lower third molar, healthy patient | 26 taps | 14 |
+| Upper third molar, healthy patient | 30 | 16 |
+| Lower, two medical items and two nerve signs | 31 | 20 |
+| All four third molars, one patient | 100 | 45 |
+| Scrolling on a phone, healthy patient | 732 px | none |
+
+No score, threshold or finding changed. What did:
+
+- **An answer moves on by itself.** Half the taps were Continue. The tapped answer
+  shows for 180 ms, then the next question opens.
+- **The first question is on the cover**, and the indications list sits under the
+  justification question instead of pushing Yes and No off a phone screen.
+- **One set of choices on the picture steps.** Each option was there twice, as a
+  drawing and again in a list below.
+- **Change, beside every recorded response on the summary**, goes to that question
+  and straight back.
+- **Another tooth for the same patient** can be any of the other three, and the
+  questions about the patient are passed over rather than stepped through.
+- **The radiograph image is added on the summary**, the only place it is used.
+
+What stops that recording something by accident:
+
+- An answer that stops the assessment or opens more to fill in (no justification,
+  no radiograph, medical history: Yes) waits for Continue. So do the checklists,
+  where the button reads "None of these" until something is ticked and says how
+  many options are still out of sight.
+- Taps are ignored for 400 ms from the last one that moved on, so a double tap
+  cannot answer the next question.
+- The next screen shows the answer that was recorded, above the question.
+- It moves on only the first time a question is answered. Going back to one, to
+  look or to change it, needs Continue.
+- The summary cannot open while a question that applies is unanswered. If a change
+  brings up new ones - the other arch, or a radiograph that is now available - they
+  are all asked, checklists included.
+
+An unanswered medical history also used to be worded "No" on the summary; it is a
+dash now. Only a damaged saved record could have shown it.
+
+`tests/third-molar-flow.cjs` covers all of this in real time. The other suites step
+through with `tests/third-molar-steps.cjs`, which moves the page's clock on instead
+of waiting.

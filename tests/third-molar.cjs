@@ -50,45 +50,12 @@ function serve() {
   });
 }
 
-// Click a button whose visible text matches, scoped to the question body.
-async function clickText(page, text, opts = {}) {
-  const el = page.locator(`button:has-text(${JSON.stringify(text)})`).first();
-  await el.waitFor({ state: 'visible', timeout: 8000 });
-  await el.click(opts);
-}
-
-/* The forward button is "Continue"; on the last step it may be labelled
-   differently, so every plausible label is tried rather than assumed. */
-async function next(page) {
-  for (const label of ['Continue', 'See summary', 'Finish', 'Summary', 'Next']) {
-    const btn = page.locator(`button:has-text("${label}")`).first();
-    if (await btn.count() && await btn.isVisible()) {
-      await btn.click();
-      await page.waitForTimeout(100);
-      return label;
-    }
-  }
-  throw new Error('no forward button found on this step');
-}
-
-/* The social step holds three Yes/No pairs in one body. Picking them by their
-   order among the exact-text buttons, rather than counting every button on the
-   page, so an extra control elsewhere cannot shift the index. */
-async function ynNth(page, n, value) {
-  const btns = page.getByRole('button', { name: value, exact: true });
-  await btns.nth(n).click();
-  await page.waitForTimeout(70);
-}
-
-async function begin(page, base) {
-  await page.goto(base + PAGE, { waitUntil: 'load' });
-  await page.waitForSelector('button:has-text("assessment")', { timeout: 15000 });
-  // A previous run may have left saved progress in this profile; always start fresh.
-  const startNew = page.locator('button:has-text("Start a new assessment")');
-  if (await startNew.count()) await startNew.first().click();
-  else await clickText(page, 'Begin assessment');
-  await page.waitForTimeout(150);
-}
+// Stepping is shared with the other suites that drive this tool.
+const steps = require('./third-molar-steps.cjs');
+const clickText = steps.tap;
+const next = steps.next;
+const ynNth = steps.yesNo;
+const begin = (page, base) => steps.begin(page, base + PAGE);
 
 /* One complete pass. `answers` names the option text to click at each step. */
 async function run(page, base, a) {
@@ -154,6 +121,7 @@ async function readSummary(page) {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   const page = await ctx.newPage();
+  await steps.install(page);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const ignorable = (t) => /_vercel\/insights/.test(t);

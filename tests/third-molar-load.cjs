@@ -77,19 +77,23 @@ server.listen(0, '127.0.0.1', async () => {
   await ctx.setOffline(true);
   let r = await open(); p = r.p;
   ok('it opens from the saved copy', r.ms < 3000, `${r.ms} ms`);
-  const tap = async (t) => { await p.locator('#root button', { hasText: t }).first().click(); await p.waitForTimeout(60); };
-  const yn = async (n, v) => { await p.getByRole('button', { name: v, exact: true }).nth(n).click(); await p.waitForTimeout(60); };
-  const go = () => p.locator('.tma-nav button').last().click();
-  await tap('Begin assessment');
-  await tap('48 (lower right)'); await go(); await yn(0, 'Yes'); await go(); await yn(0, 'Yes'); await go();
-  await tap('26 to 40'); await go(); await yn(0, 'No'); await go(); await yn(0, 'No'); await yn(1, 'No'); await go(); await yn(0, 'No'); await go(); await go();
+  // In real time, unlike the other suites: an answer moves on by itself after a
+  // moment, and the next question ignores taps for a further moment.
+  const tap = async (t) => { await p.locator('#root button', { hasText: t }).first().click(); await p.waitForTimeout(650); };
+  const yn = async (n, v) => { await p.getByRole('button', { name: v, exact: true }).nth(n).click(); await p.waitForTimeout(n ? 650 : 60); };
+  const one = async (v) => { await yn(0, v); await p.waitForTimeout(600); };
+  const go = async () => { await p.locator('.tma-nav button').last().click(); await p.waitForTimeout(650); };
   const drawn = async () => p.evaluate(async () => { const i = [...document.querySelectorAll('#root img')]; await Promise.all(i.map((x) => x.decode().catch(() => 0))); return i.length && i.every((x) => x.naturalWidth === 500); });
+  await tap('48 (lower right)'); await one('Yes'); await one('Yes');
+  await tap('26 to 40'); await one('No'); await yn(0, 'No'); await yn(1, 'No'); await one('No');
+  await go(); // nothing wrong with the crown
   let all = await drawn();
-  await tap('Straight'); await go(); all = all && await drawn();
-  await tap('Mesio-angular'); await go(); all = all && await drawn();
-  await tap('Middle'); await go(); all = all && await drawn();
+  await tap('Straight'); all = all && await drawn();
+  await tap('Mesio-angular'); all = all && await drawn();
+  await tap('Middle'); all = all && await drawn();
   ok('every drawing on the way through is there', all);
-  await tap('Reduced space'); await go(); await go();
+  await tap('Reduced space');
+  await go(); // no nerve signs
   await p.waitForSelector('text=Surgical Difficulty Score');
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.locator('button', { hasText: 'Download PDF' }).first().click()]);
   const pdf = fs.readFileSync(await dl.path());

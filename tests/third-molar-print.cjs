@@ -41,21 +41,12 @@ server.listen(0, '127.0.0.1', async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
 
-  const ct = async (t) => { await page.locator(`button:has-text(${JSON.stringify(t)})`).first().click(); await page.waitForTimeout(70); };
-  const yn = async (n, v) => { await page.getByRole('button', { name: v, exact: true }).nth(n).click(); await page.waitForTimeout(70); };
-  const go = async () => {
-    for (const L of ['Continue', 'See summary', 'Finish', 'Summary', 'View summary']) {
-      const b = page.locator(`button:has-text("${L}")`).first();
-      if (await b.count() && await b.isVisible()) { await b.click(); await page.waitForTimeout(130); return; }
-    }
-    throw new Error('no forward button');
-  };
-
-  await page.goto(base + PAGE, { waitUntil: 'load' });
-  await page.waitForSelector('button:has-text("assessment")', { timeout: 15000 });
-  const sn = page.locator('button:has-text("Start a new assessment")');
-  if (await sn.count()) await sn.first().click(); else await ct('Begin assessment');
-  await page.waitForTimeout(200);
+  const steps = require('./third-molar-steps.cjs');
+  const ct = (t) => steps.tap(page, t);
+  const yn = (n, v) => steps.yesNo(page, n, v);
+  const go = () => steps.next(page);
+  await steps.install(page);
+  await steps.begin(page, base + PAGE);
 
   // A case that fills the summary: hardest lower tooth, several medical factors,
   // smoker, heavy drinker, older patient, restricted opening, three IAN signs.

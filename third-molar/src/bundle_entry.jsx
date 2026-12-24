@@ -358,18 +358,40 @@ const STEPS = [
   { key: "tuberosityRisk", label: "Tuberosity fracture risk factors", tag: "", arch: "upper" },
 ];
 
+/* Whether a step has everything it needs. The checklists can be left empty -
+   nothing ticked means none present - so they always have. */
+const isAnswered = (ans, key) => {
+  switch (key) {
+    case "socialHistory":
+      return ans.smoker !== null && ans.alcohol !== null && (ans.alcohol !== "Yes" || ans.alcoholOver14 !== null);
+    case "tuberosityRisk":
+    case "crownState":
+    case "ianSigns":
+      return true;
+    default:
+      return ans[key] !== null;
+  }
+};
+const CHECKLISTS = ["crownState", "ianSigns", "tuberosityRisk"];
+
+/* A question with one answer moves on by itself (24 December 2026): half the
+   taps in an assessment used to be Continue. These answers do not, because each
+   one stops the assessment, changes what follows, or opens more to fill in, and
+   that should take a second, deliberate tap. */
+const WAIT_FOR_CONTINUE = { justification: "No", radiograph: "No", medicalHistory: "Yes" };
+const HOLD_MS = 180;  // long enough to see which answer was taken
+const GUARD_MS = 400; // a double tap must not answer the next question too
+
+/* What does not change from one wisdom tooth to the next in the same patient. */
+const PATIENT_STEPS = ["ageGroup", "medicalHistory", "socialHistory", "mouthOpening"];
+
 /* Which arch a tooth belongs to. Drives step visibility, scoring and advisories. */
 const archOfTooth = (tooth) =>
   tooth && (tooth.indexOf("18") === 0 || tooth.indexOf("28") === 0) ? "upper" : "lower";
 
-/* Contralateral tooth in the same arch, used by "Assess other side".
-   Keys must match the options offered on the tooth step exactly. */
-const OPPOSITE_TOOTH = {
-  "18 (upper right)": "28 (upper left)",
-  "28 (upper left)": "18 (upper right)",
-  "38 (lower left)": "48 (lower right)",
-  "48 (lower right)": "38 (lower left)",
-};
+/* The four third molars, in chart order: the patient's right on the left, as on
+   an OPT. */
+const TEETH = ["18 (upper right)", "28 (upper left)", "48 (lower right)", "38 (lower left)"];
 
 /* Upper-arch option strings, kept as constants so the question, the scoring
    table and the summary can never drift apart. */
@@ -606,7 +628,7 @@ const SM_IMPACTED = "smImpacted";
 
 
 
-const APP_VERSION = "1.9.0";
+const APP_VERSION = "1.10.0";
 
 /* The PDF maker (src/pdf.js) is fetched when a summary opens, not with the page.
    The version in the address keeps a page and its PDF maker from the same
@@ -632,6 +654,40 @@ const HISTORY_KEY = "third-molar-assessment-history-v1";
 /* The clinician's own name, not patient data and not part of any one assessment,
    so it is stored separately and survives starting a new one. */
 const ASSESSOR_KEY = "third-molar-assessment-assessor-v1";
+/* A step's answer in a few words, for the line above the next question. */
+const SHORT = {
+  depthA: "Occlusal", depthB: "Middle", depthC: "Deep",
+  classI: "Class I", classII: "Class II", classIII: "Class III",
+  sinusSeparate: "Clear", sinusClose: "Close", sinusInto: "Into the antrum",
+  smClear: "Clear", smContact: "Contacting", smImpacted: "Impacted",
+};
+const shortAnswer = (ans, key) => {
+  const list = (items, ids) => (!ids.length ? "None" : ids.length === 1 ? labelFor(items, ids[0]) : `${ids.length} recorded`);
+  const pick = (group) => SHORT[ans[group]] || optionLabel(group, ans[group]);
+  switch (key) {
+    case "tooth": return ["Tooth", ans.tooth];
+    case "justification": return ["Justification", ans.justification];
+    case "radiograph": return ["Radiograph", ans.radiograph];
+    case "ageGroup": return ["Age", ans.ageGroup];
+    case "medicalHistory":
+      return ["Medical history", ans.medicalHistory === "Yes" && ans.medicalItems.length ? list(MEDICAL_ITEMS_ALL, ans.medicalItems) : ans.medicalHistory];
+    case "socialHistory":
+      return ["Smoker", ans.smoker, "Alcohol", ans.alcoholOver14 === "Yes" ? "Over 14 units" : ans.alcohol];
+    case "mouthOpening": return ["Limited opening", ans.mouthOpening];
+    case "crownState": return ["Crown", list(CROWN_STATE, ans.crownState)];
+    case "rootMorphology": return ["Roots", pick(key)];
+    case "angulation": return ["Angulation", pick(key)];
+    case "depth": return ["Depth", pick(key)];
+    case "spaceAvailable": return ["Space", pick(key)];
+    case "secondMolarRelation": return ["Second molar", pick(key)];
+    case "sinusProximity": return ["Sinus", pick(key)];
+    case "buccalPalatal": return ["Position", pick(key)];
+    case "ianSigns": return ["Nerve signs", list(IAN_SIGNS, ans.ianSigns)];
+    case "tuberosityRisk": return ["Tuberosity", list(TUBEROSITY_RISKS, ans.tuberosityRisk)];
+    default: return null;
+  }
+};
+
 const RADIOGRAPHIC_KEYS = ["rootMorphology", "angulation", "depth", "spaceAvailable",
                           "sinusProximity", "buccalPalatal", "ianSigns",
                           "secondMolarRelation", "tuberosityRisk"];
@@ -704,6 +760,9 @@ const stepIsActive = (ans, i) => {
   if (ans.radiograph === "No" && RADIOGRAPHIC_KEYS.includes(s.key)) return false;
   return true;
 };
+
+/* The first question that applies and has not been answered, or -1. */
+const firstGap = (ans) => STEPS.findIndex((st, i) => stepIsActive(ans, i) && !isAnswered(ans, st.key));
 
 const lastActiveStepFor = (ans) => {
   for (let i = STEPS.length - 1; i >= 0; i--) if (stepIsActive(ans, i)) return i;
@@ -900,7 +959,7 @@ const SingleSelect = ({ options, value, onChange }) => (
 );
 
 const MultiSelect = ({ items, values, onToggle }) => (
-  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 22 }}>
+  <div className="tma-checks" style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 22 }}>
     {items.map((it) => {
       const checked = values.includes(it.id);
       return (
@@ -937,53 +996,124 @@ const MultiSelect = ({ items, values, onToggle }) => (
 );
 
 
-const NavBar = ({ onBack, onNext, canGoBack, canGoNext, isLastStep }) => (
+/* How many options of a checklist are still hidden under the pinned bar on a
+   phone. "None of these" should not be said of options nobody has seen. */
+function useHiddenChecks(active, screen) {
+  const [hidden, setHidden] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setHidden(0);
+      return undefined;
+    }
+    const count = () => {
+      const bar = document.querySelector(".tma-nav");
+      const pinned = bar && getComputedStyle(bar).position === "sticky";
+      const edge = pinned ? bar.getBoundingClientRect().top : window.innerHeight;
+      const rows = [...document.querySelectorAll(".tma-checks > button")];
+      setHidden(rows.filter((r) => { const b = r.getBoundingClientRect(); return (b.top + b.bottom) / 2 > edge; }).length);
+    };
+    count();
+    window.addEventListener("scroll", count, { passive: true });
+    window.addEventListener("resize", count);
+    return () => {
+      window.removeEventListener("scroll", count);
+      window.removeEventListener("resize", count);
+    };
+  }, [active, screen]);
+  return hidden;
+}
+
+const NavBar = ({ onBack, onNext, canGoBack, canGoNext, label, hidden }) => (
   <div className="tma-nav" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 30 }}>
-    <button
-      type="button"
-      onClick={onBack}
-      disabled={!canGoBack}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        fontFamily: sans,
-        fontSize: 14,
-        color: !canGoBack ? "#B7BDB7" : inkSoft,
-        background: "transparent",
-        border: "none",
-        cursor: !canGoBack ? "default" : "pointer",
-      }}
-    >
-      <ArrowLeft size={16} /> Back
-    </button>
-    {/* Continue used to sit greyed out with no reason given (23 Dec 2026). */}
-    {!canGoNext && (
-      <span style={{ fontFamily: sans, fontSize: 13, color: inkSoft, textAlign: "center", flex: 1, lineHeight: 1.4 }}>
-        Choose an answer to continue
+    {canGoBack ? (
+      <button
+        type="button"
+        onClick={onBack}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          fontFamily: sans,
+          fontSize: 14,
+          color: inkSoft,
+          background: "transparent",
+          border: "none",
+          padding: "11px 12px 11px 0",
+          cursor: "pointer",
+        }}
+      >
+        <ArrowLeft size={16} /> Back
+      </button>
+    ) : (
+      <span />
+    )}
+    {hidden > 0 && (
+      <button
+        type="button"
+        onClick={() => {
+          const rows = document.querySelectorAll(".tma-checks > button");
+          const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          rows[rows.length - 1].scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+        }}
+        style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: teal, background: "transparent", border: "none", padding: "11px 4px", marginLeft: "auto", cursor: "pointer" }}
+      >
+        {hidden} more below ↓
+      </button>
+    )}
+    {canGoNext ? (
+      <button
+        type="button"
+        onClick={onNext}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          fontFamily: sans,
+          fontSize: 14,
+          fontWeight: 600,
+          color: "#fff",
+          background: tealDeep,
+          border: "none",
+          borderRadius: 8,
+          padding: "11px 20px",
+          cursor: "pointer",
+        }}
+      >
+        {label} <ArrowRight size={16} />
+      </button>
+    ) : (
+      <span style={{ fontFamily: sans, fontSize: 13, color: inkSoft, textAlign: "right", lineHeight: 1.4, padding: "11px 0" }}>
+        Choose an answer to move on
       </span>
     )}
-    <button
-      type="button"
-      onClick={onNext}
-      disabled={!canGoNext}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        fontFamily: sans,
-        fontSize: 14,
-        fontWeight: 600,
-        color: "#fff",
-        background: canGoNext ? tealDeep : "#B7BDB7",
-        border: "none",
-        borderRadius: 8,
-        padding: "11px 20px",
-        cursor: canGoNext ? "pointer" : "default",
-      }}
-    >
-      {isLastStep ? "View summary" : "Continue"} <ArrowRight size={16} />
-    </button>
+  </div>
+);
+
+/* The four third molars as they sit on a chart. On the cover it is the first
+   question; on the tooth step it changes the answer. */
+const ToothPicker = ({ value, onChange }) => (
+  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 18, maxWidth: 440 }}>
+    {TEETH.map((tooth) => (
+      <button
+        key={tooth}
+        type="button"
+        aria-pressed={value === tooth}
+        onClick={() => onChange(tooth)}
+        style={{
+          fontFamily: sans,
+          fontSize: 15,
+          color: ink,
+          background: value === tooth ? "#E8EEF9" : surface,
+          border: `1.5px solid ${value === tooth ? tealDeep : border}`,
+          borderRadius: 10,
+          padding: "18px 10px",
+          minHeight: 62,
+          cursor: "pointer",
+        }}
+      >
+        <strong style={{ fontSize: 18, fontWeight: 700 }}>{tooth.slice(0, 2)}</strong>{tooth.slice(2)}
+      </button>
+    ))}
   </div>
 );
 
@@ -1015,6 +1145,13 @@ function ThirdMolarAssessment() {
   // date rather than the day "Start new" or "Download PDF" is later pressed.
   // Old saved progress has none; those fall back to today.
   const [completedOn, setCompletedOn] = useState(saved && saved.completedOn ? saved.completedOn : null);
+  // Came from a "Change" link on the summary, so go straight back to it.
+  const [editing, setEditing] = useState(false);
+  // A further tooth for the same patient: the steps about the patient are
+  // already answered and are passed over on the way forward.
+  const [carried, setCarried] = useState(saved ? !!saved.carried : false);
+  const moveTimer = useRef(null);
+  const lastMove = useRef(0);
 
   /* Moving between screens is a navigation, but nothing in the DOM says so: focus
      stays on the button that was pressed and the scroll position is left where it
@@ -1038,20 +1175,21 @@ function ThirdMolarAssessment() {
     }
     window.scrollTo(0, 0);
   }, [viewKey]);
+  useEffect(() => () => clearTimeout(moveTimer.current), [viewKey]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers, halted, finished, openedFromHistory, started, assessedOn, completedOn }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers, halted, finished, openedFromHistory, started, assessedOn, completedOn, carried }));
     } catch (e) {
       // Likely quota exceeded due to the radiograph image; retry without it.
       try {
         const { radiographImage, ...rest } = answers;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers: rest, halted, finished, openedFromHistory, started, assessedOn, completedOn }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers: rest, halted, finished, openedFromHistory, started, assessedOn, completedOn, carried }));
       } catch (e2) {
         // Storage unavailable (e.g. private browsing) \u2013 continue without persistence.
       }
     }
-  }, [step, answers, halted, finished, openedFromHistory, started, assessedOn, completedOn]);
+  }, [step, answers, halted, finished, openedFromHistory, started, assessedOn, completedOn, carried]);
 
   /* Fetch ahead, so nothing is waited for: the drawings for this arch once a
      tooth is picked, and the PDF maker once a summary is open. */
@@ -1065,51 +1203,68 @@ function ThirdMolarAssessment() {
     if (started && finished) loadPdfMaker().catch(() => {});
   }, [started, finished]);
 
-  const set = (key, value) =>
-    setAnswers((prev) => {
-      // Re-answering a step that could not be read is exactly what the summary
-      // warning asks for, so the warning has to go with it.
-      const a =
-        prev.unreadableAnswers && prev.unreadableAnswers.includes(key)
-          ? { ...prev, unreadableAnswers: prev.unreadableAnswers.filter((k) => k !== key) }
-          : prev;
+  const withAnswer = (prev, key, value) => {
+    // Re-answering a step that could not be read is exactly what the summary
+    // warning asks for, so the warning has to go with it.
+    const a =
+      prev.unreadableAnswers && prev.unreadableAnswers.includes(key)
+        ? { ...prev, unreadableAnswers: prev.unreadableAnswers.filter((k) => k !== key) }
+        : prev;
 
-      if (key === "radiograph" && value === "No") {
-        return {
-          ...a,
-          radiograph: "No",
-          radiographImage: null,
-          rootMorphology: null,
-          angulation: null,
-          depth: null,
-          spaceAvailable: null,
-          sinusProximity: null,
-          buccalPalatal: null,
-          secondMolarRelation: null,
-          ianSigns: [],
-          tuberosityRisk: [],
-        };
-      }
-      if (key === "alcohol" && value === "No") {
-        return { ...a, alcohol: "No", alcoholOver14: null };
-      }
-      // Switching arch mid-assessment: answers belonging to the arch being left
-      // are no longer applicable and must not survive into the summary.
-      if (key === "tooth" && archOfTooth(value) !== archOfTooth(a.tooth)) {
-        return {
-          ...a,
-          tooth: value,
-          spaceAvailable: null,
-          ianSigns: [],
-          sinusProximity: null,
-          buccalPalatal: null,
-          secondMolarRelation: null,
-          tuberosityRisk: [],
-        };
-      }
-      return { ...a, [key]: value };
-    });
-  const toggleInList = (key, id) =>
+    if (key === "radiograph" && value === "No") {
+      return {
+        ...a,
+        radiograph: "No",
+        radiographImage: null,
+        rootMorphology: null,
+        angulation: null,
+        depth: null,
+        spaceAvailable: null,
+        sinusProximity: null,
+        buccalPalatal: null,
+        secondMolarRelation: null,
+        ianSigns: [],
+        tuberosityRisk: [],
+      };
+    }
+    if (key === "alcohol" && value === "No") {
+      return { ...a, alcohol: "No", alcoholOver14: null };
+    }
+    // Switching arch mid-assessment: answers belonging to the arch being left
+    // are no longer applicable and must not survive into the summary.
+    if (key === "tooth" && archOfTooth(value) !== archOfTooth(a.tooth)) {
+      return {
+        ...a,
+        tooth: value,
+        spaceAvailable: null,
+        ianSigns: [],
+        sinusProximity: null,
+        buccalPalatal: null,
+        secondMolarRelation: null,
+        tuberosityRisk: [],
+      };
+    }
+    return { ...a, [key]: value };
+  };
+  const set = (key, value) => setAnswers((prev) => withAnswer(prev, key, value));
+
+  /* Taps on the questions come through here. */
+  const tooSoon = () => performance.now() - lastMove.current < GUARD_MS;
+  const choose = (key, value) => {
+    if (tooSoon()) return;
+    const next = withAnswer(answers, key, value);
+    setAnswers(next);
+    clearTimeout(moveTimer.current);
+    const at = STEPS[step].key;
+    if (WAIT_FOR_CONTINUE[key] === value || !isAnswered(next, at)) return;
+    // Only the first time through. Someone who has come back to look at an
+    // answer, or to change it, moves on when they press Continue.
+    if (isAnswered(answers, at) && !editing) return;
+    lastMove.current = performance.now();
+    moveTimer.current = setTimeout(() => moveOn(next), HOLD_MS);
+  };
+  const toggleInList = (key, id) => {
+    if (tooSoon()) return;
     setAnswers((a) => {
       const list = a[key];
       return {
@@ -1119,15 +1274,21 @@ function ThirdMolarAssessment() {
         ...(key === "crownState" ? { crownStateUnasked: false } : {}),
       };
     });
+  };
 
-  const restart = () => {
+  /* A new patient. With a tooth, as from the cover, the tooth question is
+     already answered and the assessment opens on the one after it. */
+  const restart = (tooth) => {
+    lastMove.current = performance.now();
     archiveCurrent();
     setOpenedFromHistory(false);
     setAssessedOn(null);
     setCompletedOn(null);
+    setEditing(false);
+    setCarried(false);
     setStarted(true);
-    setAnswers(freshAnswers());
-    setStep(0);
+    setAnswers({ ...freshAnswers(), tooth: tooth || null });
+    setStep(tooth ? 1 : 0);
     setHalted(false);
     setFinished(false);
     setShowRestoredNote(false);
@@ -1157,7 +1318,7 @@ function ThirdMolarAssessment() {
       </span>
       <button
         type="button"
-        onClick={restart}
+        onClick={() => restart()}
         style={{
           fontFamily: sans,
           fontSize: 13,
@@ -1193,15 +1354,21 @@ function ThirdMolarAssessment() {
     saveHistory(next);
   };
 
-  const assessOtherSide = () => {
+  /* Another wisdom tooth in the same patient. What belongs to the patient comes
+     across; everything about the tooth is asked again. Until 24 December 2026
+     only the same tooth on the other side could be reached like this, and the
+     answers that had come across still had to be stepped through one by one. */
+  const nextTooth = (tooth) => {
+    lastMove.current = performance.now();
     archiveCurrent();
     setOpenedFromHistory(false);
     setAssessedOn(null);
     setCompletedOn(null);
-    const opposite = OPPOSITE_TOOTH[answers.tooth] || null;
+    setEditing(false);
+    setCarried(true);
     setAnswers({
       ...freshAnswers(),
-      tooth: opposite,
+      tooth,
       ageGroup: answers.ageGroup,
       medicalHistory: answers.medicalHistory,
       medicalItems: answers.medicalItems,
@@ -1211,7 +1378,7 @@ function ThirdMolarAssessment() {
       mouthOpening: answers.mouthOpening,
       assessor: answers.assessor,
     });
-    setStep(0);
+    setStep(1);
     setHalted(false);
     setFinished(false);
     setShowRestoredNote(false);
@@ -1240,6 +1407,9 @@ function ThirdMolarAssessment() {
     }
     const entryAnswers = { ...INITIAL_ANSWERS, ...sanitizeAnswers(entry.answers) };
     setAnswers(entryAnswers);
+    setEditing(false);
+    setCarried(false);
+    setStarted(true);
     setStep(lastActiveStepFor(entryAnswers));
     setHalted(false);
     setFinished(true);
@@ -1279,21 +1449,78 @@ function ThirdMolarAssessment() {
     return i;
   };
 
-  const goNext = () => {
+  /* The step after `from` for these answers. On a further tooth for the same
+     patient, the steps about the patient are passed over: they are answered. */
+  const stepAfter = (ans, from) => {
+    let i = from + 1;
+    while (
+      i < STEPS.length &&
+      (!stepIsActive(ans, i) ||
+        (carried && PATIENT_STEPS.includes(STEPS[i].key) && isAnswered(ans, STEPS[i].key)))
+    ) i += 1;
+    return i;
+  };
+
+  const showSummary = () => {
+    setEditing(false);
+    setFinished(true);
+    setCompletedOn(new Date().toISOString());
+  };
+
+  /* Forward, with the answers as they now stand. */
+  const moveOn = (ans) => {
+    const key = STEPS[step].key;
     setShowRestoredNote(false);
-    if (STEPS[step].key === "justification" && answers.justification === "No") {
+    if (key === "justification" && ans.justification === "No") {
       setHalted(true);
       return;
     }
-    const next = nextActiveIndex(step, 1);
-    if (next >= STEPS.length) {
-      setFinished(true);
-      setCompletedOn(new Date().toISOString());
+    // Leaving the crown step with nothing ticked is an answer: none present.
+    if (key === "crownState" && ans.crownStateUnasked) setAnswers((a) => ({ ...a, crownStateUnasked: false }));
+    if (editing) {
+      const gap = firstGap(ans);
+      if (gap === -1) {
+        showSummary();
+        return;
+      }
+      // The change opened questions that were not asked before - the other arch,
+      // or a radiograph that is now available - so carry on from the first one
+      // as usual, checklists included, instead of jumping back to the summary.
+      setEditing(false);
+      setStep(gap);
       return;
     }
-    setStep(next);
+    const next = stepAfter(ans, step);
+    if (next < STEPS.length) {
+      setStep(next);
+      return;
+    }
+    // However this step was reached, no summary while a question is unanswered.
+    const gap = firstGap(ans);
+    if (gap === -1) showSummary();
+    else setStep(gap);
   };
-  const goBack = () => setStep((s) => Math.max(0, nextActiveIndex(s, -1)));
+  const goNext = () => {
+    if (tooSoon()) return;
+    lastMove.current = performance.now();
+    clearTimeout(moveTimer.current);
+    moveOn(answers);
+  };
+  const goBack = () => {
+    clearTimeout(moveTimer.current);
+    setStep((s) => Math.max(0, nextActiveIndex(s, -1)));
+  };
+
+  /* From a row of the summary to its question, and straight back. An assessment
+     opened from history becomes a live one, as "Back to questions" makes it. */
+  const change = (key) => {
+    setEditing(true);
+    setFinished(false);
+    setOpenedFromHistory(false);
+    setAssessedOn(null);
+    setCompletedOn(null);
+    setStep(STEPS.findIndex((st) => st.key === key));
+  };
 
   /* Browser Back and Forward move between screens (23 Dec 2026). Each screen
      the clinician moves to adds one history entry; going back restores that
@@ -1317,6 +1544,8 @@ function ThirdMolarAssessment() {
     const onPop = (e) => {
       const st = e.state && e.state.tma;
       if (!st) return;
+      clearTimeout(moveTimer.current);
+      setEditing(false);
       setShowReferences(!!st.refs);
       setHalted(!!st.halted);
       setFinished(!!st.finished);
@@ -1327,51 +1556,11 @@ function ThirdMolarAssessment() {
     return () => window.removeEventListener("popstate", onPop);
   }, [answers]);
 
-  const canAdvance = () => {
-    switch (STEPS[step].key) {
-      case "tooth":
-        return answers.tooth !== null;
-      case "ageGroup":
-        return answers.ageGroup !== null;
-      case "justification":
-        return answers.justification !== null;
-      case "radiograph":
-        return answers.radiograph !== null;
-      case "medicalHistory":
-        return answers.medicalHistory !== null;
-      case "socialHistory":
-        return (
-          answers.smoker !== null &&
-          answers.alcohol !== null &&
-          (answers.alcohol !== "Yes" || answers.alcoholOver14 !== null)
-        );
-      case "rootMorphology":
-        return answers.rootMorphology !== null;
-      case "angulation":
-        return answers.angulation !== null;
-      case "depth":
-        return answers.depth !== null;
-      case "spaceAvailable":
-        return answers.spaceAvailable !== null;
-      case "sinusProximity":
-        return answers.sinusProximity !== null;
-      case "buccalPalatal":
-        return answers.buccalPalatal !== null;
-      case "secondMolarRelation":
-        return answers.secondMolarRelation !== null;
-      case "tuberosityRisk":
-        return true;
-      case "crownState":
-        return true;
-      case "ianSigns":
-        return true;
-      case "mouthOpening":
-        return answers.mouthOpening !== null;
-      default:
-        return false;
-    }
-  };
-
+  const hiddenChecks = useHiddenChecks(
+    started && !finished && !halted && !showReferences &&
+      (CHECKLISTS.includes(STEPS[step].key) || (STEPS[step].key === "medicalHistory" && answers.medicalHistory === "Yes")),
+    step
+  );
 
   /* ---------- summary logic ---------- */
   /* ---------- surgical difficulty score ---------- */
@@ -1860,6 +2049,83 @@ function ThirdMolarAssessment() {
     return findings;
   };
 
+  const previousAssessments = history.length > 0 ? (
+      <div style={{ marginTop: 34, borderTop: `1px solid ${border}`, paddingTop: 18 }}>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <span style={{ fontFamily: mono, fontSize: 11, letterSpacing: "0.06em", color: inkSoft, textTransform: "uppercase" }}>
+            Previous assessments (this browser)
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Delete all ${history.length} saved assessment${history.length === 1 ? "" : "s"} from this browser? This cannot be undone.`
+                )
+              ) {
+                clearAllHistory();
+              }
+            }}
+            style={{
+              fontFamily: sans,
+              fontSize: 13,
+              fontWeight: 600,
+              color: clay,
+              background: "transparent",
+              border: "none",
+              padding: 0,
+              cursor: "pointer",
+            }}
+          >
+            Clear all
+          </button>
+        </div>
+        <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+          {history.map((h) => (
+            <div
+              key={h.id}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                flexWrap: "wrap",
+                background: surface,
+                border: `1px solid ${border}`,
+                borderRadius: 8,
+                padding: "10px 14px",
+              }}
+            >
+              <span style={{ fontFamily: sans, fontSize: 13, color: ink }}>
+                {new Date(h.date).toLocaleDateString("en-GB")} · {h.tooth || "–"} ·{" "}
+                {h.total != null ? `${h.total}/10 – ${h.category}` : h.category}
+              </span>
+              <span style={{ display: "flex", gap: 12 }}>
+                <button
+                  type="button"
+                  onClick={() => openHistoryEntry(h)}
+                  style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: tealDeep, background: "transparent", border: "none", cursor: "pointer", padding: 0 }}
+                >
+                  View
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Delete the assessment for ${h.tooth || "this tooth"} recorded on ${new Date(h.date).toLocaleDateString("en-GB")}? This cannot be undone.`)) {
+                      deleteHistoryEntry(h.id);
+                    }
+                  }}
+                  style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: clay, background: "transparent", border: "none", cursor: "pointer", padding: 0 }}
+                >
+                  Delete
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+  ) : null;
+
   /* ---------- cover page ---------- */
   if (showReferences) {
     const shortOf = (id) => (REFERENCES.find((r) => r.id === id) || {}).short || id;
@@ -1983,36 +2249,14 @@ function ThirdMolarAssessment() {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              // With saved progress present, Resume above is the way back into it,
-              // so this button is unambiguously the fresh start.
-              if (savedHasProgress(saved)) {
-                restart();
-              } else {
-                setStarted(true);
-                setShowRestoredNote(false);
-              }
-            }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              fontFamily: sans,
-              fontSize: 15,
-              fontWeight: 700,
-              color: surface,
-              background: tealDeep,
-              border: "none",
-              borderRadius: 8,
-              padding: "13px 26px",
-              cursor: "pointer",
-              marginTop: 28,
-            }}
-          >
-            {savedHasProgress(saved) ? "Start a new assessment" : "Begin assessment"} <ArrowRight size={16} />
-          </button>
+          {/* The first question, on the first screen (24 December 2026): a tooth is
+              one tap from opening the page, where it used to be three. With saved
+              progress present, Resume above is the way back into it, so this is
+              unambiguously the fresh start. */}
+          <h2 style={{ fontFamily: serif, fontSize: 20, color: ink, lineHeight: 1.35, margin: "28px 0 0" }}>
+            {savedHasProgress(saved) ? "Start a new assessment: which third molar?" : "Which third molar is being assessed?"}
+          </h2>
+          <ToothPicker value={null} onChange={(tooth) => restart(tooth)} />
 
           <div style={{ marginTop: 18 }}>
             <button
@@ -2028,6 +2272,7 @@ function ThirdMolarAssessment() {
             This is a chairside decision-support tool. It is not designed to replace clinical
             judgement, a full history and examination, or the consent process.
           </p>
+          {previousAssessments}
         </div>
       </Shell>
     );
@@ -2061,7 +2306,7 @@ function ThirdMolarAssessment() {
             guidance, extraction should not proceed on this basis. Do not continue with the assessment
             unless the clinical justification is reviewed.
           </p>
-          <button onClick={restart} style={restartBtnStyle}>
+          <button onClick={() => restart()} style={restartBtnStyle}>
             <RotateCcw size={15} /> Start again
           </button>
         </div>
@@ -2076,19 +2321,20 @@ function ThirdMolarAssessment() {
     const referralFloor = score ? null : getReferralFloor();
     const colorFor = { clay, amber, teal };
     const responseRows = [
-      ["Tooth assessed", answers.tooth],
-      ["Justification for extraction", answers.justification],
-      ["Radiograph available", answers.radiograph],
-      ["Age group", answers.ageGroup],
+      ["Tooth assessed", answers.tooth, "tooth"],
+      ["Justification for extraction", answers.justification, "justification"],
+      ["Radiograph available", answers.radiograph, "radiograph"],
+      ["Age group", answers.ageGroup, "ageGroup"],
       [
         "Relevant medical history",
         answers.medicalHistory === "Yes"
           ? answers.medicalItems.length
             ? answers.medicalItems.map((id) => labelFor(MEDICAL_ITEMS_ALL, id)).join(", ")
             : "Yes (none specified)"
-          : "No",
+          : answers.medicalHistory,
+        "medicalHistory",
       ],
-      ["Smoker", answers.smoker],
+      ["Smoker", answers.smoker, "socialHistory"],
       [
         "Alcohol consumption",
         answers.alcohol === "Yes"
@@ -2098,6 +2344,7 @@ function ThirdMolarAssessment() {
               ? "Yes, 14 units per week or fewer"
               : "Yes"
           : answers.alcohol,
+        "socialHistory",
       ],
       [
         "Condition of the crown",
@@ -2106,16 +2353,17 @@ function ThirdMolarAssessment() {
           : answers.crownStateUnasked
           ? "Not asked (recorded before this question existed)"
           : "None recorded",
+        "crownState",
       ],
-      ["Root morphology", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("rootMorphology", answers.rootMorphology)],
-      ["Angulation of impaction", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("angulation", answers.angulation)],
+      ["Root morphology", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("rootMorphology", answers.rootMorphology), "rootMorphology"],
+      ["Angulation of impaction", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("angulation", answers.angulation), "angulation"],
       [arch === "upper" ? "Depth of impaction" : "Depth of impaction (Pell & Gregory)",
-        answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("depth", answers.depth)],
+        answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("depth", answers.depth), "depth"],
       ...(arch === "upper"
         ? [
-            ["Relationship to the second molar", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("secondMolarRelation", answers.secondMolarRelation)],
-            ["Sinus proximity", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("sinusProximity", answers.sinusProximity)],
-            ["Buccal / palatal position", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("buccalPalatal", answers.buccalPalatal)],
+            ["Relationship to the second molar", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("secondMolarRelation", answers.secondMolarRelation), "secondMolarRelation"],
+            ["Sinus proximity", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("sinusProximity", answers.sinusProximity), "sinusProximity"],
+            ["Buccal / palatal position", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("buccalPalatal", answers.buccalPalatal), "buccalPalatal"],
             [
               "Tuberosity risk factors",
               answers.radiograph === "No"
@@ -2123,10 +2371,11 @@ function ThirdMolarAssessment() {
                 : answers.tuberosityRisk.length
                   ? answers.tuberosityRisk.map((id) => labelFor(TUBEROSITY_RISKS, id)).join(", ")
                   : "None recorded",
+        "tuberosityRisk",
             ],
           ]
         : [
-            ["Available space (Pell & Gregory Class)", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("spaceAvailable", answers.spaceAvailable)],
+            ["Available space (Pell & Gregory Class)", answers.radiograph === "No" ? "Not assessed (no radiograph)" : optionLabel("spaceAvailable", answers.spaceAvailable), "spaceAvailable"],
           ]),
       ...(arch === "upper"
         ? []
@@ -2138,9 +2387,10 @@ function ThirdMolarAssessment() {
                 : answers.ianSigns.length
                   ? answers.ianSigns.map((id) => labelFor(IAN_SIGNS, id)).join(", ")
                   : "None recorded",
+        "ianSigns",
             ],
           ]),
-      ["Restricted mouth opening", answers.mouthOpening],
+      ["Restricted mouth opening", answers.mouthOpening, "mouthOpening"],
     ];
     const downloadPdf = async () => {
       try {
@@ -2173,6 +2423,20 @@ function ThirdMolarAssessment() {
             <button type="button" onClick={() => window.print()} style={{ ...restartBtnStyle, marginTop: 0 }}>
               <Printer size={15} /> Print
             </button>
+          </div>
+          <div className="tma-noprint" style={{ display: "flex", alignItems: "center", gap: "8px 10px", flexWrap: "wrap", marginTop: 14 }}>
+            <span className="tma-next-label" style={{ fontFamily: sans, fontSize: 14, color: inkSoft }}>Another tooth, same patient:</span>
+            {TEETH.filter((tooth) => tooth !== answers.tooth).map((tooth) => (
+              <button
+                key={tooth}
+                type="button"
+                aria-label={`Assess ${tooth} for the same patient`}
+                onClick={() => nextTooth(tooth)}
+                style={{ fontFamily: sans, fontSize: 14, fontWeight: 700, color: tealDeep, background: surface, border: `1.5px solid ${border}`, borderRadius: 8, padding: "9px 16px", minWidth: 52, cursor: "pointer" }}
+              >
+                {tooth.slice(0, 2)}
+              </button>
+            ))}
           </div>
           {assessedOn && (
             <div style={{ fontFamily: sans, fontSize: 13, color: inkSoft, marginTop: 6 }}>
@@ -2335,16 +2599,28 @@ function ThirdMolarAssessment() {
                   }}
                 />
               </div>
+              <button
+                type="button"
+                className="tma-noprint"
+                onClick={() => set("radiographImage", null)}
+                style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: clay, background: "transparent", border: "none", cursor: "pointer", padding: "8px 0 0" }}
+              >
+                Remove image
+              </button>
             </div>
           )}
-
           <div style={{ marginTop: 30, borderTop: `1px solid ${border}`, paddingTop: 18 }}>
             <span style={{ fontFamily: mono, fontSize: 11, letterSpacing: "0.06em", color: inkSoft, textTransform: "uppercase" }}>
               Recorded responses
             </span>
             <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-              {responseRows.map(([label, value]) => (
-                <Row key={label} label={label} value={value} />
+              {responseRows.map(([label, value, key]) => (
+                <Row
+                  key={label}
+                  label={label}
+                  value={value}
+                  onChange={stepIsActive(answers, STEPS.findIndex((st) => st.key === key)) ? () => change(key) : null}
+                />
               ))}
             </div>
           </div>
@@ -2389,9 +2665,12 @@ function ThirdMolarAssessment() {
                 background: surface,
               }}
             />
+            {!answers.radiographImage && answers.radiograph === "Yes" && (
+              <RadiographUpload onChange={(v) => set("radiographImage", v)} />
+            )}
           </div>
 
-          <div className="tma-noprint" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <div className="tma-noprint" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 26 }}>
             <button
               onClick={() => {
                 setFinished(false);
@@ -2400,26 +2679,23 @@ function ThirdMolarAssessment() {
                 setAssessedOn(null);
                 setCompletedOn(null);
               }}
-              style={restartBtnStyle}
+              style={endBtnStyle}
             >
               <ArrowLeft size={15} /> Back to questions
             </button>
-            <button onClick={restart} style={restartBtnStyle}>
+            <button onClick={() => restart()} style={endBtnStyle}>
               <RotateCcw size={15} /> Start new assessment
-            </button>
-            <button onClick={assessOtherSide} style={restartBtnStyle}>
-              <ArrowRight size={15} /> Assess other side
             </button>
             <button
               onClick={downloadPdf}
-              style={restartBtnStyle}
+              style={endBtnStyle}
             >
               <Download size={15} /> Download PDF summary
             </button>
-            <button onClick={() => window.print()} style={restartBtnStyle}>
+            <button onClick={() => window.print()} style={endBtnStyle}>
               <Printer size={15} /> Print summary
             </button>
-            <button type="button" onClick={() => setShowReferences(true)} style={restartBtnStyle}>
+            <button type="button" onClick={() => setShowReferences(true)} style={endBtnStyle}>
               Evidence and references
             </button>
           </div>
@@ -2431,6 +2707,12 @@ function ThirdMolarAssessment() {
   /* ---------- question screen ---------- */
   const current = STEPS[step];
   const shownSteps = STEPS.map((s, i) => i).filter((i) => !stepOtherArch(i));
+  /* The answer just given. Without a Continue to press, this is where a slip of
+     the finger is noticed, with Back at the foot of the screen to put it right.
+     Steps passed over for a further tooth were not just answered, so not those. */
+  let before = step - 1;
+  while (before >= 0 && (stepSkipped(before) || (carried && PATIENT_STEPS.includes(STEPS[before].key)))) before -= 1;
+  const recorded = !editing && before >= 0 && isAnswered(answers, STEPS[before].key) ? shortAnswer(answers, STEPS[before].key) : null;
 
   return (
     <Shell wide compact>
@@ -2473,13 +2755,27 @@ function ThirdMolarAssessment() {
         </div>
 
         {/* question */}
-        <div style={{ flex: 1, maxWidth: 520 }}>
+        <div style={{ flex: 1, minWidth: 0, maxWidth: 520 }}>
           {/* On a phone the rail gives way to a step count and a thin bar (23 Dec 2026). */}
           <div className="tma-progress" style={{ marginBottom: 18 }}>
-            <div style={{ fontFamily: mono, fontSize: 11.5, letterSpacing: "0.07em", color: inkSoft, textTransform: "uppercase" }}>
-              Step {shownSteps.indexOf(step) + 1} of {shownSteps.length}
+            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 14 }}>
+              <span className="tma-step-count" style={{ fontFamily: mono, fontSize: 11.5, letterSpacing: "0.07em", color: inkSoft, textTransform: "uppercase", whiteSpace: "nowrap" }}>
+                Step {shownSteps.indexOf(step) + 1} of {shownSteps.length}
+              </span>
+              <span className="tma-recorded" role="status" style={{ fontFamily: sans, fontSize: 13, color: inkSoft, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {recorded && (
+                  <>
+                    {recorded[0]}: <strong style={{ color: ink, fontWeight: 600 }}>{recorded[1]}</strong>
+                    {recorded[2] && (
+                      <>
+                        {", "}{recorded[2].toLowerCase()}: <strong style={{ color: ink, fontWeight: 600 }}>{recorded[3]}</strong>
+                      </>
+                    )}
+                  </>
+                )}
+              </span>
             </div>
-            <div aria-hidden="true" style={{ display: "flex", gap: 3, marginTop: 8 }}>
+            <div className="tma-step-bar" aria-hidden="true" style={{ gap: 3, marginTop: 8 }}>
               {shownSteps.map((i) => (
                 <span
                   key={i}
@@ -2494,11 +2790,31 @@ function ThirdMolarAssessment() {
               ))}
             </div>
           </div>
+          {carried && !editing && (current.key === "justification" || current.key === "crownState") && (
+            <p className="tma-carried" style={{ fontFamily: sans, fontSize: 13, lineHeight: 1.5, color: ink, background: "#EDF3FC", border: `1px solid ${border}`, borderRadius: 8, padding: "10px 14px", margin: "0 0 4px" }}>
+              Same patient as the last tooth, so age, medical history, smoking, alcohol and mouth opening have been carried over.
+              {current.key === "crownState" && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCarried(false);
+                      setStep(STEPS.findIndex((st) => st.key === "ageGroup"));
+                    }}
+                    style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: tealDeep, background: "transparent", border: "none", padding: 0, textDecoration: "underline", cursor: "pointer" }}
+                  >
+                    Check them
+                  </button>
+                </>
+              )}
+            </p>
+          )}
           {current.tag && <Tag>{current.tag}</Tag>}
           <QuestionBody
             current={current}
             answers={answers}
-            set={set}
+            choose={choose}
             toggleInList={toggleInList}
             YesNo={YesNo}
             SingleSelect={SingleSelect}
@@ -2507,93 +2823,29 @@ function ThirdMolarAssessment() {
           <NavBar
             onBack={goBack}
             onNext={goNext}
-            canGoBack={step !== 0}
-            canGoNext={canAdvance()}
-            isLastStep={nextActiveIndex(step, 1) >= STEPS.length}
+            canGoBack={step !== 0 && !editing}
+            hidden={hiddenChecks}
+            canGoNext={isAnswered(answers, current.key)}
+            label={
+              CHECKLISTS.includes(current.key) && !answers[current.key].length
+                ? "None of these"
+                : editing
+                  ? "Back to summary"
+                  : stepAfter(answers, step) >= STEPS.length && firstGap(answers) === -1
+                    ? "View summary"
+                    : "Continue"
+            }
           />
-          {STEPS[step].key === "tooth" && history.length > 0 && (
-            <div style={{ marginTop: 34, borderTop: `1px solid ${border}`, paddingTop: 18 }}>
-              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <span style={{ fontFamily: mono, fontSize: 11, letterSpacing: "0.06em", color: inkSoft, textTransform: "uppercase" }}>
-                  Previous assessments (this browser)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `Delete all ${history.length} saved assessment${history.length === 1 ? "" : "s"} from this browser? This cannot be undone.`
-                      )
-                    ) {
-                      clearAllHistory();
-                    }
-                  }}
-                  style={{
-                    fontFamily: sans,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: clay,
-                    background: "transparent",
-                    border: "none",
-                    padding: 0,
-                    cursor: "pointer",
-                  }}
-                >
-                  Clear all
-                </button>
-              </div>
-              <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-                {history.map((h) => (
-                  <div
-                    key={h.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 10,
-                      flexWrap: "wrap",
-                      background: surface,
-                      border: `1px solid ${border}`,
-                      borderRadius: 8,
-                      padding: "10px 14px",
-                    }}
-                  >
-                    <span style={{ fontFamily: sans, fontSize: 13, color: ink }}>
-                      {new Date(h.date).toLocaleDateString("en-GB")} · {h.tooth || "–"} ·{" "}
-                      {h.total != null ? `${h.total}/10 – ${h.category}` : h.category}
-                    </span>
-                    <span style={{ display: "flex", gap: 12 }}>
-                      <button
-                        type="button"
-                        onClick={() => openHistoryEntry(h)}
-                        style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: tealDeep, background: "transparent", border: "none", cursor: "pointer", padding: 0 }}
-                      >
-                        View
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`Delete the assessment for ${h.tooth || "this tooth"} recorded on ${new Date(h.date).toLocaleDateString("en-GB")}? This cannot be undone.`)) {
-                            deleteHistoryEntry(h.id);
-                          }
-                        }}
-                        style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: clay, background: "transparent", border: "none", cursor: "pointer", padding: 0 }}
-                      >
-                        Delete
-                      </button>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {current.key === "tooth" && previousAssessments}
         </div>
       </div>
     </Shell>
   );
 }
 
-function RadiographUpload({ image, onChange }) {
+/* On the summary since 24 December 2026: the image is only ever used there and in
+   the PDF, and asking for it part-way through held up every assessment. */
+function RadiographUpload({ onChange }) {
   const [uploadError, setUploadError] = useState(null);
 
   const handleFile = (e) => {
@@ -2641,58 +2893,25 @@ function RadiographUpload({ image, onChange }) {
         Optional: attach the OPT or radiograph image for reference. It stays in this browser and
         is included in the PDF summary. It is not analysed or interpreted by this tool.
       </p>
-      {image ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-          <img
-            src={image}
-            alt="Uploaded radiograph"
-            style={{
-              maxWidth: 220,
-              maxHeight: 140,
-              borderRadius: 8,
-              border: `1px solid ${border}`,
-              objectFit: "contain",
-              background: "#000",
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => onChange(null)}
-            style={{
-              fontFamily: sans,
-              fontSize: 13,
-              fontWeight: 600,
-              color: clay,
-              background: "transparent",
-              border: "none",
-              cursor: "pointer",
-              padding: 0,
-            }}
-          >
-            Remove image
-          </button>
-        </div>
-      ) : (
-        <label
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            fontFamily: sans,
-            fontSize: 13.5,
-            fontWeight: 600,
-            color: tealDeep,
-            border: `1.5px solid ${tealDeep}`,
-            borderRadius: 8,
-            padding: "10px 16px",
-            cursor: "pointer",
-          }}
-        >
-          <Upload size={15} />
-          Upload radiograph image
-          <input type="file" accept="image/*" onChange={handleFile} style={{ display: "none" }} />
-        </label>
-      )}
+      <label
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          fontFamily: sans,
+          fontSize: 13.5,
+          fontWeight: 600,
+          color: tealDeep,
+          border: `1.5px solid ${tealDeep}`,
+          borderRadius: 8,
+          padding: "10px 16px",
+          cursor: "pointer",
+        }}
+      >
+        <Upload size={15} />
+        Upload radiograph image
+        <input type="file" accept="image/*" onChange={handleFile} style={{ display: "none" }} />
+      </label>
       {uploadError && (
         <p style={{ fontFamily: sans, fontSize: 13, color: clay, lineHeight: 1.5, marginTop: 10 }}>
           {uploadError}
@@ -2707,16 +2926,31 @@ function RadiographUpload({ image, onChange }) {
    medical | Haemophilia... | history" down the page, or "Chronic factors
    periapical infection" (29 November 2026). Long values wrap on their own side
    instead. */
-function Row({ label, value }) {
+function Row({ label, value, onChange }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 16, fontFamily: sans, fontSize: 13.5, alignItems: "baseline" }}>
-      <span style={{ color: inkSoft, flex: "0 0 auto", whiteSpace: "nowrap" }}>{label}</span>
-      <span style={{ color: ink, fontWeight: 600, textAlign: "right", flex: "1 1 auto", minWidth: 0 }}>{value || "–"}</span>
+    <div className="tma-row" style={{ display: "flex", justifyContent: "space-between", gap: 16, fontFamily: sans, fontSize: 13.5, alignItems: "baseline" }}>
+      <span className="tma-row-label" style={{ color: inkSoft, flex: "0 0 auto", whiteSpace: "nowrap" }}>{label}</span>
+      <span className="tma-row-value" style={{ color: ink, fontWeight: 600, textAlign: "right", flex: "1 1 auto", minWidth: 0 }}>{value || "–"}</span>
+      {/* Straight to the question and back, instead of stepping back through
+          every screen in between (24 December 2026). */}
+      <span className="tma-noprint" style={{ flex: "0 0 48px", textAlign: "right" }}>
+        {onChange && (
+          <button
+            type="button"
+            className="tma-change"
+            aria-label={`Change: ${label}`}
+            onClick={onChange}
+            style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: teal, background: "transparent", border: "none", padding: "6px 0", margin: "-6px 0", cursor: "pointer" }}
+          >
+            Change
+          </button>
+        )}
+      </span>
     </div>
   );
 }
 
-function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect, MultiSelect }) {
+function QuestionBody({ current, answers, choose, toggleInList, YesNo, SingleSelect, MultiSelect }) {
   const arch = archOfTooth(answers.tooth);
   switch (current.key) {
     case "tooth":
@@ -2727,11 +2961,7 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
             FDI notation. Complete one assessment per tooth. The questions and scoring adapt to the
             arch you select.
           </p>
-          <SingleSelect
-            options={["18 (upper right)", "28 (upper left)", "38 (lower left)", "48 (lower right)"]}
-            value={answers.tooth}
-            onChange={(v) => set("tooth", v)}
-          />
+          <ToothPicker value={answers.tooth} onChange={(v) => choose("tooth", v)} />
         </>
       );
 
@@ -2742,7 +2972,7 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
           <SingleSelect
             options={["18 to 25", "26 to 40", "41 to 50", "51+"]}
             value={answers.ageGroup}
-            onChange={(v) => set("ageGroup", v)}
+            onChange={(v) => choose("ageGroup", v)}
           />
         </>
       );
@@ -2754,8 +2984,8 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
           <p style={helperStyle}>
             If no clear justification exists, extraction should not go ahead.
           </p>
+          <YesNo value={answers.justification} onChange={(v) => choose("justification", v)} />
           <IndicationsReference />
-          <YesNo value={answers.justification} onChange={(v) => set("justification", v)} />
         </>
       );
 
@@ -2767,15 +2997,12 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
             If no radiograph is available, obtain a periapical (PA) or an orthopantomogram (OPG/OPT) to
             assess the relationship of the tooth to the inferior alveolar nerve before proceeding.
           </p>
-          <YesNo value={answers.radiograph} onChange={(v) => set("radiograph", v)} />
+          <YesNo value={answers.radiograph} onChange={(v) => choose("radiograph", v)} />
           {answers.radiograph === "No" && (
             <Advisory>
               Consider taking a PA or OPT radiograph to assess the tooth's relationship to the
               inferior alveolar nerve (IAN) before extraction proceeds.
             </Advisory>
-          )}
-          {answers.radiograph === "Yes" && (
-            <RadiographUpload image={answers.radiographImage} onChange={(v) => set("radiographImage", v)} />
           )}
         </>
       );
@@ -2784,7 +3011,7 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
       return (
         <>
           <h2 style={qStyle}>Are there any medical conditions or medications that need to be taken into account?</h2>
-          <YesNo value={answers.medicalHistory} onChange={(v) => set("medicalHistory", v)} />
+          <YesNo value={answers.medicalHistory} onChange={(v) => choose("medicalHistory", v)} />
           {answers.medicalHistory === "Yes" && (
             <>
               <p style={{ ...helperStyle, marginTop: 20, fontWeight: 600, color: ink }}>
@@ -2807,19 +3034,19 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
           <p style={{ ...helperStyle, marginTop: 20, fontWeight: 600, color: ink }}>
             Is the patient a smoker?
           </p>
-          <YesNo value={answers.smoker} onChange={(v) => set("smoker", v)} />
+          <YesNo value={answers.smoker} onChange={(v) => choose("smoker", v)} />
 
           <p style={{ ...helperStyle, marginTop: 24, fontWeight: 600, color: ink }}>
             Does the patient consume alcohol?
           </p>
-          <YesNo value={answers.alcohol} onChange={(v) => set("alcohol", v)} />
+          <YesNo value={answers.alcohol} onChange={(v) => choose("alcohol", v)} />
 
           {answers.alcohol === "Yes" && (
             <>
               <p style={{ ...helperStyle, marginTop: 24, fontWeight: 600, color: ink }}>
                 Is this greater than 14 units per week?
               </p>
-              <YesNo value={answers.alcoholOver14} onChange={(v) => set("alcoholOver14", v)} />
+              <YesNo value={answers.alcoholOver14} onChange={(v) => choose("alcoholOver14", v)} />
             </>
           )}
         </>
@@ -2830,12 +3057,7 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
         <>
           <h2 style={qStyle}>Root morphology</h2>
           <p style={helperStyle}>Assess from the available radiograph.</p>
-          <RootMorphologyDiagrams value={answers.rootMorphology} onChange={(v) => set("rootMorphology", v)} />
-          <SingleSelect
-            options={OPTION_GROUPS.rootMorphology}
-            value={answers.rootMorphology}
-            onChange={(v) => set("rootMorphology", v)}
-          />
+          <PictureChoices options={ROOT_CARDS} shape="tall" value={answers.rootMorphology} onChange={(v) => choose("rootMorphology", v)} />
         </>
       );
 
@@ -2847,15 +3069,16 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
           </h2>
           <p style={helperStyle}>
             {arch === "upper"
-              ? "Angulation of the impacted maxillary third molar relative to the second molar. Note that the difficulty order differs from the mandible: vertical and disto-angular are the more straightforward; mesio-angular the more demanding."
+              ? "Angulation of the impacted maxillary third molar relative to the second molar."
               : "Angulation of the impacted tooth relative to the second molar."}
           </p>
-          <AngulationDiagrams value={answers.angulation} onChange={(v) => set("angulation", v)} arch={arch} />
-          <SingleSelect
-            options={OPTION_GROUPS.angulation}
-            value={answers.angulation}
-            onChange={(v) => set("angulation", v)}
-          />
+          <PictureChoices options={ANGULATION_CARDS[arch]} value={answers.angulation} onChange={(v) => choose("angulation", v)} />
+          {arch === "upper" && (
+            <p style={{ ...helperStyle, marginTop: 14 }}>
+              Note that the difficulty order differs from the mandible: vertical and disto-angular are
+              the more straightforward; mesio-angular the more demanding.
+            </p>
+          )}
         </>
       );
 
@@ -2870,12 +3093,7 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
               ? "Depth of the maxillary third molar relative to the occlusal and cervical levels of the adjacent second molar."
               : "Pell & Gregory classification – depth relative to the adjacent second molar."}
           </p>
-          <ImpactionDepthDiagrams value={answers.depth} onChange={(v) => set("depth", v)} arch={arch} />
-          <SingleSelect
-            options={OPTION_GROUPS.depth}
-            value={answers.depth}
-            onChange={(v) => set("depth", v)}
-          />
+          <PictureChoices options={DEPTH_CARDS[arch]} rows value={answers.depth} onChange={(v) => choose("depth", v)} />
         </>
       );
 
@@ -2887,12 +3105,7 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
             Pell & Gregory classification – space between the distal of the second molar and the
             anterior border of the ramus. Required for the surgical difficulty score.
           </p>
-          <AvailableSpaceDiagrams value={answers.spaceAvailable} onChange={(v) => set("spaceAvailable", v)} />
-          <SingleSelect
-            options={OPTION_GROUPS.spaceAvailable}
-            value={answers.spaceAvailable}
-            onChange={(v) => set("spaceAvailable", v)}
-          />
+          <PictureChoices options={SPACE_CARDS} shape="square" rows value={answers.spaceAvailable} onChange={(v) => choose("spaceAvailable", v)} />
         </>
       );
 
@@ -2903,12 +3116,7 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
           <p style={helperStyle}>
             Relationship of the root apices to the floor of the maxillary antrum.
           </p>
-          <SinusProximityDiagrams value={answers.sinusProximity} onChange={(v) => set("sinusProximity", v)} />
-          <SingleSelect
-            options={OPTION_GROUPS.sinusProximity}
-            value={answers.sinusProximity}
-            onChange={(v) => set("sinusProximity", v)}
-          />
+          <PictureChoices options={SINUS_CARDS} rows value={answers.sinusProximity} onChange={(v) => choose("sinusProximity", v)} />
         </>
       );
 
@@ -2919,12 +3127,15 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
           <p style={helperStyle}>
             Position of the crown within the alveolus, which determines the surgical approach.
           </p>
-          <BuccalPalatalDiagrams value={answers.buccalPalatal} onChange={(v) => set("buccalPalatal", v)} />
-          <SingleSelect
-            options={OPTION_GROUPS.buccalPalatal}
-            value={answers.buccalPalatal}
-            onChange={(v) => set("buccalPalatal", v)}
-          />
+          {POSITION_CARDS ? (
+            <PictureChoices options={POSITION_CARDS} value={answers.buccalPalatal} onChange={(v) => choose("buccalPalatal", v)} />
+          ) : (
+            <SingleSelect
+              options={OPTION_GROUPS.buccalPalatal}
+              value={answers.buccalPalatal}
+              onChange={(v) => choose("buccalPalatal", v)}
+            />
+          )}
         </>
       );
 
@@ -2960,7 +3171,7 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
           <SingleSelect
             options={OPTION_GROUPS.secondMolarRelation}
             value={answers.secondMolarRelation}
-            onChange={(v) => set("secondMolarRelation", v)}
+            onChange={(v) => choose("secondMolarRelation", v)}
           />
         </>
       );
@@ -3003,217 +3214,13 @@ function QuestionBody({ current, answers, set, toggleInList, YesNo, SingleSelect
         <>
           <h2 style={qStyle}>Does the patient have limited mouth opening?</h2>
           <p style={helperStyle}>Consider implications for surgical access and anaesthetic technique.</p>
-          <YesNo value={answers.mouthOpening} onChange={(v) => set("mouthOpening", v)} />
+          <YesNo value={answers.mouthOpening} onChange={(v) => choose("mouthOpening", v)} />
         </>
       );
 
     default:
       return null;
   }
-}
-
-function ToothDiagram({ number, title, src, value, selected, onSelect }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(value)}
-      aria-pressed={selected}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        background: selected ? "#EDF3FC" : surface,
-        border: `1.5px solid ${selected ? tealDeep : border}`,
-        borderRadius: 10,
-        padding: "14px 10px 12px",
-        flex: 1,
-        minWidth: 0,
-        cursor: "pointer",
-        font: "inherit",
-      }}
-    >
-      <img
-        src={src}
-        alt={title}
-        width={500}
-        height={500}
-        style={{ width: "100%", maxWidth: 124, height: "auto", display: "block" }}
-      />
-      <div
-        style={{
-          fontFamily: mono,
-          fontSize: 11,
-          color: "#fff",
-          background: tealDeep,
-          borderRadius: 5,
-          width: 20,
-          height: 20,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          marginTop: 6,
-        }}
-      >
-        {number}
-      </div>
-      <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: ink, textAlign: "center", marginTop: 6 }}>
-        {title}
-      </div>
-    </button>
-  );
-}
-
-function RootMorphologyDiagrams({ value, onChange }) {
-  return (
-    <div className="tma-diagrams" style={{ display: "flex", gap: 10, marginTop: 20 }}>
-      <ToothDiagram number={1} title={optionLabel("rootMorphology", "conical")} src={TOOTH_CONICAL} value="conical" selected={value === "conical"} onSelect={onChange} />
-      <ToothDiagram number={2} title={optionLabel("rootMorphology", "straight")} src={TOOTH_STRAIGHT} value="straight" selected={value === "straight"} onSelect={onChange} />
-      <ToothDiagram number={3} title={optionLabel("rootMorphology", ROOT_CURVED)} src={TOOTH_CURVED} value={ROOT_CURVED} selected={value === ROOT_CURVED} onSelect={onChange} />
-    </div>
-  );
-}
-
-function AngulationDiagrams({ value, onChange, arch }) {
-  const upper = arch === "upper";
-  const src = upper
-    ? [U_ANGULATION_VERTICAL, U_ANGULATION_MESIOANGULAR, U_ANGULATION_DISTOANGULAR, U_ANGULATION_HORIZONTAL]
-    : [ANGULATION_VERTICAL, ANGULATION_MESIOANGULAR, ANGULATION_DISTOANGULAR, ANGULATION_HORIZONTAL];
-  if (!src.some(Boolean)) return null;
-  return (
-    <div className="tma-diagrams" style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
-      <ToothDiagram number={1} title={optionLabel("angulation", "vertical")} src={src[0]} value="vertical" selected={value === "vertical"} onSelect={onChange} />
-      <ToothDiagram number={2} title={optionLabel("angulation", "mesioangular")} src={src[1]} value="mesioangular" selected={value === "mesioangular"} onSelect={onChange} />
-      <ToothDiagram number={3} title={optionLabel("angulation", "distoangular")} src={src[2]} value="distoangular" selected={value === "distoangular"} onSelect={onChange} />
-      <ToothDiagram number={4} title={optionLabel("angulation", "horizontal")} src={src[3]} value="horizontal" selected={value === "horizontal"} onSelect={onChange} />
-    </div>
-  );
-}
-
-function ImpactionDepthDiagram({ letter, title, src, value, selected, onSelect }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(value)}
-      aria-pressed={selected}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        background: selected ? "#EDF3FC" : surface,
-        border: `1.5px solid ${selected ? tealDeep : border}`,
-        borderRadius: 10,
-        padding: "14px 10px 12px",
-        flex: 1,
-        minWidth: 0,
-        cursor: "pointer",
-        font: "inherit",
-      }}
-    >
-      <img
-        src={src}
-        alt={title}
-        width={500}
-        height={500}
-        style={{ width: "100%", maxWidth: 150, height: "auto", display: "block" }}
-      />
-      <div
-        style={{
-          fontFamily: mono,
-          fontSize: 11,
-          color: "#fff",
-          background: tealDeep,
-          borderRadius: 5,
-          width: 20,
-          height: 20,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          marginTop: 6,
-        }}
-      >
-        {letter}
-      </div>
-      <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: ink, textAlign: "center", marginTop: 6 }}>
-        {title}
-      </div>
-    </button>
-  );
-}
-
-
-function ImpactionDepthDiagrams({ value, onChange, arch }) {
-  const upper = arch === "upper";
-  const src = upper ? [U_POSITION_A, U_POSITION_B, U_POSITION_C] : [POSITION_A, POSITION_B, POSITION_C];
-  if (!src.some(Boolean)) return null;
-  return (
-    <div className="tma-diagrams" style={{ display: "flex", gap: 10, marginTop: 20 }}>
-      <ImpactionDepthDiagram letter="A" title="Occlusal" src={src[0]} value={DEPTH_A} selected={value === DEPTH_A} onSelect={onChange} />
-      <ImpactionDepthDiagram letter="B" title="Middle" src={src[1]} value={DEPTH_B} selected={value === DEPTH_B} onSelect={onChange} />
-      <ImpactionDepthDiagram letter="C" title="Deep" src={src[2]} value={DEPTH_C} selected={value === DEPTH_C} onSelect={onChange} />
-    </div>
-  );
-}
-
-function AvailableSpaceDiagram({ label, title, src, value, selected, onSelect }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(value)}
-      aria-pressed={selected}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        background: selected ? "#EDF3FC" : surface,
-        border: `1.5px solid ${selected ? tealDeep : border}`,
-        borderRadius: 10,
-        padding: "14px 10px 12px",
-        flex: 1,
-        minWidth: 0,
-        cursor: "pointer",
-        font: "inherit",
-      }}
-    >
-      <img
-        src={src}
-        alt={title}
-        width={500}
-        height={500}
-        style={{ width: "100%", maxWidth: 150, height: "auto", display: "block" }}
-      />
-      <div
-        style={{
-          fontFamily: mono,
-          fontSize: 11,
-          color: "#fff",
-          background: tealDeep,
-          borderRadius: 5,
-          padding: "0 6px",
-          height: 20,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          marginTop: 6,
-        }}
-      >
-        {label}
-      </div>
-      <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: ink, textAlign: "center", marginTop: 6 }}>
-        {title}
-      </div>
-    </button>
-  );
-}
-
-
-function AvailableSpaceDiagrams({ value, onChange }) {
-  return (
-    <div className="tma-diagrams" style={{ display: "flex", gap: 10, marginTop: 20 }}>
-      <AvailableSpaceDiagram label="I" title="Adequate space" src={SPACE_CLASS_I} value={SPACE_I} selected={value === SPACE_I} onSelect={onChange} />
-      <AvailableSpaceDiagram label="II" title="Reduced space" src={SPACE_CLASS_II} value={SPACE_II} selected={value === SPACE_II} onSelect={onChange} />
-      <AvailableSpaceDiagram label="III" title="Within ramus" src={SPACE_CLASS_III} value={SPACE_III} selected={value === SPACE_III} onSelect={onChange} />
-    </div>
-  );
 }
 
 /* Upper-arch artwork. Maxillary anatomy differs from mandibular, so angulation
@@ -3247,24 +3254,81 @@ const PICTURES = {
     SINUS_SEPARATE_IMG, SINUS_CLOSE_IMG, SINUS_INTO_IMG, U_POSITION_A, U_POSITION_B, U_POSITION_C].filter(Boolean),
 };
 
-function SinusProximityDiagrams({ value, onChange }) {
-  if (!SINUS_SEPARATE_IMG && !SINUS_CLOSE_IMG && !SINUS_INTO_IMG) return null;
-  return (
-    <div className="tma-diagrams" style={{ display: "flex", gap: 10, marginTop: 20 }}>
-      <AvailableSpaceDiagram label="1" title="Separate" src={SINUS_SEPARATE_IMG} value={SINUS_SEPARATE} selected={value === SINUS_SEPARATE} onSelect={onChange} />
-      <AvailableSpaceDiagram label="2" title="Close / abutting" src={SINUS_CLOSE_IMG} value={SINUS_CLOSE} selected={value === SINUS_CLOSE} onSelect={onChange} />
-      <AvailableSpaceDiagram label="3" title="Into antrum" src={SINUS_INTO_IMG} value={SINUS_INTO} selected={value === SINUS_INTO} onSelect={onChange} />
-    </div>
-  );
-}
+/* The cards on each picture step: drawing, badge, name, and the definition where
+   there is one. Until 24 December 2026 each of these steps offered every option
+   twice, as a drawing and again in a list underneath. */
+const card = (group, id, badge, src, title) => {
+  const label = optionLabel(group, id);
+  return { id, badge, src, title: title || label, text: title ? label : null };
+};
+const ROOT_CARDS = [
+  card("rootMorphology", "conical", "1", TOOTH_CONICAL),
+  card("rootMorphology", "straight", "2", TOOTH_STRAIGHT),
+  card("rootMorphology", ROOT_CURVED, "3", TOOTH_CURVED),
+];
+const angulationCards = (vertical, mesial, distal, horizontal) => [
+  card("angulation", "vertical", "1", vertical),
+  card("angulation", ANG_MESIOANGULAR, "2", mesial),
+  card("angulation", "distoangular", "3", distal),
+  card("angulation", ANG_HORIZONTAL, "4", horizontal),
+];
+const ANGULATION_CARDS = {
+  lower: angulationCards(ANGULATION_VERTICAL, ANGULATION_MESIOANGULAR, ANGULATION_DISTOANGULAR, ANGULATION_HORIZONTAL),
+  upper: angulationCards(U_ANGULATION_VERTICAL, U_ANGULATION_MESIOANGULAR, U_ANGULATION_DISTOANGULAR, U_ANGULATION_HORIZONTAL),
+};
+const depthCards = (a, b, c) => [
+  card("depth", DEPTH_A, "A", a, "Occlusal"),
+  card("depth", DEPTH_B, "B", b, "Middle"),
+  card("depth", DEPTH_C, "C", c, "Deep"),
+];
+const DEPTH_CARDS = {
+  lower: depthCards(POSITION_A, POSITION_B, POSITION_C),
+  upper: depthCards(U_POSITION_A, U_POSITION_B, U_POSITION_C),
+};
+const SPACE_CARDS = [
+  card("spaceAvailable", SPACE_I, "I", SPACE_CLASS_I, "Adequate space"),
+  card("spaceAvailable", SPACE_II, "II", SPACE_CLASS_II, "Reduced space"),
+  card("spaceAvailable", SPACE_III, "III", SPACE_CLASS_III, "Within ramus"),
+];
+const SINUS_CARDS = [
+  card("sinusProximity", SINUS_SEPARATE, "1", SINUS_SEPARATE_IMG, "Separate"),
+  card("sinusProximity", SINUS_CLOSE, "2", SINUS_CLOSE_IMG, "Close / abutting"),
+  card("sinusProximity", SINUS_INTO, "3", SINUS_INTO_IMG, "Into antrum"),
+];
+/* Null until the three position drawings exist; the step shows a list instead. */
+const POSITION_CARDS = POS_BUCCAL_IMG && POS_MID_IMG && POS_PALATAL_IMG
+  ? [
+      card("buccalPalatal", POS_BUCCAL, "B", POS_BUCCAL_IMG),
+      card("buccalPalatal", POS_MID, "M", POS_MID_IMG),
+      card("buccalPalatal", POS_PALATAL, "P", POS_PALATAL_IMG),
+    ]
+  : null;
 
-function BuccalPalatalDiagrams({ value, onChange }) {
-  if (!POS_BUCCAL_IMG && !POS_MID_IMG && !POS_PALATAL_IMG) return null;
+/* `shape` is how much of the square drawing carries anything: the angulation,
+   depth and sinus drawings are wide with an empty band above and below, which is
+   trimmed. `rows` puts the drawing beside its definition on a phone, so all the
+   options fit on the screen. Styles are in Shell. */
+function PictureChoices({ options, value, onChange, shape = "wide", rows = false }) {
   return (
-    <div className="tma-diagrams" style={{ display: "flex", gap: 10, marginTop: 20 }}>
-      <AvailableSpaceDiagram label="B" title={optionLabel("buccalPalatal", POS_BUCCAL)} src={POS_BUCCAL_IMG} value={POS_BUCCAL} selected={value === POS_BUCCAL} onSelect={onChange} />
-      <AvailableSpaceDiagram label="M" title={optionLabel("buccalPalatal", POS_MID)} src={POS_MID_IMG} value={POS_MID} selected={value === POS_MID} onSelect={onChange} />
-      <AvailableSpaceDiagram label="P" title={optionLabel("buccalPalatal", POS_PALATAL)} src={POS_PALATAL_IMG} value={POS_PALATAL} selected={value === POS_PALATAL} onSelect={onChange} />
+    <div className={`tma-pics tma-pics-${options.length}${rows ? " tma-pics-rows" : ""}`}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          className="tma-pic"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+        >
+          <img src={o.src} alt="" width={500} height={500} className={`tma-art tma-art-${shape}`} />
+          <span className="tma-pic-words">
+            <span className="tma-pic-title">
+              <span className="tma-pic-badge" aria-hidden="true">{o.badge}</span>
+              {o.title}
+            </span>
+            {o.text && <span className="tma-pic-text">{o.text}</span>}
+          </span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -3425,6 +3489,8 @@ const restartBtnStyle = {
   marginTop: 26,
 };
 
+const endBtnStyle = { ...restartBtnStyle, marginTop: 0 };
+
 function Shell({ children, wide, hideTitle, compact }) {
   return (
     <div className="tma-shell"
@@ -3436,8 +3502,91 @@ function Shell({ children, wide, hideTitle, compact }) {
       }}
     >
       <style>{`
-        .tma-progress {
+        .tma-step-count,
+        .tma-step-bar {
           display: none;
+        }
+        .tma-pics {
+          display: grid;
+          gap: 10px;
+          margin-top: 20px;
+        }
+        .tma-pics-3 {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .tma-pics-4 {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .tma-pic {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          min-width: 0;
+          background: ${surface};
+          border: 1.5px solid ${border};
+          border-radius: 10px;
+          padding: 12px 10px;
+          font: inherit;
+          font-family: ${sans};
+          color: ${ink};
+          text-align: center;
+          cursor: pointer;
+        }
+        .tma-pic[aria-pressed="true"] {
+          background: #E8EEF9;
+          border-color: ${tealDeep};
+        }
+        .tma-art {
+          display: block;
+          width: 100%;
+          max-width: 150px;
+          height: auto;
+          object-fit: cover;
+          border-radius: 6px;
+        }
+        .tma-art-wide {
+          aspect-ratio: 3 / 2;
+        }
+        .tma-art-square,
+        .tma-art-tall {
+          aspect-ratio: 1;
+          max-width: 124px;
+        }
+        .tma-pic-words {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          margin-top: 8px;
+          min-width: 0;
+        }
+        .tma-pic-title {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 5px 7px;
+          font-size: 13.5px;
+          font-weight: 600;
+          line-height: 1.3;
+        }
+        .tma-pic-badge {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 20px;
+          height: 20px;
+          padding: 0 5px;
+          border-radius: 5px;
+          background: ${tealDeep};
+          color: #fff;
+          font-family: ${mono};
+          font-size: 11px;
+          font-weight: 400;
+        }
+        .tma-pic-text {
+          font-size: 13px;
+          line-height: 1.4;
+          color: ${inkSoft};
         }
         /* Phones (23 Dec 2026): the 13 numbered squares and the full header took
            the top half of every step. A one-line header and a thin bar replace
@@ -3449,19 +3598,32 @@ function Shell({ children, wide, hideTitle, compact }) {
           .tma-rail {
             display: none !important;
           }
-          .tma-progress {
-            display: block;
+          .tma-step-count {
+            display: inline;
+          }
+          .tma-step-bar {
+            display: flex;
           }
           .tma-compact {
-            margin-bottom: 16px !important;
+            margin-bottom: 0 !important;
+          }
+          .tma-next-label {
+            flex: 1 0 100%;
           }
           .tma-compact .tma-eyebrow,
           .tma-compact .tma-byline {
             display: none !important;
           }
+          /* Still read out by a screen reader; the bar above already shows which
+             tool this is, and the line it took is the difference between seeing
+             every option and scrolling for the last. */
           .tma-compact h1 {
-            font-size: 19px !important;
-            margin-top: 0 !important;
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
           }
           .tma-nav {
             position: sticky;
@@ -3474,14 +3636,55 @@ function Shell({ children, wide, hideTitle, compact }) {
             box-shadow: 0 0 0 100vmax ${bg};
             clip-path: inset(0 -100vmax);
           }
-          .tma-diagrams {
-            flex-wrap: wrap !important;
+          .tma-pics-4 {
+            grid-template-columns: 1fr 1fr !important;
           }
-          /* The diagram cards are <button> elements - this selector used to say
-             "> div", copied from the rail rule above, and so matched nothing. */
-          .tma-diagrams > button {
-            flex: 1 1 42% !important;
-            min-width: 42% !important;
+          .tma-pics-4 .tma-pic-title,
+          .tma-pics-rows .tma-pic-title {
+            flex-direction: row;
+          }
+          .tma-pics-rows {
+            grid-template-columns: 1fr !important;
+          }
+          .tma-pics-rows .tma-pic {
+            flex-direction: row;
+            justify-content: flex-start;
+            gap: 14px;
+            padding: 8px 14px 8px 8px;
+            text-align: left;
+          }
+          .tma-pics-rows .tma-art {
+            width: 104px;
+            flex-shrink: 0;
+          }
+          .tma-pics-rows .tma-art-square {
+            width: 88px;
+          }
+          .tma-pics-rows .tma-pic-words {
+            margin-top: 0;
+            align-items: flex-start;
+          }
+          .tma-pics-3 .tma-art-tall {
+            max-width: 84px;
+          }
+        }
+
+        /* A long answer used to be squeezed beside its label, a word to a line.
+           Screens only: on paper the two columns are the right shape. */
+        @media screen and (max-width: 700px) {
+          .tma-row {
+            flex-wrap: wrap;
+            row-gap: 1px !important;
+            padding: 5px 0;
+            border-bottom: 1px solid #E8EDF5;
+          }
+          .tma-row-label {
+            flex: 1 1 60% !important;
+          }
+          .tma-row-value {
+            order: 3;
+            flex: 1 0 100% !important;
+            text-align: left !important;
           }
         }
 
