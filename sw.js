@@ -1,4 +1,4 @@
-const CACHE = "tma-hub-v23";
+const CACHE = "tma-hub-v24";
 
 /* Paths this worker must never handle: the gated tools, bare or slashed, and
    the API. site-check.js runs this worker against these paths, bare, slashed
@@ -12,7 +12,7 @@ const cacheableAsset = (path) =>
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(["./", "./index.html"])).then(() => self.skipWaiting())
+    caches.open(CACHE).then((c) => c.add("/")).then(() => self.skipWaiting())
   );
 });
 
@@ -71,59 +71,70 @@ self.addEventListener("fetch", (e) => {
   const path = url.pathname;
   if (skipped(path)) return;
 
-  if (e.request.method !== "GET") return;
+  if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
 
-  // Network-first for page loads: users always get the latest deployed
-  // version when online, and the cached copy when offline.
+  // Each page under its own address: Overview, the leaflets, About, Terms and
+  // Privacy, which have no worker of their own, and a tool on its very first
+  // visit, before its own worker has installed. A page that was never saved is
+  // left to the network: showing Overview in its place would look like the tool
+  // had been replaced.
   if (e.request.mode === "navigate") {
-    e.respondWith(
-      fetch(e.request)
-        .then((resp) => {
-          // Only cache a good response. A 404 or 500 - a bad deploy, a half
-          // uploaded zip - would otherwise be pinned here and served from the
-          // cache until the next version bump clears it.
-          if (resp && resp.ok) {
-            const copy = resp.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return resp;
-        })
-        .catch(() =>
-          caches.match(e.request).then((r) => {
-            if (r) return r;
-            // This worker's scope is the whole origin, so an offline navigation
-            // to a tool page can land here before that tool's own worker has
-            // ever run. Serving the hub in its place would look like the tool
-            // had been replaced, so fail honestly instead.
-            return new URL(e.request.url).pathname === "/"
-              ? caches.match("./index.html")
-              : Response.error();
-          })
-        )
-    );
+    e.respondWith(openPage(e, path.replace(/index\.html$/, "")));
     return;
   }
 
-  // Cache-first for the hub's own static assets (icons, manifest, fonts), and
-  // nothing else. Anything this list does not name - another origin, a script,
-  // an API, a data file - goes straight to the browser, uncached. An allowlist,
-  // not a blocklist: a new dynamic route must not become cacheable by default.
-  if (url.origin !== self.location.origin || !cacheableAsset(path)) return;
-
-  e.respondWith(
-    caches.match(e.request).then(
-      (cached) =>
-        cached ||
-        fetch(e.request).then((resp) => {
-          // Only a good, same-origin ("basic") response. Opaque cross-origin
-          // responses used to be kept for the Google fonts; the fonts are
-          // self-hosted since 21 August 2026, so nothing opaque belongs here.
-          if (resp && resp.ok && resp.type === "basic") {
-            const copy = resp.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return resp;
-        })
-    )
-  );
+  // The hub's own static files (icons, manifest, fonts), and nothing else.
+  // Anything this list does not name - a script, an API, a data file - goes
+  // straight to the browser, uncached. An allowlist, not a blocklist: a new
+  // dynamic route must not become cacheable by default.
+  if (cacheableAsset(path)) e.respondWith(savedFirst(e.request));
 });
+
+/* --- shared code: the same in every worker that keeps an offline copy -------
+   site-check.js fails if one of them differs. */
+
+/* How long to wait for the network before opening the saved copy. A practice
+   Wi-Fi that is connected but not answering used to leave a blank page for as
+   long as the browser cared to wait - over 45 seconds when measured on 24
+   December 2026 - with a complete copy already on the device. */
+const WAIT_MS = 2500;
+
+/* Network first, so a working connection always gets the latest version. The
+   saved copy steps in when the network fails, when the server is in trouble, or
+   when the whole page has not arrived in time. */
+function openPage(e, key) {
+  let saving = null;
+  const live = fetch(e.request).then((resp) => {
+    // Only a good page is kept. A 404 or 500 - a bad deploy, a mistyped address -
+    // would otherwise be pinned here until the next version.
+    if (resp && resp.ok) {
+      const copy = resp.clone();
+      saving = caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {});
+    }
+    return resp;
+  });
+  // A slow answer is not wasted: it still replaces the saved copy, ready for the
+  // next visit, after the page has opened from the old one.
+  e.waitUntil(live.then(() => saving).catch(() => {}));
+  return caches.open(CACHE).then((c) => c.match(key)).then((saved) => {
+    if (!saved) return live;
+    const whole = live
+      .then((resp) => (resp.status >= 500 ? saved : Promise.resolve(saving).then(() => resp)))
+      .catch(() => saved);
+    const late = new Promise((done) => setTimeout(() => done(saved), WAIT_MS));
+    return Promise.race([whole, late]);
+  });
+}
+
+/* Saved copy first for the files a page asks for: fonts, icons, drawings. */
+async function savedFirst(request) {
+  const hit = await caches.match(request);
+  if (hit) return hit;
+  const resp = await fetch(request);
+  if (resp && resp.ok && resp.type === "basic") {
+    const copy = resp.clone();
+    caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+  }
+  return resp;
+}
+/* --- end of shared code --- */

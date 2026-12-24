@@ -1,95 +1,91 @@
-/* Local Anaesthetic Maximum Dose — offline support.
-   Bump CACHE when index.html changes, or clients will keep serving the old copy.
-   build.js rewrites this line from APP_VERSION, so don't edit it by hand. */
-var CACHE = "la-v0-16-0";
+/* Local Anaesthetic Maximum Dose - offline support.
+   Bump CACHE whenever index.html changes, or installed browsers keep serving
+   the old copy. Only this tool's caches are removed on activate: the other
+   tools share this origin and own their own.
+   The build rewrites the CACHE line from APP_VERSION. */
+var CACHE = "la-v0-16-0-b";
+const PAGE = "./";
+const EXTRAS = ["./apple-touch-icon.png", "./favicon-32.png"];
 
-var SHELL = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./icon-maskable-512.png",
-  "./apple-touch-icon.png",
-  "./favicon-32.png"
-];
-
-self.addEventListener("install", function (e) {
+self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE).then(function (c) {
-      /* Cache entries individually so one missing file can't fail the whole install */
-      return Promise.all(SHELL.map(function (url) {
-        return c.add(url).catch(function () { return null; });
-      }));
-    }).then(function () { return self.skipWaiting(); })
+    caches.open(CACHE)
+      // The page must be saved. An icon is not worth failing over.
+      .then((c) => c.add(PAGE).then(() => Promise.all(EXTRAS.map((u) => c.add(u).catch(() => null)))))
+      .then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener("activate", function (e) {
+self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) {
-        /* Only tidy up THIS tool's old versions. Other tools share this origin
-           and own their own caches — deleting theirs breaks them. */
-        var mine = k.indexOf("la-") === 0;
-        return (mine && k !== CACHE) ? caches.delete(k) : null;
-      }));
-    }).then(function () { return self.clients.claim(); })
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k.indexOf("la-") === 0 && k !== CACHE).map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", function (e) {
-  var req = e.request;
-  if (req.method !== "GET") return;
-
-  var url = new URL(req.url);
-  var sameOrigin = url.origin === self.location.origin;
-
-  /* Navigations: try the network so updates land, fall back to the cached shell.
-     This is what keeps the calculator usable with no signal in the surgery. */
-  if (req.mode === "navigate") {
-    e.respondWith(
-      fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put("./index.html", copy); });
-        return res;
-      }).catch(function () {
-        return caches.match("./index.html").then(function (hit) {
-          return hit || caches.match("./");
-        });
-      })
-    );
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET") return;
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+  if (e.request.mode === "navigate") {
+    // The tool itself, and nothing else in its folder. An icon opened in its own
+    // tab, or a mistyped address, used to be saved as if it were the tool, and
+    // opened in its place without a connection.
+    const home = new URL(PAGE, self.location).pathname;
+    if (url.pathname === home || url.pathname === home + "index.html") e.respondWith(openPage(e, PAGE));
     return;
   }
-
-  /* Same-origin assets: cache first, since the shell rarely changes. */
-  if (sameOrigin) {
-    e.respondWith(
-      caches.match(req).then(function (hit) {
-        return hit || fetch(req).then(function (res) {
-          if (res && res.status === 200) {
-            var copy = res.clone();
-            caches.open(CACHE).then(function (c) { c.put(req, copy); });
-          }
-          return res;
-        });
-      }).catch(function () { return caches.match("./index.html"); })
-    );
-    return;
-  }
-
-  /* Cross-origin (the Google Fonts stylesheet and font files): serve from cache
-     when offline so type doesn't fall back mid-calculation. */
-  e.respondWith(
-    caches.match(req).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (res) {
-        if (res && (res.status === 200 || res.type === "opaque")) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
-        }
-        return res;
-      }).catch(function () { return hit; });
-    })
-  );
+  e.respondWith(savedFirst(e.request));
 });
+
+/* --- shared code: the same in every worker that keeps an offline copy -------
+   site-check.js fails if one of them differs. */
+
+/* How long to wait for the network before opening the saved copy. A practice
+   Wi-Fi that is connected but not answering used to leave a blank page for as
+   long as the browser cared to wait - over 45 seconds when measured on 24
+   December 2026 - with a complete copy already on the device. */
+const WAIT_MS = 2500;
+
+/* Network first, so a working connection always gets the latest version. The
+   saved copy steps in when the network fails, when the server is in trouble, or
+   when the whole page has not arrived in time. */
+function openPage(e, key) {
+  let saving = null;
+  const live = fetch(e.request).then((resp) => {
+    // Only a good page is kept. A 404 or 500 - a bad deploy, a mistyped address -
+    // would otherwise be pinned here until the next version.
+    if (resp && resp.ok) {
+      const copy = resp.clone();
+      saving = caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {});
+    }
+    return resp;
+  });
+  // A slow answer is not wasted: it still replaces the saved copy, ready for the
+  // next visit, after the page has opened from the old one.
+  e.waitUntil(live.then(() => saving).catch(() => {}));
+  return caches.open(CACHE).then((c) => c.match(key)).then((saved) => {
+    if (!saved) return live;
+    const whole = live
+      .then((resp) => (resp.status >= 500 ? saved : Promise.resolve(saving).then(() => resp)))
+      .catch(() => saved);
+    const late = new Promise((done) => setTimeout(() => done(saved), WAIT_MS));
+    return Promise.race([whole, late]);
+  });
+}
+
+/* Saved copy first for the files a page asks for: fonts, icons, drawings. */
+async function savedFirst(request) {
+  const hit = await caches.match(request);
+  if (hit) return hit;
+  const resp = await fetch(request);
+  if (resp && resp.ok && resp.type === "basic") {
+    const copy = resp.clone();
+    caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+  }
+  return resp;
+}
+/* --- end of shared code --- */

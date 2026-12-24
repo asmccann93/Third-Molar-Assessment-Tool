@@ -1,14 +1,16 @@
-/* Anticoagulants and Antiplatelets - service worker.
+/* Anticoagulants and Antiplatelets - offline support.
    Bump CACHE whenever index.html changes, or installed browsers keep serving
    the old copy. Only this tool's caches are removed on activate: the other
    tools share this origin and own their own. */
-const CACHE = "anticoag-v0-3-1";
-const ASSETS = ["./", "./index.html", "./apple-touch-icon.png", "./favicon-32.png"];
+const CACHE = "anticoag-v0-3-1-b";
+const PAGE = "./";
+const EXTRAS = ["./apple-touch-icon.png", "./favicon-32.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => Promise.all(ASSETS.map((u) => c.add(u).catch(() => null))))
+      // The page must be saved. An icon is not worth failing over.
+      .then((c) => c.add(PAGE).then(() => Promise.all(EXTRAS.map((u) => c.add(u).catch(() => null)))))
       .then(() => self.skipWaiting())
   );
 });
@@ -28,28 +30,61 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
   if (e.request.mode === "navigate") {
-    e.respondWith(
-      fetch(e.request)
-        .then((resp) => {
-          if (resp && resp.ok) {
-            const copy = resp.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return resp;
-        })
-        .catch(() => caches.match(e.request).then((r) => r || caches.match("./index.html")))
-    );
+    // The tool itself, and nothing else in its folder. An icon opened in its own
+    // tab, or a mistyped address, used to be saved as if it were the tool, and
+    // opened in its place without a connection.
+    const home = new URL(PAGE, self.location).pathname;
+    if (url.pathname === home || url.pathname === home + "index.html") e.respondWith(openPage(e, PAGE));
     return;
   }
-  e.respondWith(
-    caches.match(e.request).then((cached) =>
-      cached || fetch(e.request).then((resp) => {
-        if (resp && resp.ok) {
-          const copy = resp.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return resp;
-      })
-    )
-  );
+  e.respondWith(savedFirst(e.request));
 });
+
+/* --- shared code: the same in every worker that keeps an offline copy -------
+   site-check.js fails if one of them differs. */
+
+/* How long to wait for the network before opening the saved copy. A practice
+   Wi-Fi that is connected but not answering used to leave a blank page for as
+   long as the browser cared to wait - over 45 seconds when measured on 24
+   December 2026 - with a complete copy already on the device. */
+const WAIT_MS = 2500;
+
+/* Network first, so a working connection always gets the latest version. The
+   saved copy steps in when the network fails, when the server is in trouble, or
+   when the whole page has not arrived in time. */
+function openPage(e, key) {
+  let saving = null;
+  const live = fetch(e.request).then((resp) => {
+    // Only a good page is kept. A 404 or 500 - a bad deploy, a mistyped address -
+    // would otherwise be pinned here until the next version.
+    if (resp && resp.ok) {
+      const copy = resp.clone();
+      saving = caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {});
+    }
+    return resp;
+  });
+  // A slow answer is not wasted: it still replaces the saved copy, ready for the
+  // next visit, after the page has opened from the old one.
+  e.waitUntil(live.then(() => saving).catch(() => {}));
+  return caches.open(CACHE).then((c) => c.match(key)).then((saved) => {
+    if (!saved) return live;
+    const whole = live
+      .then((resp) => (resp.status >= 500 ? saved : Promise.resolve(saving).then(() => resp)))
+      .catch(() => saved);
+    const late = new Promise((done) => setTimeout(() => done(saved), WAIT_MS));
+    return Promise.race([whole, late]);
+  });
+}
+
+/* Saved copy first for the files a page asks for: fonts, icons, drawings. */
+async function savedFirst(request) {
+  const hit = await caches.match(request);
+  if (hit) return hit;
+  const resp = await fetch(request);
+  if (resp && resp.ok && resp.type === "basic") {
+    const copy = resp.clone();
+    caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+  }
+  return resp;
+}
+/* --- end of shared code --- */

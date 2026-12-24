@@ -168,6 +168,23 @@ for (const tool of TOOLS) {
   if (!/ostbFit|ostb-fit/.test(index)) problems.push(`${tool.name}: the bar has no script to bring the current tool into view on a phone.`);
 }
 
+/* --- 2a. one way of opening the saved copy ----------------------------------
+   Every worker that keeps an offline copy carries the same code for it (24
+   December 2026). Copied rather than imported, like everything else the tools
+   share, so the copies have to be checked against each other. What the code does
+   is tested in a browser, by tests/offline.cjs. */
+const SHARED_SW = /\/\* --- shared code[\s\S]*?\/\* --- end of shared code --- \*\//;
+const sharedSw = [];
+for (const tool of TOOLS) {
+  const sw = read(path.join(root, tool.dir, "sw.js")) || "";
+  const block = (sw.match(SHARED_SW) || [])[0];
+  if (!block) { problems.push(`${tool.name}: sw.js does not carry the shared code for opening the saved copy, so it goes blank when the connection is up but not answering.`); continue; }
+  if (!/respondWith\(openPage\(/.test(sw.replace(block, ""))) problems.push(`${tool.name}: sw.js carries the shared code but does not open its page with it.`);
+  sharedSw.push([tool.name, hash(block)]);
+}
+const oddSw = sharedSw.filter(([, h]) => h !== sharedSw[0][1]).map(([name]) => name);
+if (oddSw.length) problems.push(`The shared code in sw.js is not the same in ${oddSw.join(", ")} as in ${sharedSw[0][0]}.`);
+
 /* --- 2b. the third molar page stays light, and works offline in full --------
    Until 24 December 2026 its drawings and its PDF maker were embedded in the
    page: 1.7 MB to download and read before the first question, and a second

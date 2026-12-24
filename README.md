@@ -69,6 +69,37 @@ node site-check.js . --record   # accept current state as the baseline
 
 ---
 
+## Working without a connection
+
+Overview and the six public tools each keep a copy of themselves on the device,
+through the `sw.js` beside their `index.html`. The hub's worker also looks after
+the leaflets, About, Terms and Privacy.
+
+A page always tries the network first, so a working connection gets the latest
+version. The saved copy opens instead when:
+
+- there is no connection;
+- the server is in trouble (a 5xx);
+- the whole page has not arrived after **two and a half seconds**. This is the one
+  that matters in a practice: Wi-Fi that is connected but not answering is not
+  "offline" to a browser. Until 24 December 2026 it left a blank page, for over 45
+  seconds when measured. A late answer still replaces the saved copy for next time.
+
+Only the page itself is ever saved as the page. Opening an icon or a drawing in its
+own tab, or mistyping an address, used to replace the saved copy of some tools.
+
+The code for this is the same in all seven workers, between the "shared code"
+comments; `site-check.js` fails if one differs. `tests/offline.cjs` opens every page
+on every kind of bad connection.
+
+**The sign-in tools keep nothing, on purpose.** A saved copy would open without the
+sign-in. Without an answer from the network they stay shut.
+
+A device picks up a new worker about three seconds into its next visit on a working
+connection, tool by tool.
+
+---
+
 ## The checks
 
 `site-check.js` exists because three failure modes here are silent — the site
