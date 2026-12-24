@@ -565,7 +565,7 @@ function armTwice(btn, armedText, fn) {
 
 "use strict";
 
-var APP_VERSION = "0.3.0";
+var APP_VERSION = "0.3.1";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ----------
@@ -578,10 +578,10 @@ document.getElementById("ver").textContent = APP_VERSION;
 var DRUGS = [
   { id: "alendronate", grp: "bp-oral", name: "Alendronic acid", eg: "alendronate, Fosamax, Fosavance, Binosto, Bentexo", cls: "bp" },
   { id: "risedronate", grp: "bp-oral", name: "Risedronate", eg: "Actonel, Actonel Combi", cls: "bp" },
-  { id: "ibandronic-oral", grp: "bp-oral", name: "Ibandronic acid tablets", eg: "Bonviva", cls: "bp" },
+  { id: "ibandronic-oral", grp: "bp-oral", name: "Ibandronic acid tablets", eg: "Bonviva, Quodixor, Bondronat, Iasibon", cls: "bp" },
   { id: "clodronate", grp: "bp-oral", name: "Sodium clodronate", eg: "Bonefos, Clasteon, Loron", cls: "bp" },
   { id: "zoledronic", grp: "bp-iv", name: "Zoledronic acid", eg: "Aclasta, Zometa", cls: "bp" },
-  { id: "ibandronic-iv", grp: "bp-iv", name: "Ibandronic acid infusion", eg: "Bondronat, Iasibon, Quodixor", cls: "bp" },
+  { id: "ibandronic-iv", grp: "bp-iv", name: "Ibandronic acid injection or infusion", eg: "Bonviva, Bondronat, Iasibon", cls: "bp" },
   { id: "pamidronate", grp: "bp-iv", name: "Pamidronate", eg: "Aredia", cls: "bp" },
   { id: "prolia", grp: "dmab", name: "Denosumab, Prolia", eg: "an injection every 6 months, usually for osteoporosis", cls: "dmab" },
   { id: "xgeva", grp: "dmab", name: "Denosumab, Xgeva", eg: "a monthly injection, for cancer", cls: "dmab" },
@@ -594,7 +594,7 @@ var DRUGS = [
 ];
 var DRUG_GROUPS = [
   { grp: "bp-oral", head: "Bisphosphonates by mouth" },
-  { grp: "bp-iv", head: "Bisphosphonates by infusion" },
+  { grp: "bp-iv", head: "Bisphosphonates by injection or infusion" },
   { grp: "dmab", head: "Denosumab" },
   { grp: "aa", head: "Anti-angiogenic drugs" },
   { grp: "possible", head: "Possible link, not yet placed in a risk group" },
@@ -633,11 +633,22 @@ function assess() {
 
   var r = { level: null, headline: "", sub: "", why: [], general: [], extraction: [], starting: [], healing: [], talk: [], cautions: [] };
 
+  // An irradiated jaw is a risk of its own, whatever the answer on MRONJ.
+  if (S.radiotherapy) {
+    r.cautions.push("Radiotherapy to the jaws carries a separate risk, of osteoradionecrosis, which this tool does not assess. Seek advice before an extraction in an irradiated area.");
+  }
+  var asNormal = S.radiotherapy ? "No precautions for MRONJ are needed." : "Treat as normal.";
+
+  // Supplements only: no risk from those, but a previous MRONJ still counts.
   if (!n.real.length) {
-    r.level = "ok";
-    r.headline = "No increased risk of MRONJ";
-    r.sub = "Calcium and vitamin D supplements on their own do not put a patient at risk of MRONJ. Treat as normal.";
-    return r;
+    if (!S.previous) return { empty: "Select whether the patient has had MRONJ before." };
+    if (S.previous === "no") {
+      r.level = "ok";
+      r.headline = "No increased risk of MRONJ";
+      r.sub = "Calcium and vitamin D supplements on their own do not put a patient at risk of MRONJ. " + asNormal;
+      return r;
+    }
+    r.cautions.push("MRONJ is caused by a drug, so find out which one the patient took and record it above. A bisphosphonate counts however long ago it was stopped.");
   }
 
   // Questions still to answer, in the order they appear.
@@ -646,7 +657,7 @@ function assess() {
   if (n.dmab && !S.dmabRecent) return { empty: "Select when the last denosumab injection was given." };
   if (n.known && S.reason === "benign" && !S.steroids) return { empty: "Select whether the patient takes steroid tablets or injections." };
   if (!S.previous) return { empty: "Select whether the patient has had MRONJ before." };
-  if (!S.stage) return { empty: "Select whether the patient is starting the drug or already taking it." };
+  if (n.real.length && !S.stage) return { empty: "Select whether the patient is starting the drug or already taking it." };
 
   // Denosumab given more than 9 months ago no longer counts on its own.
   var dmabActive = n.dmab && S.dmabRecent === "yes";
@@ -655,6 +666,7 @@ function assess() {
   var higher = [];
   if (S.previous === "yes") higher.push("The patient has had MRONJ before, which puts them in the higher-risk group whatever the drug was for.");
   if (activeKnown && S.reason === "cancer") higher.push("The drug is for cancer. Anti-resorptive and anti-angiogenic drugs given for cancer always carry the higher risk.");
+  if (S.drugs.xgeva && dmabActive && S.reason !== "cancer") higher.push("Xgeva is denosumab at the dose used for cancer, so this is assessed as a higher risk.");
   if (n.aa && S.reason !== "cancer") higher.push("Anti-angiogenic drugs are given for cancer, so this is assessed as a higher risk.");
   if (S.reason === "benign" && activeKnown && S.steroids === "yes") higher.push("Systemic steroids taken alongside a bisphosphonate or denosumab raise the risk.");
   if (S.reason === "benign" && n.bp && S.bpYears === "5plus") higher.push("Bisphosphonates taken for 5 years or more raise the risk.");
@@ -678,7 +690,7 @@ function assess() {
   } else {
     r.level = "ok";
     r.headline = "No increased risk from these drugs now";
-    r.sub = "Denosumab given more than 9 months ago is no longer treated as a current risk, and no other drug associated with MRONJ is recorded. Treat as normal.";
+    r.sub = "Denosumab given more than 9 months ago is no longer treated as a current risk, and no other drug associated with MRONJ is recorded. " + asNormal;
     return r;
   }
   if (n.possible && r.level !== "uncertain") {
@@ -687,7 +699,7 @@ function assess() {
 
   var cautious = r.level === "high" || r.level === "uncertain";
 
-  if (S.stage === "starting") {
+  if (n.real.length && S.stage === "starting") {
     r.starting.push("Make the patient as dentally fit as is feasible, putting prevention first: radiographs, extracting teeth with a poor prognosis, treating infection and making dentures fit well.");
     if (S.reason === "cancer") r.starting.push("Ideally, carry out a thorough assessment and any remedial treatment before the drug starts, without delaying the cancer treatment.");
     r.starting.push("Give preventive advice on diet, oral hygiene, fluoride toothpaste, smoking and alcohol.");
@@ -705,7 +717,7 @@ function assess() {
   r.extraction.push("Seek specialist advice for the same reasons as for any other patient: the drug on its own is not a reason to refer.");
   if (S.drugs.prolia && S.reason === "benign" && S.dmabRecent === "yes") r.extraction.push("Denosumab every 6 months for osteoporosis: a non-urgent procedure on a tooth without symptoms can be timed for the month before the next injection is due, with that injection delayed until the socket has healed. This needs close liaison with the patient's doctor.");
   r.extraction.push("Do not prescribe antibiotics or an antiseptic mouthwash to prevent MRONJ: there is not enough evidence that they help. Prescribe them only for another clinical reason.");
-  r.extraction.push(n.bp
+  if (n.real.length) r.extraction.push(n.bp
     ? "Do not advise the patient to stop the drug. A break from a bisphosphonate does not lower the risk, because the drug stays in bone, and any break is for the prescriber to decide."
     : "Do not advise the patient to stop the drug. Any break is for the prescriber to decide.");
 
@@ -714,7 +726,7 @@ function assess() {
   r.healing.push("Refer any patient with signs of MRONJ arising without a procedure: exposed bone in the jaw, or bone that can be probed through a fistula, for more than 8 weeks.");
   r.healing.push("Consider reporting a suspected case through the MHRA Yellow Card scheme.");
 
-  r.talk.push("The risk is small. MRONJ is a side effect of the drug, not something dental treatment causes, and the patient should not stop the drug or avoid dental care.");
+  if (n.real.length) r.talk.push("The risk is small. MRONJ is a side effect of the drug, not something dental treatment causes, and the patient should not stop the drug or avoid dental care.");
   if (S.reason === "cancer" || n.aa) {
     r.talk.push("For drugs given for cancer, the risk has been put at about 1 in 100. More recent studies report up to about 1 in 20, with wide variation between them.");
     if (n.aa && !n.bp && !n.dmab) r.talk.push("With an anti-angiogenic drug alone, the risk may be lower than with a bisphosphonate or denosumab, but this is highly uncertain.");
@@ -724,12 +736,9 @@ function assess() {
     r.talk.push("After an extraction, the risk in osteoporosis patients has been estimated at about 1 or 2 in 1,000.");
   }
   if (n.aa && (n.bp || n.dmab)) r.talk.push("Taking an anti-resorptive and an anti-angiogenic drug together may raise the risk further.");
-  r.talk.push("If the patient has implants that were placed before the drug was started, there is a small risk of MRONJ arising around them without any treatment.");
+  if (n.real.length) r.talk.push("If the patient has implants that were placed before the drug was started, there is a small risk of MRONJ arising around them without any treatment.");
   if (n.real.some(function (d) { return d.grp === "bp-oral"; })) r.talk.push("Bisphosphonate tablets should not be held in the mouth, as they can damage its lining. The patient should take them as their doctor or pharmacist advised.");
 
-  if (S.radiotherapy) {
-    r.cautions.push("Radiotherapy to the jaws carries a separate risk, of osteoradionecrosis, which this tool does not assess. Seek advice before an extraction in an irradiated area.");
-  }
   return r;
 }
 
@@ -786,7 +795,7 @@ function renderDetail() {
   }
   h += field("Has the patient had MRONJ before?", "",
     optsHTML("previous", [["no", "No"], ["yes", "Yes"]], S.previous));
-  h += field("Is the patient starting the drug?", "",
+  if (n.real.length) h += field("Is the patient starting the drug?", "",
     optsHTML("stage", [["starting", "About to start, or started recently"], ["established", "Taking it now, or taken it in the past"]], S.stage));
   h += '<div class="field"><button type="button" class="med-row solo" data-radio="1" aria-pressed="' + S.radiotherapy + '">' +
     '<span class="med-check" aria-hidden="true"></span><span><span class="med-name">Radiotherapy to the head and neck</span>' +

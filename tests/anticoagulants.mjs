@@ -209,7 +209,7 @@ section('Combinations and patient factors');
   const { ui } = boot();
   ui.drug('apixaban'); ui.proc('simple-ext'); ui.pt('ssri');
   ok('an SSRI: a caution, with the prescriber to ask if more is needed',
-    ui.head() === 'Treat without interrupting medication' && /ssris or snris/i.test(ui.result()) && /If you need more information, ask the prescriber/.test(ui.result()), ui.head());
+    ui.head() === 'Treat without interrupting medication' && /SSRIs or SNRIs/.test(ui.result()) && /If you need more information, ask the prescriber/.test(ui.result()), ui.head());
 }
 {
   const { ui } = boot();
@@ -222,6 +222,59 @@ section('Combinations and patient factors');
   const { ui } = boot();
   ui.drug('warfarin'); ui.proc('flap'); ui.inr('5'); ui.inrWhen('24h'); ui.drug('aspirin');
   ok('a high INR outranks the advice to consult', ui.head() === 'Delay invasive treatment');
+}
+
+section('A dose change is never an instruction while advice is still to be taken');
+{
+  const { ui, win } = boot();
+  ui.drug('apixaban'); ui.drug('aspirin'); ui.proc('flap');
+  const t = win.__ac.planText();
+  ok('an anticoagulant with an antiplatelet: the timing depends on the advice', ui.head() === 'Seek advice before treating' &&
+    /Only if the advice agrees, tell the patient/.test(ui.result()) && /Only if the advice agrees, tell the patient:/.test(t) && !/\nTell the patient:/.test(t), t);
+}
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.proc('flap');
+  ok('with nothing to ask about, it is an instruction', !/Only if the advice agrees/.test(ui.result()) && /Tell the patient/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('warfarin'); ui.drug('apixaban'); ui.proc('flap'); ui.inr('4.6'); ui.inrWhen('24h');
+  ok('an INR of 4 or above: no dose instruction for a day that is put off', ui.head() === 'Delay invasive treatment' && !/Miss the morning dose/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.proc('flap'); ui.pt('valve'); ui.pt('vte'); ui.pt('cardioversion');
+  ok('what the patient has reads as a sentence', /The patient has a prosthetic metal heart valve, has had a pulmonary embolism or deep vein thrombosis in the last 3 months and is anticoagulated for cardioversion\. Anticoagulation must not be interrupted/.test(ui.result()), ui.result().slice(0, 500));
+}
+
+section('Every combination of one or two drugs');
+{
+  const { win } = boot();
+  const drugs = win.DRUGS.map((d) => d.id), sets = [];
+  drugs.forEach((a, i) => { sets.push([a]); drugs.slice(i + 1).forEach((b) => sets.push([a, b])); });
+  const vka = ['warfarin', 'acenocoumarol', 'phenindione'], lmwh = ['dalteparin', 'enoxaparin', 'tinzaparin'];
+  const wrong = {}; let answered = 0; const note = (k, d) => { wrong[k] = wrong[k] || d; };
+  for (const set of sets) for (const proc of ['la-idb', 'simple-ext', 'flap']) for (const pt of [null, ...win.PATIENT.map((x) => x.id)])
+    for (const riva of set.includes('rivaroxaban') ? ['am', 'pm', 'bd'] : [null]) for (const edox of set.includes('edoxaban') ? ['am', 'pm'] : [null])
+      for (const [inr, when] of set.some((d) => vka.includes(d)) ? [['', null], ['2.5', '24h'], ['3.9', 'old'], ['4', '24h']] : [['', null]])
+        for (const dose of set.some((d) => lmwh.includes(d)) ? ['proph', 'treat', 'unsure', null] : [null]) {
+          win.reset(); const S = win.S;
+          set.forEach((d) => { S.drugs[d] = true; }); S.procs[proc] = true; if (pt) S.patient[pt] = true;
+          Object.assign(S, { rivaTime: riva, edoxTime: edox, inr, inrWhen: when, lmwhDose: dose });
+          const r = win.plan(), at = [set.join('+'), proc, pt, riva, edox, inr && `INR ${inr} ${when}`, dose].filter(Boolean).join(', ');
+          if (r.empty) continue; answered++;
+          const lines = [r.sub, ...r.consult, ...r.before, ...r.day, ...r.during, ...r.cautions, ...r.after, ...r.prescribing].filter(Boolean), t = lines.join(' ');
+          const change = r.day.some((x) => /^(Miss|Delay)/.test(x));
+          if (/undefined|null|NaN|ssris|snris|nsaids/.test(t)) note('broken text', at);
+          if (new Set(lines).size !== lines.length) note('the same line twice', at);
+          if (change && r.consult.length && !r.dayIfAgreed) note('take advice first, yet an instruction to change a dose', at);
+          if (r.level !== 'consult' && r.level !== 'adjust' && r.day.length) note('a dose instruction under a plan that has none', at);
+          if (r.level === 'adjust' && !r.day.length) note('adjust the dose, with no instruction', at);
+          if (S.patient.valve && change) note('a dose change with a metal valve', at);
+          if (set.every((d) => win.DRUGS.find((x) => x.id === d).cls === 'ap') && proc !== 'la-idb' && !(pt && win.PATIENT.find((x) => x.id === pt).grp === 'cond') && r.level !== 'ok') note('antiplatelets alone not treated through', at);
+        }
+  ok(`${answered.toLocaleString('en-GB')} plans, none contradicting itself`, Object.keys(wrong).length === 0 && answered > 8000, JSON.stringify(wrong));
 }
 
 section('If you prescribe');
@@ -268,7 +321,7 @@ section('Page');
   ui.drug('apixaban'); ui.proc('flap');
   const t = win.__ac.planText();
   ok('the copied plan carries the headline and the dose instruction', /Adjust the dose on the day/.test(t) && /Miss the morning dose of apixaban/.test(t));
-  ok('and the version', /v0\.3\.0/.test(t));
+  ok('and the version', /v0\.3\.1/.test(t));
   doc.querySelector('#clear').click();
   ok('one tap on Clear only arms it', !/Select the patient/.test(ui.result()) && /Tap again/.test(doc.querySelector('#clear').textContent));
   ok('the pinned answer shows while the plan is out of view', !!doc.querySelector('.peek') && /\S/.test(doc.querySelector('.peek-v').textContent));

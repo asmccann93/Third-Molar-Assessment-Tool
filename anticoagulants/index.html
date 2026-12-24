@@ -564,7 +564,7 @@ function armTwice(btn, armedText, fn) {
 
 "use strict";
 
-var APP_VERSION = "0.3.0";
+var APP_VERSION = "0.3.1";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ----------
@@ -626,18 +626,18 @@ var PROC_GROUPS = [
 ];
 
 var PATIENT = [
-  { id: "valve", grp: "keep", name: "Prosthetic metal heart valve" },
-  { id: "stent", grp: "keep", name: "Coronary stent" },
-  { id: "vte", grp: "keep", name: "Pulmonary embolism or deep vein thrombosis in the last 3 months" },
-  { id: "cardioversion", grp: "keep", name: "Anticoagulated for cardioversion" },
-  { id: "renal", grp: "cond", name: "Chronic kidney failure" },
-  { id: "liver", grp: "cond", name: "Liver disease" },
-  { id: "haemmalig", grp: "cond", name: "Blood cancer or myelodysplastic disorder" },
-  { id: "chemo", grp: "cond", name: "Recent or current chemotherapy or radiotherapy", eg: "chemotherapy in the last 3 months, or total body irradiation in the last 6 months" },
-  { id: "hf", grp: "cond", name: "Advanced heart failure" },
-  { id: "coag", grp: "cond", name: "Inherited bleeding disorder", eg: "haemophilia, von Willebrand disease" },
-  { id: "platelet", grp: "cond", name: "Platelet disorder, inherited or acquired", eg: "immune thrombocytopenia" },
-  { id: "ctd", grp: "cond", name: "Connective tissue disorder", eg: "Ehlers-Danlos syndrome" },
+  { id: "valve", grp: "keep", name: "Prosthetic metal heart valve", says: "has a prosthetic metal heart valve" },
+  { id: "stent", grp: "keep", name: "Coronary stent", says: "has a coronary stent" },
+  { id: "vte", grp: "keep", name: "Pulmonary embolism or deep vein thrombosis in the last 3 months", says: "has had a pulmonary embolism or deep vein thrombosis in the last 3 months" },
+  { id: "cardioversion", grp: "keep", name: "Anticoagulated for cardioversion", says: "is anticoagulated for cardioversion" },
+  { id: "renal", grp: "cond", name: "Chronic kidney failure", says: "has chronic kidney failure" },
+  { id: "liver", grp: "cond", name: "Liver disease", says: "has liver disease" },
+  { id: "haemmalig", grp: "cond", name: "Blood cancer or myelodysplastic disorder", says: "has a blood cancer or myelodysplastic disorder" },
+  { id: "chemo", grp: "cond", name: "Recent or current chemotherapy or radiotherapy", says: "is having, or has recently had, chemotherapy or radiotherapy", eg: "chemotherapy in the last 3 months, or total body irradiation in the last 6 months" },
+  { id: "hf", grp: "cond", name: "Advanced heart failure", says: "has advanced heart failure" },
+  { id: "coag", grp: "cond", name: "Inherited bleeding disorder", says: "has an inherited bleeding disorder", eg: "haemophilia, von Willebrand disease" },
+  { id: "platelet", grp: "cond", name: "Platelet disorder, inherited or acquired", says: "has a platelet disorder", eg: "immune thrombocytopenia" },
+  { id: "ctd", grp: "cond", name: "Connective tissue disorder", says: "has a connective tissue disorder", eg: "Ehlers-Danlos syndrome" },
   { id: "cytotoxic", grp: "meds", name: "Cytotoxic or bone marrow-suppressing drugs", eg: "methotrexate, azathioprine" },
   { id: "biologic", grp: "meds", name: "Biologic immunosuppressants", eg: "infliximab, adalimumab" },
   { id: "nsaid", grp: "meds", name: "Regular NSAIDs", eg: "ibuprofen, diclofenac, naproxen" },
@@ -739,7 +739,9 @@ function plan() {
   var keep = chosen(PATIENT, pt).filter(function (p) { return p.grp === "keep"; });
   var conds = chosen(PATIENT, pt).filter(function (p) { return p.grp === "cond"; });
   var meds = chosen(PATIENT, pt).filter(function (p) { return p.grp === "meds"; });
-  var names = function (xs) { return xs.map(function (x) { return x.name.toLowerCase(); }); };
+  // Mid-sentence, but not "ssris or snris".
+  var names = function (xs) { return xs.map(function (x) { return /^[A-Z]{2}/.test(x.name) ? x.name : x.name.charAt(0).toLowerCase() + x.name.slice(1); }); };
+  var says = function (xs) { return "The patient " + listOf(xs.map(function (x) { return x.says; })); };
 
   var r = { risk: risk, consult: [], before: [], day: [], during: [], after: [], cautions: [], prescribing: [] };
 
@@ -753,6 +755,9 @@ function plan() {
   if (vka.length) addRx("vka");
   if (lmwh.length) addRx("lmwh");
   ap.forEach(function (d) { addRx(d.id); });
+  // The plain NSAID line goes where a fuller one for another of the drugs covers it.
+  var nsaid = r.prescribing.filter(function (t) { return /^NSAIDs/.test(t); });
+  if (nsaid.length > 1) r.prescribing = r.prescribing.filter(function (t) { return t !== "NSAIDs add to the bleeding risk. Use paracetamol instead."; });
 
   /* ---- procedures unlikely to cause bleeding ---- */
   if (risk === 0) {
@@ -784,7 +789,7 @@ function plan() {
       : "It is not known whether the low molecular weight heparin is at a prophylactic or a treatment dose. Check the dose against the ranges shown above, or ask the prescriber; a treatment dose needs their advice.");
   }
   if (conds.length) {
-    r.consult.push("The patient has " + listOf(names(conds)) + ", which may add to the bleeding risk. Ask their GP or specialist how far the condition affects bleeding before treating.");
+    r.consult.push(says(conds) + ", which may add to the bleeding risk. Ask their GP or specialist how far the condition affects bleeding before treating.");
   }
 
   // Warfarin and other vitamin K antagonists: the INR decides.
@@ -822,7 +827,7 @@ function plan() {
     }
   }
   if (adjust.length && keep.length) {
-    r.consult.push("The patient has " + listOf(names(keep)) + ". Anticoagulation must not be interrupted, so do not ask them to miss or delay a dose. Ask the prescriber how to manage this higher-risk procedure.");
+    r.consult.push(says(keep) + ". Anticoagulation must not be interrupted, so do not ask them to miss or delay a dose. Ask the prescriber how to manage this higher-risk procedure.");
     adjust = [];
   }
 
@@ -849,6 +854,11 @@ function plan() {
     r.sub = vka.length ? "The INR is " + inr.value + ", which is below 4." : "";
   }
 
+  /* A dose change is an instruction to pass on only when nothing stands in its
+     way. Until 24 December 2026 it was headed "Tell the patient" even under a plan
+     that said not to change the medication without advice. */
+  r.dayIfAgreed = r.consult.length > 0;
+  if (inrStop) adjust = [];
   r.day = adjust;
   if (adjust.length) {
     r.day.push("From the next day, take every dose as usual. Do not miss further doses unless a clinician advises it to control bleeding.");
@@ -979,6 +989,8 @@ function renderPatient() {
   }).join("");
 }
 
+function dayHead(p) { return p.dayIfAgreed ? "Only if the advice agrees, tell the patient" : "Tell the patient"; }
+
 var RISK_TEXT = ["Unlikely to cause bleeding", "Likely to cause bleeding, low risk of complications", "Likely to cause bleeding, higher risk of complications"];
 
 function section(title, items, cls) {
@@ -1004,7 +1016,7 @@ function renderResult() {
     '<div><span class="k">Procedure</span><span class="v">' + esc(RISK_TEXT[p.risk]) + "</span></div></div>" +
     section("Take advice first", p.consult, "warn") +
     section("Before the appointment", p.before) +
-    section("Tell the patient", p.day, "key") +
+    section(dayHead(p), p.day, p.dayIfAgreed ? "" : "key") +
     section("During treatment", p.during) +
     section("Watch for", p.cautions, "warn") +
     section("Afterwards", p.after) +
@@ -1022,7 +1034,7 @@ function planText() {
   lines.push(p.headline + (p.sub ? ". " + p.sub : ""));
   lines.push("Medication: " + listOf(chosen(DRUGS, S.drugs).map(function (d) { return d.name; })));
   lines.push("Procedure: " + RISK_TEXT[p.risk]);
-  [["Take advice first", p.consult], ["Before the appointment", p.before], ["Tell the patient", p.day],
+  [["Take advice first", p.consult], ["Before the appointment", p.before], [dayHead(p), p.day],
    ["During treatment", p.during], ["Watch for", p.cautions], ["Afterwards", p.after], ["If you prescribe", p.prescribing]]
     .forEach(function (s) {
       if (!s[1].length) return;

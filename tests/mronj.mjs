@@ -142,9 +142,16 @@ section('Denosumab stopped more than 9 months ago');
 
 section('No risk, and uncertain risk');
 {
-  const { ui } = boot();
+  const { ui, $ } = boot();
   ui.drug('calcium');
-  ok('calcium and vitamin D alone: no increased risk', ui.head() === 'No increased risk of MRONJ');
+  ok('calcium and vitamin D alone: a previous MRONJ is still asked about, but not whether the drug is starting',
+    /had MRONJ before/.test(ui.result()) && !$('[data-stage]') && !!$('[data-previous]'));
+  ui.set('previous', 'no');
+  ok('with none, no increased risk', ui.head() === 'No increased risk of MRONJ' && /Treat as normal/.test(ui.result()));
+  ui.set('previous', 'yes');
+  ok('with one, higher risk, and the drug behind it to be found', ui.head() === 'Higher risk of MRONJ' && /find out which one the patient took/.test(ui.result()) &&
+    !/Treat as normal/.test(ui.result()) && !/stop the drug/.test(ui.result()), ui.head());
+  ui.set('previous', 'no');
   ui.drug('alendronate');
   ok('choosing a real drug clears the supplements-only option', !ui.result().includes('Calcium and vitamin D supplements on their own'));
 }
@@ -153,6 +160,54 @@ section('No risk, and uncertain risk');
   ui.drug('romosozumab'); ui.set('previous', 'no'); ui.set('stage', 'established');
   ok('a drug with only a possible link: risk not established, cautious approach', ui.head() === 'Risk not established' &&
     /more cautious approach/.test(ui.result()), ui.head());
+}
+
+{
+  const { ui } = boot();
+  ui.drug('prolia'); ui.set('reason', 'benign'); ui.set('dmab', 'no'); ui.set('steroids', 'no'); ui.set('previous', 'no'); ui.set('stage', 'established'); ui.radio();
+  ok('radiotherapy to the jaws is flagged even when the drug no longer counts', ui.head() === 'No increased risk from these drugs now' &&
+    /osteoradionecrosis/.test(ui.result()) && !/Treat as normal/.test(ui.result()), ui.result().slice(0, 300));
+}
+{
+  const { ui } = boot();
+  ui.drug('xgeva'); ui.set('reason', 'benign'); ui.set('dmab', 'yes'); ui.set('steroids', 'no'); ui.set('previous', 'no'); ui.set('stage', 'established');
+  ok('Xgeva is the cancer dose, whatever it is given for', ui.head() === 'Higher risk of MRONJ' && /at the dose used for cancer/.test(ui.result()), ui.head());
+}
+
+section('Brand names sit under the forms they come in');
+{
+  const { doc } = boot();
+  const eg = (id) => doc.querySelector(`[data-drug="${id}"] .med-eg`).textContent;
+  ok('Quodixor is a tablet only', /Quodixor/.test(eg('ibandronic-oral')) && !/Quodixor/.test(eg('ibandronic-iv')));
+  ok('Bonviva, Bondronat and Iasibon come as both', ['Bonviva', 'Bondronat', 'Iasibon'].every((b) => eg('ibandronic-oral').includes(b) && eg('ibandronic-iv').includes(b)));
+}
+
+section('Every combination of one or two drugs, and every answer');
+{
+  const { win } = boot();
+  const ids = win.DRUGS.map((d) => d.id), sets = [];
+  ids.forEach((a, i) => { sets.push([a]); ids.slice(i + 1).forEach((b) => sets.push([a, b])); });
+  const wrong = {}; let n = 0, answered = 0;
+  const note = (k, d) => { wrong[k] = wrong[k] || d; };
+  for (const set of sets) for (const reason of ['benign', 'cancer']) for (const years of ['under5', '5plus', 'unsure'])
+    for (const recent of ['yes', 'no']) for (const steroids of ['no', 'yes']) for (const previous of [null, 'no', 'yes'])
+      for (const stage of [null, 'starting', 'established']) for (const radio of [false, true]) {
+        win.reset(); const S = win.S;
+        set.forEach((d) => { S.drugs[d] = true; });
+        Object.assign(S, { reason, bpYears: years, dmabRecent: recent, steroids, previous, stage, radiotherapy: radio });
+        const r = win.assess(), at = [set.join('+'), reason, years, `denosumab recent ${recent}`, `steroids ${steroids}`, `previous ${previous}`, stage, radio && 'radiotherapy'].filter(Boolean).join(', ');
+        n++; if (r.empty) continue; answered++;
+        const lines = [r.sub, ...r.why, ...r.cautions, ...r.starting, ...r.general, ...r.extraction, ...r.healing, ...r.talk].filter(Boolean), t = lines.join(' ');
+        if (/undefined|null|NaN/.test(t)) note('broken text', at);
+        if (new Set(lines).size !== lines.length) note('the same line twice', at);
+        if (previous === 'yes' && r.level !== 'high') note('a previous MRONJ not at higher risk', at);
+        if (radio && !/osteoradionecrosis/.test(t)) note('radiotherapy not mentioned', at);
+        if (radio && /Treat as normal/.test(t)) note('radiotherapy, yet treat as normal', at);
+        const active = win.need().bp || win.need().aa || (win.need().dmab && recent === 'yes');
+        if (active && reason === 'cancer' && r.level !== 'high') note('a cancer drug not at higher risk', at);
+        if (active && win.need().known && steroids === 'yes' && reason === 'benign' && r.level !== 'high') note('steroids alongside not at higher risk', at);
+      }
+  ok(`${answered.toLocaleString('en-GB')} results, none contradicting the guidance or itself`, Object.keys(wrong).length === 0 && answered > 20000, JSON.stringify(wrong));
 }
 
 section('What it never advises');
@@ -180,7 +235,7 @@ section('Page');
   const { ui, win, doc, errors } = boot();
   ui.drug('alendronate'); ui.benign({ years: 'under5' });
   const t = win.__mronj.planText();
-  ok('the copied text carries the risk group and the version', /Low risk of MRONJ/.test(t) && /v0\.3\.0/.test(t));
+  ok('the copied text carries the risk group and the version', /Low risk of MRONJ/.test(t) && /v0\.3\.1/.test(t));
   doc.querySelector('#clear').click();
   ok('one tap on Clear only arms it', !/Select the patient/.test(ui.result()) && /Tap again/.test(doc.querySelector('#clear').textContent));
   ok('the pinned answer shows while the plan is out of view', !!doc.querySelector('.peek') && /\S/.test(doc.querySelector('.peek-v').textContent));
