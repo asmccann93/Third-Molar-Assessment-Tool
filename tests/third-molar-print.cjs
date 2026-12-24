@@ -21,7 +21,7 @@ const { execFileSync } = require('node:child_process');
 const ROOT = require('node:path').resolve(__dirname, '..');
 const PAGE = process.env.TM_PAGE || '/third-molar/';
 const OUT = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'tm-print-'));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png',
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp',
                 '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 let pass = 0, fail = 0;

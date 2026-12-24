@@ -168,6 +168,40 @@ for (const tool of TOOLS) {
   if (!/ostbFit|ostb-fit/.test(index)) problems.push(`${tool.name}: the bar has no script to bring the current tool into view on a phone.`);
 }
 
+/* --- 2b. the third molar page stays light, and works offline in full --------
+   Until 24 December 2026 its drawings and its PDF maker were embedded in the
+   page: 1.7 MB to download and read before the first question, and a second
+   copy fetched for offline use. They are files now, so the things that can go
+   wrong are the page growing back, and the offline list naming a file that is
+   not there or belongs to another release. */
+{
+  const dir = path.join(root, "third-molar");
+  const page = read(path.join(dir, "index.html")) || "";
+  const worker = read(path.join(dir, "sw.js")) || "";
+  const kb = Math.round(Buffer.byteLength(page) / 1024);
+  if (kb > 400) problems.push(`Third Molar: index.html is ${kb} KB (limit 400). Everything in it is downloaded and read before the first question appears.`);
+  if (/data:image\/[a-z]+;base64,[A-Za-z0-9+/]{4000}/.test(page)) problems.push(`Third Molar: a drawing is embedded in index.html. Save it in third-molar/img/ and refer to it by name.`);
+  let list = null;
+  try {
+    list = new Function("self", `${worker}\n;return { EXTRAS, CACHE };`)({ addEventListener() {} });
+  } catch (e) {
+    problems.push(`Third Molar: could not read the offline list from sw.js (${e.message}).`);
+  }
+  if (list) {
+    const files = list.EXTRAS.map((u) => u.split("?")[0]);
+    for (const f of files) {
+      const at = f.startsWith("/") ? path.join(root, f) : path.join(dir, f);
+      if (!fs.existsSync(at)) problems.push(`Third Molar: sw.js saves ${f} for offline use, but there is no such file.`);
+    }
+    for (const f of fs.existsSync(path.join(dir, "img")) ? fs.readdirSync(path.join(dir, "img")) : []) {
+      if (f.endsWith(".webp") && !files.includes(`./img/${f}`)) problems.push(`Third Molar: img/${f} is not in the offline list in sw.js, so it is missing without a connection.`);
+    }
+    const v = ((list.EXTRAS.find((u) => u.includes("pdf.js")) || "").match(/[?&]v=([\d.]+)/) || [])[1];
+    if (!v || !page.includes(`"${v}"`)) problems.push(`Third Molar: sw.js saves pdf.js for version ${v || "(none)"}, which is not the version of index.html.`);
+    if (v && !list.CACHE.startsWith(`tm-v${v.replace(/\./g, "-")}`)) problems.push(`Third Molar: the cache is "${list.CACHE}" but the PDF maker it saves is for ${v}.`);
+  }
+}
+
 /* --- 3. the private tool ---------------------------------------------------
    Absent is fine: this script still has to run against trees from before AI
    Notes existed, and against the four public tools on their own. Present means

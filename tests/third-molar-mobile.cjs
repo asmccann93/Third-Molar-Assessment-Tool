@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path');
 const ROOT = require('node:path').resolve(__dirname, '..');
 const PAGE=process.env.TM_PAGE||'/third-molar/';
-const T={'.html':'text/html','.js':'text/javascript','.png':'image/png','.woff2':'font/woff2','.json':'application/json','.webmanifest':'application/manifest+json'};
+const T={'.html':'text/html','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json','.webmanifest':'application/manifest+json'};
 let pass=0,fail=0;
 const ok=(l,c,d='')=>{if(c){pass++;console.log(`  PASS  ${l}`);}else{fail++;console.log(`  FAIL  ${l}${d?'  — '+d:''}`);}};
 const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]);let f=path.join(ROOT,u);if(u.endsWith('/'))f=path.join(f,'index.html');

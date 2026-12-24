@@ -1,22 +1,24 @@
 # Third molar tool — source
 
-`bundle_entry.jsx` is the source for `/third-molar/index.html`. Until 21 Aug 2026
+`bundle_entry.jsx` is the source for `/third-molar/index.html`, and `pdf.js`
+here is the source for `/third-molar/pdf.js`, the PDF summary. Until 21 Aug 2026
 only the built page was in the repo, which is how `html_head.txt` was able to
 drift three commits out of date without anyone noticing.
 
 ## Build
 
 ```
-npm install react@19.2.5 react-dom@19.2.5 pdf-lib esbuild@0.28.2
-
-npx esbuild bundle_entry.jsx \
-  --bundle --minify --format=iife \
-  --loader:.jsx=jsx --jsx=automatic \
-  --define:process.env.NODE_ENV='"production"' \
-  --outfile=bundle.js
-
-cat ../html_head.txt bundle.js ../html_tail.txt > ../index.html
+npm install react@19.2.5 react-dom@19.2.5 pdf-lib@1.17.1 esbuild@0.28.2 --no-save
+node third-molar/src/build.mjs
 ```
+
+That writes `../index.html` (`html_head.txt` + the bundle + `html_tail.txt`) and
+`../pdf.js`. For a new version, change `APP_VERSION` here and, in `../sw.js`,
+both `CACHE` and the `pdf.js?v=` address. `site-check.js` fails if they differ.
+
+The drawings live in `../img/`: the PNG artwork, and the `.webp` the page shows,
+made by `pictures.mjs`. A new drawing also has to be named in `PICTURES` in
+`../sw.js`, or it is missing without a connection; `site-check.js` checks that.
 
 React 19.2.5 is not a guess — it is the version embedded in the deployed bundle.
 Building against a different major will produce a different runtime.
@@ -228,3 +230,31 @@ been confirmed to rebuild byte-for-byte to the live bundle).
 Tests: every walk gained the new step; `third-molar.cjs` has 80 checks (was 70),
 covering the inversion, singular and plural wording, the withheld figures, a
 weakened-but-not-contraindicating crown, and the pre-v1.7.0 record.
+
+## What changed on 24 December 2026 (v1.9.0): opening speed
+
+Measured on a phone-speed processor with the site's real files, compressed as
+Vercel compresses them:
+
+| | v1.8.0 | v1.9.0 |
+| --- | --- | --- |
+| First open, slow 4G (1.6 Mbps) | 6.2 s | 1.0 s |
+| First open, weak Wi-Fi (5 Mbps) | 2.3 s | 0.5 s |
+| Next open, slow 4G | 0.8 s | 0.5 s |
+| Saved copy on the device, Wi-Fi connected but not answering | never (over 45 s) | 2.6 s |
+
+Four causes, four fixes. No clinical wording, question or score changed.
+
+- **The 23 drawings were embedded in the page**, over half of its 1.7 MB. They
+  are files now, fetched once a tooth is picked.
+- **The PDF maker loaded before the first question.** It is `pdf.js` now, fetched
+  when a summary opens.
+- **The page was downloaded twice on a first visit**, once to show it and once,
+  as `./index.html`, to save it.
+- **The saved copy was only used when the browser knew it was offline.** A
+  connection that is up but silent is not "offline", so the page waited on it.
+  `sw.js` now waits two and a half seconds, then opens the saved copy; the late
+  answer still replaces it for next time.
+
+`tests/third-molar-load.cjs` covers all of it, and `site-check.js` fails if the
+page grows past 400 KB or the offline list names a file that is not there.

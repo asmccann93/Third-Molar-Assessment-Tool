@@ -24,7 +24,7 @@ const path = require('node:path');
 
 const ROOT = require('node:path').resolve(__dirname, '..');
 const PAGE = process.env.TM_PAGE || '/third-molar/';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png',
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp',
                 '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 let pass = 0, fail = 0;

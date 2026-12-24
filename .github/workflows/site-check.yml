@@ -202,6 +202,10 @@ jobs:
           TM_ARCH=lower node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
           echo "== third-molar-print (upper)"
           TM_ARCH=upper node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
+          # Without the shim, which blocks service workers: this one is about the
+          # service worker (offline, silent Wi-Fi, a new release).
+          echo "== third-molar-load"
+          node tests/third-molar-load.cjs
 
       - name: Cache names must move when a tool changes
         env:

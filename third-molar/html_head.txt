@@ -210,8 +210,8 @@
   }
 </style>
 <style>
-  /* Shown until React mounts and replaces #root. The bundle is 1.7 MB, so on a
-     phone or surgery wi-fi this is several seconds of otherwise blank white. */
+  /* Shown until React mounts and replaces #root: a moment since the drawings and
+     the PDF maker left this page (24 December 2026), several seconds before. */
   .tmboot{max-width:700px;margin:0 auto;padding:48px 20px;}
   .tmboot-eyebrow{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11px;
     letter-spacing:.08em;text-transform:uppercase;color:#4A6FA5;}
