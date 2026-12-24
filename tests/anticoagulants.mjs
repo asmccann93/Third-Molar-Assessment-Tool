@@ -83,8 +83,29 @@ section('DOACs');
   ui.proc('flap');
   ok('a higher-risk procedure: adjust the dose', ui.head() === 'Adjust the dose on the day', ui.head());
   ok('apixaban (twice daily): miss the morning dose, take the evening dose',
-    /Miss the morning dose of apixaban on the day of treatment, and take the usual evening dose/.test(ui.result()));
-  ok('and back to the usual schedule the next day', /return to the usual schedule/.test(ui.result()));
+    /Miss the morning dose of apixaban on the day of treatment\. Take the usual evening dose/.test(ui.result()));
+  ok('but no earlier than 4 hours after bleeding has stopped',
+    /Take the usual evening dose, but no earlier than 4 hours after bleeding has stopped/.test(ui.result()));
+  ok('and back to the usual schedule the next day, missing no further doses',
+    /From the next day, take every dose as usual\. Do not miss further doses/.test(ui.result()));
+  ok('with a call to the practice if bleeding starts again', /If bleeding starts again, before or after the dose is taken, contact the practice/.test(ui.result()));
+  ok('and the urgent case: later in the day if the morning dose was already taken',
+    /already taken a morning dose, carry it out later in the day where possible/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.proc('simple-ext'); ui.pt('vte');
+  ok('after a recent DVT or PE: wait for the standard dose before bleeding treatment',
+    /higher dose for the first 1 to 3 weeks/.test(ui.result()) && /until they are on the standard dose/.test(ui.result()));
+  ui.proc('simple-ext'); ui.proc('flap');
+  ok('and no dose change for a higher-risk procedure, so no urgent-dose note either',
+    ui.head() === 'Seek advice before treating' && !/already taken a morning dose/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('rivaroxaban'); ui.riva('pm'); ui.proc('flap');
+  ok('an evening once-daily dose has no morning dose to worry about', !/already taken a morning dose/.test(ui.result()));
+  ok('a flap procedure may be judged less invasive', /may be treated as low risk/.test(ui.result()));
 }
 {
   const { ui } = boot();
@@ -130,7 +151,8 @@ section('Warfarin and the INR');
   ui.inrWhen('24h'); ui.inr('3.9');
   ok('3.9 is still below the threshold', ui.head() === 'Treat without interrupting medication');
   ui.inr('4');
-  ok('4.0 delays invasive treatment', ui.head() === 'Delay invasive treatment' && /refer the patient if it is urgent/.test(ui.result()), ui.head());
+  ok('4.0 delays invasive treatment', ui.head() === 'Delay invasive treatment' && /If treatment is urgent, refer the patient to secondary care/.test(ui.result()), ui.head());
+  ok('and the anticoagulation service or GP is told', /Tell the patient's anticoagulation service or GP/.test(ui.result()));
   ui.inr('4.8'); ui.proc('flap');
   ok('and so does 4.8 for a higher-risk procedure', ui.head() === 'Delay invasive treatment');
   ui.inr('abc');
@@ -171,6 +193,7 @@ section('Combinations and patient factors');
   ui.drug('apixaban'); ui.drug('clopidogrel'); ui.proc('simple-ext');
   ok('an anticoagulant with an antiplatelet: take advice', ui.head() === 'Seek advice before treating' &&
     /written advice from the patient's cardiologist/.test(ui.result()), ui.head());
+  ok('noting that a short combination course may allow treatment to wait', /only 3 to 4 weeks/.test(ui.result()));
 }
 {
   const { ui } = boot();
@@ -185,14 +208,15 @@ section('Combinations and patient factors');
 {
   const { ui } = boot();
   ui.drug('apixaban'); ui.proc('simple-ext'); ui.pt('ssri');
-  ok('an SSRI: ask the prescriber', ui.head() === 'Seek advice before treating' && /ssris or snris/i.test(ui.result()));
+  ok('an SSRI: a caution, with the prescriber to ask if more is needed',
+    ui.head() === 'Treat without interrupting medication' && /ssris or snris/i.test(ui.result()) && /If you need more information, ask the prescriber/.test(ui.result()), ui.head());
 }
 {
   const { ui } = boot();
   ui.drug('apixaban'); ui.proc('simple-ext'); ui.pt('bleedhx'); ui.pt('remote'); ui.pt('timelimited');
   ok('bleeding history, distance and a set course are cautions, not a refusal', ui.head() === 'Treat without interrupting medication');
-  ok('each is named', /history of prolonged bleeding/.test(ui.result()) && /long way from emergency care/.test(ui.result()) &&
-    /consider waiting until the course has finished/.test(ui.result()));
+  ok('each is named', /Prolonged bleeding in the past/.test(ui.result()) && /long way from emergency care/.test(ui.result()) &&
+    /delay it until the course has finished where possible/.test(ui.result()));
 }
 {
   const { ui } = boot();
@@ -200,13 +224,51 @@ section('Combinations and patient factors');
   ok('a high INR outranks the advice to consult', ui.head() === 'Delay invasive treatment');
 }
 
+section('If you prescribe');
+{
+  const { ui } = boot();
+  ui.drug('apixaban'); ui.proc('bpe');
+  ok('carbamazepine is to be avoided with apixaban, dabigatran or rivaroxaban', /Avoid it with apixaban, dabigatran or rivaroxaban/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('clopidogrel'); ui.proc('bpe');
+  ok('omeprazole and fluconazole are to be avoided with clopidogrel', /Fluconazole and omeprazole may reduce it too, and should be avoided/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('warfarin'); ui.proc('bpe');
+  ok('fluconazole raises the INR to a clinically important degree', /Fluconazole also causes a clinically important rise in the INR/.test(ui.result()));
+  ok('metronidazole and other antibiotics: tell the patient and the anticoagulation service', /Metronidazole/.test(ui.result()) && /anticoagulation service/.test(ui.result()));
+}
+{
+  const { ui } = boot();
+  ui.drug('ticagrelor'); ui.proc('bpe');
+  ok('ticagrelor: clarithromycin and carbamazepine to be avoided', /Clarithromycin raises ticagrelor levels/.test(ui.result()) && /Carbamazepine lowers ticagrelor levels/.test(ui.result()));
+}
+{
+  const { ui, $ } = boot();
+  ui.drug('warfarin');
+  ok('the INR question explains what stable means', /no weekly monitoring and no reading above 4 in the last 2 months/.test($('#drug-detail').textContent));
+}
+
+section('Sources');
+{
+  const { $ } = boot();
+  const refs = [...document_refs($)];
+  ok('the sources are numbered and name the 2nd edition (2022)', refs.length === 3 && /2nd ed\. Dundee: SDCEP; 2022/.test(refs[0]));
+  ok('with section numbers for what each part of the tool rests on', /Section 5/.test(refs[0]) && /Section 9/.test(refs[0]));
+  ok('and a link to the guidance', !!$('.sources a[href="https://www.sdcep.org.uk/published-guidance/anticoagulants-and-antiplatelets/"]'));
+}
+function document_refs($) { return [...$('.sources ol.refs').querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ')); }
+
 section('Page');
 {
   const { ui, win, doc, errors } = boot();
   ui.drug('apixaban'); ui.proc('flap');
   const t = win.__ac.planText();
   ok('the copied plan carries the headline and the dose instruction', /Adjust the dose on the day/.test(t) && /Miss the morning dose of apixaban/.test(t));
-  ok('and the version', /v0\.2\.0/.test(t));
+  ok('and the version', /v0\.3\.0/.test(t));
   doc.querySelector('#clear').click();
   ok('one tap on Clear only arms it', !/Select the patient/.test(ui.result()) && /Tap again/.test(doc.querySelector('#clear').textContent));
   ok('the pinned answer shows while the plan is out of view', !!doc.querySelector('.peek') && /\S/.test(doc.querySelector('.peek-v').textContent));

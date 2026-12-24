@@ -186,6 +186,9 @@
 
   .sources ol.refs { margin:8px 0 0; padding-left:20px; }
   .sources ol.refs li { font-size:13px; line-height:1.6; color:var(--soft); margin-bottom:6px; }
+  .sources ol.refs li a { color:inherit; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; }
+  .sources .ref-use { display:block; margin-top:2px; }
+  .sources .reviewed { font-size:13px; color:var(--soft); margin:10px 0 0; }
   .disclaimer { font-size:13px; color:var(--soft); line-height:1.7; border-top:1px solid var(--line); padding-top:16px; margin:0; }
 
   /* Prose pages: about, terms, privacy. */
@@ -473,13 +476,27 @@
   <div id="copy-msg" class="copy-msg noprint" role="status"></div>
 
   <section class="card noprint sources">
-    <h2 class="block">Based on</h2>
+    <h2 class="block">Sources</h2>
     <ol class="refs">
-      <li>Scottish Dental Clinical Effectiveness Programme. Management of Dental Patients Taking
-        Anticoagulants or Antiplatelet Drugs. 2nd ed. Dundee: SDCEP; 2022.</li>
-      <li>Scottish Dental Clinical Effectiveness Programme. Management of Dental Patients Taking
-        Anticoagulants or Antiplatelet Drugs: Quick Reference Guide. 2nd ed. Dundee: SDCEP; 2022.</li>
+      <li>Scottish Dental Clinical Effectiveness Programme. Management of dental patients taking
+        anticoagulants or antiplatelet drugs: dental clinical guidance. 2nd ed. Dundee: SDCEP; 2022
+        [cited 2026 Dec 24]. Available from:
+        <a href="https://www.sdcep.org.uk/published-guidance/anticoagulants-and-antiplatelets/" rel="noopener">https://www.sdcep.org.uk/published-guidance/anticoagulants-and-antiplatelets/</a>
+        <span class="ref-use">Used for: bleeding risk of procedures and patient risk factors (Section 3);
+        managing bleeding risk and haemostatic measures (Section 4); DOACs (Section 5); warfarin and other
+        vitamin K antagonists (Section 6); injectable anticoagulants and LMWH doses (Section 7); antiplatelet
+        drugs (Section 8); anticoagulant and antiplatelet combinations (Section 9); interactions with drugs
+        prescribed by dentists.</span></li>
+      <li>Scottish Dental Clinical Effectiveness Programme. Management of dental patients taking
+        anticoagulants or antiplatelet drugs: quick reference guide. 2nd ed. Dundee: SDCEP; 2022.
+        <span class="ref-use">Used for: summary of the recommendations.</span></li>
+      <li>Scottish Dental Clinical Effectiveness Programme. SDCEP Dental Companion: management of dental
+        patients taking anticoagulants or antiplatelet drugs [Internet]. Dundee: SDCEP [cited 2026 Dec 24].
+        Available from:
+        <a href="https://companion.sdcep.org.uk/management-of-dental-patients-taking-anticoagulants-or-antiplatelet-drugs/" rel="noopener">https://companion.sdcep.org.uk/management-of-dental-patients-taking-anticoagulants-or-antiplatelet-drugs/</a>
+        <span class="ref-use">Online version of reference 1, used to check each statement in this tool.</span></li>
     </ol>
+    <p class="reviewed">Checked against these sources on 24 December 2026. The 2nd edition (2022) is the current SDCEP guidance.</p>
   </section>
 
   <p class="disclaimer">
@@ -547,14 +564,15 @@ function armTwice(btn, armedText, fn) {
 
 "use strict";
 
-var APP_VERSION = "0.2.0";
+var APP_VERSION = "0.3.0";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ----------
    Source: SDCEP, Management of Dental Patients Taking Anticoagulants or
-   Antiplatelet Drugs, 2nd edition (March 2022), and its Quick Reference Guide.
-   Wording is risk-then-action, with no citation in the advice itself; the
-   sources are listed once at the foot of the page. Drafted 22 December 2026. */
+   Antiplatelet Drugs, 2nd edition (March 2022), checked line by line against
+   the SDCEP Dental Companion on 24 December 2026. Wording is risk-then-action,
+   with no citation in the advice itself; the numbered sources are listed once
+   at the foot of the page. */
 
 var DRUGS = [
   { id: "apixaban", name: "Apixaban", eg: "Eliquis \u00b7 twice daily", cls: "doac", bd: true },
@@ -615,7 +633,7 @@ var PATIENT = [
   { id: "renal", grp: "cond", name: "Chronic kidney failure" },
   { id: "liver", grp: "cond", name: "Liver disease" },
   { id: "haemmalig", grp: "cond", name: "Blood cancer or myelodysplastic disorder" },
-  { id: "chemo", grp: "cond", name: "Recent or current chemotherapy or radiotherapy" },
+  { id: "chemo", grp: "cond", name: "Recent or current chemotherapy or radiotherapy", eg: "chemotherapy in the last 3 months, or total body irradiation in the last 6 months" },
   { id: "hf", grp: "cond", name: "Advanced heart failure" },
   { id: "coag", grp: "cond", name: "Inherited bleeding disorder", eg: "haemophilia, von Willebrand disease" },
   { id: "platelet", grp: "cond", name: "Platelet disorder, inherited or acquired", eg: "immune thrombocytopenia" },
@@ -627,7 +645,7 @@ var PATIENT = [
   { id: "carbamazepine", grp: "meds", name: "Carbamazepine" },
   { id: "herbal", grp: "meds", name: "Herbal products", eg: "St John's wort, ginkgo biloba, garlic supplements" },
   { id: "bleedhx", grp: "other", name: "Prolonged bleeding before", eg: "after dental treatment, surgery or an injury" },
-  { id: "timelimited", grp: "other", name: "The medication is a set course, not lifelong" },
+  { id: "timelimited", grp: "other", name: "The medication is a set course, not lifelong", eg: "for example heparin after an operation, or a few weeks of an anticoagulant with an antiplatelet" },
   { id: "remote", grp: "other", name: "A long way from emergency care" }
 ];
 var PATIENT_GROUPS = [
@@ -641,8 +659,8 @@ var PATIENT_GROUPS = [
 var INTERACTIONS = {
   doac: [
     "NSAIDs such as ibuprofen, diclofenac and aspirin add to the bleeding risk. Use paracetamol instead.",
-    "Macrolide antibiotics (clarithromycin, erythromycin, azithromycin) may increase the bleeding risk. Choose another antibiotic where one is suitable.",
-    "Carbamazepine may lower DOAC levels and so its effect."
+    "Macrolide antibiotics (clarithromycin, erythromycin, azithromycin) may increase the bleeding risk, to a varying degree. Consider another antibiotic where one is suitable.",
+    "Carbamazepine lowers DOAC levels. Avoid it with apixaban, dabigatran or rivaroxaban; with edoxaban, avoid it if possible or use it with caution."
   ],
   edoxaban: [
     "Erythromycin raises edoxaban levels. If it is needed, discuss reducing the edoxaban dose with the patient's doctor first."
@@ -651,7 +669,7 @@ var INTERACTIONS = {
     "Metronidazole markedly increases the anticoagulant effect. If it is needed, tell the patient their INR may rise and let their GP or anticoagulation service know so it can be checked.",
     "Other antibiotics (penicillins, macrolides, clindamycin, tetracyclines) can raise the INR in a minority of patients. Do not withhold one that is clinically needed; tell the patient and the anticoagulation service instead.",
     "Miconazole, including the oral gel, causes a clinically important rise in the INR. Avoid it.",
-    "Fluconazole increases the anticoagulant effect.",
+    "Fluconazole also causes a clinically important rise in the INR.",
     "NSAIDs add to the bleeding risk. Use paracetamol instead.",
     "Carbamazepine may reduce the anticoagulant effect."
   ],
@@ -663,7 +681,7 @@ var INTERACTIONS = {
   ],
   clopidogrel: [
     "NSAIDs add to the bleeding risk. Use paracetamol instead.",
-    "Erythromycin may reduce clopidogrel's effect. Fluconazole reduces it too and should be avoided."
+    "Erythromycin may reduce clopidogrel's effect. Fluconazole and omeprazole may reduce it too, and should be avoided."
   ],
   prasugrel: [
     "NSAIDs add to the bleeding risk. Use paracetamol instead."
@@ -671,7 +689,7 @@ var INTERACTIONS = {
   ticagrelor: [
     "NSAIDs add to the bleeding risk. Use paracetamol instead.",
     "Clarithromycin raises ticagrelor levels and should be avoided; azithromycin may raise them too.",
-    "Carbamazepine should be avoided with ticagrelor."
+    "Carbamazepine lowers ticagrelor levels and should be avoided."
   ],
   dipyridamole: [
     "Aspirin adds to the bleeding risk."
@@ -755,7 +773,7 @@ function plan() {
 
   // Reasons to take advice before treating.
   if (anticoag.length && ap.length) {
-    r.consult.push("The patient takes an anticoagulant and an antiplatelet together, which raises the bleeding risk in a way that depends on the combination and the reason for it. Ask the prescriber how the combination bears on this procedure, and do not stop either drug without written advice from the patient's cardiologist.");
+    r.consult.push("The patient takes an anticoagulant and an antiplatelet together, which raises the bleeding risk in a way that depends on the combination and the reason for it. Ask the prescriber how the combination bears on this procedure, and do not stop either drug without written advice from the patient's cardiologist. Some patients take a combination for only 3 to 4 weeks, so it may be possible to delay treatment until it ends.");
   }
   if (anticoag.length > 1) {
     r.consult.push("More than one anticoagulant is recorded (" + listOf(names(anticoag)) + "). This usually means a switch or bridging is under way. Ask the prescriber what the patient is taking on the day of treatment.");
@@ -767,9 +785,6 @@ function plan() {
   }
   if (conds.length) {
     r.consult.push("The patient has " + listOf(names(conds)) + ", which may add to the bleeding risk. Ask their GP or specialist how far the condition affects bleeding before treating.");
-  }
-  if (meds.length) {
-    r.consult.push("The patient also takes " + listOf(names(meds)) + ", which may add to the bleeding risk. Ask the prescriber how it bears on this procedure.");
   }
 
   // Warfarin and other vitamin K antagonists: the INR decides.
@@ -785,8 +800,8 @@ function plan() {
     } else if (inr.empty || S.inrWhen === "old") {
       inrMissing = true;
       r.before.push(inr.empty
-        ? "Check the INR, ideally within 24 hours before treatment. Up to 72 hours before is acceptable if the patient is stably anticoagulated."
-        : "Recheck the INR: it should be measured within 24 hours of treatment, or within 72 hours if the patient is stably anticoagulated.");
+        ? "Check the INR, ideally within 24 hours before treatment. Up to 72 hours before is acceptable if the INR is stable: no weekly monitoring, and no reading above 4 in the last 2 months."
+        : "Recheck the INR: it should be measured within 24 hours of treatment, or within 72 hours if the INR is stable (no weekly monitoring, and no reading above 4 in the last 2 months).");
     }
   }
 
@@ -801,7 +816,7 @@ function plan() {
         r.consult.push("Rivaroxaban is recorded as taken twice a day. The standard timing advice assumes once-daily dosing, so ask the prescriber how to time it around this procedure.");
         continue;
       }
-      if (time === "bd") adjust.push("Miss the morning dose of " + d.name.toLowerCase() + " on the day of treatment, and take the usual evening dose.");
+      if (time === "bd") adjust.push("Miss the morning dose of " + d.name.toLowerCase() + " on the day of treatment. Take the usual evening dose, but no earlier than 4 hours after bleeding has stopped.");
       else if (time === "am") adjust.push("Delay the morning dose of " + d.name.toLowerCase() + " until 4 hours after bleeding has stopped.");
       else adjust.push("Take the usual evening dose of " + d.name.toLowerCase() + ", but no earlier than 4 hours after bleeding has stopped.");
     }
@@ -815,7 +830,7 @@ function plan() {
   if (inrStop) {
     r.level = "stop";
     r.headline = "Delay invasive treatment";
-    r.sub = "The INR is " + inr.value + ", which is 4 or above. Delay treatment, or refer the patient if it is urgent.";
+    r.sub = "The INR is " + inr.value + ", which is 4 or above. Tell the patient's anticoagulation service or GP, and delay invasive treatment until the INR is below 4. If treatment is urgent, refer the patient to secondary care.";
   } else if (r.consult.length) {
     r.level = "consult";
     r.headline = "Seek advice before treating";
@@ -835,11 +850,23 @@ function plan() {
   }
 
   r.day = adjust;
-  if (adjust.length) r.day.push("From the next day, return to the usual schedule.");
+  if (adjust.length) {
+    r.day.push("From the next day, take every dose as usual. Do not miss further doses unless a clinician advises it to control bleeding.");
+    r.day.push("If bleeding starts again, before or after the dose is taken, contact the practice for advice.");
+  }
 
   r.before.unshift("Plan treatment early in the day and early in the week, so there is time to deal with bleeding.");
   if (pt.timelimited) {
-    r.before.push("The medication is a set course. If the treatment is not urgent, consider waiting until the course has finished.");
+    r.before.push("The medication is a set course. If the treatment is not urgent, delay it until the course has finished where possible.");
+  }
+  if (pt.vte && (S.drugs.apixaban || S.drugs.rivaroxaban)) {
+    r.before.push("After an acute DVT or PE, apixaban and rivaroxaban are given at a higher dose for the first 1 to 3 weeks. If the patient is still on the higher dose, delay treatment that is likely to cause bleeding until they are on the standard dose.");
+  }
+  var morningDose = doac.some(function (d) {
+    return d.bd || (d.id === "rivaroxaban" && S.rivaTime === "am") || (d.id === "edoxaban" && S.edoxTime === "am");
+  });
+  if (morningDose && risk === 2 && !keep.length) {
+    r.before.push("If the treatment is urgent and the patient has already taken a morning dose, carry it out later in the day where possible.");
   }
   r.during.push("Limit the area treated first and check for bleeding before going further. Stage extensive or complex work over more than one visit.");
   r.during.push("Treat as atraumatically as possible, using an aspirating syringe and a local anaesthetic with a vasoconstrictor unless one is contraindicated.");
@@ -849,11 +876,17 @@ function plan() {
   r.during.push("Do not let the patient leave until bleeding has stopped.");
   if (ap.length && !aspirinOnly && !anticoag.length) {
     r.cautions.push(ap.length > 1
-      ? "Dual antiplatelet therapy prolongs bleeding. Expect it, and allow time for the socket to settle before the patient leaves."
-      : "Expect bleeding to be prolonged with " + ap[0].name.toLowerCase() + ". Allow time for the socket to settle before the patient leaves.");
+      ? "Dual antiplatelet therapy prolongs bleeding, possibly for up to an hour. Allow time for the socket to settle before the patient leaves."
+      : "Expect bleeding to be prolonged with " + ap[0].name.toLowerCase() + ", possibly for up to an hour. Allow time for the socket to settle before the patient leaves.");
+  }
+  if (meds.length) {
+    r.cautions.push("The patient also takes " + listOf(names(meds)) + ", which may add to the bleeding risk. If you need more information, ask the prescriber before treating.");
   }
   if (pt.bleedhx) {
-    r.cautions.push("A history of prolonged bleeding predicts complications. Ask what happened and how it was managed, treat conservatively, and consider asking the patient's GP or specialist for advice first.");
+    r.cautions.push("Prolonged bleeding in the past may point to bleeding complications this time. Ask what happened and how it was managed, and consider asking the patient's GP or specialist for advice first.");
+  }
+  if (risk === 2 && (S.procs.flap || S.procs.gingival || S.procs.biopsy)) {
+    r.cautions.push("Judge how extensive the procedure is: a less invasive flap procedure, gingival recontouring or biopsy may be treated as low risk.");
   }
   if (pt.remote) {
     r.cautions.push("The patient is a long way from emergency care. Put extra weight on preventing bleeding: a limited first area, packing and sutures, and bleeding stopped before they leave.");
@@ -907,6 +940,7 @@ function renderDetail() {
       '<div class="weight-row"><input class="weight short" id="inr" type="text" inputmode="decimal" autocomplete="off" ' +
       'spellcheck="false" placeholder="e.g. 2.5" aria-invalid="' + bad + '" value="' + esc(S.inr) + '" /></div>' +
       '<div class="field-label mt">When was it measured?</div>' +
+      '<div class="field-hint">Stable means no weekly monitoring and no reading above 4 in the last 2 months.</div>' +
       optsHTML("inrwhen", [["24h", "In the last 24 hours"], ["72h", "In the last 72 hours, INR stable"], ["old", "Longer ago, or INR not stable"]], S.inrWhen) +
       '</div>';
   }

@@ -186,6 +186,9 @@
 
   .sources ol.refs { margin:8px 0 0; padding-left:20px; }
   .sources ol.refs li { font-size:13px; line-height:1.6; color:var(--soft); margin-bottom:6px; }
+  .sources ol.refs li a { color:inherit; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; }
+  .sources .ref-use { display:block; margin-top:2px; }
+  .sources .reviewed { font-size:13px; color:var(--soft); margin:10px 0 0; }
   .disclaimer { font-size:13px; color:var(--soft); line-height:1.7; border-top:1px solid var(--line); padding-top:16px; margin:0; }
 
   /* Prose pages: about, terms, privacy. */
@@ -463,13 +466,38 @@
   <div id="copy-msg" class="copy-msg noprint" role="status"></div>
 
   <section class="card noprint sources">
-    <h2 class="block">Based on</h2>
+    <h2 class="block">Sources</h2>
     <ol class="refs">
-      <li>Scottish Dental Clinical Effectiveness Programme. Oral Health Management of Patients at Risk of
-        Medication-related Osteonecrosis of the Jaw. Dundee: SDCEP; 2017 (reviewed and extant, 2024).</li>
-      <li>Scottish Dental Clinical Effectiveness Programme. Oral Health Management of Patients at Risk of
-        Medication-related Osteonecrosis of the Jaw: Supplement. Dundee: SDCEP; 2024.</li>
+      <li>Scottish Dental Clinical Effectiveness Programme. Oral health management of patients at risk of
+        medication-related osteonecrosis of the jaw: dental clinical guidance. Dundee: SDCEP; 2017
+        (reviewed and extant March 2024) [cited 2026 Dec 24]. Available from:
+        <a href="https://www.sdcep.org.uk/published-guidance/medication-related-osteonecrosis-of-the-jaw/" rel="noopener">https://www.sdcep.org.uk/published-guidance/medication-related-osteonecrosis-of-the-jaw/</a>
+        <span class="ref-use">Used for: risk groups (Section 3); initial management before or soon after the
+        drug starts (Section 4.1); continuing management, extractions, antibiotic prophylaxis, review at
+        8 weeks, drug holidays and denosumab timing (Section 4.2); points to cover with the patient,
+        including the risk after an extraction (Appendix 4).</span></li>
+      <li>Scottish Dental Clinical Effectiveness Programme. Oral health management of patients at risk of
+        medication-related osteonecrosis of the jaw: supplement. Dundee: SDCEP; 2024 Mar [cited 2026 Dec 24].
+        Available from:
+        <a href="https://www.sdcep.org.uk/media/ndhd0dcv/sdcep-mronj-guidance-supplement_march-2024.pdf" rel="noopener">https://www.sdcep.org.uk/media/ndhd0dcv/sdcep-mronj-guidance-supplement_march-2024.pdf</a>
+        <span class="ref-use">Used for: updated incidence figures for cancer and osteoporosis, and drugs with
+        a possible link to MRONJ.</span></li>
+      <li>Scottish Dental Clinical Effectiveness Programme. List of drugs associated with MRONJ: drugs with
+        an MHRA Drug Safety Update. Dundee: SDCEP; updated 2024 Mar 21 [cited 2026 Dec 24]. Available from:
+        <a href="https://www.sdcep.org.uk/media/fjwgsqph/sdcep-mhra-mronj-drugs-list-2024.pdf" rel="noopener">https://www.sdcep.org.uk/media/fjwgsqph/sdcep-mhra-mronj-drugs-list-2024.pdf</a>
+        <span class="ref-use">Used for: drug names, trade names and indications.</span></li>
+      <li>Scottish Dental Clinical Effectiveness Programme. SDCEP Dental Companion: prevention of
+        medication-related osteonecrosis of the jaw [Internet]. Dundee: SDCEP [cited 2026 Dec 24].
+        Available from:
+        <a href="https://companion.sdcep.org.uk/prevention-of-medication-related-osteonecrosis-of-the-jaw/" rel="noopener">https://companion.sdcep.org.uk/prevention-of-medication-related-osteonecrosis-of-the-jaw/</a>
+        <span class="ref-use">Online version of reference 1, used to check each statement in this tool.</span></li>
+      <li>Medicines and Healthcare products Regulatory Agency. Yellow Card scheme [Internet]. London: MHRA
+        [cited 2026 Dec 24]. Available from:
+        <a href="https://yellowcard.mhra.gov.uk/" rel="noopener">https://yellowcard.mhra.gov.uk/</a>
+        <span class="ref-use">Used for: reporting a suspected case of MRONJ.</span></li>
     </ol>
+    <p class="reviewed">Checked against these sources on 24 December 2026. The 2017 guidance was reviewed by
+      SDCEP in March 2024 and remains current; its next scheduled review is in 2029.</p>
   </section>
 
   <p class="disclaimer">
@@ -537,30 +565,31 @@ function armTwice(btn, armedText, fn) {
 
 "use strict";
 
-var APP_VERSION = "0.2.0";
+var APP_VERSION = "0.3.0";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ----------
    Source: SDCEP, Oral Health Management of Patients at Risk of Medication-related
-   Osteonecrosis of the Jaw (2017, reviewed and extant March 2024), and its March
-   2024 supplement for incidence and the drug list. Risk-then-action wording, no
-   citation in the advice itself. Drafted 22 December 2026. */
+   Osteonecrosis of the Jaw (2017, reviewed and extant March 2024), its March 2024
+   supplement for incidence and possibly associated drugs, and the SDCEP list of
+   drugs with an MHRA Drug Safety Update (21 March 2024). Checked line by line on
+   24 December 2026. Risk-then-action wording, no citation in the advice itself. */
 
 var DRUGS = [
-  { id: "alendronate", grp: "bp-oral", name: "Alendronic acid", eg: "alendronate, Fosamax, Binosto", cls: "bp" },
-  { id: "risedronate", grp: "bp-oral", name: "Risedronate", eg: "Actonel", cls: "bp" },
+  { id: "alendronate", grp: "bp-oral", name: "Alendronic acid", eg: "alendronate, Fosamax, Fosavance, Binosto, Bentexo", cls: "bp" },
+  { id: "risedronate", grp: "bp-oral", name: "Risedronate", eg: "Actonel, Actonel Combi", cls: "bp" },
   { id: "ibandronic-oral", grp: "bp-oral", name: "Ibandronic acid tablets", eg: "Bonviva", cls: "bp" },
-  { id: "clodronate", grp: "bp-oral", name: "Sodium clodronate", eg: "Bonefos, Loron", cls: "bp" },
+  { id: "clodronate", grp: "bp-oral", name: "Sodium clodronate", eg: "Bonefos, Clasteon, Loron", cls: "bp" },
   { id: "zoledronic", grp: "bp-iv", name: "Zoledronic acid", eg: "Aclasta, Zometa", cls: "bp" },
-  { id: "ibandronic-iv", grp: "bp-iv", name: "Ibandronic acid infusion", eg: "", cls: "bp" },
-  { id: "pamidronate", grp: "bp-iv", name: "Pamidronate", eg: "", cls: "bp" },
+  { id: "ibandronic-iv", grp: "bp-iv", name: "Ibandronic acid infusion", eg: "Bondronat, Iasibon, Quodixor", cls: "bp" },
+  { id: "pamidronate", grp: "bp-iv", name: "Pamidronate", eg: "Aredia", cls: "bp" },
   { id: "prolia", grp: "dmab", name: "Denosumab, Prolia", eg: "an injection every 6 months, usually for osteoporosis", cls: "dmab" },
   { id: "xgeva", grp: "dmab", name: "Denosumab, Xgeva", eg: "a monthly injection, for cancer", cls: "dmab" },
-  { id: "bevacizumab", grp: "aa", name: "Bevacizumab", eg: "Avastin", cls: "aa" },
+  { id: "bevacizumab", grp: "aa", name: "Bevacizumab", eg: "Avastin, or a biosimilar such as Alymsys, Aybintio, Oyavas, Vegzelma or Zirabev", cls: "aa" },
   { id: "sunitinib", grp: "aa", name: "Sunitinib", eg: "Sutent", cls: "aa" },
   { id: "aflibercept", grp: "aa", name: "Aflibercept", eg: "Zaltrap", cls: "aa" },
   { id: "romosozumab", grp: "possible", name: "Romosozumab", eg: "Evenity", cls: "possible" },
-  { id: "other-possible", grp: "possible", name: "Another drug with a reported possible link", eg: "some kinase inhibitors and monoclonal antibodies, such as everolimus, imatinib, cabozantinib", cls: "possible" },
+  { id: "other-possible", grp: "possible", name: "Another drug with a reported possible link", eg: "such as methotrexate, adalimumab, infliximab, etanercept, rituximab, nivolumab, everolimus, imatinib or cabozantinib", cls: "possible" },
   { id: "calcium", grp: "none", name: "Calcium or vitamin D only", eg: "", cls: "none" }
 ];
 var DRUG_GROUPS = [
@@ -645,7 +674,7 @@ function assess() {
   } else if (n.possible) {
     r.level = "uncertain";
     r.headline = "Risk not established";
-    r.why.push("A possible link with MRONJ has been reported for this drug, but the evidence is of very low certainty and it has not been placed in a risk group. Until more is known, take the more cautious approach used for higher-risk patients.");
+    r.why.push("A possible link with MRONJ has been reported for this drug, but the evidence is of very low certainty and there is no estimate of the risk. There is no separate advice for these drugs, so this plan takes the more cautious approach used for higher-risk patients.");
   } else {
     r.level = "ok";
     r.headline = "No increased risk from these drugs now";
@@ -665,6 +694,7 @@ function assess() {
     r.starting.push("Explain that the risk is small, and do not discourage the patient from starting the drug.");
   }
 
+  r.general.push("Record the patient's risk group in their notes.");
   r.general.push("Carry on with routine dental care as normal.");
   if (cautious) {
     r.extraction.push("Before an extraction or other procedure that affects bone, look for an alternative that avoids it, such as root canal treatment and leaving roots in place where they are not infected.");
@@ -672,24 +702,30 @@ function assess() {
   } else {
     r.extraction.push("Carry out straightforward extractions and other procedures that affect bone in primary care, after discussing the risk with the patient so that consent is valid.");
   }
-  if (S.previous === "yes") r.extraction.push("Consider seeking advice from an oral surgery or special care dentistry specialist before a procedure that affects bone.");
-  if (dmabActive) r.extraction.push("If an invasive procedure is not urgent, consider timing it for the month before the next denosumab injection is due, and ask the prescriber whether that injection can wait until the socket has healed.");
+  r.extraction.push("Seek specialist advice for the same reasons as for any other patient: the drug on its own is not a reason to refer.");
+  if (S.drugs.prolia && S.reason === "benign" && S.dmabRecent === "yes") r.extraction.push("Denosumab every 6 months for osteoporosis: a non-urgent procedure on a tooth without symptoms can be timed for the month before the next injection is due, with that injection delayed until the socket has healed. This needs close liaison with the patient's doctor.");
   r.extraction.push("Do not prescribe antibiotics or an antiseptic mouthwash to prevent MRONJ: there is not enough evidence that they help. Prescribe them only for another clinical reason.");
-  r.extraction.push("Do not advise the patient to stop the drug. A break from a bisphosphonate does not lower the risk, because the drug stays in bone, and any break is for the prescriber to decide.");
+  r.extraction.push(n.bp
+    ? "Do not advise the patient to stop the drug. A break from a bisphosphonate does not lower the risk, because the drug stays in bone, and any break is for the prescriber to decide."
+    : "Do not advise the patient to stop the drug. Any break is for the prescriber to decide.");
 
-  r.healing.push("Ask the patient to get in touch if they notice pain, numbness or altered sensation, or swelling, and review healing at 8 weeks.");
+  r.healing.push("Ask the patient to get in touch if they notice pain, tingling, numbness or altered sensation, or swelling, and review healing at 8 weeks.");
   r.healing.push("If the socket has not healed by 8 weeks and MRONJ is suspected, refer to oral surgery or special care dentistry, following local arrangements.");
   r.healing.push("Refer any patient with signs of MRONJ arising without a procedure: exposed bone in the jaw, or bone that can be probed through a fistula, for more than 8 weeks.");
   r.healing.push("Consider reporting a suspected case through the MHRA Yellow Card scheme.");
 
   r.talk.push("The risk is small. MRONJ is a side effect of the drug, not something dental treatment causes, and the patient should not stop the drug or avoid dental care.");
   if (S.reason === "cancer" || n.aa) {
-    r.talk.push("For drugs given for cancer, the guidance has used a figure of about 1 in 100. More recent studies report up to about 1 in 20, with wide variation between them.");
+    r.talk.push("For drugs given for cancer, the risk has been put at about 1 in 100. More recent studies report up to about 1 in 20, with wide variation between them.");
+    if (n.aa && !n.bp && !n.dmab) r.talk.push("With an anti-angiogenic drug alone, the risk may be lower than with a bisphosphonate or denosumab, but this is highly uncertain.");
     r.talk.push("After an extraction, the risk in cancer patients has been estimated at about 3 in 100.");
   } else if (activeKnown) {
-    r.talk.push("For osteoporosis, MRONJ is rare: about 1 in 1,000 to 1 in 10,000 for bisphosphonates by mouth, and about 4 in 10,000 to 3 in 1,000 over up to 10 years for denosumab.");
+    r.talk.push("For osteoporosis, MRONJ is rare: about 1 in 1,000 to 1 in 10,000. Recent studies put it under 1 in 2,000 for bisphosphonates, and at about 4 in 10,000 to 3 in 1,000 over up to 10 years for denosumab.");
     r.talk.push("After an extraction, the risk in osteoporosis patients has been estimated at about 1 or 2 in 1,000.");
   }
+  if (n.aa && (n.bp || n.dmab)) r.talk.push("Taking an anti-resorptive and an anti-angiogenic drug together may raise the risk further.");
+  r.talk.push("If the patient has implants that were placed before the drug was started, there is a small risk of MRONJ arising around them without any treatment.");
+  if (n.real.some(function (d) { return d.grp === "bp-oral"; })) r.talk.push("Bisphosphonate tablets should not be held in the mouth, as they can damage its lining. The patient should take them as their doctor or pharmacist advised.");
 
   if (S.radiotherapy) {
     r.cautions.push("Radiotherapy to the jaws carries a separate risk, of osteoradionecrosis, which this tool does not assess. Seek advice before an extraction in an irradiated area.");
