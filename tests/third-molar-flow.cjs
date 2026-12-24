@@ -88,6 +88,20 @@ server.listen(0, '127.0.0.1', async () => {
     ok('a tap straight after it does nothing', hasty.tapped > 390 || (/age group/.test(hasty.q) && hasty.pressed === 0), JSON.stringify(hasty));
     ok('and a considered one does', /medical conditions/.test(await moves(btn('26 to 40'))));
 
+    /* The two Yes buttons sit in the same place on consecutive questions, and the
+       browser once reused the pressed one: it faded out of its chosen colour under
+       the next question. */
+    await cover(); await moves(btn('48 (lower right)'));
+    const fresh = await p.evaluate(async () => {
+      const h = () => document.querySelector('#root h2').textContent, yes = () => [...document.querySelectorAll('#root button')].find((x) => x.textContent === 'Yes');
+      const plain = getComputedStyle(yes()).backgroundColor, from = h(); yes().click();
+      while (h() === from) await new Promise(requestAnimationFrame);
+      const seen = []; for (let i = 0; i < 6; i++) { seen.push(getComputedStyle(yes()).backgroundColor); await new Promise(requestAnimationFrame); }
+      return { plain, seen: [...new Set(seen)] };
+    });
+    ok('and the next question never looks answered, not even for a moment', fresh.seen.length === 1 && fresh.seen[0] === fresh.plain, JSON.stringify(fresh));
+    await p.waitForTimeout(420); await moves(yn('Yes')); await moves(btn('26 to 40'));
+
     section('Answers that stop, redirect or open more wait for Continue');
     ok('medical history: Yes stays, and opens the list', await stays(yn('Yes')) && /select all that apply/.test(await text()));
     ok('the foot of the screen says how much of the list is out of sight', /\d+ more below/.test(await p.locator('.tma-nav').innerText()), await p.locator('.tma-nav').innerText());

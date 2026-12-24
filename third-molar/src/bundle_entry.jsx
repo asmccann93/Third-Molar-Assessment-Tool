@@ -649,7 +649,7 @@ const SM_IMPACTED = "smImpacted";
 
 
 
-const APP_VERSION = "1.11.0";
+const APP_VERSION = "1.11.1";
 
 /* The PDF maker (src/pdf.js) is fetched when a summary opens, not with the page.
    The version in the address keeps a page and its PDF maker from the same
@@ -2839,7 +2839,11 @@ function ThirdMolarAssessment() {
             </p>
           )}
           {current.tag && <Tag>{current.tag}</Tag>}
+          {/* Keyed by step, so the next question gets buttons of its own. Without it
+              the browser reused the one just pressed, and it faded from "chosen"
+              under a question nobody had answered. */}
           <QuestionBody
+            key={current.key}
             current={current}
             answers={answers}
             choose={choose}

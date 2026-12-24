@@ -334,3 +334,8 @@ and any bisphosphonate infusion for osteoporosis counts as raised risk. SDCEP pu
 one given for under five years, without steroids, in its low-risk group, and does not
 treat the drug on its own as a reason to refer.
 
+**1.11.1, the same day.** On consecutive Yes/No questions the browser reused the button
+just pressed, so the next question's Yes faded out of its chosen colour for about a tenth
+of a second, as if already answered. Nothing was recorded. `QuestionBody` is keyed by step
+now, and `third-molar-flow.cjs` checks it frame by frame. Seen on the live site straight
+after the release, not by any test.
