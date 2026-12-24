@@ -306,3 +306,31 @@ dash now. Only a damaged saved record could have shown it.
 `tests/third-molar-flow.cjs` covers all of this in real time. The other suites step
 through with `tests/third-molar-steps.cjs`, which moves the page's clock on instead
 of waiting.
+
+## What changed on 24 December 2026 (v1.11.0): advice corrected
+
+Found by reading every sentence the tool can produce (123 cases, 110 texts) against
+SDCEP's guidance on anticoagulants and antiplatelets (2nd edition, 2022) and on MRONJ
+(2017, extant 2024, with its 2024 supplement).
+
+- **Clopidogrel, prasugrel, ticagrelor and dipyridamole: treat without
+  interrupting.** The tool said to consult the prescriber, which is SDCEP's advice
+  for an anticoagulant *with* an antiplatelet. Treating through single or dual
+  antiplatelet therapy is a strong recommendation. A test had pinned the mistake.
+- **That combination now has its own finding**, which replaces the advice for each
+  drug. Before, both were shown, and they contradicted each other.
+- **Direct oral anticoagulants**: a simple extraction does not interrupt the drug,
+  and every next dose waits four hours after haemostasis, including the evening dose
+  of apixaban or dabigatran.
+- **Low molecular weight heparin and denosumab for osteoporosis (Prolia)** can be
+  recorded. Neither sets a referral minimum.
+- **A single nerve sign that is not one of the three RCS England names was reported
+  as being among them.** Only pairs had been tested.
+- The coronectomy entry on the evidence page still said the tool asked about none of
+  the tooth factors. It has since v1.7.0.
+
+Left alone, because it is Aiden's decision: bisphosphonates set a minimum of a DWSI,
+and any bisphosphonate infusion for osteoporosis counts as raised risk. SDCEP puts
+one given for under five years, without steroids, in its low-risk group, and does not
+treat the drug on its own as a reason to refer.
+

@@ -355,7 +355,11 @@ async function readSummary(page) {
       /higher bleeding risk procedure/.test(s.body), '');
     ok('and the advice is to adjust the dose, not to stop the drug',
       /miss the morning dose of apixaban or dabigatran/.test(s.body) &&
-      /delay a morning dose of rivaroxaban or edoxaban until four hours after haemostasis/.test(s.body), '');
+      /delay a morning dose of rivaroxaban or edoxaban/.test(s.body), '');
+    ok('every next dose waits four hours, the evening one of a twice-daily drug included',
+      /The next dose, whether delayed or the usual evening one, is taken no earlier than four hours after haemostasis/.test(s.body), '');
+    ok('and a simple extraction does not interrupt the drug at all',
+      /a simple extraction carries a low risk of bleeding complications, so treat without interrupting/.test(s.body), '');
     ok('the instruction that contradicted SDCEP is gone',
       !/Do not stop the medication without advice from the prescribing clinician/.test(s.body), '');
     ok('and the never-interrupt exceptions are stated',
@@ -370,17 +374,50 @@ async function readSummary(page) {
       /Below 4, treat without interrupting/.test(s.body) &&
       /At 4 or above, delay invasive treatment/.test(s.body), '');
 
-    await run(page, base, { ...easyLower, medical: true, medicalItems: ['Aspirin alone'] });
+    await run(page, base, { ...easyLower, medical: true, medicalItems: ['Aspirin'] });
     s = await readSummary(page);
-    ok('aspirin alone is treated through, not lumped in with the rest',
-      /treat without interrupting the medication/.test(s.body) &&
-      !/consult the prescribing clinician to assess/.test(s.body), '');
+    ok('aspirin is treated through',
+      /Aspirin \u2013 bleeding may be prolonged\. Treat without interrupting the medication/.test(s.body), '');
 
     await run(page, base, { ...easyLower, medical: true,
       medicalItems: ['Clopidogrel, prasugrel, ticagrelor or dipyridamole'] });
     s = await readSummary(page);
-    ok('the other antiplatelets send you to the prescriber',
-      /consult the prescribing clinician to assess how this particular combination/.test(s.body), '');
+    /* This asserted the opposite until 24 December 2026: that a patient on
+       clopidogrel needed the prescriber's advice. That is SDCEP's advice for an
+       anticoagulant WITH an antiplatelet; single or dual antiplatelet therapy is
+       a strong recommendation to treat without interruption. */
+    ok('and so are the other antiplatelets, with or without aspirin',
+      /Clopidogrel, prasugrel, ticagrelor or dipyridamole, with or without aspirin \u2013 bleeding may be prolonged, possibly for up to an hour\. Treat without interrupting the medication/.test(s.body) &&
+      !/Consult the prescribing clinician before planning the extraction, and do not stop either/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true,
+      medicalItems: ['Aspirin', 'Clopidogrel, prasugrel, ticagrelor or dipyridamole'] });
+    s = await readSummary(page);
+    ok('dual therapy gets one finding, not two',
+      /with or without aspirin \u2013 bleeding may be prolonged/.test(s.body) && !/Aspirin \u2013 bleeding/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true,
+      medicalItems: ['A direct oral anticoagulant', 'Aspirin'] });
+    s = await readSummary(page);
+    ok('an anticoagulant with an antiplatelet does go to the prescriber',
+      /An anticoagulant and an antiplatelet drug together/.test(s.body) &&
+      /Consult the prescribing clinician before planning the extraction, and do not stop either drug/.test(s.body), '');
+    ok('in place of the advice for each, which would contradict it',
+      !/miss the morning dose/.test(s.body) && !/Aspirin \u2013 bleeding/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true, medicalItems: ['Low molecular weight heparin'] });
+    s = await readSummary(page);
+    ok('low molecular weight heparin turns on the dose',
+      /On a prophylactic dose, treat without interrupting/.test(s.body) &&
+      /On a treatment dose, consult the prescribing clinician/.test(s.body) && /mechanical heart valve/.test(s.body), '');
+
+    section('Denosumab for osteoporosis can be recorded');
+    await run(page, base, { ...easyLower, medical: true, medicalItems: ['Denosumab for osteoporosis'] });
+    s = await readSummary(page);
+    ok('with its MRONJ risk, and no advice to stop it',
+      /Denosumab for osteoporosis \u2013 a small risk of medication-related osteonecrosis/.test(s.body) && /Do not advise stopping it/.test(s.body), '');
+    ok('and no referral minimum: the drug alone is not a reason to refer',
+      /general dental practitioner/.test(s.provider || '') && !s.escalated, `${s.provider} / ${s.escalated}`);
 
     section('Endocarditis: high risk and moderate risk now part company');
     await run(page, base, { ...easyLower, medical: true,
@@ -495,11 +532,20 @@ async function readSummary(page) {
     ok('while still being recorded and reported',
       /2 radiographic signs of a close relationship/.test(s.body), '');
 
+    /* One such sign was reported as being "among the three" until 24 December
+       2026, the opposite of the truth. Only two were ever tested. */
+    for (const sign of ['Deflection of the root', 'Narrowing of the root', 'Narrowing of the inferior alveolar canal', 'Dark and bifid root apex']) {
+      await run(page, base, { ...easyLower, ianSigns: [sign] });
+      s = await readSummary(page);
+      ok(`one on its own is not said to be among the three (${sign.toLowerCase()})`,
+        /1 radiographic sign of a close relationship between the tooth and the mandibular canal is recorded, though it is not among the three/.test(s.body), '');
+    }
+
     await run(page, base, { ...easyLower,
       ianSigns: ['Darkening of the root', 'Diversion of the inferior alveolar canal'] });
     s = await readSummary(page);
     ok('two endorsed signs do raise it, and prompt a coronectomy',
-      /2 of the three radiographic signs that RCS England associates with nerve injury/.test(s.body) &&
+      /Two of the three radiographic signs that RCS England associates with nerve injury are present/.test(s.body) &&
       /Coronectomy should be considered/.test(s.body), '');
 
     section('The RCS high-risk-of-disease indication, surfaced from answers already held');

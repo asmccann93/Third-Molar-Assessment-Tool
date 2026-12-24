@@ -169,6 +169,9 @@ const MEDICAL_ITEMS = [
   { id: "adrenal", label: "Adrenal insufficiency or long-term corticosteroid therapy" },
   { id: "bisphosphonates", label: "Oral bisphosphonates taken for longer than five years, or IV bisphosphonates for osteoporosis" },
   { id: "cancerBisphosphonates", label: "IV bisphosphonates or antiresorptive therapy at cancer-treatment dose" },
+  /* Added 24 December 2026: until then a patient on Prolia could not be recorded,
+     and the summary said nothing about MRONJ. */
+  { id: "denosumab", label: "Denosumab for osteoporosis (Prolia)" },
   { id: "diabetes", label: "Type 1 or type 2 diabetes" },
   /* Split by drug class on 29 November 2026. SDCEP's advice for a higher
      bleeding risk procedure differs fundamentally between them - miss a dose,
@@ -176,8 +179,9 @@ const MEDICAL_ITEMS = [
      "anticoagulant or antiplatelet therapy" tick could not carry any of it. */
   { id: "warfarin", label: "Warfarin or another vitamin K antagonist" },
   { id: "doac", label: "A direct oral anticoagulant (apixaban, rivaroxaban, edoxaban or dabigatran)" },
-  { id: "aspirin", label: "Aspirin alone" },
-  { id: "antiplatelet", label: "Clopidogrel, prasugrel, ticagrelor or dipyridamole, alone or with aspirin" },
+  { id: "lmwh", label: "Low molecular weight heparin injections (dalteparin, enoxaparin or tinzaparin)" },
+  { id: "aspirin", label: "Aspirin" },
+  { id: "antiplatelet", label: "Clopidogrel, prasugrel, ticagrelor or dipyridamole, with or without aspirin" },
   /* Split by risk level on the same date. NICE now directs dental teams to
      SDCEP for the high-risk group, where prophylaxis IS recommended; the
      previous single "high risk of endocarditis" item gave the moderate-risk
@@ -197,7 +201,16 @@ const RETIRED_MEDICAL_ITEMS = [
 const MEDICAL_ITEMS_ALL = [...MEDICAL_ITEMS, ...RETIRED_MEDICAL_ITEMS];
 
 /* The antithrombotic items, for the advice that applies to all of them. */
-const ANTITHROMBOTIC_IDS = ["warfarin", "doac", "aspirin", "antiplatelet", "anticoag"];
+const ANTICOAGULANT_IDS = ["warfarin", "doac", "lmwh"];
+const ANTIPLATELET_IDS = ["aspirin", "antiplatelet"];
+const ANTITHROMBOTIC_IDS = [...ANTICOAGULANT_IDS, ...ANTIPLATELET_IDS, "anticoag"];
+
+/* An anticoagulant and an antiplatelet together: neither drug's own advice holds,
+   and this takes the place of both. */
+const COMBINED_ANTITHROMBOTICS = {
+  level: "clay",
+  text: "An anticoagulant and an antiplatelet drug together \u2013 the bleeding risk is higher, and depends on the combination and the reason for it. Consult the prescribing clinician before planning the extraction, and do not stop either drug without written advice from the patient's cardiologist. Some patients take a combination for only three to four weeks, so it may be possible to delay the extraction until it ends.",
+};
 
 /* Concise chairside considerations shown in the summary for each medical factor.
    Format: risk, then the action to take. Edit the wording here. */
@@ -223,6 +236,10 @@ const MEDICAL_CONSIDERATIONS = {
     level: "clay",
     text: "IV antiresorptive therapy at cancer-treatment dose \u2013 substantially higher MRONJ risk than osteoporosis dosing. Liaise with the oncology team, use an atraumatic technique, and include MRONJ in the consent discussion.",
   },
+  denosumab: {
+    level: "amber",
+    text: "Denosumab for osteoporosis \u2013 a small risk of medication-related osteonecrosis of the jaw (MRONJ), which is higher if the patient also takes systemic steroids. Do not advise stopping it. Use an atraumatic technique, minimise bone removal, and include MRONJ in the consent discussion. A non-urgent extraction can be timed for the month before the next injection, in agreement with the patient's doctor.",
+  },
   diabetes: {
     level: "amber",
     text: "Diabetes \u2013 impaired healing and increased infection risk, particularly if poorly controlled. Check recent glycaemic control, book an early appointment, and confirm the patient can eat normally afterwards.",
@@ -233,15 +250,19 @@ const MEDICAL_CONSIDERATIONS = {
   },
   doac: {
     level: "amber",
-    text: "A direct oral anticoagulant \u2013 a surgical third molar removal is a higher bleeding risk procedure, for which the dose is adjusted rather than the drug stopped. Advise the patient to miss the morning dose of apixaban or dabigatran and take the usual evening dose; to delay a morning dose of rivaroxaban or edoxaban until four hours after haemostasis; or, where rivaroxaban or edoxaban is taken in the evening, to make no change provided that dose is at least four hours after haemostasis. Treat early in the day, limit the initial treatment area, and use sutures and packing. Consult the prescribing clinician only if required.",
+    text: "A direct oral anticoagulant \u2013 a simple extraction carries a low risk of bleeding complications, so treat without interrupting the medication. A surgical removal is a higher bleeding risk procedure, for which the dose is adjusted rather than the drug stopped. Advise the patient to miss the morning dose of apixaban or dabigatran, or to delay a morning dose of rivaroxaban or edoxaban. The next dose, whether delayed or the usual evening one, is taken no earlier than four hours after haemostasis. Treat early in the day, limit the initial treatment area, stage extensive work, and use sutures and packing. Consult the prescribing clinician only if required.",
+  },
+  lmwh: {
+    level: "amber",
+    text: "Low molecular weight heparin \u2013 the bleeding risk depends on the dose. On a prophylactic dose, treat without interrupting the medication: limit the initial treatment area, stage extensive work, and use sutures and packing. On a treatment dose, consult the prescribing clinician before planning the extraction.",
   },
   aspirin: {
     level: "amber",
-    text: "Aspirin alone \u2013 treat without interrupting the medication. Expect prolonged bleeding: limit the initial treatment area, consider staging extensive work, and use local haemostatic measures.",
+    text: "Aspirin \u2013 bleeding may be prolonged. Treat without interrupting the medication: limit the initial treatment area, consider staging extensive work, and use local haemostatic measures.",
   },
   antiplatelet: {
     level: "amber",
-    text: "Clopidogrel, prasugrel, ticagrelor or dipyridamole, alone or with aspirin \u2013 consult the prescribing clinician to assess how this particular combination and the patient's medical condition affect bleeding risk. Expect prolonged bleeding: limit the initial treatment area, consider staging, and use sutures and packing.",
+    text: "Clopidogrel, prasugrel, ticagrelor or dipyridamole, with or without aspirin \u2013 bleeding may be prolonged, possibly for up to an hour. Treat without interrupting the medication, because stopping it raises the risk of a serious thromboembolic event. Allow time to achieve haemostasis, limit the initial treatment area, consider staging extensive work, and use sutures and packing.",
   },
   anticoag: {
     level: "amber",
@@ -507,7 +528,7 @@ const EVIDENCE_MAP = [
     claim: "CBCT has not been shown to reduce the incidence of nerve injury compared with panoramic radiography. RCS England makes a strong recommendation (grade A) that CBCT should not be used routinely in the radiographic assessment of third molars, and an open recommendation (grade B2) that it may be useful where conventional imaging shows a close relationship with the inferior dental canal and the findings would change management.",
     refs: ["dellhano2020", "rcsfds2020"] },
   { topic: "Coronectomy",
-    claim: "Approximately 89% reduction in neurosensory loss, reoperation for root retrieval in around 1% of cases, and roots migrating about 2 mm over two years before stabilising. The contraindications named in the advice are those listed in the RCS England parameters of care: immunocompromise, radiotherapy, neuromuscular disorders and diabetes among patient factors, and a non-vital or carious tooth, mobility, apical disease or an associated cyst or tumour among tooth factors. This tool records three of the patient factors and none of the tooth factors, and says so.",
+    claim: "Approximately 89% reduction in neurosensory loss, reoperation for root retrieval in around 1% of cases, and roots migrating about 2 mm over two years before stabilising. The contraindications named in the advice are those listed in the RCS England parameters of care: immunocompromise, radiotherapy, neuromuscular disorders and diabetes among patient factors, and a non-vital or carious tooth, mobility, apical disease or an associated cyst or tumour among tooth factors. This tool records three of the patient factors and all of the tooth factors, and does not suggest a coronectomy where one of the tooth factors is recorded.",
     refs: ["cervera2016", "metwaly2026", "rcsfds2020"] },
   { topic: "Lingual nerve",
     claim: "Lingual retraction carries an approximately fivefold increase in temporary lingual nerve disturbance, with insufficient evidence that it reduces permanent injury.",
@@ -528,10 +549,10 @@ const EVIDENCE_MAP = [
     claim: "Not used by this tool. The published regression model for upper third molar extraction time takes ostectomy, odontosection and suturing as inputs, which are known only after the operation, so it cannot inform a pre-operative assessment. It is listed because it is the other upper-arch paper a reader may expect to see.",
     refs: ["baus2024"] },
   { topic: "Medication-related osteonecrosis of the jaw",
-    claim: "Risk stratification for antiresorptive and antiangiogenic drugs, and for oncology patients.",
+    claim: "Risk stratification for antiresorptive and antiangiogenic drugs, and for oncology patients. SDCEP places denosumab for osteoporosis in its low-risk group unless the patient also takes systemic steroids. The minimum referral levels this tool sets for bisphosphonates and cancer-dose drugs are its own, listed under Referral levels: SDCEP does not treat the drug on its own as a reason to refer.",
     refs: ["sdcepmronj", "rcsonc2018"] },
   { topic: "Anticoagulants and antiplatelet drugs",
-    claim: "A surgical third molar removal is a higher bleeding risk procedure in SDCEP's classification, which is what brings the per-drug advice into play: miss the morning dose of apixaban or dabigatran, delay a morning dose of rivaroxaban or edoxaban until four hours after haemostasis, treat on warfarin where the INR is below 4 and delay or refer at 4 or above, treat through aspirin alone, and consult the prescriber for the other antiplatelets. The dose is adjusted rather than the drug stopped, and the guidance does not require contacting the prescriber to do it.",
+    claim: "A simple extraction is in SDCEP's low-risk group and a surgical removal in its higher-risk group. A direct oral anticoagulant is not interrupted for the first; for the second, miss the morning dose of apixaban or dabigatran or delay a morning dose of rivaroxaban or edoxaban, with the next dose no earlier than four hours after haemostasis. The dose is adjusted rather than the drug stopped, and the guidance does not require contacting the prescriber to do it. Treat on warfarin where the INR is below 4, and delay or refer at 4 or above. Treat through single or dual antiplatelet therapy (a strong recommendation) and through a prophylactic dose of low molecular weight heparin. Consult the prescriber about a treatment dose of heparin, or an anticoagulant taken with an antiplatelet.",
     refs: ["sdcepanticoag"] },
   { topic: "Infective endocarditis",
     claim: "Prophylaxis is not recommended routinely, and since its 2024 surveillance review NICE directs dental teams to SDCEP's implementation advice for patients at high risk. In that advice, which NICE endorses, prophylaxis IS recommended before extractions and oral surgery for the high-risk group - previous infective endocarditis, a prosthetic valve, untreated or palliated cyanotic congenital heart disease, or a ventricular assist device - and is not recommended for the moderate-risk group unless the cardiac team has specified it. Amoxicillin 2 g or 3 g, or clarithromycin or azithromycin 500 mg where penicillin is not an option, 30 to 60 minutes beforehand.",
@@ -628,7 +649,7 @@ const SM_IMPACTED = "smImpacted";
 
 
 
-const APP_VERSION = "1.10.0";
+const APP_VERSION = "1.11.0";
 
 /* The PDF maker (src/pdf.js) is fetched when a summary opens, not with the page.
    The version in the address keeps a page and its PDF maker from the same
@@ -1786,8 +1807,17 @@ function ThirdMolarAssessment() {
     const meds = answers.medicalHistory === "Yes" ? answers.medicalItems : [];
 
     // Ordered by MEDICAL_ITEMS so the most significant factors appear first.
+    const combined = [ANTICOAGULANT_IDS, ANTIPLATELET_IDS].every((ids) => ids.some((id) => meds.includes(id)));
+    let combinedShown = false;
     MEDICAL_ITEMS_ALL.forEach((item) => {
       if (!meds.includes(item.id)) return;
+      if (combined && [...ANTICOAGULANT_IDS, ...ANTIPLATELET_IDS].includes(item.id)) {
+        if (!combinedShown) findings.push(COMBINED_ANTITHROMBOTICS);
+        combinedShown = true;
+        return;
+      }
+      // Dual antiplatelet therapy: the other drug's advice covers aspirin too.
+      if (item.id === "aspirin" && meds.includes("antiplatelet")) return;
       const consideration = MEDICAL_CONSIDERATIONS[item.id];
       if (consideration) findings.push({ level: consideration.level, text: medicalAdvice(item.id) });
     });
@@ -1926,7 +1956,7 @@ function ThirdMolarAssessment() {
     if (ianPredictive >= 2) {
       findings.push({
         level: "clay",
-        text: `${ianPredictive} of the three radiographic signs that RCS England associates with nerve injury are present${
+        text: `${ianPredictive === 3 ? "All three" : ianPredictive === 2 ? "Two of the three" : ianPredictive} radiographic signs that RCS England associates with nerve injury are present${
           ianCount > ianPredictive ? `, alongside ${ianCount - ianPredictive} other sign${ianCount - ianPredictive === 1 ? "" : "s"} of a close relationship` : ""
         } (Rood & Shehab criteria). CBCT clarifies the root-canal relationship but has not been shown to reduce the incidence of nerve injury, so it is best reserved for cases where it would change the surgical plan or the decision on coronectomy rather than obtained routinely. Consent should include the increased risk of altered inferior alveolar or lingual nerve sensation.`,
       });
@@ -1938,7 +1968,7 @@ function ThirdMolarAssessment() {
     } else if (ianCount > 0) {
       findings.push({
         level: "amber",
-        text: `${ianCount} radiographic sign${ianCount === 1 ? "" : "s"} of a close relationship between the tooth and the mandibular canal ${ianCount === 1 ? "is" : "are"} recorded, though ${ianCount === 1 ? "it is" : "none is"} among the three that RCS England associates with nerve injury \u2013 darkening of the root, interruption of the canal's white lines, and diversion of the canal. Correlate with clinical findings, and consent for the risk of altered sensation.`,
+        text: `${ianCount} radiographic sign${ianCount === 1 ? "" : "s"} of a close relationship between the tooth and the mandibular canal ${ianCount === 1 ? "is" : "are"} recorded, though ${ianCount === 1 ? "it is not" : "none is"} among the three that RCS England associates with nerve injury \u2013 darkening of the root, interruption of the canal's white lines, and diversion of the canal. Correlate with clinical findings, and consent for the risk of altered sensation.`,
       });
     }
 
@@ -1951,9 +1981,7 @@ function ThirdMolarAssessment() {
       /* RCS lists patient-related contraindications to coronectomy. Three of
          them are already recorded on the medical history step, so the tool can
          say which apply instead of recommending the procedure and leaving the
-         check to the reader. The tooth-related contraindications are not asked
-         anywhere, and the advice says so rather than implying they have been
-         ruled out. */
+         check to the reader. */
       const coronectomyCautions = [];
       if (meds.includes("diabetes")) coronectomyCautions.push("diabetes");
       if (meds.includes("chemoRadio")) coronectomyCautions.push("chemotherapy or head and neck radiotherapy");
@@ -1977,7 +2005,7 @@ function ThirdMolarAssessment() {
             ? `Coronectomy would ordinarily be considered here as an alternative to complete extraction, but this record includes ${asList(toothContra)}, ${toothContra.length > 1 ? "which are tooth-related contraindications" : "which is a tooth-related contraindication"} RCS England lists, and complete extraction is likely to be the appropriate option.`
             : `Coronectomy should be considered and discussed with the patient as an alternative to complete extraction, where the crown can be removed without mobilising the roots. Pooled comparative data show an approximately 89% reduction in neurosensory loss relative to complete extraction, with reoperation for root retrieval required in around 1% of cases and retained roots migrating about 2 mm over two years before stabilising.${
                 coronectomyCautions.length
-                  ? ` Weigh that against the patient-related contraindications RCS lists, of which this record includes ${coronectomyCautions.join(" and ")}.`
+                  ? ` Weigh that against the patient-related contraindications RCS lists, of which this record includes ${asList(coronectomyCautions)}.`
                   : ""
               }${
                 answers.crownStateUnasked
