@@ -565,7 +565,7 @@ function armTwice(btn, armedText, fn) {
 
 "use strict";
 
-var APP_VERSION = "0.3.1";
+var APP_VERSION = "0.3.2";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ----------
@@ -714,7 +714,13 @@ function assess() {
   } else {
     r.extraction.push("Carry out straightforward extractions and other procedures that affect bone in primary care, after discussing the risk with the patient so that consent is valid.");
   }
-  r.extraction.push("Seek specialist advice for the same reasons as for any other patient: the drug on its own is not a reason to refer.");
+  // SDCEP makes one addition to "the same as any other patient": where the drug is for
+  // cancer, consider a specialist's opinion (4.1 and 4.2, pages 14 and 16). No version
+  // of this tool said so until 25 December 2026.
+  var forCancer = activeKnown && (S.reason === "cancer" || n.aa || (S.drugs.xgeva && dmabActive));
+  r.extraction.push(forCancer
+    ? "Because the drug is for cancer, consider consulting an oral surgery or special care dentistry specialist about the assessment and treatment plan. The drug on its own is still not a reason to refer."
+    : "Seek specialist advice for the same reasons as for any other patient: the drug on its own is not a reason to refer.");
   if (S.drugs.prolia && S.reason === "benign" && S.dmabRecent === "yes") r.extraction.push("Denosumab every 6 months for osteoporosis: a non-urgent procedure on a tooth without symptoms can be timed for the month before the next injection is due, with that injection delayed until the socket has healed. This needs close liaison with the patient's doctor.");
   r.extraction.push("Do not prescribe antibiotics or an antiseptic mouthwash to prevent MRONJ: there is not enough evidence that they help. Prescribe them only for another clinical reason.");
   if (n.real.length) r.extraction.push(n.bp

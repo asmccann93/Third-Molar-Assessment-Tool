@@ -167,8 +167,15 @@ const MEDICAL_ITEMS = [
   { id: "chemoRadio", label: "Currently undergoing chemotherapy, or radiotherapy to the head and neck" },
   { id: "haemophilia", label: "Haemophilia or von Willebrand disease" },
   { id: "adrenal", label: "Adrenal insufficiency or long-term corticosteroid therapy" },
-  { id: "bisphosphonates", label: "Oral bisphosphonates taken for longer than five years, or IV bisphosphonates for osteoporosis" },
-  { id: "cancerBisphosphonates", label: "IV bisphosphonates or antiresorptive therapy at cancer-treatment dose" },
+  /* The drugs linked to MRONJ, in SDCEP's risk groups since 25 December 2026. One item
+     used to hold both a long course of tablets and any infusion for osteoporosis, and
+     called all of it a raised risk; SDCEP puts an infusion given for under five years
+     in its low-risk group. Each label says whether the drug is for cancer, because
+     that decides the group before the length does, and the one that is says so in its
+     first word: it comes first, and could be ticked for osteoporosis at a glance. */
+  { id: "cancerBisphosphonates", label: "Cancer treatment with bisphosphonates (now or in the past), denosumab (Xgeva) or an anti-angiogenic drug such as bevacizumab" },
+  { id: "bisphosphonates5plus", label: "Bisphosphonates for five years or more in total (oral or IV, now or in the past) \u2013 not for cancer" },
+  { id: "bisphosphonatesUnder5", label: "Bisphosphonates for less than five years in total (oral or IV, now or in the past) \u2013 not for cancer" },
   /* Added 24 December 2026: until then a patient on Prolia could not be recorded,
      and the summary said nothing about MRONJ. */
   { id: "denosumab", label: "Denosumab for osteoporosis (Prolia)" },
@@ -197,8 +204,22 @@ const MEDICAL_ITEMS = [
 const RETIRED_MEDICAL_ITEMS = [
   { id: "anticoag", label: "Anticoagulant or antiplatelet therapy (recorded by an earlier version)" },
   { id: "ie", label: "High risk of endocarditis (recorded by an earlier version)" },
+  { id: "bisphosphonates", label: "Oral bisphosphonates for longer than five years, or IV for osteoporosis (recorded by an earlier version)" },
 ];
 const MEDICAL_ITEMS_ALL = [...MEDICAL_ITEMS, ...RETIRED_MEDICAL_ITEMS];
+
+/* What ticking an item clears. Recording something again under its new name clears the
+   old one, which is what the old one's advice asks for: until 25 December 2026 that
+   note stayed on the summary for good, because an item no longer offered cannot be
+   unticked. The two lengths of bisphosphonate treatment clear each other, as only one
+   can be true. */
+const CLEARS = {
+  cancerBisphosphonates: ["bisphosphonates"],
+  bisphosphonates5plus: ["bisphosphonates", "bisphosphonatesUnder5"],
+  bisphosphonatesUnder5: ["bisphosphonates", "bisphosphonates5plus"],
+  warfarin: ["anticoag"], doac: ["anticoag"], lmwh: ["anticoag"], aspirin: ["anticoag"], antiplatelet: ["anticoag"],
+  ieHigh: ["ie"], ieModerate: ["ie"],
+};
 
 /* The antithrombotic items, for the advice that applies to all of them. */
 const ANTICOAGULANT_IDS = ["warfarin", "doac", "lmwh"];
@@ -212,8 +233,46 @@ const COMBINED_ANTITHROMBOTICS = {
   text: "An anticoagulant and an antiplatelet drug together \u2013 the bleeding risk is higher, and depends on the combination and the reason for it. Consult the prescribing clinician before planning the extraction, and do not stop either drug without written advice from the patient's cardiologist. Some patients take a combination for only three to four weeks, so it may be possible to delay the extraction until it ends.",
 };
 
+/* The drugs linked to MRONJ, as the advice names them. */
+const MRONJ_DRUGS = [
+  { id: "bisphosphonates5plus", name: "bisphosphonates for five years or more" },
+  { id: "bisphosphonatesUnder5", name: "bisphosphonates for less than five years" },
+  { id: "denosumab", name: "denosumab for osteoporosis" },
+];
+const MRONJ_IDS = ["cancerBisphosphonates", ...MRONJ_DRUGS.map((d) => d.id)];
+
+/* One finding for all of them, because a patient has one risk group. A long course of
+   tablets followed by denosumab is higher risk, and a finding for each drug would have
+   said "higher" and "low" on the same summary. */
+const mronjFinding = (meds) => {
+  const technique = "an atraumatic technique, minimise bone removal, and include MRONJ in the consent discussion.";
+  const cautious = `Consider an alternative to extraction first. If extraction is still the best option, use ${technique}`;
+  const healing = "Review healing, and refer if the socket has not healed at eight weeks and MRONJ is suspected.";
+  if (meds.includes("cancerBisphosphonates")) {
+    return {
+      level: "clay",
+      text: `Bisphosphonates, denosumab or an anti-angiogenic drug for cancer \u2013 a substantially higher risk of medication-related osteonecrosis of the jaw (MRONJ) than treatment for osteoporosis. Liaise with the oncology team, and consider consulting a Specialist Oral Surgeon or a Specialist in Special Care Dentistry about the assessment and treatment plan. ${cautious} ${healing}`,
+    };
+  }
+  const steroids = meds.includes("adrenal");
+  const higher = steroids || meds.includes("bisphosphonates5plus");
+  const names = MRONJ_DRUGS.filter((d) => meds.includes(d.id)).map((d) => d.name).join(", and ");
+  const timing = meds.includes("denosumab")
+    ? " A non-urgent extraction of a tooth without symptoms can be timed for the month before the next denosumab injection, with that injection delayed until the socket has healed, in agreement with the patient's doctor."
+    : "";
+  return {
+    level: "amber",
+    text: `${names.charAt(0).toUpperCase()}${names.slice(1)}${steroids ? ", alongside long-term steroids" : ""} \u2013 ${
+      higher ? "a higher risk" : "a low risk"
+    } of medication-related osteonecrosis of the jaw (MRONJ)${higher ? "" : ", unless the patient has had it before"}. The MRONJ risk alone is not a reason to refer. Do not advise stopping the medication. ${
+      higher ? cautious : `Use ${technique}`
+    }${timing} ${healing}`,
+  };
+};
+
 /* Concise chairside considerations shown in the summary for each medical factor.
-   Format: risk, then the action to take. Edit the wording here. */
+   Format: risk, then the action to take. Edit the wording here, or in mronjFinding
+   above for the drugs linked to MRONJ. */
 const MEDICAL_CONSIDERATIONS = {
   chemoRadio: {
     level: "clay",
@@ -230,15 +289,7 @@ const MEDICAL_CONSIDERATIONS = {
   },
   bisphosphonates: {
     level: "amber",
-    text: "Oral bisphosphonates over five years, or IV bisphosphonates for osteoporosis \u2013 increased risk of medication-related osteonecrosis of the jaw (MRONJ). Use an atraumatic technique, minimise bone removal, and include MRONJ in the consent discussion.",
-  },
-  cancerBisphosphonates: {
-    level: "clay",
-    text: "IV antiresorptive therapy at cancer-treatment dose \u2013 substantially higher MRONJ risk than osteoporosis dosing. Liaise with the oncology team, use an atraumatic technique, and include MRONJ in the consent discussion.",
-  },
-  denosumab: {
-    level: "amber",
-    text: "Denosumab for osteoporosis \u2013 a small risk of medication-related osteonecrosis of the jaw (MRONJ), which is higher if the patient also takes systemic steroids. Do not advise stopping it. Use an atraumatic technique, minimise bone removal, and include MRONJ in the consent discussion. A non-urgent extraction can be timed for the month before the next injection, in agreement with the patient's doctor.",
+    text: "Bisphosphonates were recorded by an earlier version of this tool, which did not ask how long an infusion had been given. The risk of medication-related osteonecrosis of the jaw depends on it, so re-record them on the medical history step to get the right advice.",
   },
   diabetes: {
     level: "amber",
@@ -549,7 +600,7 @@ const EVIDENCE_MAP = [
     claim: "Not used by this tool. The published regression model for upper third molar extraction time takes ostectomy, odontosection and suturing as inputs, which are known only after the operation, so it cannot inform a pre-operative assessment. It is listed because it is the other upper-arch paper a reader may expect to see.",
     refs: ["baus2024"] },
   { topic: "Medication-related osteonecrosis of the jaw",
-    claim: "Risk stratification for antiresorptive and antiangiogenic drugs, and for oncology patients. SDCEP places denosumab for osteoporosis in its low-risk group unless the patient also takes systemic steroids. The minimum referral levels this tool sets for bisphosphonates and cancer-dose drugs are its own, listed under Referral levels: SDCEP does not treat the drug on its own as a reason to refer.",
+    claim: "The risk groups are SDCEP's. Low risk: a bisphosphonate for less than five years, or denosumab, for osteoporosis or another non-malignant bone disease, without systemic steroids. Higher risk: a bisphosphonate for more than five years, systemic steroids alongside either drug, any of these drugs or an anti-angiogenic drug given for cancer, or previous MRONJ. Exactly five years falls between the two groups and is treated here as higher risk. A bisphosphonate counts however long ago it was taken. For both groups SDCEP advises straightforward extractions in primary care, once alternatives have been considered for those at higher risk, and finds no benefit in referring for the drug alone, so none of these drugs sets a minimum referral level here. Where the drug is for cancer, it advises considering a specialist's opinion on assessment and treatment planning, and the summary says so beside the suggested provider.",
     refs: ["sdcepmronj", "rcsonc2018"] },
   { topic: "Anticoagulants and antiplatelet drugs",
     claim: "A simple extraction is in SDCEP's low-risk group and a surgical removal in its higher-risk group. A direct oral anticoagulant is not interrupted for the first; for the second, miss the morning dose of apixaban or dabigatran or delay a morning dose of rivaroxaban or edoxaban, with the next dose no earlier than four hours after haemostasis. The dose is adjusted rather than the drug stopped, and the guidance does not require contacting the prescriber to do it. Treat on warfarin where the INR is below 4, and delay or refer at 4 or above. Treat through single or dual antiplatelet therapy (a strong recommendation) and through a prophylactic dose of low molecular weight heparin. Consult the prescriber about a treatment dose of heparin, or an anticoagulant taken with an antiplatelet.",
@@ -558,7 +609,7 @@ const EVIDENCE_MAP = [
     claim: "Prophylaxis is not recommended routinely, and since its 2024 surveillance review NICE directs dental teams to SDCEP's implementation advice for patients at high risk. In that advice, which NICE endorses, prophylaxis IS recommended before extractions and oral surgery for the high-risk group - previous infective endocarditis, a prosthetic valve, untreated or palliated cyanotic congenital heart disease, or a ventricular assist device - and is not recommended for the moderate-risk group unless the cardiac team has specified it. Amoxicillin 2 g or 3 g, or clarithromycin or azithromycin 500 mg where penicillin is not an option, 30 to 60 minutes beforehand.",
     refs: ["sdcepie", "nicecg64"] },
   { topic: "Referral levels",
-    claim: "The four referral levels, and the score bands that set them, are not derived from published evidence. They reflect UK service configuration and professional judgement, and should be read as a local convention rather than a validated threshold. Roots projecting into the antrum, and the medical factors listed above, each set a minimum level independently of the score.",
+    claim: "The four referral levels, and the score bands that set them, are not derived from published evidence. They reflect UK service configuration and professional judgement, and should be read as a local convention rather than a validated threshold. Four factors set a minimum level independently of the score: roots projecting into the antrum, current chemotherapy or head and neck radiotherapy, haemophilia or von Willebrand disease, and adrenal insufficiency or long-term corticosteroid therapy.",
     refs: ["rcsfds2020", "baos"] },
 ];
 
@@ -649,7 +700,7 @@ const SM_IMPACTED = "smImpacted";
 
 
 
-const APP_VERSION = "1.11.1";
+const APP_VERSION = "1.12.0";
 
 /* The PDF maker (src/pdf.js) is fetched when a summary opens, not with the page.
    The version in the address keeps a page and its PDF maker from the same
@@ -1288,9 +1339,10 @@ function ThirdMolarAssessment() {
     if (tooSoon()) return;
     setAnswers((a) => {
       const list = a[key];
+      const cleared = CLEARS[id] || [];
       return {
         ...a,
-        [key]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id],
+        [key]: list.includes(id) ? list.filter((x) => x !== id) : [...list.filter((x) => !cleared.includes(x)), id],
         // Answering the crown step is what the "not asked" summary row asks for.
         ...(key === "crownState" ? { crownStateUnasked: false } : {}),
       };
@@ -1651,13 +1703,18 @@ function ThirdMolarAssessment() {
     chemoRadio: 3,
     haemophilia: 3,
     adrenal: 3,
-    bisphosphonates: 1,
-    /* Raised from 1 to 2 on 29 November 2026. At 1 it sat at the same level as
-       low-dose oral bisphosphonates while carrying the tool's highest severity
-       grading, and its advice text promised a specialist referral the ladder
-       never gave. */
-    cancerBisphosphonates: 2,
+    /* None for the drugs linked to MRONJ. Until 25 December 2026 a long course or an
+       infusion set a minimum of a DWSI, and a drug for cancer a DWSI or Specialist.
+       SDCEP finds no benefit in referring for the drug alone, and Aiden chose to
+       follow it: the difficulty of the extraction decides. */
   };
+
+  /* SDCEP's one addition: where the drug is for cancer, consider a specialist's opinion
+     on the assessment and treatment plan. It is advice and not a referral, so it stands
+     beside the suggested provider instead of raising it. Without it an easy tooth would
+     read as suitable for a general dental practitioner, with nothing next to it. */
+  const CONSULT_FOR_CANCER_DRUG =
+    "Consider consulting a specialist about the assessment and treatment plan: a drug linked to MRONJ is recorded for cancer.";
 
   /* Everything that can set a minimum referral level, each with the words that
      explain it on the summary. One path, so a factor cannot raise the suggested
@@ -1695,10 +1752,12 @@ function ThirdMolarAssessment() {
       tier > surgicalTier
         ? referralFloorContributions().filter((c) => c.floor === tier).map((c) => c.label)
         : [];
+    const forCancer = answers.medicalHistory === "Yes" && answers.medicalItems.includes("cancerBisphosphonates");
     return {
       text: REFERRAL_TIERS[tier],
       escalated: tier > surgicalTier,
       floorReasons,
+      consult: forCancer && tier < REFERRAL_TIERS.length - 1 ? CONSULT_FOR_CANCER_DRUG : null,
     };
   };
 
@@ -1773,6 +1832,7 @@ function ThirdMolarAssessment() {
       referral: referralInfo.text,
       referralEscalated: referralInfo.escalated,
       referralFloorReasons: referralInfo.floorReasons,
+      referralConsult: referralInfo.consult,
     };
   };
 
@@ -1809,8 +1869,14 @@ function ThirdMolarAssessment() {
     // Ordered by MEDICAL_ITEMS so the most significant factors appear first.
     const combined = [ANTICOAGULANT_IDS, ANTIPLATELET_IDS].every((ids) => ids.some((id) => meds.includes(id)));
     let combinedShown = false;
+    let mronjShown = false;
     MEDICAL_ITEMS_ALL.forEach((item) => {
       if (!meds.includes(item.id)) return;
+      if (MRONJ_IDS.includes(item.id)) {
+        if (!mronjShown) findings.push(mronjFinding(meds));
+        mronjShown = true;
+        return;
+      }
       if (combined && [...ANTICOAGULANT_IDS, ...ANTIPLATELET_IDS].includes(item.id)) {
         if (!combinedShown) findings.push(COMBINED_ANTITHROMBOTICS);
         combinedShown = true;
@@ -1818,6 +1884,9 @@ function ThirdMolarAssessment() {
       }
       // Dual antiplatelet therapy: the other drug's advice covers aspirin too.
       if (item.id === "aspirin" && meds.includes("antiplatelet")) return;
+      // Both endocarditis groups: the high-risk advice holds. Shown together, one says
+      // that prophylaxis is recommended and the other that it is not.
+      if (item.id === "ieModerate" && meds.includes("ieHigh")) return;
       const consideration = MEDICAL_CONSIDERATIONS[item.id];
       if (consideration) findings.push({ level: consideration.level, text: medicalAdvice(item.id) });
     });
@@ -2202,7 +2271,7 @@ function ThirdMolarAssessment() {
           ))}
 
           <p style={{ ...para, marginTop: 26 }}>
-            Evidence base reviewed August 2026. Tool version {APP_VERSION}.
+            Evidence base reviewed August 2026. Advice on anticoagulants, antiplatelets and MRONJ checked against SDCEP in December 2026. Tool version {APP_VERSION}.
           </p>
 
           <div style={{ marginTop: 24 }}>
@@ -2581,6 +2650,11 @@ function ThirdMolarAssessment() {
               {score.referralEscalated && (
                 <p style={{ fontFamily: sans, fontSize: 12, color: clay, lineHeight: 1.55, marginTop: 8 }}>
                   Escalated above the surgical difficulty score due to: {score.referralFloorReasons.join("; ")}.
+                </p>
+              )}
+              {score.referralConsult && (
+                <p style={{ fontFamily: sans, fontSize: 12, color: clay, lineHeight: 1.55, marginTop: 8 }}>
+                  {score.referralConsult}
                 </p>
               )}
             </div>

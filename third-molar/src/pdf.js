@@ -97,13 +97,14 @@ export async function buildAndDownloadPdf(score, findings, responseRows, radiogr
       `Angulation: ${score.angulationPoints}    Depth: ${score.depthPoints}    ${score.thirdFactorLabel}: ${score.spacePoints}`,
       { size: 10, color: inkSoftColor, gapAfter: 8 }
     );
-    drawParagraph(`Suggested provider: ${score.referral}`, { size: 11.5, bold: true, gapAfter: score.referralEscalated ? 2 : 12 });
+    drawParagraph(`Suggested provider: ${score.referral}`, { size: 11.5, bold: true, gapAfter: score.referralEscalated || score.referralConsult ? 2 : 12 });
     if (score.referralEscalated) {
       drawParagraph(
         `Escalated above the surgical difficulty score due to: ${score.referralFloorReasons.join("; ")}.`,
-        { size: 9.5, color: clayColor, gapAfter: 12 }
+        { size: 9.5, color: clayColor, gapAfter: score.referralConsult ? 2 : 12 }
       );
     }
+    if (score.referralConsult) drawParagraph(score.referralConsult, { size: 9.5, color: clayColor, gapAfter: 12 });
   }
 
   if (!score) {

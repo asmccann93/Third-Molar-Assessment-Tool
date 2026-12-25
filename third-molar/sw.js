@@ -1,7 +1,7 @@
 /* Third molar tool - offline support.
    Bump CACHE and the pdf.js version with APP_VERSION, or installed browsers keep
    serving the old copy. site-check.js fails if the three disagree. */
-const CACHE = "tm-v1-11-1-b";
+const CACHE = "tm-v1-12-0";
 
 const PAGE = "./";
 const PICTURES = [
@@ -19,7 +19,7 @@ const FONTS = [
   "ibm-plex-mono-400",
 ];
 const EXTRAS = [
-  "./pdf.js?v=1.11.1",
+  "./pdf.js?v=1.12.0",
   ...PICTURES.map((n) => `./img/${n}.webp`),
   ...FONTS.map((n) => `/fonts/${n}.woff2`),
   "./apple-touch-icon.png",

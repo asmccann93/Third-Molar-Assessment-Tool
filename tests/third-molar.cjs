@@ -268,40 +268,117 @@ async function readSummary(page) {
     ok('to a Specialist Oral Surgeon', /Specialist Oral Surgeon/.test(s.provider || ''), s.provider);
     ok('and the summary names why', /[Hh]aemophilia/.test(s.escalated || ''), s.escalated);
 
-    section('MRONJ: the advice a clinician reads and the provider named now agree');
+    section('MRONJ: SDCEP\'s risk groups, and no referral for the drug alone');
     const easyLower = {
       tooth: '48 (lower right)', root: 'Straight', angulation: 'Vertical',
       depth: 'Level with or above the occlusal surface',
       space: 'adequate space between the ramus',
     };
-    await run(page, base, { ...easyLower, medical: true,
-      medicalItems: ['IV bisphosphonates or antiresorptive therapy at cancer-treatment dose'] });
-    s = await readSummary(page);
-    ok('cancer-dose antiresorptives now set a floor of DWSI or Specialist',
-      s.provider === 'Refer to a Dentist with Special Interest (DWSI) in Oral Surgery, or a Specialist Oral Surgeon.',
-      s.provider);
-    ok('and the advice beneath it says the same thing, not something stronger',
-      /include MRONJ in the consent discussion\. Refer to a Dentist with Special Interest \(DWSI\) in Oral Surgery, or a Specialist Oral Surgeon\./.test(s.body),
-      '');
-    ok('the conditional promise the tool could not keep is gone',
-      !/if other risk factors are present/.test(s.body), '');
+    const gdp = 'Suitable for removal by a general dental practitioner.';
+    const under5 = 'Bisphosphonates for less than five years', plus5 = 'Bisphosphonates for five years or more';
+    const forCancer = 'or an anti-angiogenic drug such as bevacizumab', steroids = 'Adrenal insufficiency';
+    const mronjLine = (t) => t.split('\n').filter((l) => /osteonecrosis of the jaw \(MRONJ\)/.test(l));
 
-    // The opposite failure: this one escalated silently, with advice that never
-    // mentioned a referral at all.
-    await run(page, base, { ...easyLower, medical: true,
-      medicalItems: ['Oral bisphosphonates taken for longer than five years'] });
+    await run(page, base, { ...easyLower, medical: true, medicalItems: [under5] });
     s = await readSummary(page);
-    ok('low-dose bisphosphonates still set a floor of DWSI',
-      /Special Interest/.test(s.provider || '') && !/Specialist Oral Surgeon/.test(s.provider || ''), s.provider);
-    ok('and the advice now names that referral instead of escalating silently',
-      /include MRONJ in the consent discussion\. Refer to a Dentist with Special Interest \(DWSI\) in Oral Surgery\./.test(s.body),
-      '');
+    ok('less than five years: low risk, and an easy tooth stays with the GDP',
+      /less than five years \u2013 a low risk of medication-related osteonecrosis/.test(s.body) && s.provider === gdp && !s.escalated, `${s.provider} / ${s.escalated}`);
+    ok('saying that the risk alone is not a reason to refer, nor the drug to be stopped',
+      /The MRONJ risk alone is not a reason to refer\. Do not advise stopping the medication\./.test(s.body), '');
+    ok('and what makes the socket a reason to',
+      /refer if the socket has not healed at eight weeks and MRONJ is suspected/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true, medicalItems: [plus5] });
+    s = await readSummary(page);
+    ok('five years or more: higher risk, alternatives first, still with the GDP',
+      /five years or more \u2013 a higher risk of/.test(s.body) && /Consider an alternative to extraction first/.test(s.body) && s.provider === gdp && !s.escalated, `${s.provider} / ${s.escalated}`);
+
+    await run(page, base, { ...easyLower, angulation: 'Mesio-angular', depth: 'Below the occlusal plane', medical: true, medicalItems: [plus5] });
+    s = await readSummary(page);
+    ok('a harder tooth is referred for its difficulty, and nothing else is blamed',
+      s.score === '5' && /Special Interest \(DWSI\) in Oral Surgery\.$/.test(s.provider || '') && !s.escalated, `score=${s.score} ${s.provider} / ${s.escalated}`);
+
+    await run(page, base, { ...easyLower, medical: true, medicalItems: [steroids, under5] });
+    s = await readSummary(page);
+    ok('long-term steroids move a short course into the higher-risk group',
+      /less than five years, alongside long-term steroids \u2013 a higher risk of/.test(s.body) && !/a low risk of/.test(s.body), '');
+    ok('and the referral is put down to the steroids, not the bisphosphonate',
+      /Adrenal insufficiency/.test(s.escalated || '') && !/[Bb]isphosphonate/.test(s.escalated || ''), s.escalated);
+
+    await run(page, base, { ...easyLower, medical: true, medicalItems: [plus5, 'Denosumab for osteoporosis'] });
+    s = await readSummary(page);
+    ok('a long course followed by denosumab is one finding, at higher risk',
+      mronjLine(s.body).length === 1 && /five years or more, and denosumab for osteoporosis \u2013 a higher risk of/.test(s.body), `${mronjLine(s.body).length} findings`);
+
+    await run(page, base, { ...easyLower, medical: true, medicalItems: [under5, plus5] });
+    s = await readSummary(page);
+    ok('choosing one length clears the other',
+      !/less than five years/.test(s.body) && /five years or more \u2013 a higher risk/.test(s.body), '');
+
+    await run(page, base, { ...easyLower, medical: true, medicalItems: [forCancer] });
+    s = await readSummary(page);
+    ok('a drug for cancer: substantially higher risk, no referral level of its own',
+      /for cancer \u2013 a substantially higher risk of/.test(s.body) && s.provider === gdp && !s.escalated, `${s.provider} / ${s.escalated}`);
+    ok('but the suggested provider is not left to stand alone: consider a specialist on the plan',
+      /general dental practitioner\.\s*\n+\s*Consider consulting a specialist about the assessment and treatment plan: a drug linked to MRONJ is recorded for cancer\./.test(s.body), '');
+    ok('and the advice names whom to consult, with the oncology team',
+      /Liaise with the oncology team, and consider consulting a Specialist Oral Surgeon or a Specialist in Special Care Dentistry/.test(s.body), '');
+
+    await run(page, base, { tooth: '38 (lower left)', root: 'Curved', angulation: 'Disto-angular', depth: 'Below the cervical line',
+      space: 'most or all of the third molar lies within the ramus', medical: true, medicalItems: [forCancer] });
+    s = await readSummary(page);
+    ok('the note goes when the difficulty already sends the patient to a specialist',
+      s.provider === 'Refer to a Specialist Oral Surgeon.' && !/Consider consulting a specialist about/.test(s.body), s.provider);
 
     await run(page, base, { ...easyLower, medical: true,
       medicalItems: ['Haemophilia or von Willebrand disease'] });
     s = await readSummary(page);
     ok('haemophilia keeps its specialist referral and its hospital-setting advice',
       /Refer to a Specialist Oral Surgeon\. A hospital setting is preferred\./.test(s.body), '');
+
+    /* The two tools are read side by side by the same clinician, and until 25
+       December 2026 they disagreed: this one referred what the MRONJ tool kept in
+       primary care. Every patient either can describe, compared. */
+    section('The MRONJ tool puts the same patient in the same group');
+    const mronj = await page.context().newPage();
+    await mronj.goto(`${base}/mronj/`, { waitUntil: 'load' });
+    const asMronjTool = (drugs, set) => mronj.evaluate(([ds, st]) => {
+      reset(); ds.forEach((d) => { S.drugs[d] = true; });
+      Object.assign(S, { reason: 'benign', dmabRecent: 'yes', steroids: 'no', previous: 'no', stage: 'established' }, st);
+      const r = assess();
+      return { group: r.level, consult: /consider consulting an oral surgery or special care dentistry specialist/.test(r.extraction.join(' ')), refer: /not a reason to refer/.test(r.extraction.join(' ')), empty: r.empty };
+    }, [drugs, set]);
+    const patients = [
+      [['bisphosphonatesUnder5'], ['alendronate'], { bpYears: 'under5' }],
+      [['bisphosphonatesUnder5'], ['zoledronic'], { bpYears: 'under5' }],
+      [['bisphosphonates5plus'], ['risedronate'], { bpYears: '5plus' }],
+      [['bisphosphonates5plus'], ['zoledronic'], { bpYears: '5plus' }],
+      [['denosumab'], ['prolia'], {}],
+      [['bisphosphonatesUnder5', 'denosumab'], ['alendronate', 'prolia'], { bpYears: 'under5' }],
+      [['bisphosphonates5plus', 'denosumab'], ['alendronate', 'prolia'], { bpYears: '5plus' }],
+      [['cancerBisphosphonates'], ['zoledronic'], { reason: 'cancer' }],
+      [['cancerBisphosphonates'], ['xgeva'], { reason: 'cancer' }],
+      [['cancerBisphosphonates'], ['bevacizumab'], { reason: 'cancer' }],
+    ];
+    const apart = [];
+    for (const [items, drugs, set] of patients) for (const onSteroids of [false, true]) {
+      const there = await asMronjTool(drugs, { ...set, steroids: onSteroids ? 'yes' : 'no' });
+      await page.evaluate((list) => {
+        const K = 'third-molar-assessment-state-v1', saved = JSON.parse(localStorage.getItem(K));
+        Object.assign(saved.answers, { medicalHistory: 'Yes', medicalItems: list });
+        localStorage.setItem(K, JSON.stringify(saved));
+      }, onSteroids ? ['adrenal', ...items] : items);
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForSelector('button:has-text("Resume")', { timeout: 8000 });
+      await page.locator('button:has-text("Resume")').first().click();
+      await page.waitForSelector('text=Assessment summary', { timeout: 8000 });
+      const lines = mronjLine(await page.locator('#root').innerText());
+      const here = { group: /a low risk of/.test(lines[0]) ? 'low' : /higher risk of/.test(lines[0]) ? 'high' : '?', consult: /consider consulting a Specialist/.test(lines[0]) };
+      if (lines.length !== 1 || there.empty || !there.refer || here.group !== there.group || here.consult !== there.consult)
+        apart.push(`${items.join('+')}${onSteroids ? '+steroids' : ''}: here ${here.group}/${here.consult}, MRONJ tool ${there.empty || `${there.group}/${there.consult}`}`);
+    }
+    await mronj.close();
+    ok(`all ${patients.length * 2} patients: same risk group, same word on specialists`, !apart.length, apart.join('; '));
 
     /* The documented risk area of any rebuild. v1.4.19 restored saved progress
        automatically; v1.4.25 always shows the cover page and offers Resume.
@@ -415,7 +492,9 @@ async function readSummary(page) {
     await run(page, base, { ...easyLower, medical: true, medicalItems: ['Denosumab for osteoporosis'] });
     s = await readSummary(page);
     ok('with its MRONJ risk, and no advice to stop it',
-      /Denosumab for osteoporosis \u2013 a small risk of medication-related osteonecrosis/.test(s.body) && /Do not advise stopping it/.test(s.body), '');
+      /Denosumab for osteoporosis \u2013 a low risk of medication-related osteonecrosis/.test(s.body) && /Do not advise stopping the medication/.test(s.body), '');
+    ok('and the injection it can be timed around, given again once the socket has healed',
+      /month before the next denosumab injection, with that injection delayed until the socket has healed, in agreement with the patient's doctor/.test(s.body), '');
     ok('and no referral minimum: the drug alone is not a reason to refer',
       /general dental practitioner/.test(s.provider || '') && !s.escalated, `${s.provider} / ${s.escalated}`);
 
@@ -439,6 +518,15 @@ async function readSummary(page) {
       /only where the patient's cardiac team has specified it/.test(s.body), '');
     ok('and no regimen is offered to a patient who should not have one',
       !/amoxicillin/.test(s.body), '');
+
+    /* A prosthetic valve and an implanted cardiac device is one patient. Until 25
+       December 2026 the summary told them both that prophylaxis is recommended and
+       that it is not. */
+    await run(page, base, { ...easyLower, medical: true,
+      medicalItems: ['High risk of infective endocarditis', 'Moderate risk of infective endocarditis'] });
+    s = await readSummary(page);
+    ok('with both recorded the high-risk advice holds, on its own',
+      /antibiotic prophylaxis is recommended for this group/.test(s.body) && !/prophylaxis is not recommended for this group/.test(s.body), '');
 
     section('Coronectomy is no longer recommended without its contraindications');
     const coronectomyCase = {
@@ -583,7 +671,7 @@ async function readSummary(page) {
       const raw = localStorage.getItem(KEY);
       if (!raw) return 'no saved state';
       const saved = JSON.parse(raw);
-      saved.answers.medicalItems = ['anticoag', 'ie'];
+      saved.answers.medicalItems = ['anticoag', 'ie', 'bisphosphonates'];
       localStorage.setItem(KEY, JSON.stringify(saved));
       return 'ok';
     });
@@ -604,7 +692,7 @@ async function readSummary(page) {
       return raw ? JSON.parse(raw).answers.medicalItems : null;
     });
     ok('the retired entries survived the reload rather than being dropped',
-      Array.isArray(survived) && survived.includes('anticoag') && survived.includes('ie'),
+      Array.isArray(survived) && ['anticoag', 'ie', 'bisphosphonates'].every((id) => survived.includes(id)),
       JSON.stringify(survived));
     // Resume returns to the step after the medical history, so step back to it.
     await page.locator('button:has-text("Back")').first().click();
@@ -613,6 +701,20 @@ async function readSummary(page) {
     ok('and the retired entries are not offered as choices',
       /Type 1 or type 2 diabetes/.test(medicalStep) &&
       !/recorded by an earlier version/.test(medicalStep), medicalStep.slice(0, 200));
+
+    /* Each retired entry's advice asks for it to be recorded again. Until 25 December
+       2026 doing so left the old one behind, with its request, because an entry no
+       longer offered cannot be unticked. */
+    await clickText(page, 'Warfarin or another');
+    await clickText(page, 'High risk of infective endocarditis');
+    const partly = await page.evaluate(() => JSON.parse(localStorage.getItem('third-molar-assessment-state-v1')).answers.medicalItems);
+    await clickText(page, 'Bisphosphonates for less than five years');
+    await page.waitForTimeout(200);
+    const again = await page.evaluate(() => JSON.parse(localStorage.getItem('third-molar-assessment-state-v1')).answers.medicalItems);
+    ok('recording one again clears its old entry and leaves the others',
+      !partly.includes('anticoag') && !partly.includes('ie') && partly.includes('bisphosphonates'), JSON.stringify(partly));
+    ok('and once all are recorded again, only the new entries are left',
+      JSON.stringify([...again].sort()) === JSON.stringify(['bisphosphonatesUnder5', 'ieHigh', 'warfarin']), JSON.stringify(again));
 
     /* An upper assessment saved before the second-molar step existed has
        sinusProximity but no secondMolarRelation, so no score can be

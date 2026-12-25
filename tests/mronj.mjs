@@ -93,6 +93,22 @@ section('Low risk');
   ok('monthly denosumab for cancer: no advice to time around the injection', ui.head() === 'Higher risk of MRONJ' && !/next injection is due/.test(ui.result()));
 }
 
+/* SDCEP, 4.1 and 4.2 (pages 14 and 16): higher-risk patients on these drugs for cancer
+   are among those for whom to consider a specialist's opinion on the plan. Left out
+   until 25 December 2026. */
+section('A drug for cancer: consider a specialist on the plan');
+{
+  const asks = /Because the drug is for cancer, consider consulting an oral surgery or special care dentistry specialist about the assessment and treatment plan\./;
+  for (const [drug, dmab] of [['zoledronic'], ['xgeva', 'yes'], ['bevacizumab']]) for (const stage of ['starting', 'established']) {
+    const { ui } = boot();
+    ui.drug(drug); ui.set('reason', 'cancer'); if (dmab) ui.set('dmab', dmab); ui.set('previous', 'no'); ui.set('stage', stage);
+    ok(`${drug}, ${stage}: says so, and that the drug alone is still no reason to refer`, asks.test(ui.result()) && /The drug on its own is still not a reason to refer/.test(ui.result()), ui.result().slice(0, 200));
+  }
+  const { ui } = boot();
+  ui.drug('alendronate'); ui.benign({ years: '5plus' });
+  ok('higher risk for osteoporosis: the same reasons as any other patient', !asks.test(ui.result()) && /for the same reasons as for any other patient/.test(ui.result()));
+}
+
 section('Higher risk');
 {
   const { ui } = boot();
@@ -205,6 +221,10 @@ section('Every combination of one or two drugs, and every answer');
         if (radio && /Treat as normal/.test(t)) note('radiotherapy, yet treat as normal', at);
         const active = win.need().bp || win.need().aa || (win.need().dmab && recent === 'yes');
         if (active && reason === 'cancer' && r.level !== 'high') note('a cancer drug not at higher risk', at);
+        const consult = /consider consulting an oral surgery or special care dentistry specialist/.test(t), usual = /for the same reasons as for any other patient/.test(t);
+        if (active && win.need().known && reason === 'cancer' && !consult) note('a cancer drug with no word on a specialist', at);
+        if (consult && usual) note('specialist advice given two ways', at);
+        if (r.extraction.length && !consult && !usual) note('no word on when to seek specialist advice', at);
         if (active && win.need().known && steroids === 'yes' && reason === 'benign' && r.level !== 'high') note('steroids alongside not at higher risk', at);
       }
   ok(`${answered.toLocaleString('en-GB')} results, none contradicting the guidance or itself`, Object.keys(wrong).length === 0 && answered > 20000, JSON.stringify(wrong));
@@ -235,7 +255,7 @@ section('Page');
   const { ui, win, doc, errors } = boot();
   ui.drug('alendronate'); ui.benign({ years: 'under5' });
   const t = win.__mronj.planText();
-  ok('the copied text carries the risk group and the version', /Low risk of MRONJ/.test(t) && /v0\.3\.1/.test(t));
+  ok('the copied text carries the risk group and the version', /Low risk of MRONJ/.test(t) && /v0\.3\.2/.test(t));
   doc.querySelector('#clear').click();
   ok('one tap on Clear only arms it', !/Select the patient/.test(ui.result()) && /Tap again/.test(doc.querySelector('#clear').textContent));
   ok('the pinned answer shows while the plan is out of view', !!doc.querySelector('.peek') && /\S/.test(doc.querySelector('.peek-v').textContent));

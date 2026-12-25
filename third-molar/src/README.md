@@ -329,13 +329,42 @@ SDCEP's guidance on anticoagulants and antiplatelets (2nd edition, 2022) and on 
 - The coronectomy entry on the evidence page still said the tool asked about none of
   the tooth factors. It has since v1.7.0.
 
-Left alone, because it is Aiden's decision: bisphosphonates set a minimum of a DWSI,
-and any bisphosphonate infusion for osteoporosis counts as raised risk. SDCEP puts
-one given for under five years, without steroids, in its low-risk group, and does not
-treat the drug on its own as a reason to refer.
+Left alone then, because it was Aiden's decision: the referral levels and risk groups
+for bisphosphonates. He decided on 25 December; see v1.12.0.
 
 **1.11.1, the same day.** On consecutive Yes/No questions the browser reused the button
 just pressed, so the next question's Yes faded out of its chosen colour for about a tenth
 of a second, as if already answered. Nothing was recorded. `QuestionBody` is keyed by step
 now, and `third-molar-flow.cjs` checks it frame by frame. Seen on the live site straight
 after the release, not by any test.
+
+## What changed on 25 December 2026 (v1.12.0): MRONJ drugs follow SDCEP
+
+Aiden's decision. This tool referred patients that the MRONJ tool kept in primary care.
+
+- **No referral minimum for the drug.** A long course or an infusion for osteoporosis
+  used to set a DWSI, and a drug for cancer a DWSI or Specialist. SDCEP finds no benefit
+  in referring for exposure alone (guidance, section 4, page 13), so the difficulty of the
+  extraction decides.
+- **SDCEP's risk groups.** `bisphosphonatesUnder5` and `bisphosphonates5plus` replace
+  `bisphosphonates`, which had put every infusion for osteoporosis at raised risk. Long-term
+  steroids (the `adrenal` item) move a short course, or denosumab, to higher risk. SDCEP
+  gives "less than" and "more than" five years; exactly five counts as higher here, as in
+  the MRONJ tool.
+- **One finding per patient** (`mronjFinding`), because a patient has one risk group. A
+  finding per drug would have said higher and low together for a long course followed by
+  denosumab.
+- **A drug for cancer**: SDCEP says to consider consulting an oral surgery or special care
+  dentistry specialist on assessment and treatment planning (pages 14 and 16). That is
+  advice, not a referral, so it stands beside the suggested provider on the summary and in
+  the PDF, and goes when the difficulty already sends the patient to a specialist. The
+  MRONJ tool had never said it either; it does from 0.3.2.
+- `tests/third-molar.cjs` compares the two tools on 20 patients: same risk group, same word
+  on specialists.
+
+Two faults found on the way, both older:
+
+- An entry recorded by an earlier version asks to be recorded again, and doing so left the
+  old entry and its request on the summary for good. `CLEARS` removes it.
+- With both endocarditis groups ticked the summary said that prophylaxis is recommended and
+  that it is not. The high-risk advice now stands alone.
