@@ -67,6 +67,15 @@ server.listen(0, '127.0.0.1', async () => {
   const all = async (limit) => Object.fromEntries(await Promise.all(PAGES.map(async (u) => [u, await open(u, limit)])));
   const wrong = (got, title) => PAGES.filter((u) => got[u].title !== title(u)).map((u) => `${u} showed ${got[u].title === null ? `nothing after ${got[u].ms} ms` : JSON.stringify(got[u].title)}`).join('; ');
   const settle = (ms = 900) => new Promise((r) => setTimeout(r, ms));
+  /* Wait until the server has answered every page. Chrome sends six requests at a
+     time to one address, so on the slow connection five of the eleven pages are
+     not even asked for until the first six have been answered. A fixed wait here
+     passed or failed on how quick the machine was. */
+  const allAnswered = async (limit = 40000) => {
+    const t0 = Date.now(), missing = () => PAGES.filter((u) => !log.some((x) => x.u === u));
+    while (missing().length && Date.now() - t0 < limit) await settle(100);
+    return missing();
+  };
 
   section('Two ordinary visits');
   for (const u of ['/', ...TOOLS]) {
@@ -122,12 +131,12 @@ server.listen(0, '127.0.0.1', async () => {
   network('up'); release = '(second)';
   got = await all();
   ok('a working connection gets it straight away', !wrong(got, (u) => `${want[u]} (second)`), wrong(got, (u) => `${want[u]} (second)`));
-  await settle(); release = '(third)'; network('slow');
+  await settle(); release = '(third)'; log = []; network('slow');
   got = await all();
   ok('on a slow one the saved copy opens first', !wrong(got, (u) => `${want[u]} (second)`) && PAGES.every((u) => got[u].ms < SOON), wrong(got, (u) => `${want[u]} (second)`));
-  await settle(5500); network('silent');
+  const unanswered = await allAnswered(); await settle(); network('silent');
   got = await all();
-  ok('and the late answer is kept for next time', !wrong(got, (u) => `${want[u]} (third)`), wrong(got, (u) => `${want[u]} (third)`));
+  ok('and the late answer is kept for next time', !unanswered.length && !wrong(got, (u) => `${want[u]} (third)`), unanswered.length ? `the server never answered ${unanswered.join(' ')}` : wrong(got, (u) => `${want[u]} (third)`));
 
   section('The sign-in tools keep nothing');
   /* On purpose: a saved copy would open without the sign-in. */
