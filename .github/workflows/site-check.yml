@@ -141,6 +141,11 @@ jobs:
       - name: ASA assessment, in jsdom
         run: node tests/asa.mjs
 
+      # The two sedation tools grade the same patient from their own questions.
+      # Until 26 December 2026 nothing held them together, and they disagreed.
+      - name: The sedation form and the ASA tool agree
+        run: node tests/sedation-asa-agree.mjs
+
       - name: Complication audit, in jsdom
         run: node tests/audit.mjs
 

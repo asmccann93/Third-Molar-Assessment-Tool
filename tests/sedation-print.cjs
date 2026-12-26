@@ -144,6 +144,7 @@ const A4 = { format: 'A4', printBackground: false,
     await tapVal('num', 'iosn3', 3);
 
     await gotoStep('Technique');
+    await put('plannedTreatment', 'Surgical removal of lower left second and third molars');
     await tapVal('radio', 'technique', 'IV Midazolam');
     await tapAct('normal', '[data-block="contra"]');
     await tapVal('radio', 'venousAccess', 'Straightforward');
@@ -159,7 +160,7 @@ const A4 = { format: 'A4', printBackground: false,
     await tapAct('normal', '[data-block="arrangements"]');
     await put('escortName', 'David Example, husband');
     await put('escortPhone', '07700 900123');
-    await tapVal('radio', 'fastingPolicy', 'Light meal up to 2 hours before, as for conscious sedation');
+    await tapVal('radio', 'fastingPolicy', 'Light meal up to 2 hours before');
 
     await gotoStep('Declarations');
     for (const role of ['patient', 'clinician']) {
@@ -211,7 +212,11 @@ const A4 = { format: 'A4', printBackground: false,
          record that was perfectly correct. */
       ['the first medication and its dose', /Amlodipine[\s\S]{0,120}5 mg[\s\S]{0,30}Once daily/i],
       ['the second medication and its dose', /Beclometasone[\s\S]{0,120}200 mcg[\s\S]{0,30}Twice daily/i],
+      ['the planned treatment', /lower left second and third molars/i],
       ['the planned technique', /IV Midazolam/i],
+      ['the benzodiazepine allergy question and its answer', /Allergy to a benzodiazepine[\s\S]{0,120}\bNo\b/i],
+      ['the 24-hour advice', /24-hour advice given: no driving/i],
+      ['the prompt for a patient over 60', /Age 68 — sedatives act more strongly/i],
       ['venous access', /Venous access[\s\S]{0,30}Straightforward/i],
       ['the MDAS and IOSN totals', /20\s*\/\s*25/],
       ['the reasoning, in full, not cut off', /Staging would not reduce the anxiety/i],
@@ -221,7 +226,7 @@ const A4 = { format: 'A4', printBackground: false,
          whole confirmed list sits between the "Outstanding" label and its
          value, and any window tight enough to look deliberate is too tight. */
       ['nothing outstanding, stated rather than left blank', /None\s*\u2014\s*all confirmed/i],
-      ['the fasting preset as chosen', /Light meal up to 2 hours before/i],
+      ['the eating and drinking advice as chosen', /Light meal up to 2 hours before/i],
       ['both declarations', /Margaret Example[\s\S]*A McCann/],
       ['and the record is stamped', /v0\.|Developed by Aiden McCann/i]
     /* The failure detail quotes the paper around the FIRST literal word of the
@@ -269,11 +274,11 @@ const A4 = { format: 'A4', printBackground: false,
 
     ok('the record fits a sensible number of pages', pages >= 2 && pages <= 6, pages + ' pages');
 
-    /* THE RUNNING IDENTIFIER BELONGS AT THE TOP OF EACH PAGE, and a negative
-       `top` on a fixed element makes Chromium paint it at the BOTTOM OF THE
-       PREVIOUS ONE — straight through whatever clinical content is there.
+    /* THE RUNNING IDENTIFIER BELONGS AT THE TOP OF EACH PAGE. A negative `top`
+       on a fixed element once made Chromium paint it at the BOTTOM OF THE
+       PREVIOUS ONE, straight through whatever clinical content was there.
        Checked by reading the pages apart: the identifier must open a page,
-       never close one. */
+       never close one. And it must have the space to itself (below). */
     const sheets = raw.split('\f').filter((x) => x.trim());
     /* Matched on the patient-and-age string, which only the running header
        carries — the foot of the record also holds the record number, so a
@@ -297,6 +302,22 @@ const A4 = { format: 'A4', printBackground: false,
       `${opens} of ${sheets.length} pages carry it at the top`);
     ok('and closes none of them, which is what the negative top did',
       closes === 0, `${closes} page(s) end with it instead`);
+
+    /* A heading under the identifier is still in the PDF's text, so nothing
+       above could see that "Airway" and "Declarations" were painted over on
+       pages two and three (found by looking, 26 December 2026). This asks
+       where every word sits: none may share the identifier's lines. */
+    const boxes = execFileSync('pdftotext', ['-bbox', pdf, '-']).toString().split('<page ').slice(1)
+      .map((pg) => [...pg.matchAll(/<word xMin="[\d.]+" yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">([^<]*)</g)]
+        .map((m) => ({ top: +m[1], bottom: +m[2], text: m[3] })));
+    const covered = boxes.map((words, n) => {
+      const id = words.find((w) => /^SPA-/.test(w.text));
+      if (!id) return `page ${n + 1}: no identifier`;
+      const own = /^(Margaret|Example|·|age|68|Sedation|pre-assessment|SPA-.*)$/;
+      const hit = words.filter((w) => w.top < id.bottom + 1 && !(own.test(w.text) && Math.abs(w.top - id.top) < 2));
+      return hit.length ? `page ${n + 1}: ${hit.map((w) => w.text).join(' ')}` : null;
+    }).filter(Boolean);
+    ok('and it covers nothing: no heading sits under it', covered.length === 0 && boxes.length === sheets.length, covered.join('; '));
     console.log(`\n        PDF and text written to ${OUT}`);
   } finally {
     await browser.close();

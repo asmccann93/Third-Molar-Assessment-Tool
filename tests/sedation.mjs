@@ -229,6 +229,7 @@ async function fillStraightforward(ctx, opts = {}) {
   if (!opts.skipIosn) { num(d, 'iosn2', 2); num(d, 'iosn3', 3); }
 
   await goStep(ctx, 'Technique & justification|Justification');
+  field(d, 'plannedTreatment', 'Surgical removal of lower left wisdom tooth');
   radio(d, 'technique', opts.technique || 'IV Midazolam');
   await tick(15);
   if (!opts.skipContra) {
@@ -238,6 +239,7 @@ async function fillStraightforward(ctx, opts = {}) {
   }
   toggle(d, 'indications', 'Dental phobia / anxiety');
   radio(d, 'prevSedation', 'No');
+  if (!opts.skipWhy) click(actAll(d, 'phrase').find((b) => b.getAttribute('data-val') === 'alternatives'));
 
   await goStep(ctx, 'Plan & discharge|Summary & plan|Escort');
   radio(d, 'fit', 'Yes');
@@ -247,7 +249,7 @@ async function fillStraightforward(ctx, opts = {}) {
   await tick(15);
   field(d, 'escortName', 'Jane Smith, sister');
   field(d, 'escortPhone', '07700900000');
-  radio(d, 'fastingPolicy', 'Light meal up to 2 hours before, as for conscious sedation');
+  radio(d, 'fastingPolicy', 'Light meal up to 2 hours before');
   return ctx;
 }
 
@@ -381,9 +383,8 @@ async function testFlags() {
   const txt = screen(d);
 
   for (const [what, re] of [
-    // [^.]* cannot cross the full stop in "incapacitating disease."
-    ['ASA IV is called not usually appropriate in primary care',
-      /ASA IV[\s\S]{0,160}not usually appropriate/i],
+    ['ASA IV is called not suitable for sedation in primary care',
+      /ASA IV[^.]*not suitable for conscious sedation in primary care\. Refer to hospital/i],
     ['a severely raised blood pressure says do not sedate', /190\/125[^.]*(severely raised|Do not sedate)/i],
     ['an oxygen saturation under 95% is flagged', /92%[^.]*below 95/i],
     ['Mallampati IV is flagged as a difficult airway view', /Mallampati IV[^.]*difficult airway/i],
@@ -515,19 +516,19 @@ async function testTechniqueBranching() {
   await goStep(ctx, 'Technique & justification');
 
   ok('inhalation asks about a blocked nose and B12',
-    !!d.querySelector('[data-act="radio"][data-key="ciNose"]') &&
-    !!d.querySelector('[data-act="radio"][data-key="ciB12"]'), screen(d).slice(0, 400));
+    !!d.querySelector('[data-act="radio"][data-key="niNose"]') &&
+    !!d.querySelector('[data-act="radio"][data-key="niB12"]'), screen(d).slice(0, 400));
   ok('and not about myasthenia, which is a benzodiazepine question',
     !d.querySelector('[data-act="radio"][data-key="cvMyasthenia"]'));
 
-  radio(d, 'ciNose', 'Yes');
-  radio(d, 'ciB12', 'No');
+  radio(d, 'niNose', 'Yes');
+  radio(d, 'niB12', 'No');
   await tick(15);
   radio(d, 'technique', 'IV Midazolam');
   await tick(20);
   ok('switching to IV asks the benzodiazepine questions instead',
     !!d.querySelector('[data-act="radio"][data-key="cvMyasthenia"]') &&
-    !d.querySelector('[data-act="radio"][data-key="ciNose"]'));
+    !d.querySelector('[data-act="radio"][data-key="niNose"]'));
   ok('and venous access, which only an IV needs',
     !!d.querySelector('[data-act="radio"][data-key="venousAccess"]'));
 
@@ -535,14 +536,14 @@ async function testTechniqueBranching() {
   radio(d, 'technique', 'Inhalation');
   await tick(20);
   ok('switching back does not remember the old inhalation answers',
-    ![...d.querySelectorAll('[data-act="radio"][data-key="ciNose"]')]
+    ![...d.querySelectorAll('[data-act="radio"][data-key="niNose"]')]
       .some((b) => b.getAttribute('aria-pressed') === 'true'),
-    [...d.querySelectorAll('[data-act="radio"][data-key="ciNose"]')]
+    [...d.querySelectorAll('[data-act="radio"][data-key="niNose"]')]
       .map((b) => b.getAttribute('data-val') + '=' + b.getAttribute('aria-pressed')).join(' '));
 
   // And a Yes raises its prompt on the summary.
-  radio(d, 'ciB12', 'Yes');
-  for (const c of ['ciNose', 'ciENT', 'ciBleomycin', 'ciEye', 'ciBowel', 'ciHood']) radio(d, c, 'No');
+  radio(d, 'niB12', 'Yes');
+  for (const c of ['niNose', 'niENT', 'niChest', 'niEye', 'niBowel', 'niHead', 'niDive', 'ciBleomycin', 'ciHood']) radio(d, c, 'No');
   await tick(15);
   await goStep(ctx, 'Declarations');
   await attest(ctx);
@@ -550,7 +551,7 @@ async function testTechniqueBranching() {
   if (nextBtn) { click(nextBtn); await tick(30); }
   const txt = screen(d);
   ok('an untreated B12 deficiency is flagged for an inhalation technique',
-    /vitamin B12 deficiency[\s\S]{0,80}nitrous oxide/i.test(txt),
+    /vitamin B12 or folate deficiency — nitrous oxide inactivates/i.test(txt),
     (txt.match(/.{0,40}B12.{0,120}/i) || ['no B12 prompt'])[0]);
   ok('and the IV-only questions are nowhere on the record',
     !/Myasthenia gravis/i.test(txt) && !/Venous access/i.test(txt),
@@ -572,8 +573,8 @@ async function testUnansweredContraBlocks() {
   if (nextBtn) { click(nextBtn); await tick(30); }
   const txt = screen(d);
   ok('every unanswered inhalation contraindication is listed as outstanding',
-    /Blocked nose, cold or sinus infection today/.test(txt) &&
-    /Untreated vitamin B12 deficiency/.test(txt) &&
+    /Blocked nose, or a cold or sinus infection/.test(txt) &&
+    /Untreated vitamin B12 or folate deficiency/.test(txt) &&
     /Unable or unwilling to tolerate the nasal hood/.test(txt),
     (txt.match(/Incomplete:.{0,300}/) || ['nothing reported outstanding'])[0]);
   ok('so the form does not present itself as finished', /\bIncomplete:/.test(txt));
@@ -583,7 +584,7 @@ async function testUnansweredContraBlocks() {
   click(act(d, 'edit'));
   await tick(20);
   await goStep(ctx, 'Technique & justification');
-  for (const c of ['ciNose', 'ciENT', 'ciB12', 'ciBleomycin', 'ciEye', 'ciBowel', 'ciHood']) radio(d, c, 'No');
+  for (const c of ['niNose', 'niENT', 'niChest', 'niEye', 'niBowel', 'niHead', 'niDive', 'niB12', 'ciBleomycin', 'ciHood']) radio(d, c, 'No');
   await tick(20);
   /* And sign again. Amending the record voids the signatures, which is the
      form working as designed — a declaration signed against findings that
@@ -646,7 +647,7 @@ async function testInapplicableRowsOmitted() {
 
   for (const [label, why] of [
     ['Allergy details', 'no known drug allergies'],
-    ['Best-interests decision', 'the patient has capacity'],
+    ['Section 47 certificate or best-interests decision', 'the patient has capacity'],
     ['Triggered by', 'there is no gag reflex'],
     ['Frequency', 'no recreational drugs'],
     ['Last used', 'no recreational drugs'],
@@ -758,6 +759,13 @@ async function testStepProgress() {
   radio(d, 'asa', 'I');
   field(d, 'wtKg', '78');
   field(d, 'htCm', '178');
+  await tick(320);
+  ok('blood pressure, pulse and saturation are part of the assessment, so they are still to do',
+    /^3 to answer/.test(seekText(d)), seekText(d));
+  field(d, 'bpSys', '128');
+  field(d, 'bpDia', '78');
+  field(d, 'pulse', '68');
+  field(d, 'spo2', '98');
   await tick(320);
   ok('a finished step says so in the bar', /All answered/.test(seekText(d)), seekText(d));
   ok('and in the rail', railTag(d, 0) === 'Complete', railTag(d, 0));
@@ -965,7 +973,7 @@ async function testDeviceDefaults() {
   radio(d, 'technique', 'IV Midazolam'); await tick(15);
   click(act(d, 'rememberPref', '[data-pref="technique"]')); await tick(15);
   await goStep(ctx, 'Plan & discharge');
-  radio(d, 'fastingPolicy', 'Light meal up to 2 hours before, as for conscious sedation'); await tick(15);
+  radio(d, 'fastingPolicy', 'Light meal up to 2 hours before'); await tick(15);
   click(act(d, 'rememberPref', '[data-pref="fasting"]')); await tick(15);
 
   const kept = JSON.parse(store.getItem('sedation.prefs.v1') || '{}');
@@ -1000,7 +1008,7 @@ async function testDeviceDefaults() {
     !/Filled in from your defaults/.test(screen(d)) && !!act(d, 'rememberPref', '[data-pref="technique"]'));
   await goStep(ctx, 'Plan & discharge');
   ok('the fasting instruction is pre-selected too',
-    answers(ctx).fastingPolicy === 'Light meal up to 2 hours before, as for conscious sedation');
+    answers(ctx).fastingPolicy === 'Light meal up to 2 hours before');
   ok('but the tick that it was GIVEN is still the clinician\u2019s to make',
     !(answers(ctx).arrangements || []).includes('Fasting instructions given'));
 
@@ -1089,6 +1097,240 @@ async function testMixedUnits() {
     JSON.stringify(answers(ctx)));
 }
 
+/* ---------- Checked against UK guidance (26 December 2026) ----------
+   Each prompt below was read against the source named beside it. The form keeps
+   its prompts free of citations; the About page lists the sources, and these
+   tests say which one each prompt rests on. */
+
+/* A record with these answers, and the prompts it raises. Set directly, since
+   what is under test is the rule and every question is driven by hand above. */
+async function promptsFor(answers) {
+  const ctx = await boot();
+  ctx.win.__a = JSON.stringify({ sex: 'Male', ageYears: 40, date: '2026-12-01', treatmentDate: '2026-12-10', ...answers });
+  ctx.win.eval('state.a = JSON.parse(window.__a)');
+  return { ctx, flags: JSON.parse(ctx.win.eval('JSON.stringify(clinicalFlags())')), missing: JSON.parse(ctx.win.eval('JSON.stringify(missingItems().map(function (m) { return m.label; }))')) };
+}
+const has = (flags, re) => flags.some((f) => re.test(f));
+
+async function testGuidancePrompts() {
+  section('Prompts, against the UK guidance');
+  const iv = { technique: 'IV Midazolam', asa: 'II' };
+  const check = async (what, answers, ...res) => {
+    const { flags } = await promptsFor(answers);
+    ok(what, res.every((re) => (re instanceof RegExp ? has(flags, re) : !has(flags, re.not))), flags.join(' | '));
+  };
+  const not = (re) => ({ not: re });
+
+  // SDCEP 2017: ASA III often needs secondary care, some can be treated in primary care; IV is referred.
+  await check('ASA III: usually refer, with what to add if treated in primary care', { asa: 'III' },
+    /ASA III — .*Usually refer to specialist or secondary care.*consider a dedicated sedationist, capnography and ECG/);
+  await check('ASA that could not be graded says so', { asa: 'Unable' }, /ASA grade not given/);
+
+  // SDCEP 2017 appendix (ASA examples): within 3 months is ASA IV.
+  await check('a stroke or TIA is prompted, with the 3-month point', { ...iv, history: ['stroke'] }, /stroke or TIA — .*first 3 months.*ASA IV: refer to hospital/);
+  await check('and so is a heart attack, stent or bypass', { ...iv, history: ['mi'] }, /heart attack, stent or bypass — .*first 3 months.*ASA IV: refer to hospital/);
+  await check('valve disease is asked, and severe disease is ASA IV', { ...iv, history: ['valve'] }, /valve disease — severe or symptomatic disease is ASA IV/);
+  await check('COPD points to hospital-based care', { asa: 'III', history: ['copd'] }, /COPD — .*specialist or hospital-based care/);
+
+  // Midazolam SmPC; NHSGGC 2025.
+  await check('a sedating medicine is prompted, with flumazenil', { ...iv, cnsDepressant: 'Yes' }, /sedating medicine — the effects add up.*flumazenil may then bring on a seizure/);
+  await check('age 59 is not prompted', { ...iv, ageYears: 59 }, not(/^Age 59/));
+  await check('from 60, smaller doses given more slowly', { ...iv, ageYears: 60 }, /^Age 60 — .*Smaller doses|^Age 60 — .*smaller doses, given more slowly/);
+  await check('from 80, a dedicated sedationist as well', { ...iv, ageYears: 80 }, /^Age 80 — .*consider a dedicated sedationist/);
+  await check('epilepsy mentions flumazenil', { ...iv, history: ['epilepsy'] }, /Epilepsy — .*Flumazenil can bring on a seizure/);
+  // Association of Anaesthetists 2020: the triggers are volatile anaesthetics and suxamethonium.
+  await check('a family history of malignant hyperthermia names its triggers, and does not blame midazolam', { ...iv, anaesFamily: 'Yes' }, /volatile anaesthetics \(such as sevoflurane\) and suxamethonium, not by midazolam, nitrous oxide or local anaesthetic/);
+  // IACSD 2020: an escort for every technique except nitrous oxide in an adult.
+  for (const t of ['IV Midazolam', 'IV Remimazolam', 'Other'])
+    await check(`${t}: no escort, no sedation`, { asa: 'II', technique: t }, /No escort confirmed — .*Do not go ahead without one/);
+  await check('inhalation: no escort prompt', { asa: 'II', technique: 'Inhalation' }, not(/escort confirmed/i));
+
+  // Association of Anaesthetists and British and Irish Hypertension Society 2026: under 180/120 may proceed.
+  await check('179/119 is raised, but below the level for postponing', { ...iv, bpSys: '179', bpDia: '119' }, /179\/119 — raised, but below the level for postponing/, not(/Do not sedate/));
+  await check('180 systolic: do not sedate, and when the same day matters', { ...iv, bpSys: '180', bpDia: '90' }, /180\/90 — severely raised\. Do not sedate\..*same-day hospital assessment if there is chest pain/);
+  await check('and so is 120 diastolic', { ...iv, bpSys: '150', bpDia: '120' }, /150\/120 — severely raised\. Do not sedate/);
+
+  // BSG 2023: BMI 35 and over, and sleep apnoea.
+  await check('BMI 34.9 raises no BMI prompt', { ...iv, wtKg: '100.86', htCm: '170' }, not(/^BMI/));
+  await check('BMI 35 does', { ...iv, wtKg: '101.2', htCm: '170' }, /^BMI 35\.0 — higher risk of airway obstruction/);
+  await check('and an underweight patient', { ...iv, wtKg: '50', htCm: '175' }, /^BMI 16\.3 — underweight/);
+
+  // Association of Anaesthetists 2026; Breastfeeding Network; the SmPCs.
+  const f = { sex: 'Female', pregnancy: 'No', breastfeeding: 'Yes', asa: 'II' };
+  await check('breastfeeding with midazolam: feed again once alert, and the maker\u2019s 24 hours is mentioned',
+    { ...f, technique: 'IV Midazolam' }, /feeding again once awake and alert, with no need to discard milk.*not share a bed with the baby for 24 hours.*still advises a 24-hour gap/);
+  await check('after inhalation sedation, feeding advice alone', { ...f, technique: 'Inhalation' }, /feeding again once awake and alert, with no need to discard milk\.$/);
+  await check('with remimazolam: a 24-hour gap', { ...f, technique: 'IV Remimazolam' }, /remimazolam planned — it is not known.*24-hour gap/, not(/no need to discard milk/));
+  await check('first trimester nitrous oxide is avoided, not contraindicated',
+    { sex: 'Female', pregnancy: 'Yes', trimester: 'First trimester', technique: 'Inhalation', asa: 'II' }, /first trimester — nitrous oxide is usually avoided/, not(/contraindicated/));
+
+  // SDCEP practice support manual: Section 47.
+  await check('no capacity: Section 47 in Scotland, best interests elsewhere', { ...iv, capacity: 'No' }, /In Scotland, a Section 47 certificate; elsewhere in the UK, a documented best-interests decision/);
+}
+
+async function testAsaQueried() {
+  section('An ASA grade lower than the history suggests is queried');
+  const f = async (a) => (await promptsFor(a)).flags.filter((x) => /may be too low/.test(x));
+  let r = await f({ asa: 'II', history: ['copd', 'mi', 'hypertension'], wtKg: '125', htCm: '172' });
+  ok('ASA II with COPD, a heart attack and a BMI over 40: queried once, naming only what points to III',
+    r.length === 1 && /COPD, a previous heart attack, stent or bypass and a BMI of 40 or over usually mean ASA III or higher\. Check the grade\./.test(r[0]) && !/hypertension/.test(r[0]), r.join(' | ') || 'no query');
+  r = await f({ asa: 'I', smoking: 'Current' });
+  ok('ASA I in a smoker: ASA II', r.length === 1 && /current smoking usually means ASA II or higher/.test(r[0]), r.join(' | '));
+  ok('ASA III with COPD: nothing to query', (await f({ asa: 'III', history: ['copd'] })).length === 0);
+  ok('ASA II with well-chosen ASA II conditions: nothing to query', (await f({ asa: 'II', history: ['hypertension', 'asthma', 'diabetes'], smoking: 'Current', alcohol: '20' })).length === 0);
+  ok('a grade not yet given: nothing to query', (await f({ history: ['copd'] })).length === 0);
+}
+
+async function testFastingAdvice() {
+  section('Eating and drinking advice');
+  const ctx = await boot();
+  const d = ctx.doc;
+  await fillStraightforward(ctx);
+  const opts = [...d.querySelectorAll('[data-act="radio"][data-key="fastingPolicy"]')].map((b) => b.getAttribute('data-val'));
+  ok('offers no fasting, a light meal, six hours, or your own', opts.length === 4 && /^No fasting/.test(opts[0]) && /^Light meal/.test(opts[1]) && /^No food for 6 hours/.test(opts[2]), opts.join(' | '));
+  ok('a patient with no aspiration risk is not asked for a reason', !d.querySelector('[data-field="fastingReason"]'));
+  radio(d, 'fastingPolicy', opts[2]); await tick(15);
+  ok('fasting for six hours asks for one', !!d.querySelector('[data-field="fastingReason"]'));
+  field(d, 'fastingReason', 'Practice policy');
+  radio(d, 'fastingPolicy', opts[0]); await tick(15);
+  ok('and it goes if the advice changes', !d.querySelector('[data-field="fastingReason"]') && ctx.win.eval('get("fastingReason")') === undefined);
+
+  let r = await promptsFor({ asa: 'II', history: ['glp1', 'reflux'], technique: 'IV Midazolam', fastingPolicy: opts[0] });
+  ok('reflux or a GLP-1 medicine with no fasting is questioned',
+    has(r.flags, /Fasting not advised, but the history includes reflux or a hiatus hernia and a GLP-1 medicine.*record why/), r.flags.join(' | '));
+  r = await promptsFor({ asa: 'II', history: ['reflux'], technique: 'IV Midazolam', fastingPolicy: opts[0], fastingReason: 'Mild, controlled on omeprazole' });
+  ok('until a reason is recorded', !has(r.flags, /Fasting not advised/));
+  r = await promptsFor({ asa: 'II', history: ['reflux'], technique: 'IV Midazolam', fastingPolicy: opts[2] });
+  ok('or the patient is to fast', !has(r.flags, /Fasting not advised/));
+}
+
+async function testByTechnique() {
+  section('What each technique asks for');
+  const ctx = await boot();
+  const d = ctx.doc;
+  await begin(ctx);
+  await goStep(ctx, 'Technique & justification');
+  radio(d, 'technique', 'IV Midazolam'); await tick(15);
+  ok('midazolam: medicines that strengthen it', !!d.querySelector('[data-key="cvInteraction"]') && /Clarithromycin/.test(screen(d)));
+  ok('benzodiazepine allergy and a paradoxical reaction are separate questions',
+    !!d.querySelector('[data-key="cvBenzoAllergy"]') && !!d.querySelector('[data-key="cvParadoxical"]') && !d.querySelector('[data-key="cvBenzoReaction"]'));
+  radio(d, 'cvBenzoAllergy', 'Yes'); radio(d, 'cvInteraction', 'Yes'); await tick(15);
+  ok('an allergy means do not give either drug', has(JSON.parse(ctx.win.eval('JSON.stringify(clinicalFlags())')), /Benzodiazepine allergy — do not give midazolam or remimazolam/));
+  radio(d, 'technique', 'IV Remimazolam'); await tick(15);
+  ok('remimazolam: that question goes, with its answer, and dextran is mentioned',
+    !d.querySelector('[data-key="cvInteraction"]') && ctx.win.eval('get("cvInteraction")') === undefined && /dextran 40/.test(screen(d)));
+  ok('the allergy answer stays, since it applies to both', ctx.win.eval('get("cvBenzoAllergy")') === 'Yes');
+  radio(d, 'technique', 'Other'); await tick(15);
+  ok('any other technique asks which', !!d.querySelector('[data-field="techniqueOther"]') && /No list of contraindications is given/.test(screen(d)));
+
+  await goStep(ctx, 'Technique & justification');
+  radio(d, 'technique', 'IV Midazolam'); await tick(15);
+  await goStep(ctx, 'Plan & discharge');
+  click(act(d, 'normal', '[data-block="arrangements"]')); await tick(15);
+  ok('intravenous: escort, car or taxi, 24-hour advice', d.querySelectorAll('[data-key="arrangements"]').length === 7 &&
+    /by car or taxi and stay for the rest of the day/.test(screen(d)) && /24-hour advice given: no driving, machinery, alcohol/.test(screen(d)) && /All arrangements confirmed/.test(screen(d)));
+  await goStep(ctx, 'Technique & justification');
+  radio(d, 'technique', 'Inhalation'); await tick(15);
+  await goStep(ctx, 'Plan & discharge');
+  ok('inhalation: no escort needed, and driving after up to 2 hours', d.querySelectorAll('[data-key="arrangements"]').length === 3 &&
+    /do not usually need an escort/.test(screen(d)) && /up to 2 hours/.test(screen(d)));
+  ok('with only the ticks that still apply kept', JSON.stringify(ctx.win.eval('get("arrangements")')) ===
+    JSON.stringify(['Eating and drinking advice given', 'Written instructions given, to the patient and any escort']), JSON.stringify(ctx.win.eval('get("arrangements")')));
+  ok('and the 24-hour advice does not print on an inhalation record', !/24-hour advice/.test(ctx.win.eval('summaryView()')));
+
+  let r = await promptsFor({ asa: 'II', technique: 'Inhalation' });
+  ok('observations are not required for ASA II inhalation', !r.missing.includes('Blood pressure') && !r.missing.includes('Pulse'), r.missing.join(', '));
+  r = await promptsFor({ asa: 'III', technique: 'Inhalation' });
+  ok('but are for ASA III', ['Blood pressure', 'Pulse', 'Oxygen saturation'].every((x) => r.missing.includes(x)));
+  r = await promptsFor({ asa: 'I', technique: 'IV Midazolam', bpSys: '120' });
+  ok('and for any intravenous technique, a half-entered blood pressure included', ['Blood pressure', 'Pulse', 'Oxygen saturation'].every((x) => r.missing.includes(x)));
+  ok('planned treatment and the reason for the technique are asked for', r.missing.includes('Planned treatment') && r.missing.includes('Alternatives considered, and why this technique'));
+  r = await promptsFor({ history: ['otherCondition'] });
+  ok('another condition has to be named', r.missing.includes('Details of the other condition'));
+}
+
+/* Opening a saved record lost every answer added on 15 November 2026, because
+   the list of what a record may hold had not been told about them. This fills
+   in every question the form can show, for each technique, and brings the
+   record back through the real export and import. */
+async function answerEverything(ctx, technique) {
+  const d = ctx.doc, w = ctx.win;
+  const pick = { technique, sex: 'Female', pregnancy: 'Yes', capacity: 'No', fit: 'No', asa: 'III', gag: 'Severe', medsStatus: 'Medications listed below',
+    allergyStatus: 'Allergies recorded', venousAccess: 'Difficult', fastingPolicy: 'No food for 6 hours, clear fluids until 2 hours before' };
+  const seen = new Set();
+  await begin(ctx);
+  for (let i = 0; i < railLabels(d).length; i++) {
+    click(actAll(d, 'goto')[i]); await tick(5);
+    for (let pass = 0; pass < 60; pass++) {
+      const el = [...d.querySelectorAll('[data-act="radio"], [data-act="num"], [data-act="toggle"], [data-act="toggleGroup"], [data-field], [data-med]')]
+        .find((x) => !seen.has(x.getAttribute('data-field') || x.getAttribute('data-key') || 'med' + x.getAttribute('data-med') + x.getAttribute('data-col')));
+      if (!el) break;
+      const key = el.getAttribute('data-field') || el.getAttribute('data-key');
+      if (el.hasAttribute('data-med')) {
+        seen.add('med' + el.getAttribute('data-med') + el.getAttribute('data-col'));
+        el.value = 'x' + el.getAttribute('data-col'); el.dispatchEvent(new w.Event('input', { bubbles: true })); continue;
+      }
+      seen.add(key);
+      const a = el.getAttribute('data-act');
+      if (a === 'radio') { if (!/Units$|SignMode$/.test(key)) radio(d, key, pick[key] || (d.querySelector(`[data-key="${key}"][data-val="Yes"]`) ? 'Yes' : el.getAttribute('data-val'))); }
+      else if (a === 'num') num(d, key, el.getAttribute('data-val'));
+      else if (a) { for (const v of [...d.querySelectorAll(`[data-act="${a}"][data-key="${key}"]`)].map((b) => b.getAttribute('data-val')).filter((v) => !/^(None|none|Nothing of note)$/.test(v))) toggle(d, key, v); }
+      else field(d, key, key === 'dob' ? '12041985' : /[dD]ate$/.test(key) ? '2026-12-20' : el.type === 'number' ? '20' : 'typed ' + key);
+      await tick(2);
+    }
+  }
+  return seen;
+}
+async function testSavedRecordKeepsEverything() {
+  section('A saved record opens with every answer still in it');
+  for (const technique of ['IV Midazolam', 'IV Remimazolam', 'Inhalation', 'Other']) {
+    const ctx = await boot();
+    const w = ctx.win;
+    const asked = await answerEverything(ctx, technique);
+    const unknown = [...asked].filter((k) => !/^med\d/.test(k)).filter((k) => !w.eval('Object.keys(FIELDS)').includes(k));
+    ok(`${technique}: the record knows every question on the form (${asked.size} filled in)`, unknown.length === 0 && asked.size >= 75, 'not known: ' + unknown.join(', '));
+    w.eval('download = function (n, t) { window.__file = t; }; exportRecord()');
+    const before = JSON.parse(w.__file);
+    const ctx2 = await boot();
+    ctx2.win.__file = w.__file;
+    ctx2.win.eval('importRecord(new File([window.__file], "r.json", { type: "application/json" }))');
+    await tick(120);
+    const after = JSON.parse(ctx2.win.eval('JSON.stringify(state.a)'));
+    const lost = Object.keys(before.answers).filter((k) => JSON.stringify(before.answers[k]) !== JSON.stringify(after[k]));
+    ok(`${technique}: and all ${Object.keys(before.answers).length} answers come back`, lost.length === 0 && ctx2.win.eval('state.notice') === null,
+      'lost: ' + lost.join(', ') + ' | ' + ctx2.win.eval('state.notice'));
+    ok(`${technique}: still with no name, date of birth or phone in the file`, !/typed name|1985-04-12|typed phone|typed escort/.test(w.__file));
+  }
+}
+
+async function testEarlierVersion() {
+  section('Answers saved by an earlier version');
+  const old = { asa: 'II', ageYears: 41, sex: 'Male', technique: 'IV Midazolam', cvMyasthenia: 'No', cvBenzoReaction: 'No', cvPorphyria: 'No', cvRespDaily: 'No',
+    fastingPolicy: 'Light meal up to 2 hours before, as for conscious sedation',
+    arrangements: ['Responsible adult escort confirmed', 'Escort able to stay for the rest of the day', 'Transport home arranged', 'Fasting instructions given',
+      'Written pre- and post-operative instructions provided', 'Advised not to drive or sign legal documents for 24 hours', 'Care of dependents arranged'] };
+  const ctx = await boot();
+  ctx.win.__file = JSON.stringify({ format: 'sedation-pre-assessment', version: '0.4.2', recordId: 'SPA-TEST-1', answers: old, medications: [] });
+  ctx.win.eval('importRecord(new File([window.__file], "r.json"))');
+  await tick(120);
+  const a = JSON.parse(ctx.win.eval('JSON.stringify(state.a)'));
+  ok('a reworded answer is carried across', a.fastingPolicy === 'Light meal up to 2 hours before' && a.arrangements.includes('Care of dependants arranged') && a.arrangements.includes('Eating and drinking advice given'), JSON.stringify(a));
+  ok('a tick that now says more than was asked is not', a.arrangements.length === 4 && !a.arrangements.some((x) => /car or taxi|24-hour|Written/i.test(x)), JSON.stringify(a.arrangements));
+  ok('nor is the split question answered from the old one', a.cvBenzoAllergy === undefined && a.cvParadoxical === undefined && a.cvMyasthenia === 'No');
+  ok('and the form says how many were left out', /^4 answers in that file could not be used/.test(ctx.win.eval('state.notice') || ''), ctx.win.eval('state.notice'));
+  const miss = JSON.parse(ctx.win.eval('JSON.stringify(missingItems().map(function (m) { return m.label; }))'));
+  ok('so the new questions show as outstanding', miss.includes('Allergy to a benzodiazepine') && miss.includes('Takes a medicine that strengthens midazolam'), miss.join(', '));
+
+  // A copy kept on the device by the earlier version, and its saved defaults.
+  const ctx2 = await boot();
+  ctx2.win.__d = JSON.stringify({ a: old, meds: [], step: 3, furthest: 5, recordId: 'SPA-TEST-2', savedAt: '2026-12-20T10:00:00.000Z' });
+  ctx2.win.eval('localStorage.setItem(DRAFT_KEY, window.__d); render(true)');
+  click(act(ctx2.doc, 'resumeDraft')); await tick(30);
+  ok('a copy kept on the device is treated the same way', ctx2.win.eval('get("fastingPolicy")') === 'Light meal up to 2 hours before' && /4 answers in the saved copy could not be used/.test(screen(ctx2.doc)), ctx2.win.eval('state.notice'));
+  ok('and a usual fasting instruction saved before still fills in', JSON.stringify(JSON.parse(ctx2.win.eval('JSON.stringify(cleanPrefs({ technique: "IV Midazolam", fasting: "Light meal up to 2 hours before, as for conscious sedation" }))'))) ===
+    JSON.stringify({ technique: 'IV Midazolam', fasting: 'Light meal up to 2 hours before' }));
+}
+
 async function run() {
   const t0 = Date.now();
   await testBoots();
@@ -1115,6 +1357,12 @@ async function run() {
   await testDeviceDefaults();
   await testQuickPhrases();
   await testMixedUnits();
+  await testGuidancePrompts();
+  await testAsaQueried();
+  await testFastingAdvice();
+  await testByTechnique();
+  await testSavedRecordKeepsEverything();
+  await testEarlierVersion();
   console.log('\n' + '='.repeat(60));
   console.log(`  ${pass} passed, ${fail} failed   (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   if (fail) { console.log('\nFailed:\n' + failures.map((f) => '  - ' + f).join('\n')); process.exit(1); }

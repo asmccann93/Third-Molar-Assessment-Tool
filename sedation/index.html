@@ -342,6 +342,7 @@
   /* Allergy banner — the record's most safety-critical field, always visible */
   .allergy-bar { display:flex; gap:10px; align-items:flex-start; border-radius:8px;
     padding:11px 14px; margin-bottom:18px; font-size:14px; line-height:1.5; border:1.5px solid; }
+  .byline + .allergy-bar { margin-top:16px; }
   .allergy-bar[data-tone="alert"] { background:var(--alert-bg); border-color:var(--clay); color:var(--clay); }
   .allergy-bar[data-tone="warn"]  { background:#FFF8E8; border-color:#B07A12; color:#7A5209; }
   .allergy-bar[data-tone="ok"]    { background:var(--tint-soft); border-color:var(--line); color:var(--soft); }
@@ -373,7 +374,7 @@
     padding:10px 13px; margin-bottom:10px; }
 
   /* Incomplete items on the summary, each a link to its step */
-  .gostep { font:inherit; color:var(--accent); background:none; border:none; padding:0;
+  .gostep { font:inherit; color:var(--accent); background:none; border:none; padding:0; text-align:left;
     text-decoration:underline; text-underline-offset:2px; }
 
   /* Draft opt-in */
@@ -470,12 +471,13 @@
     .sigtime { font-size:6.8pt !important; margin-top:1px !important; }
 
     /* Repeating identifier, and the provenance stamp */
-    .print-head {
-      display:flex !important; justify-content:space-between; gap:16px;
-      position:fixed; top:0; left:0; right:0;
+    /* Chrome repeats a table heading only if it may not be broken across pages */
+    .print-head { display:table-header-group !important; break-inside:avoid; page-break-inside:avoid; }
+    .print-head-in {
+      display:flex; justify-content:space-between; gap:16px;
       font-family:var(--mono); font-size:7pt; letter-spacing:.02em;
       color:var(--ink); border-bottom:1px solid var(--line);
-      padding-bottom:3px; background:#fff;
+      padding-bottom:3px; margin-bottom:6px;
     }
     .print-foot { display:block !important; margin-top:9px !important; padding-top:4px !important;
       border-top:1px solid var(--line); font-family:var(--mono); font-size:6.8pt; color:var(--muted); }
@@ -522,16 +524,14 @@
      ------------------------------------------------------------------ */
   @media print {
     @page { size: A4; margin: 18mm 11mm 12mm; }
-    /* top:0, NOT a negative offset (15 November 2026). The intention of the
-       -10mm here was to lift the running identifier up into the reserved top
-       margin. What Chromium actually does with a negative top on a fixed
-       element in paged output is paint it at the BOTTOM OF THE PREVIOUS PAGE:
-       every page break had the patient's name and record number struck
-       through the clinical content above it — the airway findings on page one,
-       the declaration sentence on page two. Printing it is the only way to see
-       that, and the PDF showed it at once.
-       Verified by rendering: -10mm and -8mm both reproduce it, 0 does not. */
-    .print-head { top: 0 !important; }
+    /* The running identifier is the heading of a table that holds the record
+       (26 December 2026): a table's heading repeats on every page and takes its
+       own space there. It used to be position:fixed, which repeats but takes no
+       space, so it was painted over whatever opened the page: the "Airway"
+       heading on page two of a finished record and "Declarations" on page
+       three were both hidden under it. Where a browser does not repeat table
+       headings, it prints once, at the top, and still covers nothing. */
+    .record { display: table !important; width: 100% !important; }
     .shell { padding-top: 0 !important; min-height: 0 !important; }
 
     .panel {
@@ -549,6 +549,13 @@
       padding: 1.5px 12px 1.5px 0 !important;
       break-inside: avoid; page-break-inside: avoid;
     }
+
+    /* The contraindications stay on one page, under their heading, and the
+       signatures with the declaration they are given to. A long list of
+       prompts may run on instead: kept whole, it left page one half empty. */
+    .panel.keep { break-inside: avoid !important; page-break-inside: avoid !important; }
+    .resultcard.prompts { break-inside: auto !important; page-break-inside: auto !important; }
+    .resultcard.prompts .flag { break-inside: avoid; page-break-inside: avoid; }
 
     /* Small density gains, none of which drop content. */
     h3.block { margin: 7px 0 2px !important; }
@@ -742,7 +749,7 @@
    device or transmitted. Closing or reloading clears the form.
    ============================================================ */
 
-var VERSION = "0.4.2";
+var VERSION = "0.5.0";
 
 /* ---------- Icons (stroke set matching the parent app) ---------- */
 function svg(paths, size) {
@@ -771,7 +778,7 @@ var ASA = [
   { id: "I",   label: "ASA I — Healthy" },
   { id: "II",  label: "ASA II — Mild systemic disease" },
   { id: "III", label: "ASA III — Severe systemic disease" },
-  { id: "IV",  label: "ASA IV — Incapacitating disease" },
+  { id: "IV",  label: "ASA IV — Severe disease that is a constant threat to life" },
   /* Added 15 Nov 2026. ASA V — moribund, not expected to survive without the
      operation — is deliberately NOT here: it cannot arise in dental conscious
      sedation, and offering it only invites a nonsense entry. "Unable to grade"
@@ -803,45 +810,60 @@ var INDICATIONS = ["Dental phobia / anxiety", "Gag reflex", "Medical condition",
                    "Learning disability", "Extensive treatment", "Failed LA"];
 var TECHNIQUE = ["IV Midazolam", "IV Remimazolam", "Inhalation", "Other"];
 
-/* ---------- contraindications, by technique (15 November 2026) ----------
-   The form offered Inhalation as a technique and asked one inhalation-specific
-   question in the whole assessment: whether the patient has a beard. Nothing
-   asked about a blocked nose, recent ENT surgery, B12, or any of the closed
-   gas spaces nitrous oxide expands into. These are the questions; each is one
-   tap, and the block's "Asked, none present" button answers all of them at
-   once once they have been asked.
+/* ---------- contraindications, by technique ----------
+   Added 15 November 2026 from a children's guideline (EAPD), with a note that
+   the list had to be confirmed for adults. Checked and rewritten for adults on
+   26 December 2026:
+     inhalation: the UK nitrous oxide data sheets (BOC 2018, SOL 2020);
+     intravenous: the UK SmPCs for midazolam and remimazolam, and NHS Greater
+       Glasgow and Clyde's midazolam guideline (2025).
+   Dropped, because only the children's list had them: a 14-day limit after ENT
+   surgery, and raised eye pressure (it is gas left in the eye that matters).
+   A question whose meaning changed has a new id, so an answer saved to the old
+   question is asked again rather than carried across.
 
-   THE WORDING AND THE LIST ARE FOR THE CLINICIAN TO CONFIRM. They were drawn
-   from a mainstream sedation guideline, which is PAEDIATRIC (EAPD), and this
-   form is for adults. Check them against SDCEP's Conscious Sedation in
-   Dentistry and the IACSD standards before relying on them. Nothing here
-   decides anything: every answer raises a prompt, never a determination. */
+   Each is one tap, and the block's "Asked, none present" button answers all of
+   them once they have been asked. Every answer raises a prompt, never a
+   determination. `only` keeps a question, or `hintOnly` its hint, to one drug. */
 var CONTRA_INHALATION = [
-  { id: "ciNose", label: "Blocked nose, cold or sinus infection today",
-    flag: "Nasal obstruction or current upper respiratory infection — inhalation sedation depends on nasal breathing. Consider deferring." },
-  { id: "ciENT", label: "ENT or sinus surgery in the last 14 days",
-    flag: "Recent ENT or sinus surgery — nitrous oxide expands closed gas spaces. Seek advice before proceeding." },
-  { id: "ciB12", label: "Untreated vitamin B12 deficiency",
-    flag: "Untreated vitamin B12 deficiency — nitrous oxide interferes with B12 metabolism. Treat or seek advice first." },
+  { id: "niNose", label: "Blocked nose, or a cold or sinus infection",
+    flag: "Blocked nose or a cold — inhalation sedation depends on breathing through the nose. Wait until it clears, or use another technique." },
+  { id: "niENT", label: "Recent ear, nose or sinus surgery",
+    flag: "Recent ear, nose or sinus surgery — nitrous oxide expands trapped air. Get advice from the ENT team first." },
+  { id: "niChest", label: "Collapsed lung, or emphysema with bullae",
+    flag: "Collapsed lung or bullous emphysema — nitrous oxide expands trapped air in the chest. Do not give it." },
+  { id: "niEye", label: "Gas put into the eye during surgery",
+    flag: "Gas in the eye — nitrous oxide expands it and can cause loss of sight. Do not give it until the eye team confirms the gas has gone." },
+  { id: "niBowel", label: "Bowel obstruction or a very distended abdomen",
+    flag: "Bowel obstruction or distension — nitrous oxide expands trapped gas. Do not give it until this has settled." },
+  { id: "niHead", label: "Recent head injury, or raised pressure in the brain",
+    flag: "Head injury or raised intracranial pressure — nitrous oxide can raise the pressure further. Do not give it without specialist advice." },
+  { id: "niDive", label: "Recent scuba dive, or decompression sickness",
+    flag: "Recent dive or decompression sickness — nitrous oxide expands gas bubbles in the blood. Do not give it. Rebook." },
+  { id: "niB12", label: "Untreated vitamin B12 or folate deficiency",
+    flag: "Untreated vitamin B12 or folate deficiency — nitrous oxide inactivates vitamin B12 and can damage nerves. Have it treated first." },
   { id: "ciBleomycin", label: "Bleomycin chemotherapy, now or previously",
-    flag: "Bleomycin exposure — raised inspired oxygen carries a pulmonary risk. Seek oncology advice." },
-  { id: "ciEye", label: "Raised intraocular pressure or recent retinal surgery",
-    flag: "Raised intraocular pressure or recent retinal surgery — nitrous oxide expands intraocular gas. Seek ophthalmology advice." },
-  { id: "ciBowel", label: "Recent surgery for intestinal obstruction",
-    flag: "Recent intestinal obstruction surgery — nitrous oxide expands bowel gas. Seek advice before proceeding." },
+    flag: "Bleomycin exposure — extra oxygen can damage the lungs. Get advice from the oncology team first." },
   { id: "ciHood", label: "Unable or unwilling to tolerate the nasal hood",
     flag: "Nasal hood not tolerated — inhalation sedation is unlikely to succeed. Consider another technique." }
 ];
 
 var CONTRA_IV = [
+  { id: "cvBenzoAllergy", label: "Allergy to a benzodiazepine",
+    hint: "Remimazolam also contains dextran 40.", hintOnly: "IV Remimazolam",
+    flag: "Benzodiazepine allergy — do not give midazolam or remimazolam. Use another technique, or refer." },
+  { id: "cvParadoxical", label: "Previous paradoxical reaction to a sedative",
+    hint: "Became agitated, hostile or aggressive instead of calm.",
+    flag: "Previous paradoxical reaction — it may happen again. Consider another technique or referral, and plan how you would manage it." },
   { id: "cvMyasthenia", label: "Myasthenia gravis or other neuromuscular disease",
-    flag: "Neuromuscular disease — benzodiazepines worsen muscle weakness. Seek advice before sedating." },
-  { id: "cvBenzoReaction", label: "Benzodiazepine allergy, or a previous paradoxical reaction",
-    flag: "Previous benzodiazepine allergy or paradoxical reaction — review the agent and the technique." },
+    flag: "Neuromuscular disease — benzodiazepines weaken the muscles further, including those for breathing. Refer, or get specialist advice first. Remimazolam must not be used if myasthenia gravis is unstable." },
+  { id: "cvRespDaily", label: "Breathing problem that limits daily life, or home oxygen",
+    flag: "Little breathing reserve — sedation can cause respiratory failure, and midazolam must not be used if it is already severe. Refer to hospital-based care." },
   { id: "cvPorphyria", label: "Porphyria",
-    flag: "Porphyria — check the chosen agent against a porphyria drug database before use." },
-  { id: "cvRespDaily", label: "Respiratory disease that limits daily life",
-    flag: "Respiratory disease limiting daily life — reduced reserve under sedation. Consider anaesthetic input." }
+    flag: "Porphyria — some medicines can bring on an attack. Check the chosen drug against a porphyria drug database before use." },
+  { id: "cvInteraction", label: "Takes a medicine that strengthens midazolam", only: "IV Midazolam",
+    hint: "Clarithromycin, erythromycin, fluconazole, itraconazole, ketoconazole, diltiazem, verapamil, or an HIV protease inhibitor such as ritonavir.",
+    flag: "Takes a medicine that slows the breakdown of midazolam — sedation may be deeper and last longer. Check the interaction, and use smaller doses given more slowly, or wait until a short course has finished." }
 ];
 
 function techniqueIsIV() {
@@ -854,7 +876,7 @@ function techniqueIsInhalation() { return get("technique") === "Inhalation"; }
    questions appear when they mean something rather than always. */
 function CONTRA_FOR_TECHNIQUE() {
   if (techniqueIsInhalation()) return CONTRA_INHALATION;
-  if (techniqueIsIV()) return CONTRA_IV;
+  if (techniqueIsIV()) return CONTRA_IV.filter(function (c) { return !c.only || c.only === get("technique"); });
   return [];
 }
 function contraIds(list) { return list.map(function (c) { return c.id; }); }
@@ -865,26 +887,50 @@ var ALL_CONTRA_IDS = contraIds(CONTRA_INHALATION).concat(contraIds(CONTRA_IV));
    is knowable in advance. */
 var VENOUS = ["Straightforward", "Difficult", "Not assessed"];
 
-/* Fasting, as a preset. The instruction has to be the same one every time to
-   be worth anything, and free text was not. THE PRACTICE'S POLICY GOVERNS
-   WHICH OF THESE IS RIGHT — check them against your own sedation guidance;
-   the two differ, and conscious sedation and general anaesthesia are not
-   fasted alike. */
+/* Eating and drinking, as a preset, so the advice is the same one every time.
+   The UK guidance does not agree on one rule. SDCEP (2017): with no reason to
+   fast, eat and drink as normal but avoid alcohol and large meals, and consider
+   fasting for a patient at risk of aspiration. IACSD (2020): be ready to
+   justify not fasting. NHS Greater Glasgow and Clyde (2025) fasts dental
+   patients for 6 hours. So every version is offered, THE PRACTICE'S POLICY
+   GOVERNS, and the form asks why when it matters (fastingReason). */
 var FASTING = [
-  "Light meal up to 2 hours before, as for conscious sedation",
+  "No fasting: eat and drink as normal, but no large meals or alcohol",
+  "Light meal up to 2 hours before",
   "No food for 6 hours, clear fluids until 2 hours before",
   "Other, as written below"
 ];
 
+/* What has to be in place depends on the technique. An adult having nitrous
+   oxide alone does not usually need an escort, and may be told not to drive for
+   up to 2 hours rather than 24 (SDCEP 2017; IACSD 2020). */
+var ESCORT_CONFIRMED = "Responsible adult escort confirmed";
 var ARRANGEMENTS = [
-  "Responsible adult escort confirmed",
+  ESCORT_CONFIRMED,
   "Escort able to stay for the rest of the day",
-  "Transport home arranged",
-  "Fasting instructions given",
-  "Written pre- and post-operative instructions provided",
-  "Advised not to drive or sign legal documents for 24 hours",
-  "Care of dependents arranged"
+  "Car or taxi home arranged",
+  "Eating and drinking advice given",
+  "Written instructions given, to the patient and any escort",
+  "24-hour advice given: no driving, machinery, alcohol or signing legal documents",
+  "Care of dependants arranged"
 ];
+var ARRANGEMENTS_INHALATION = [
+  "Eating and drinking advice given",
+  "Written instructions given, to the patient and any escort",
+  "Advised not to drive, cycle or use machinery until recovered, up to 2 hours"
+];
+function arrangementsFor() { return techniqueIsInhalation() ? ARRANGEMENTS_INHALATION : ARRANGEMENTS; }
+/* Every technique but nitrous oxide in an adult, not only an intravenous one */
+function escortNeeded() { return !!get("technique") && !techniqueIsInhalation(); }
+/* Ticked, and on the list for the technique now chosen */
+function arrangementsDone() {
+  var list = arrangementsFor();
+  return (get("arrangements") || []).filter(function (a) { return list.indexOf(a) >= 0; });
+}
+function arrangementsLeft() {
+  var done = get("arrangements") || [];
+  return arrangementsFor().filter(function (a) { return done.indexOf(a) < 0; });
+}
 
 var MDAS_QUESTIONS = [
   { id: "q1", text: "Going to the dentist tomorrow?" },
@@ -894,45 +940,70 @@ var MDAS_QUESTIONS = [
   { id: "q5", text: "About to have a local anaesthetic injection?" }
 ];
 
-/* Systems enquiry. Items marked `flag` raise a prompt on the summary. */
+/* Systems enquiry. Items marked `flag` raise a prompt on the summary. `asa` is
+   the lowest ASA class the condition usually means, on the ASA's own examples
+   (see impliedASA); `said` is how that prompt names it. */
 var HISTORY_GROUPS = [
   { title: "Cardiovascular", items: [
-    { id: "hypertension", label: "Hypertension" },
-    { id: "angina", label: "Angina", flag: "Angina — confirm stability and that a GTN spray is available." },
-    { id: "mi", label: "Previous heart attack", flag: "Previous myocardial infarction — confirm interval and current function." },
-    { id: "arrhythmia", label: "Arrhythmia", flag: "Arrhythmia recorded — review rhythm control before sedation." },
-    { id: "heartFailure", label: "Heart failure", flag: "Heart failure — assess functional capacity and posture tolerance." },
-    { id: "pacemaker", label: "Pacemaker or ICD", flag: "Pacemaker or ICD in situ — check device type and any precautions." },
-    { id: "stroke", label: "Stroke or TIA" }
+    { id: "hypertension", label: "Hypertension", asa: 2 },
+    { id: "angina", label: "Angina", asa: 3,
+      flag: "Angina — confirm it is stable, and that the patient brings their GTN spray. Angina at rest or getting worse is ASA IV: refer to hospital." },
+    { id: "mi", label: "Heart attack, stent or bypass", asa: 3, said: "a previous heart attack, stent or bypass",
+      flag: "Previous heart attack, stent or bypass — the risk is highest in the first 3 months, when it is ASA IV: refer to hospital. Confirm the date and current function." },
+    { id: "valve", label: "Heart valve disease or replacement", asa: 2,
+      flag: "Heart valve disease — severe or symptomatic disease is ASA IV: refer to hospital. Confirm the severity, and ask about endocarditis risk." },
+    { id: "arrhythmia", label: "Arrhythmia", asa: 2, said: "an arrhythmia",
+      flag: "Arrhythmia recorded — review rhythm control before sedation." },
+    { id: "heartFailure", label: "Heart failure", asa: 2,
+      flag: "Heart failure — assess functional capacity and whether the patient can lie back. Breathlessness at rest is ASA IV: refer to hospital." },
+    { id: "pacemaker", label: "Pacemaker or ICD", asa: 3, said: "a pacemaker or ICD",
+      flag: "Pacemaker or ICD in situ — check device type and any precautions." },
+    { id: "stroke", label: "Stroke or TIA", asa: 3, said: "a previous stroke or TIA",
+      flag: "Previous stroke or TIA — the risk is highest in the first 3 months, when it is ASA IV: refer to hospital. Confirm the date and any lasting effects." }
   ]},
   { title: "Respiratory", items: [
-    { id: "asthma", label: "Asthma", flag: "Asthma — confirm control and that an inhaler is brought to the appointment." },
-    { id: "copd", label: "COPD", flag: "COPD — reduced respiratory reserve; consider anaesthetic input." },
+    { id: "asthma", label: "Asthma", asa: 2,
+      flag: "Asthma — confirm it is well controlled, and that the patient brings their inhaler. Defer if it is not." },
+    { id: "copd", label: "COPD", asa: 3,
+      flag: "COPD — less breathing reserve, so low oxygen is more likely under sedation. Consider specialist or hospital-based care." },
     { id: "recentURTI", label: "Recent chest or throat infection", flag: "Recent respiratory infection — consider deferring sedation." }
   ]},
   { title: "Endocrine & metabolic", items: [
-    { id: "diabetes", label: "Diabetes", flag: "Diabetes — plan appointment timing, fasting, and glucose monitoring." },
-    { id: "steroids", label: "Long-term steroids", flag: "Long-term steroids — consider adrenal suppression and cover." }
+    { id: "diabetes", label: "Diabetes", asa: 2, flag: "Diabetes — plan appointment timing, fasting, and glucose monitoring." },
+    { id: "steroids", label: "Long-term steroids", flag: "Long-term steroids — consider adrenal suppression and cover." },
+    { id: "glp1", label: "GLP-1 medicine, such as Wegovy, Ozempic or Mounjaro",
+      flag: "GLP-1 medicine — the stomach empties more slowly, so aspiration is more likely, even with no sickness or bloating. Ask about a recent start or dose increase, and decide on fasting for this patient. Do not stop the medicine for the appointment." }
   ]},
   { title: "Neurological & mental health", items: [
-    { id: "epilepsy", label: "Epilepsy", flag: "Epilepsy — confirm seizure frequency, triggers, and rescue medication." },
+    { id: "epilepsy", label: "Epilepsy", asa: 2,
+      flag: "Epilepsy — confirm seizure frequency, triggers, and rescue medication. Flumazenil can bring on a seizure, so titrate carefully to avoid needing it." },
     { id: "learningDisability", label: "Learning disability" },
     { id: "mentalHealth", label: "Mental health condition" },
     { id: "dementia", label: "Cognitive impairment or dementia" }
   ]},
   { title: "Gastrointestinal, liver & kidney", items: [
-    { id: "reflux", label: "Acid reflux or hiatus hernia", flag: "Reflux — raised aspiration risk; consider positioning and airway protection." },
-    { id: "liver", label: "Liver disease", flag: "Liver disease — sedative metabolism may be prolonged; review dosing." },
-    { id: "kidney", label: "Kidney disease", flag: "Kidney disease — review drug clearance and dosing." }
+    { id: "reflux", label: "Acid reflux or hiatus hernia",
+      flag: "Reflux — raised aspiration risk. Consider positioning, and whether this patient should fast." },
+    { id: "liver", label: "Liver disease", asa: 2, flag: "Liver disease — sedation may be deeper and last longer. Use smaller doses, given more slowly." },
+    { id: "kidney", label: "Kidney disease", asa: 2, flag: "Kidney disease — if severe, sedation may be deeper and last longer. Use smaller doses, given more slowly." }
   ]},
   { title: "Blood & bleeding", items: [
     { id: "anticoagulant", label: "Anticoagulant or antiplatelet", flag: "On anticoagulant or antiplatelet — check INR or last dose and bleeding plan." },
-    { id: "bleedingDisorder", label: "Bleeding disorder", flag: "Bleeding disorder — liaise with haematology before treatment." }
+    { id: "bleedingDisorder", label: "Bleeding disorder", asa: 2, said: "a bleeding disorder", flag: "Bleeding disorder — liaise with haematology before treatment." }
   ]},
-{ title: "No significant medical history", items: [
+  { title: "Anything else", items: [
+    { id: "otherCondition", label: "Any other long-term condition", asa: 2, said: "another long-term condition" }
+  ]},
+  { title: "No significant medical history", items: [
     { id: "none", label: "None of the above", exclusive: true }
   ]}
 ];
+
+/* Conditions that make aspiration more likely, as the fasting prompt names them */
+function aspirationRisk() {
+  return [["reflux", "reflux or a hiatus hernia"], ["glp1", "a GLP-1 medicine"]]
+    .filter(function (r) { return historyHas(r[0]); }).map(function (r) { return r[1]; });
+}
 
 function historyItem(id) {
   for (var g = 0; g < HISTORY_GROUPS.length; g++) {
@@ -972,6 +1043,13 @@ function get(k) { return state.a[k]; }
    keep the two in step. When a parent changes so a detail is no longer shown,
    the stale answer is dropped rather than left to print or drive flags invisibly. */
 function historyHas(id) { return (get("history") || []).indexOf(id) >= 0; }
+/* The reason for the eating and drinking advice is asked when it needs one:
+   the patient is to fast, or is at risk of aspiration and is not. */
+function fastingReasonAsked() {
+  var p = get("fastingPolicy");
+  if (!p || p === FASTING[FASTING.length - 1]) return false;
+  return p === FASTING[2] || aspirationRisk().length > 0;
+}
 var DEPENDENTS = [
   { parent: "sex", fields: ["pregnancy", "trimester", "breastfeeding"],
     shown: function () { return pregnancyAsked(); } },
@@ -1010,6 +1088,12 @@ var DEPENDENTS = [
     shown: function () { return techniqueIsInhalation(); } },
   { parent: "technique", fields: contraIds(CONTRA_IV),
     shown: function () { return techniqueIsIV(); } },
+  { parent: "technique", fields: ["cvInteraction"],
+    shown: function () { return get("technique") === "IV Midazolam"; } },
+  { parent: "technique", fields: ["techniqueOther"],
+    shown: function () { return get("technique") === "Other"; } },
+  { parent: "history", fields: ["fastingReason"], shown: function () { return fastingReasonAsked(); } },
+  { parent: "fastingPolicy", fields: ["fastingReason"], shown: function () { return fastingReasonAsked(); } },
   { parent: "technique", fields: ["venousAccess", "venousNote"],
     shown: function () { return techniqueIsIV(); } },
   /* And the note only when the access is difficult, which is the condition
@@ -1034,6 +1118,8 @@ function set(k, v) {
   DEPENDENTS.forEach(function (d) {
     if (d.parent === k && !d.shown()) d.fields.forEach(function (f) { delete state.a[f]; });
   });
+  /* Ticks for the arrangements of another technique go with it */
+  if (k === "technique" && get("arrangements")) state.a.arrangements = arrangementsDone();
   if (k === "patientTypedName" || k === "clinicianTypedName") stampTyped(k.replace("TypedName", ""));
   return touchRecord();
 }
@@ -1146,6 +1232,19 @@ function anyVoided() {
   return ["patient", "clinician"].filter(function (r) { return state.sig[r].voidedAt; });
 }
 
+/* ---------- Answers saved by an earlier version (26 December 2026) ----------
+   An option reworded without changing what it says is carried across. A tick
+   whose meaning changed is not: "transport home arranged" does not say a car or
+   a taxi, so it is left out and shows as outstanding, to be asked again. */
+var REWORDED = {
+  "Light meal up to 2 hours before, as for conscious sedation": FASTING[1],
+  "Fasting instructions given": "Eating and drinking advice given",
+  "Care of dependents arranged": "Care of dependants arranged"
+};
+function reworded(v) {
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(REWORDED, v) ? REWORDED[v] : v;
+}
+
 /* ---------- Draft persistence ----------
    Off by default. This form holds identifiable patient data, so a copy is only
    written to the device when the clinician explicitly asks for one — and it can
@@ -1197,7 +1296,9 @@ function discardDraft() {
 function restoreDraft(d) {
   dobText = null;
   state.defaulted = {};
-  state.a = d.a || {};
+  var kept = cleanAnswers(d.a);
+  state.a = kept.a;
+  dropStrayFollowUps();
   state.meds = (d.meds && d.meds.length) ? d.meds : [{ name: "", dose: "", freq: "", reason: "" }];
   state.sig = blankSignatures();     // signatures are not retained; re-sign after resuming
   dropTypedAttestations();
@@ -1205,6 +1306,7 @@ function restoreDraft(d) {
   state.furthest = d.furthest || 0;
   state.recordId = d.recordId || state.recordId || newRecordId();
   state.keepDraft = true;
+  state.notice = leftOutNotice(kept.dropped, "the saved copy");
 }
 
 /* Has anything been entered worth warning about? */
@@ -1235,7 +1337,8 @@ function cleanPrefs(p) {
   var out = {};
   if (typeof p.clinician === "string" && p.clinician.trim() && p.clinician.length <= 80) out.clinician = p.clinician.trim();
   if (TECHNIQUE.indexOf(p.technique) >= 0 && p.technique !== "Other") out.technique = p.technique;
-  if (FASTING.indexOf(p.fasting) >= 0 && p.fasting !== FASTING[FASTING.length - 1]) out.fasting = p.fasting;
+  var fasting = reworded(p.fasting);
+  if (FASTING.indexOf(fasting) >= 0 && fasting !== FASTING[FASTING.length - 1]) out.fasting = fasting;
   return out;
 }
 function loadPrefs() {
@@ -1287,7 +1390,7 @@ function rememberHTML(pk) {
   }
   var label = pk === "clinician" ? "Remember my name on this device"
             : pk === "technique" ? "Make " + v + " my usual technique"
-            : "Make this my usual fasting instruction";
+            : "Make this my usual eating and drinking advice";
   return '<div class="remember spa-noprint"><button type="button" class="linkbtn" data-act="rememberPref" data-pref="' +
     pk + '">' + esc(label) + "</button></div>";
 }
@@ -1490,18 +1593,56 @@ function ageFromDOB() {
   return (age >= 0 && age < 130) ? age : null;
 }
 
-/* Advisory flags — prompts for clinician consideration, not determinations */
+/* The lowest ASA grade the recorded answers point to, on the ASA's own examples
+   (as SDCEP reprints them), so that a grade entered too low is queried. Never
+   changes the grade. The ASA tool reads the same conditions to the same grades;
+   tests/sedation-asa-agree.mjs runs the same patients through both. */
+function impliedASA() {
+  var found = [];
+  (get("history") || []).forEach(function (id) {
+    var it = historyItem(id);
+    if (it && it.asa) found.push([it.asa, it.said || (/^[A-Z]{2}/.test(it.label) ? it.label : it.label.charAt(0).toLowerCase() + it.label.slice(1))]);
+  });
+  var b = computeBMI();
+  if (b && b.bmi >= 40) found.push([3, "a BMI of 40 or over"]);
+  else if (b && b.bmi >= 30) found.push([2, "a BMI of 30 or over"]);
+  if (get("cpap") === "Yes") found.push([2, "sleep apnoea"]);
+  if (get("smoking") === "Current") found.push([2, "current smoking"]);
+  if (parseFloat(get("alcohol")) > 14) found.push([2, "alcohol above the UK guideline"]);
+  if (get("pregnancy") === "Yes") found.push([2, "pregnancy"]);
+  if (get("cvRespDaily") === "Yes") found.push([3, "a breathing problem that limits daily life"]);
+  var top = found.reduce(function (m, x) { return Math.max(m, x[0]); }, 1);
+  return { grade: top, because: found.filter(function (x) { return x[0] === top; }).map(function (x) { return x[1]; }) };
+}
+function listWords(w) {
+  return w.length < 2 ? (w[0] || "") : w.slice(0, -1).join(", ") + " and " + w[w.length - 1];
+}
+
+/* The same words as the ASA tool's BMI prompts */
+function bmiNote(b) {
+  var head = "BMI " + b.toFixed(1) + " — ";
+  if (b >= 40) return head + "high risk of airway obstruction and low oxygen under sedation. Consider specialist or hospital-based care.";
+  if (b >= 35) return head + "higher risk of airway obstruction and low oxygen under sedation. Ask about sleep apnoea, plan the airway and closer monitoring, and consider anaesthetic input.";
+  if (b < 18.5) return head + "underweight, so smaller doses may be needed, given more slowly. Ask about the cause.";
+  return "";
+}
+
+/* Advisory flags — prompts for clinician consideration, not determinations.
+   Each says the risk, then what to do. Checked line by line against the UK
+   guidance on 26 December 2026; the sources are on the About page. */
 function clinicalFlags() {
   var f = [];
   var asa = get("asa");
-  if (asa === "III") f.push("ASA III — severe systemic disease. Confirm suitability for conscious sedation in this setting.");
-  if (asa === "IV")  f.push("ASA IV — incapacitating disease. Conscious sedation in primary care is not usually appropriate.");
+  if (asa === "III") f.push("ASA III — higher risk under sedation. Usually refer to specialist or secondary care. If the patient is stable enough to treat in primary care, consider a dedicated sedationist, capnography and ECG monitoring.");
+  if (asa === "IV")  f.push("ASA IV — not suitable for conscious sedation in primary care. Refer to hospital, where anaesthetic support is available.");
+  if (asa === "Unable") f.push("ASA grade not given — the right setting for sedation depends on it. Get what is missing before confirming the appointment.");
+  var rank = { I: 1, II: 2, III: 3, IV: 4 }[asa], implied = impliedASA();
+  if (rank && implied.grade > rank)
+    f.push("ASA " + asa + " may be too low — " + listWords(implied.because) + " usually " +
+      (implied.because.length === 1 ? "means" : "mean") + " ASA " + ["", "I", "II", "III", "IV"][implied.grade] + " or higher. Check the grade.");
 
   var b = computeBMI();
-  if (b) {
-    if (b.bmi >= 40) f.push("BMI " + b.bmi.toFixed(1) + " — obesity class III. Consider specialist or hospital-based care.");
-    else if (b.bmi >= 35) f.push("BMI " + b.bmi.toFixed(1) + " — obesity class II. Consider anaesthetic input and airway planning.");
-  }
+  if (b && bmiNote(b.bmi)) f.push(bmiNote(b.bmi));
 
   if (get("mallampati") === "III" || get("mallampati") === "IV")
     f.push("Mallampati " + get("mallampati") + " — anticipated difficult airway view.");
@@ -1515,11 +1656,16 @@ function clinicalFlags() {
   if (mt.complete && mt.sum >= 19) f.push("MDAS " + mt.sum + "/25 — indicates severe dental anxiety.");
 
   var drugs = get("drugs") || [];
-  if (drugs.indexOf("Opioids") >= 0) f.push("Opioid use reported — consider tolerance and interaction with sedative agents.");
+  if (drugs.indexOf("Opioids") >= 0) f.push("Opioid use reported — opioids and a sedative together can slow or stop breathing. Get advice before sedating, and expect the usual dose not to apply.");
   if (drugs.indexOf("Cocaine") >= 0) f.push("Cocaine use reported — cardiovascular risk. Confirm abstinence interval before sedation.");
+  if (drugs.some(function (d) { return d !== "None" && d !== "Opioids"; }))
+    f.push("Recreational drug use reported — the response to a sedative is harder to predict, and benzodiazepines are best avoided where there is drug misuse. Confirm how much, how often and when last used.");
 
   var units = parseFloat(get("alcohol"));
-  if (!isNaN(units) && units > 14) f.push("Alcohol " + units + " units/week — above UK low-risk guideline; consider tolerance to sedative agents.");
+  if (!isNaN(units) && units > 14) f.push("Alcohol " + units + " units/week — above the UK guideline of 14, so the patient may be tolerant of sedatives. Benzodiazepines are best avoided where there is alcohol misuse: ask about it.");
+
+  if (get("cnsDepressant") === "Yes")
+    f.push("Takes a sedating medicine — the effects add up, so sedation can be deeper and breathing slower. Use smaller doses, given more slowly. Regular benzodiazepine use can instead cause tolerance, and flumazenil may then bring on a seizure.");
 
   /* Systems enquiry */
   (get("history") || []).forEach(function (id) {
@@ -1527,13 +1673,13 @@ function clinicalFlags() {
     if (item && item.flag) f.push(item.flag);
   });
   if (get("anaesProblem") === "Yes") f.push("Previous problem with anaesthesia or sedation — review the details before proceeding.");
-  if (get("anaesFamily") === "Yes") f.push("Family history of anaesthetic problems — consider malignant hyperthermia risk and seek advice.");
+  if (get("anaesFamily") === "Yes") f.push("Family history of an anaesthetic problem — find out what happened. Malignant hyperthermia is set off by volatile anaesthetics (such as sevoflurane) and suxamethonium, not by midazolam, nitrous oxide or local anaesthetic, but record it for any future general anaesthetic.");
 
   /* Baseline observations */
   var sys = parseFloat(get("bpSys")), dia = parseFloat(get("bpDia"));
   if (!isNaN(sys) && !isNaN(dia)) {
-    if (sys >= 180 || dia >= 120) f.push("Blood pressure " + sys + "/" + dia + " — severely raised. Do not sedate; arrange urgent medical review.");
-    else if (sys >= 160 || dia >= 100) f.push("Blood pressure " + sys + "/" + dia + " — raised. Recheck and consider deferring pending medical review.");
+    if (sys >= 180 || dia >= 120) f.push("Blood pressure " + sys + "/" + dia + " — severely raised. Do not sedate. Arrange a GP review before rebooking, or same-day hospital assessment if there is chest pain, breathlessness, new confusion or a change in vision.");
+    else if (sys >= 160 || dia >= 100) f.push("Blood pressure " + sys + "/" + dia + " — raised, but below the level for postponing. Recheck, ask the GP to review it, and decide whether to go ahead.");
     else if (sys < 90) f.push("Blood pressure " + sys + "/" + dia + " — low. Establish the cause before sedation.");
   }
   var pulse = parseFloat(get("pulse"));
@@ -1545,28 +1691,29 @@ function clinicalFlags() {
   if (!isNaN(spo2) && spo2 < 95) f.push("Oxygen saturation " + spo2 + "% — below 95% on air. Investigate before sedation.");
 
   /* Escort and discharge arrangements */
-  var ivPlanned = get("technique") && get("technique").indexOf("IV") === 0;
-  var arranged = get("arrangements") || [];
-  var pending = ARRANGEMENTS.filter(function (a) { return arranged.indexOf(a) < 0; });
-  if (ivPlanned && arranged.indexOf(ARRANGEMENTS[0]) < 0)
-    f.push("No escort confirmed for a planned intravenous technique — the appointment should not proceed as arranged.");
+  var pending = arrangementsLeft();
+  if (escortNeeded() && pending.indexOf(ESCORT_CONFIRMED) >= 0)
+    f.push("No escort confirmed — the patient cannot go home alone after sedation. Do not go ahead without one.");
   if (pending.length)
     f.push("Arrangements outstanding: " + pending.join("; ").toLowerCase() + ".");
+  var asp = aspirationRisk();
+  if (asp.length && (get("fastingPolicy") === FASTING[0] || get("fastingPolicy") === FASTING[1]) && !(get("fastingReason") || "").trim())
+    f.push("Fasting not advised, but the history includes " + listWords(asp) + " — aspiration is more likely. Decide whether this patient should fast, and record why.");
 
   /* Age */
   var age = computeAge();
   if (age != null) {
     if (age < 18) f.push("Age " + age + " — under 18 and outside the scope of this form. Use your paediatric sedation pathway.");
-    else if (age >= 80) f.push("Age " + age + " — consider reduced sedative dosing and slower titration.");
-    else if (age >= 65) f.push("Age " + age + " — older adults are more sensitive to sedative agents; titrate cautiously.");
+    else if (age >= 80) f.push("Age " + age + " — sedatives act much more strongly, and for longer. Use smaller doses, given more slowly, and consider a dedicated sedationist.");
+    else if (age >= 60) f.push("Age " + age + " — sedatives act more strongly, and for longer, from 60. Use smaller doses, given more slowly.");
   }
 
   if (get("osa") === "Yes")
-    f.push("Obstructive sleep apnoea or snoring reported — heightened risk of airway obstruction under sedation.");
+    f.push("Sleep apnoea or heavy snoring reported — higher risk of airway obstruction and low oxygen under sedation. Find out how severe it is and whether it is treated, plan closer monitoring, and refer if it is severe or not controlled.");
 
   /* Airway extras */
   if (get("mallampati") === "Unable to assess") f.push("Mallampati could not be assessed — plan for an unpredicted difficult airway.");
-  if (get("beard") === "Yes") f.push("Beard or heavy facial hair — may compromise nasal mask seal for inhalation sedation.");
+  if (get("beard") === "Yes") f.push("Beard or heavy facial hair — a nasal hood, or a face mask in an emergency, may not seal. Plan for it.");
   var dent = get("dentition") || [];
   if (dent.indexOf("Loose teeth") >= 0) f.push("Loose teeth recorded — aspiration risk. Document and consider stabilising before sedation.");
   if (dent.indexOf("Removable denture") >= 0) f.push("Removable denture — agree before treatment whether it stays in or out.");
@@ -1577,15 +1724,22 @@ function clinicalFlags() {
   if (preg === "Yes" || preg === "Possible / unsure") {
     var word = preg === "Yes" ? "Pregnancy" : "Possible pregnancy";
     if (tech.indexOf("Midazolam") >= 0)
-      f.push(word + " with IV midazolam planned — midazolam is generally avoided throughout pregnancy. Review the technique.");
+      f.push(word + " with IV midazolam planned — midazolam is generally avoided throughout pregnancy. Postpone until after the birth, or review the technique.");
     else if (tech.indexOf("Remimazolam") >= 0)
-      f.push(word + " with IV remimazolam planned — safety in pregnancy is not established. Review the technique.");
+      f.push(word + " with IV remimazolam planned — safety in pregnancy is not established. Postpone until after the birth, or review the technique.");
     else if (tech === "Inhalation" && get("trimester") === "First trimester")
-      f.push(word + " in the first trimester — elective nitrous oxide is contraindicated at this stage.");
+      f.push(word + " in the first trimester — nitrous oxide is usually avoided at this stage. Postpone if you can, or get specialist advice.");
     else
       f.push(word + " recorded — review the sedation technique and timing, and seek specialist advice.");
   }
-  if (get("breastfeeding") === "Yes") f.push("Breastfeeding — advise on timing of feeds relative to sedation.");
+  if (get("breastfeeding") === "Yes") {
+    if (tech.indexOf("Remimazolam") >= 0)
+      f.push("Breastfeeding, with remimazolam planned — it is not known whether it reaches breast milk. Consider another technique, or advise a 24-hour gap in breastfeeding.");
+    else
+      f.push("Breastfeeding — very little sedative reaches the milk after one appointment. Advise feeding again once awake and alert, with no need to discard milk." +
+        (techniqueIsInhalation() ? "" : " They should not share a bed with the baby for 24 hours.") +
+        (tech.indexOf("Midazolam") >= 0 ? " The manufacturer of midazolam still advises a 24-hour gap, so explain which advice you are giving." : ""));
+  }
 
   /* Technique-specific contraindications (15 Nov 2026). Only the list for the
      technique chosen is consulted, so an answer left over from another
@@ -1620,7 +1774,7 @@ function clinicalFlags() {
 
   /* Capacity */
   if (get("capacity") === "No")
-    f.push("Patient lacks capacity to consent — a documented best-interests decision is required before treatment.");
+    f.push("Patient lacks capacity to consent — treatment needs a legal basis first. In Scotland, a Section 47 certificate; elsewhere in the UK, a documented best-interests decision.");
 
   return f;
 }
@@ -1886,28 +2040,34 @@ function exportAudit() {
    (held as strings, numbers included), an option list for a single choice,
    { multi } for a multi-select, { score } for an integer scale. Built from the
    same option lists the steps render, so an opened file is checked against what
-   the form itself can produce. A new field needs adding here as well as to its step. */
+   the form itself can produce. A new field needs adding here as well as to its
+   step: eleven added on 15 November 2026 were not, so opening a saved record
+   lost them until 26 December. tests/sedation.mjs now fills in every question
+   on the form, saves, opens, and fails if any answer is missing. */
 var TEXT = "text";
 var YESNO_KEYS = ["breastfeeding", "capacity", "anaesProblem", "anaesFamily", "facialAbn", "osa", "beard",
-                  "cnsDepressant", "prevSedation", "fit"];
+                  "cnsDepressant", "prevSedation", "fit", "cpap"].concat(ALL_CONTRA_IDS);
 var TEXT_KEYS = ["name", "dob", "address", "phone", "date", "assessedBy",
                  "wtKg", "htCm", "wtSt", "wtLb", "htFt", "htIn", "bpSys", "bpDia", "pulse", "spo2",
                  "diabetesType", "diabetesControl", "anticoagName", "anticoagINR", "historyDetail",
                  "bestInterests", "anaesProblemDetail", "anaesFamilyDetail", "gagTrigger", "airwayNotes",
                  "allergies", "cnsDepressantDetail", "drugFreq", "drugLast", "alcohol", "prevOutcome",
                  "whySedation", "clinicalSummary", "unfitReason", "clinician", "signDate",
-                 "escortName", "escortPhone", "fastingInstruction", "patientTypedName", "clinicianTypedName"];
+                 "escortName", "escortPhone", "fastingInstruction", "fastingReason", "treatmentDate", "venousNote",
+                 "plannedTreatment", "techniqueOther", "patientTypedName", "clinicianTypedName"];
 var FIELDS = {
   sex: SEX, asa: ASA.map(function (o) { return o.id; }), units: ["metric", "imperial"],
   wtUnits: ["kg", "stlb"], htUnits: ["cm", "ftin"],
   pregnancy: PREGNANCY, trimester: TRIMESTER, mallampati: MALLAMPATI, mouthOpening: MOUTH_OPENING,
   neck: NECK, gag: GAG, allergyStatus: ALLERGY_STATUS, smoking: SMOKING, technique: TECHNIQUE,
+  medsStatus: MEDS_STATUS, venousAccess: VENOUS, fastingPolicy: FASTING,
   patientSignMode: ["draw", "typed"], clinicianSignMode: ["draw", "typed"],
   history: { multi: [].concat.apply([], HISTORY_GROUPS.map(function (g) {
     return g.items.map(function (it) { return it.id; });
   })) },
   dentition: { multi: DENTITION }, drugs: { multi: DRUGS },
-  indications: { multi: INDICATIONS }, arrangements: { multi: ARRANGEMENTS },
+  indications: { multi: INDICATIONS },
+  arrangements: { multi: ARRANGEMENTS.concat(ARRANGEMENTS_INHALATION) },
   iosn1Override: { score: [1, 4] },
   iosn2: { score: [1, IOSN_MEDICAL.length] }, iosn3: { score: [1, IOSN_COMPLEXITY.length] },
   ageYears: { score: [0, 129] }
@@ -1922,6 +2082,42 @@ function validAnswer(shape, v) {
   if (shape.multi) return Array.isArray(v) && v.every(function (x) { return shape.multi.indexOf(x) >= 0; });
   if (shape.score) return typeof v === "number" && Math.floor(v) === v && v >= shape.score[0] && v <= shape.score[1];
   return false;
+}
+
+/* The answers this version can use, out of a saved copy or an opened file, and
+   how many it could not. One option it does not know is taken out of a
+   multi-select without losing the rest. */
+function cleanAnswers(answers) {
+  var a = {}, dropped = 0;
+  Object.keys(answers || {}).forEach(function (k) {
+    var shape = Object.prototype.hasOwnProperty.call(FIELDS, k) ? FIELDS[k] : null;
+    var v = answers[k];
+    if (v === undefined) return;
+    if (shape && shape.multi && Array.isArray(v)) {
+      var known = v.map(reworded).filter(function (x) { return shape.multi.indexOf(x) >= 0; });
+      dropped += v.length - known.length;
+      a[k] = known;
+      return;
+    }
+    v = reworded(v);
+    if (shape && validAnswer(shape, v)) a[k] = v;
+    else dropped++;
+  });
+  return { a: a, dropped: dropped };
+}
+/* Follow-ups the answers don't call for, dropped as set() would. Parents are
+   listed ahead of their follow-ups, so one pass settles a chain. */
+function dropStrayFollowUps() {
+  DEPENDENTS.forEach(function (dep) {
+    if (!dep.shown()) dep.fields.forEach(function (f) { delete state.a[f]; });
+  });
+  if (get("arrangements")) state.a.arrangements = arrangementsDone();
+}
+function leftOutNotice(n, where) {
+  return n
+    ? n + (n === 1 ? " answer" : " answers") + " in " + where + " could not be used and " +
+      (n === 1 ? "was" : "were") + " left out. Check each step before signing."
+    : null;
 }
 
 var MED_COLS = ["name", "dose", "freq", "reason"];
@@ -1944,11 +2140,7 @@ function importRecord(file) {
       render(false); return;
     }
 
-    var a = {}, dropped = 0;
-    Object.keys(answers).forEach(function (k) {
-      if (Object.prototype.hasOwnProperty.call(FIELDS, k) && validAnswer(FIELDS[k], answers[k])) a[k] = answers[k];
-      else dropped++;
-    });
+    var clean = cleanAnswers(answers), dropped = clean.dropped;
     var meds = [];
     if (d.medications != null && !Array.isArray(d.medications)) dropped++;
     else (d.medications || []).forEach(function (m) {
@@ -1958,12 +2150,8 @@ function importRecord(file) {
       meds.push({ name: m.name || "", dose: m.dose || "", freq: m.freq || "", reason: m.reason || "" });
     });
 
-    state.a = a;
-    /* Follow-ups the file's own answers don't call for, dropped as set() would.
-       Parents are listed ahead of their follow-ups, so one pass settles a chain. */
-    DEPENDENTS.forEach(function (dep) {
-      if (!dep.shown()) dep.fields.forEach(function (f) { delete state.a[f]; });
-    });
+    state.a = clean.a;
+    dropStrayFollowUps();
     state.meds = meds.length ? meds : [{ name: "", dose: "", freq: "", reason: "" }];
     state.sig = blankSignatures();   // never travels with an export
     dropTypedAttestations();
@@ -1976,10 +2164,7 @@ function importRecord(file) {
     state.furthest = STEPS.length - 1;
     showScreen("form", 0);
     markHistory(true);
-    state.notice = dropped
-      ? dropped + (dropped === 1 ? " answer" : " answers") + " in that file could not be used and " +
-        (dropped === 1 ? "was" : "were") + " left out. Check each step before signing."
-      : null;
+    state.notice = leftOutNotice(dropped, "that file");
     render(true);
   };
   reader.readAsText(file);
@@ -2116,7 +2301,7 @@ var NORMALS = [
   },
   {
     block: "arrangements", label: "All confirmed",
-    says: "Ticks every escort, fasting and discharge arrangement.",
+    says: "Ticks every arrangement listed for the planned technique.",
     set: { arrangements: null }   /* null means "every option"; see normalFor() */
   }
 ];
@@ -2134,7 +2319,7 @@ function normalValues(block) {
   if (!spec) return {};
   var out = {};
   Object.keys(spec.set).forEach(function (k) { out[k] = spec.set[k]; });
-  if (block === "arrangements") out.arrangements = ARRANGEMENTS.slice();
+  if (block === "arrangements") out.arrangements = arrangementsFor().slice();
   if (block === "contra") {
     CONTRA_FOR_TECHNIQUE().forEach(function (c) { out[c.id] = "No"; });
   }
@@ -2547,7 +2732,8 @@ var STEPS = [
         '<div data-live="bmi" aria-live="polite">' + bmiResultHTML() + "</div>" +
 
         '<h3 class="block">Baseline observations</h3>' +
-        '<p class="lede">Recorded at assessment. Leave blank if taken on the day of treatment instead.</p>' +
+        '<p class="lede">Take these now as well as on the day of treatment. They are not usually needed for an ASA I or II ' +
+          "patient having inhalation sedation.</p>" +
         /* One grid so a phone can lay it out as BP across the top, then pulse
            beside saturation, without changing the wide-screen layout. */
         '<div class="obsgrid">' +
@@ -2604,10 +2790,11 @@ var STEPS = [
         subLabel("Does the patient have capacity to consent to this treatment?") +
           radioList("capacity", YESNO, { row: true, compact: true }) +
         (get("capacity") === "No"
-          ? '<div class="hintbox">Where capacity is absent, treatment must proceed on a best-interests basis with the ' +
-              "decision, the people consulted, and any less restrictive options documented.</div>" +
-            textArea("bestInterests", "Best-interests decision",
-              "Who was consulted, any advocate involved, what was decided, and why sedation is the least restrictive option…")
+          ? '<div class="hintbox">In Scotland, treatment needs a Section 47 certificate, even where there is a welfare attorney or ' +
+              "guardian, and it must benefit the patient and be the least restrictive option. Elsewhere in the UK it needs " +
+              "a best-interests decision.</div>" +
+            textArea("bestInterests", "Section 47 certificate or best-interests decision",
+              "Certificate or decision, who was consulted, and why sedation is the least restrictive option…")
           : "") +
 
         '<h3 class="block">Previous anaesthesia or sedation</h3>' +
@@ -2790,21 +2977,26 @@ var STEPS = [
       var list = CONTRA_FOR_TECHNIQUE();
       var contra = list.length
         ? '<h3 class="block">Contraindications for ' + esc(get("technique")) + "</h3>" +
-          '<p class="lede">Specific to the technique chosen. Each answer is a prompt for consideration, never a determination; ' +
-            "confirm the list against your own sedation guidance.</p>" +
+          '<p class="lede">Each answer is a prompt for your judgement, not a decision.</p>' +
           normalButton("contra") +
           list.map(function (c) {
-            return subLabel(c.label) + radioList(c.id, YESNO, { row: true, compact: true });
+            var hint = c.hint && (!c.hintOnly || c.hintOnly === get("technique"));
+            return subLabel(c.label) + (hint ? '<p class="hint" style="margin-top:0;">' + esc(c.hint) + "</p>" : "") +
+              radioList(c.id, YESNO, { row: true, compact: true });
           }).join("") +
           (techniqueIsIV()
             ? subLabel("Venous access") + radioList("venousAccess", VENOUS, { row: true, compact: true }) +
               (get("venousAccess") === "Difficult"
                 ? textField("venousNote", "Note", { placeholder: "Previous difficulty, usable site, who to involve" }) : "")
             : "")
-        : '<div class="hintbox">Choose a technique above and its own contraindications will be asked here.</div>';
+        : get("technique") === "Other"
+          ? textField("techniqueOther", "Which technique", { placeholder: "Drug and route" }) +
+            '<div class="hintbox">No list of contraindications is given for this technique. Record any in the box below.</div>'
+          : '<div class="hintbox">Choose a technique above and its own contraindications will be asked here.</div>';
 
       return '<h2 class="step" tabindex="-1">Technique &amp; justification</h2>' +
-        '<p class="lede">The technique planned, and the clinical reasoning supporting sedation.</p>' +
+        '<p class="lede">What is planned, how the patient will be sedated, and why.</p>' +
+        textField("plannedTreatment", "Planned treatment", { placeholder: "e.g. surgical removal of lower left wisdom tooth" }) +
         subLabel("Sedation technique") + radioList("technique", TECHNIQUE, { row: true, compact: true }) +
         rememberHTML("technique") +
         contra +
@@ -2816,17 +3008,15 @@ var STEPS = [
            a separate "alternatives considered", and a separate "clinical
            summary" — all asking for overlapping prose, which is the slowest
            thing to produce chairside. */
-        textArea("whySedation", "Clinical summary, alternatives considered, and why sedation",
-          "Planned treatment; behavioural management, local anaesthesia alone or staging and why sedation is preferred to them; anything else bearing on the plan…") +
+        textArea("whySedation", "Alternatives considered, and why this technique",
+          "What else was considered, such as local anaesthetic alone, and why this technique is preferred…") +
         phrasesHTML();
     }
   },
   {
     key: "plan", label: "Plan & discharge", tag: "Fitness · escort",
     render: function () {
-      var iv = techniqueIsIV();
-      var done = get("arrangements") || [];
-      var outstanding = ARRANGEMENTS.filter(function (a) { return done.indexOf(a) < 0; });
+      var outstanding = arrangementsLeft();
       return '<h2 class="step" tabindex="-1">Plan, escort &amp; discharge</h2>' +
         '<p class="lede">The fitness decision, and the arrangements that have to be in place.</p>' +
         subLabel("Fit for sedation") + radioList("fit", YESNO, { row: true, compact: true }) +
@@ -2836,12 +3026,16 @@ var STEPS = [
           textField("signDate", "Date", { type: "date" }) +
         "</div>" +
 
-        '<h3 class="block">Escort, fasting &amp; discharge</h3>' +
+        '<h3 class="block">Escort, eating &amp; discharge</h3>' +
         '<p class="lede">Tick each arrangement as it is confirmed. Anything left unticked is carried forward to the summary as outstanding.</p>' +
-        (iv ? '<div class="hintbox">An intravenous technique is planned, so a responsible adult escort is required ' +
-              "for the journey home and the rest of the day.</div>" : "") +
+        (escortNeeded()
+          ? '<div class="hintbox">A responsible adult must take the patient home by car or taxi and stay for the rest of the day, ' +
+            "or overnight if the appointment is late. Without one, do not sedate.</div>"
+          : techniqueIsInhalation()
+          ? '<div class="hintbox">Adults having inhalation sedation alone do not usually need an escort. Decide for this patient.</div>'
+          : "") +
         normalButton("arrangements") +
-        checkList("arrangements", ARRANGEMENTS) +
+        checkList("arrangements", arrangementsFor()) +
         (outstanding.length
           ? '<div class="hint" style="margin-top:12px;">' + outstanding.length + " still outstanding.</div>"
           : '<div class="hint" style="margin-top:12px;">All arrangements confirmed.</div>') +
@@ -2854,11 +3048,13 @@ var STEPS = [
            be the same one every time to be worth anything. The wording is the
            practice's to set: these are the two in common use, and "Other"
            keeps the free text for anything else. */
-        subLabel("Fasting instruction given") +
+        subLabel("Eating and drinking advice given") +
         radioList("fastingPolicy", FASTING, {}) +
         rememberHTML("fasting") +
         (get("fastingPolicy") === FASTING[FASTING.length - 1]
-          ? textField("fastingInstruction", "Instruction given", { placeholder: "As written, in the words given to the patient" }) : "");
+          ? textField("fastingInstruction", "Advice given", { placeholder: "As written, in the words given to the patient" }) : "") +
+        (fastingReasonAsked()
+          ? textField("fastingReason", "Reason for this advice", { placeholder: "e.g. practice policy; reflux well controlled" }) : "");
     }
   },
   {
@@ -2882,8 +3078,8 @@ var STEPS = [
           sigPad("clinician", get("clinician")) +
         "</div>" +
 
-        '<div class="hintbox"><strong>This is an assessment record, not a consent form.</strong> Consent to sedation ' +
-          "and to the planned treatment should be recorded separately, in line with your own consent policy. " +
+        '<div class="hintbox"><strong>This is an assessment record, not a consent form.</strong> Take written consent for the ' +
+          "sedation and the treatment separately. Start it at this visit rather than on the day, and confirm it before any drug is given. " +
           "Review the declaration wording above against your practice&rsquo;s governance requirements before use.</div>" +
         '<div class="hintbox">The health recorded here is the health on the assessment date. Confirm it again on the ' +
           "day of treatment, before any drug is given.</div>";
@@ -2917,9 +3113,17 @@ var REQUIRED = [
   { key: "allergyStatus", label: "Drug allergy status", step: "meds" },
   { key: "gag",         label: "Gag reflex severity",  step: "airway" },
   { key: "anaesProblem",label: "Previous anaesthetic problems", step: "history" },
+  { key: "plannedTreatment", label: "Planned treatment", step: "justification" },
   { key: "technique",   label: "Sedation technique",   step: "justification" },
   { key: "fit",         label: "Fitness for sedation", step: "plan" }
 ];
+
+/* Blood pressure, pulse and saturation are part of the assessment, not only of
+   the day (SDCEP 2017). The exception is the guidance's own: an ASA I or II
+   patient having inhalation sedation. */
+function observationsNeeded() {
+  return !(techniqueIsInhalation() && (get("asa") === "I" || get("asa") === "II"));
+}
 
 function missingItems() {
   var out = REQUIRED.filter(function (r) {
@@ -2932,7 +3136,15 @@ function missingItems() {
   });
 
   if (!computeBMI()) out.push({ label: "Height and weight", step: stepIndex("patient"), key: "wtKg,wtSt,htCm,htFt" });
+  if (observationsNeeded()) {
+    if (blank("bpSys") || blank("bpDia"))
+      out.push({ label: "Blood pressure", step: stepIndex("patient"), key: blank("bpSys") ? "bpSys" : "bpDia" });
+    if (blank("pulse")) out.push({ label: "Pulse", step: stepIndex("patient"), key: "pulse" });
+    if (blank("spo2")) out.push({ label: "Oxygen saturation", step: stepIndex("patient"), key: "spo2" });
+  }
   if (!(get("history") || []).length) out.push({ label: "Medical history", step: stepIndex("history"), key: "history" });
+  if (historyHas("otherCondition") && blank("historyDetail"))
+    out.push({ label: "Details of the other condition", step: stepIndex("history"), key: "historyDetail" });
   if (pregnancyAsked() && !get("pregnancy"))
     out.push({ label: "Pregnancy status", step: stepIndex("history"), key: "pregnancy" });
   /* Details a step asks for once its answer calls for them */
@@ -2941,7 +3153,7 @@ function missingItems() {
     out.push({ label: "Stage of pregnancy", step: stepIndex("history"), key: "trimester" });
   if (!get("capacity")) out.push({ label: "Capacity to consent", step: stepIndex("history"), key: "capacity" });
   if (get("capacity") === "No" && blank("bestInterests"))
-    out.push({ label: "Best-interests decision", step: stepIndex("history"), key: "bestInterests" });
+    out.push({ label: "Section 47 certificate or best-interests decision", step: stepIndex("history"), key: "bestInterests" });
   if (get("allergyStatus") === "Allergies recorded" && blank("allergies"))
     out.push({ label: "Allergy details", step: stepIndex("meds"), key: "allergies" });
   if (get("fit") === "No" && blank("unfitReason"))
@@ -2968,11 +3180,15 @@ function missingItems() {
     }
   }
   if (!(get("indications") || []).length) out.push({ label: "Primary indication", step: stepIndex("justification"), key: "indications" });
+  if (get("technique") === "Other" && blank("techniqueOther"))
+    out.push({ label: "Which technique", step: stepIndex("justification"), key: "techniqueOther" });
+  if (blank("whySedation"))
+    out.push({ label: "Alternatives considered, and why this technique", step: stepIndex("justification"), key: "whySedation" });
   /* Added 15 November 2026 with the fields themselves. */
   if (!get("treatmentDate")) out.push({ label: "Planned treatment date", step: stepIndex("patient"), key: "treatmentDate" });
-  if (!get("fastingPolicy")) out.push({ label: "Fasting instruction", step: stepIndex("plan"), key: "fastingPolicy" });
+  if (!get("fastingPolicy")) out.push({ label: "Eating and drinking advice", step: stepIndex("plan"), key: "fastingPolicy" });
   if (get("fastingPolicy") === FASTING[FASTING.length - 1] && blank("fastingInstruction"))
-    out.push({ label: "Fasting instruction, as written", step: stepIndex("plan"), key: "fastingInstruction" });
+    out.push({ label: "Eating and drinking advice, as written", step: stepIndex("plan"), key: "fastingInstruction" });
   /* The technique's own contraindications. Unanswered is not the same as
      absent, which is the whole reason these questions exist. */
   CONTRA_FOR_TECHNIQUE().forEach(function (c) {
@@ -3040,7 +3256,8 @@ function introView() {
     '<p style="font-size:12.5px;color:var(--soft);line-height:1.6;margin-top:30px;">' +
       "For adults aged 18 and over. This is a record and decision-support form: it does not replace clinical " +
       "judgement, a full medical history, or the assessing clinician&rsquo;s responsibility for determining " +
-      "fitness for sedation." +
+      "fitness for sedation. Checked against UK sedation guidance in December 2026: " +
+      '<a href="/about/#sedation">sources</a>.' +
     "</p>" +
     "</div></div>";
 }
@@ -3130,6 +3347,8 @@ var PHRASES = [
     text: "Gag reflex prevents treatment under local anaesthetic alone." },
   { id: "surgical", label: "Lengthy surgical procedure",
     text: "The planned treatment is surgical and expected to be lengthy." },
+  { id: "whyIV", label: "IV rather than inhalation",
+    text: "Intravenous sedation is preferred because inhalation sedation is unavailable or unlikely to be enough." },
   { id: "alternatives", label: "Alternatives discussed",
     text: "Alternatives discussed, including local anaesthetic alone and general anaesthesia; the patient prefers sedation." }
 ];
@@ -3287,7 +3506,7 @@ function summaryView() {
   }
 
   var flagsHTML = flags.length
-    ? '<div class="resultcard" aria-live="polite" style="border-color:var(--amber);">' +
+    ? '<div class="resultcard prompts" aria-live="polite" style="border-color:var(--amber);">' +
         '<div style="display:flex;gap:9px;align-items:center;"><span style="color:var(--amber);">' + I.alert + "</span>" +
         '<span class="eyebrow-soft" style="color:var(--amber);">Points for consideration</span></div>' +
         '<div style="margin-top:10px;">' + flags.map(function (f) {
@@ -3302,11 +3521,11 @@ function summaryView() {
      each item goes straight to its step. */
   var missingHTML = missing.length
     ? '<div class="alertbox"><span style="color:var(--amber);flex-shrink:0;">' + I.alert + "</span><div>" +
-        "<strong>Incomplete:</strong> " + missing.map(function (m) {
+        "<strong>Incomplete:</strong> " + missing.map(function (m, i) {
           return '<button type="button" class="gostep" data-act="goto" data-idx="' + m.step + '">' + esc(m.label) +
-            '<span class="spa-noprint"> (step ' + (m.step + 1) + ")</span></button>";
-        }).join(", ") +
-        '.<span class="spa-noprint"> Select an item to go to its step, and complete these before signing.</span></div></div>'
+            '<span class="spa-noprint"> (step ' + (m.step + 1) + ")</span>" + (i < missing.length - 1 ? "," : ".") + "</button>";
+        }).join(" ") +
+        '<span class="spa-noprint"> Select an item to go to its step, and complete these before signing.</span></div></div>'
     : "";
 
   var voided = anyVoided();
@@ -3314,11 +3533,11 @@ function summaryView() {
   /* Repeats on every printed page in Chrome-based browsers, so a sheet that
      becomes separated from the rest can still be identified. */
   var printHead =
-    '<div class="print-head" aria-hidden="true">' +
+    '<div class="print-head" aria-hidden="true"><div class="print-head-in">' +
       "<span><strong>" + esc(get("name") || "Patient record") + "</strong>" +
       (computeAge() != null ? " · age " + computeAge() : "") + "</span>" +
       "<span>Sedation pre-assessment · " + esc(state.recordId || "") + "</span>" +
-    "</div>";
+    "</div></div>";
 
   var printFoot =
     '<div class="print-foot">Generated ' + fmtSigned(new Date().toISOString()) +
@@ -3331,7 +3550,7 @@ function summaryView() {
       "</div>"
     : "";
 
-  return '<div class="shell"><div class="wrap-narrow">' +
+  return '<div class="shell"><div class="wrap-narrow record">' +
     printHead +
     headerHTML("Sedation Pre-Assessment") +
     '<span class="eyebrow">Assessment summary</span>' +
@@ -3372,11 +3591,12 @@ function summaryView() {
       row("Pregnant / possibly pregnant", [get("pregnancy"), get("trimester")].filter(Boolean).join(" · "), "pregnancy") +
       row("Breastfeeding", get("breastfeeding"), "breastfeeding") +
       row("Capacity to consent", get("capacity")) +
-      row("Best-interests decision", get("bestInterests"), "bestInterests") +
+      row("Section 47 certificate or best-interests decision", get("bestInterests"), "bestInterests") +
     "</div>" +
 
-    sumHead("Technique &amp; contraindications", "justification") + '<div class="panel">' +
-      row("Planned technique", get("technique")) +
+    sumHead("Technique &amp; contraindications", "justification") + '<div class="panel keep">' +
+      row("Planned treatment", get("plannedTreatment")) +
+      row("Planned technique", get("technique") === "Other" && get("techniqueOther") ? "Other · " + get("techniqueOther") : get("technique")) +
       CONTRA_FOR_TECHNIQUE().map(function (c) { return row(c.label, get(c.id)); }).join("") +
       (techniqueIsIV() ? row("Venous access", get("venousAccess")) + row("Venous note", get("venousNote"), "venousNote") : "") +
     "</div>" +
@@ -3420,7 +3640,7 @@ function summaryView() {
     sumHead("Justification", "justification") + '<div class="panel">' +
       row("Primary indication", get("indications")) + row("Previous sedation", get("prevSedation")) +
       row("Outcome", get("prevOutcome"), "prevOutcome") +
-      row("Clinical summary, alternatives, and why sedation", get("whySedation")) +
+      row("Alternatives considered, and why this technique", get("whySedation")) +
     "</div>" +
 
     sumHead("Plan", "plan") + '<div class="panel">' +
@@ -3428,24 +3648,23 @@ function summaryView() {
       row("Clinician", get("clinician")) + row("Date", get("signDate")) +
     "</div>" +
 
-    sumHead("Escort, fasting &amp; discharge", "plan") + '<div class="panel">' +
+    sumHead("Escort, eating &amp; discharge", "plan") + '<div class="panel">' +
       row("Escort", get("escortName")) +
       row("Escort contact", get("escortPhone")) +
-      row("Confirmed", get("arrangements")) +
+      row("Confirmed", arrangementsDone()) +
       (function () {
-        var left = ARRANGEMENTS.filter(function (a) {
-          return (get("arrangements") || []).indexOf(a) < 0;
-        });
+        var left = arrangementsLeft();
         /* Nothing outstanding is a fact worth stating plainly; "Not recorded"
            would read as a question nobody got to. */
         return row("Outstanding", left.length ? left : "None \u2014 all confirmed");
       })() +
-      row("Fasting instruction", get("fastingPolicy") === FASTING[FASTING.length - 1]
+      row("Eating and drinking advice", get("fastingPolicy") === FASTING[FASTING.length - 1]
         ? get("fastingInstruction") : get("fastingPolicy")) +
+      (get("fastingReason") ? row("Reason for this advice", get("fastingReason"), "fastingReason") : "") +
     "</div>" +
 
     sumHead("Declarations", "sign") +
-    '<div class="panel" style="padding:18px;">' +
+    '<div class="panel keep" style="padding:18px;">' +
       '<p style="font-size:13px;line-height:1.55;color:var(--soft);margin:0 0 4px;">' +
         "The patient confirms the history recorded here is accurate and complete to the best of their knowledge. " +
         "The clinician confirms the assessment and sedation plan reflect their clinical judgement." +

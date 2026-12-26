@@ -88,6 +88,7 @@
   .field{margin:24px 0 0;padding-top:20px;border-top:1px solid #EEF2F8;}
   .field:first-of-type{border-top:none;padding-top:0;margin-top:20px;}
   .label{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:10px;display:block;line-height:1.45;}
+  .qhint{margin:-4px 0 10px;}
   .opts{display:flex;flex-direction:column;gap:8px;}
   .opt{display:flex;align-items:center;gap:11px;text-align:left;font-family:var(--sans);font-size:15px;
     padding:13px 15px;border-radius:8px;cursor:pointer;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);width:100%;line-height:1.4;}
@@ -145,6 +146,7 @@
   .flaglist{margin:12px 0 0;padding-left:20px;}
   .flaglist li{font-size:14.5px;line-height:1.65;margin-bottom:8px;}
   .attrib{font-size:12.5px;color:var(--soft);line-height:1.65;margin-top:30px;padding-top:18px;border-top:1px solid var(--line);}
+  .attrib a{color:var(--accent);text-underline-offset:2px;}
   .warnrow{font-size:14.5px;color:var(--clay);font-weight:600;margin-top:12px;}
   .note{font-size:13.5px;color:var(--soft);line-height:1.65;margin-top:12px;padding-top:12px;border-top:1px solid var(--chip-line);}
   h2.res{font-family:var(--serif);font-size:27px;margin:6px 0 4px;color:var(--ink);line-height:1.25;}
@@ -337,7 +339,7 @@
    Deliberately holds no patient identifiers, writes nothing to
    storage, and produces no export. It is a chairside check.
    ============================================================ */
-var VERSION = "0.2.0";
+var VERSION = "0.3.0";
 
 /* ---------- ASA classes.
    Definitions are those of the American Society of Anesthesiologists,
@@ -349,18 +351,33 @@ var ASA_CLASSES = {
   4: { label: "ASA IV",  defn: "A patient with severe systemic disease that is a constant threat to life." }
 };
 
-/* ---------- Grade to sedation setting (IACSD 2020; SDCEP 3rd edition) ---------- */
+/* ---------- Grade to sedation setting ----------
+   Checked against the UK guidance on 26 December 2026: SDCEP 2017 (sections on
+   assessment and monitoring), IACSD 2020 and SAAD 2026. III used to read "a
+   dedicated sedationist is required"; the guidance says to consider one, and
+   that a stable ASA III patient can sometimes be treated in primary care. The
+   sedation form's ASA prompts say the same as these. ---------- */
+var SETTING_PRIMARY = "Conscious sedation in primary care by an operator-sedationist is usually suitable for adults aged 16 and over, if the operator and the second appropriate person have recognised training and enough experience.";
 var SETTING = {
-  1: { tone: "ok", text: "Standard technique conscious sedation by an operator-sedationist in primary care is appropriate for adults aged 16 and over, provided the operator and the second appropriate person hold recognised training and adequate experience." },
-  2: { tone: "ok", text: "Standard technique conscious sedation by an operator-sedationist in primary care is appropriate for adults aged 16 and over, provided the operator and the second appropriate person hold recognised training and adequate experience." },
-  3: { tone: "warn", text: "Outside the standard operator-sedationist model. A dedicated sedationist is required, and the patient should be assessed for treatment in a specialist or secondary care setting. Consider capnography." },
-  4: { tone: "alert", text: "Not appropriate for conscious sedation in primary care. Requires a hospital setting with anaesthetic input." }
+  1: { tone: "ok", text: SETTING_PRIMARY },
+  2: { tone: "ok", text: SETTING_PRIMARY },
+  3: { tone: "warn", text: "Usually refer to specialist or secondary care. Some patients whose condition is stable can be treated in primary care, depending on the facilities and the team\u2019s skills and experience. If so, consider a dedicated sedationist, capnography and ECG monitoring." },
+  4: { tone: "alert", text: "Not suitable for conscious sedation in primary care. Refer to hospital, where anaesthetic support is available." }
 };
 
 /* ---------- Question set.
    `w` is the ASA class a given answer argues for. Absent `w` means the
    answer carries no weight. `flag` marks sedation-specific findings,
-   which are reported separately and never alter the grade. ---------- */
+   which are reported separately and never alter the grade. `soften` is the
+   note shown when that one answer is all that argues for ASA III and II
+   would be reasonable.
+
+   Checked line by line on 26 December 2026 against the ASA's own examples
+   (adult table, 2020, and as SDCEP reprints them). Where the adult table is
+   silent, its paediatric table is the guide: sleep apnoea and defibrillators.
+   Home oxygen as IV is NHS Greater Glasgow and Clyde's example (2025). The
+   sedation form reads the same conditions to the same grades, and
+   tests/sedation-asa-agree.mjs fails if the two part company. ---------- */
 var SECTIONS = [
   { id: "fn", title: "Patient and functional capacity", chip: "Function",
     helper: "The boundary between ASA II and III is substantive functional limitation rather than the diagnosis itself, so this is asked directly.",
@@ -375,7 +392,8 @@ var SECTIONS = [
           { v: "easy", t: "Yes, without difficulty" },
           { v: "some", t: "Yes, but with some limitation", w: 2, why: "some functional limitation" },
           { v: "no",   t: "No — limited by breathlessness or chest pain", w: 3, why: "substantive functional limitation" },
-          { v: "house",t: "Housebound, or needs help with self-care", w: 4, why: "housebound or dependent for self-care" }
+          { v: "house",t: "Housebound, or needs help with self-care", w: 3, why: "housebound or dependent for self-care",
+            flag: "Housebound or needs help with self-care \u2014 consider ASA IV if this is because of breathlessness or chest pain at rest." }
         ] }
     ] },
 
@@ -408,14 +426,18 @@ var SECTIONS = [
       { id: "valve", label: "Valve disease", opts: [
           { v: "none", t: "None" },
           { v: "mild", t: "Mild", w: 2, why: "mild valve disease" },
+          { v: "mod",  t: "Moderate", w: 3, why: "moderate valve disease" },
           { v: "sev",  t: "Severe or symptomatic", w: 4, why: "severe or symptomatic valve disease" } ] },
       { id: "pace", label: "Pacemaker or implantable defibrillator", opts: [
           { v: "no",  t: "No" },
-          { v: "yes", t: "Yes", w: 3, why: "implanted pacemaker or defibrillator", soften: true } ] },
+          { v: "pace", t: "Pacemaker", w: 3, why: "implanted pacemaker",
+            soften: "The ASA\u2019s examples put an implanted pacemaker in ASA III. A well-functioning pacemaker in an otherwise fit patient may reasonably be graded II. That is a clinical judgement for the operator." },
+          { v: "icd", t: "Implantable defibrillator (ICD)", w: 3, why: "implantable defibrillator",
+            flag: "Implantable defibrillator \u2014 usually fitted for serious heart disease. Consider ASA IV, and ask the cardiology team before sedating." } ] },
       { id: "af", label: "Arrhythmia", opts: [
           { v: "none", t: "None" },
-          { v: "ctrl", t: "Controlled atrial fibrillation", w: 2, why: "controlled atrial fibrillation" },
-          { v: "poor", t: "Uncontrolled", w: 3, why: "uncontrolled arrhythmia" } ] }
+          { v: "ctrl", t: "Controlled, for example atrial fibrillation with a controlled rate", w: 2, why: "controlled arrhythmia" },
+          { v: "poor", t: "Not controlled", w: 3, why: "uncontrolled arrhythmia" } ] }
     ] },
 
   { id: "resp", title: "Respiratory", chip: "Resp", qs: [
@@ -425,16 +447,21 @@ var SECTIONS = [
           { v: "poor", t: "Poorly controlled, or admitted to hospital in the last year", w: 3, why: "poorly controlled asthma" } ] },
       { id: "copd", label: "COPD", opts: [
           { v: "none", t: "None" },
-          { v: "mild", t: "Mild", w: 2, why: "mild COPD" },
-          { v: "mod",  t: "Moderate to severe, or on home oxygen", w: 3, why: "moderate to severe COPD" } ] },
+          { v: "mild", t: "Mild and stable", w: 3, why: "COPD",
+            soften: "The ASA\u2019s examples put COPD in ASA III. Mild, stable COPD that does not limit the patient may reasonably be graded II, as mild lung disease. That is a clinical judgement for the operator." },
+          { v: "mod",  t: "Moderate to severe", w: 3, why: "moderate to severe COPD" },
+          { v: "o2",   t: "On long-term home oxygen", w: 4, why: "COPD on long-term home oxygen" } ] },
       { id: "smoke", label: "Current smoker", opts: [
           { v: "no",  t: "No" },
           { v: "yes", t: "Yes", w: 2, why: "current smoker" } ] },
       { id: "osa", label: "Obstructive sleep apnoea", opts: [
           { v: "no",   t: "No" },
-          { v: "susp", t: "Suspected, not yet investigated", flag: "Suspected obstructive sleep apnoea — consider investigation before sedation, and the increased risk of airway obstruction and oxygen desaturation." },
-          { v: "nocpap", t: "Diagnosed, not using CPAP", flag: "Diagnosed obstructive sleep apnoea, not using CPAP — heightened risk of airway obstruction and desaturation. Consider whether ASA III is more appropriate, and whether a specialist setting is required." },
-          { v: "cpap", t: "Diagnosed, using CPAP", flag: "Diagnosed obstructive sleep apnoea, using CPAP — heightened risk of airway obstruction and desaturation. Consider whether ASA III is more appropriate." } ] }
+          { v: "susp", t: "Suspected, not yet investigated", w: 2, why: "suspected sleep apnoea, not yet investigated",
+            flag: "Suspected sleep apnoea \u2014 higher risk of airway obstruction and low oxygen under sedation, and the severity is not known. Consider having it investigated first." },
+          { v: "ctrl", t: "Diagnosed and controlled, for example with CPAP", w: 2, why: "sleep apnoea, controlled",
+            flag: "Sleep apnoea \u2014 higher risk of airway obstruction and low oxygen under sedation. Plan closer monitoring. If it was severe before treatment, consider ASA III." },
+          { v: "sev", t: "Diagnosed, severe or not controlled", w: 3, why: "severe or uncontrolled sleep apnoea",
+            flag: "Severe or uncontrolled sleep apnoea \u2014 high risk of airway obstruction and low oxygen under sedation. Refer, or get anaesthetic advice first." } ] }
     ] },
 
   { id: "met", title: "Metabolic and endocrine", chip: "Metabolic", qs: [
@@ -446,13 +473,15 @@ var SECTIONS = [
       { id: "preg", label: "Pregnancy", opts: [
           { v: "na",  t: "Not applicable" },
           { v: "no",  t: "Not pregnant" },
-          { v: "yes", t: "Pregnant", w: 2, why: "pregnancy" } ] }
+          { v: "yes", t: "Pregnant", w: 2, why: "pregnancy",
+            flag: "Pregnancy \u2014 sedation is usually put off until after the birth. If treatment cannot wait, get specialist advice on the technique." } ] }
     ] },
 
   { id: "ren", title: "Renal and hepatic", chip: "Renal", qs: [
       { id: "ckd", label: "Kidney disease", opts: [
           { v: "none", t: "None" },
           { v: "mod",  t: "Mild to moderate chronic kidney disease", w: 2, why: "mild to moderate chronic kidney disease" },
+          { v: "sev",  t: "Severe chronic kidney disease (stage 4)", w: 3, why: "severe chronic kidney disease" },
           { v: "dial", t: "End-stage, on regular dialysis", w: 3, why: "end-stage renal disease on regular dialysis" },
           { v: "nodial", t: "End-stage, not on regular dialysis", w: 4, why: "end-stage renal disease not on regular dialysis" } ] },
       { id: "liver", label: "Liver disease", opts: [
@@ -467,9 +496,17 @@ var SECTIONS = [
           { v: "ctrl", t: "Well controlled, no recent seizures", w: 2, why: "well-controlled epilepsy" },
           { v: "poor", t: "Seizure within the last 12 months", w: 3, why: "seizure within the last 12 months" } ] },
       { id: "alc", label: "Alcohol", opts: [
-          { v: "within", t: "Within UK guidelines" },
-          { v: "above",  t: "Above UK guidelines", w: 2, why: "alcohol intake above guidelines" },
-          { v: "dep",    t: "Dependence", w: 3, why: "alcohol dependence" } ] }
+          { v: "none",   t: "None or very little" },
+          { v: "within", t: "Social drinking, up to 14 units a week", w: 2, why: "social drinking" },
+          { v: "above",  t: "More than 14 units a week", w: 2, why: "alcohol intake above the UK guideline" },
+          { v: "dep",    t: "Harmful drinking or dependence", w: 3, why: "harmful drinking or alcohol dependence" } ] },
+      { id: "othercond", label: "Any other long-term condition",
+        hint: "For example another lung disease, cancer, a bleeding disorder, an immune condition, or a nerve or muscle disease. If there is more than one, answer for the most serious.",
+        opts: [
+          { v: "none", t: "None" },
+          { v: "mild", t: "Mild and well controlled", w: 2, why: "another mild long-term condition" },
+          { v: "mod",  t: "Moderate to severe, or limits daily life", w: 3, why: "another moderate to severe long-term condition" },
+          { v: "life", t: "A constant threat to life", w: 4, why: "another condition that is a constant threat to life" } ] }
     ] },
 ];
 
@@ -522,9 +559,17 @@ function bmiValue(){
   return Math.round(v * 10) / 10;
 }
 
+/* The same words as the sedation form's BMI prompts. */
+function bmiNote(b){
+  if (b >= 40) return "BMI " + b.toFixed(1) + " \u2014 high risk of airway obstruction and low oxygen under sedation. Consider specialist or hospital-based care.";
+  if (b >= 35) return "BMI " + b.toFixed(1) + " \u2014 higher risk of airway obstruction and low oxygen under sedation. Ask about sleep apnoea, plan the airway and closer monitoring, and consider anaesthetic input.";
+  if (b < 18.5) return "BMI " + b.toFixed(1) + " \u2014 underweight, so smaller doses may be needed, given more slowly. Ask about the cause.";
+  return "";
+}
+
 /* ---------- suggestion ---------- */
 function computeSuggestion(){
-  var best = 1, why = [], flags = [], unknowns = [], soften = false;
+  var best = 1, why = [], flags = [], unknowns = [];
 
   SECTIONS.forEach(function(sec){
     sec.qs.forEach(function(q){
@@ -538,8 +583,7 @@ function computeSuggestion(){
       if (opt.flag) flags.push(opt.flag);
       if (opt.w) {
         if (opt.w > best) best = opt.w;
-        why.push({ w: opt.w, text: opt.why, soften: !!opt.soften });
-        if (opt.soften) soften = true;
+        why.push({ w: opt.w, text: opt.why, soften: opt.soften || "" });
       }
     });
   });
@@ -548,13 +592,15 @@ function computeSuggestion(){
   if (b !== null) {
     if (b >= 40) { if (best < 3) best = 3; why.push({ w: 3, text: "BMI " + b.toFixed(1) + " (40 or over)" }); }
     else if (b >= 30) { if (best < 2) best = 2; why.push({ w: 2, text: "BMI " + b.toFixed(1) + " (30 to 39.9)" }); }
+    var bn = bmiNote(b);
+    if (bn) flags.push(bn);
   }
 
   // only the findings that argue for the suggested class explain it
   var driving = why.filter(function(x){ return x.w === best; });
-  var softenApplies = best === 3 && driving.length === 1 && driving[0].soften;
+  var soften = best === 3 && driving.length === 1 ? driving[0].soften || "" : "";
 
-  return { grade: best, driving: driving, flags: flags, unknowns: unknowns, softenApplies: softenApplies };
+  return { grade: best, driving: driving, flags: flags, unknowns: unknowns, soften: soften };
 }
 
 /* ---------- rendering ---------- */
@@ -632,6 +678,7 @@ function sectionHTML(){
   sec.qs.forEach(function(q){
     out += '<div class="field" data-field="' + esc(q.id) + '">';
     out += '<span class="label">' + esc(q.label) + '</span>';
+    if (q.hint) out += '<p class="helper qhint">' + esc(q.hint) + '</p>';
     if (q.type === "bmi") {
       out += '<div class="num">' +
         '<input id="bmi-h" type="number" inputmode="decimal" placeholder="Height (cm)" value="' + esc(bmi.h) + '" aria-label="Height in centimetres" />' +
@@ -658,7 +705,7 @@ function sectionHTML(){
   out += left ? '<button type="button" class="seekbtn" data-act="seek">' + left + ' to answer \u2193</button>'
               : '<span class="stepdone">All answered</span>';
   out += '<button type="button" class="btn primary" data-act="next">' +
-         (step === SECTIONS.length - 1 ? "See suggested grade" : "Continue") + '</button>';
+         (step === SECTIONS.length - 1 ? "See grade" : "Continue") + '</button>';
   out += '</div>';
   return out;
 }
@@ -716,9 +763,7 @@ function resultHTML(){
       out += '<p class="defn">Every question was answered, and none argues for a class above ASA I.</p>';
     }
   }
-  if (s.softenApplies) {
-    out += '<p class="note">The ASA examples place an implanted pacemaker in class III. A well-functioning device in an otherwise fit patient may reasonably be graded II. That is a clinical judgement for the operator.</p>';
-  }
+  if (s.soften) out += '<p class="note">' + esc(s.soften) + '</p>';
   out += '</div>';
 
   /* confirm or override */
@@ -753,7 +798,8 @@ function resultHTML(){
     out += '<div class="card warn"><p class="setting">No sedation setting is given, because the patient\u2019s age has not been recorded. This tool covers adults aged 16 and over.</p></div>';
   } else {
     out += '<div class="card' + (set.tone === "ok" ? "" : " alert") + '">';
-    out += '<p class="setting"><strong>' + esc(ASA_CLASSES[g].label) + '</strong> — ' + esc(set.text) + '</p>';
+    out += '<p class="setting"><strong>' + esc(ASA_CLASSES[g].label) + '</strong> — ' + esc(set.text) +
+           (g < 3 && s.flags.length ? ' Deal with the points below first.' : '') + '</p>';
     out += '</div>';
   }
 
@@ -780,7 +826,7 @@ function resultHTML(){
   out += '</div>';
 
   out += '<p class="attrib">The ASA Physical Status Classification System, including the class definitions and examples used here, is the work of the American Society of Anesthesiologists, last amended 13 December 2020, and is reproduced for clinical reference. ASA physical status is a clinical judgement made by the treating clinician; it is not derived from a score or formula.<br /><br />' +
-    'Sedation setting guidance follows the Intercollegiate Advisory Committee for Sedation in Dentistry, <em>Standards for Conscious Sedation in the Provision of Dental Care</em> (V1.1, 2020), and SDCEP, <em>Conscious Sedation in Dentistry</em>, 3rd edition (2017). This tool supports clinical assessment and does not replace it. It records no patient identifiers and stores nothing.</p>';
+    'Sedation setting guidance follows SDCEP, <em>Conscious Sedation in Dentistry</em>, 3rd edition (2017), the Intercollegiate Advisory Committee for Sedation in Dentistry, <em>Standards for Conscious Sedation in the Provision of Dental Care</em> (V1.1, 2020), and SAAD, <em>Guidance on Conscious Sedation for Dentistry</em> (2026). The full list is on the <a href="/about/#asa-assessment">About page</a>. This tool supports clinical assessment and does not replace it. It records no patient identifiers and stores nothing.</p>';
   return out;
 }
 
