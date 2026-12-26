@@ -280,23 +280,24 @@ jobs:
     env:
       SITE: https://oralsurgeryassess.com
     steps:
-      - name: The four tools and the hub must stay open
+      - name: The public pages must stay open
         run: |
           fail=0
-          for p in "/" "/third-molar/" "/sedation/" "/local-anaesthetic/" "/asa-assessment/"; do
+          for p in "/" "/third-molar/" "/sedation/" "/local-anaesthetic/" "/asa-assessment/" \
+                   "/anticoagulants/" "/mronj/" "/aftercare/" "/about/" "/terms/" "/privacy/"; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$p")
             if [ "$code" = "200" ]; then
               echo "ok    $p  $code"
             else
               echo "FAIL  $p  $code  - expected 200."
-              echo "      A public clinical tool is unreachable. If this began after an"
-              echo "      AI Notes change, suspect the middleware.js matcher first."
+              echo "      A public page is unreachable. If this began after an AI Notes"
+              echo "      change, suspect the middleware.js matcher first."
               fail=1
             fi
           done
           exit $fail
 
-      - name: AI Notes and the implant preview must stay shut
+      - name: AI Notes, the implant preview and the audit must stay shut
         run: |
           fail=0
           # The implant preview is kept to its author while its figures are
@@ -315,7 +316,7 @@ jobs:
           # nothing has ever checked, and a stale clinical tool that answers 200
           # is a worse page than the live one: an older prompt, an older gate,
           # and none of the record fields added since. Anything but 200 is fine.
-          for p in "/%69mplant/" "/IMPLANT/" "/Implant/viewer.js" "/ai-notes/%61dmin/" "/ai-notes//admin/" "/%61i-notes/" "/api/ai-notes/" "/api/ai-notes/index.html"; do
+          for p in "/%69mplant/" "/IMPLANT/" "/Implant/viewer.js" "/ai-notes/%61dmin/" "/ai-notes//admin/" "/%61i-notes/" "/api/ai-notes/" "/api/ai-notes/index.html" "/%61udit/" "/AUDIT/"; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$p")
             if [ "$code" = "200" ]; then
               echo "FAIL  $p  200  - a gated page answers under another spelling. Treat as urgent."
@@ -324,13 +325,13 @@ jobs:
               echo "ok    $p  $code"
             fi
           done
-          for p in "/implant/" "/implant/viewer.js" "/implant/library.js" "/ai-notes/admin/" "/api/users"; do
+          for p in "/implant/" "/implant/viewer.js" "/implant/library.js" "/ai-notes/admin/" "/api/users" "/audit/" "/api/audit"; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$p")
             if [ "$code" = "401" ]; then
               echo "ok    $p  401"
             else
               echo "FAIL  $p  $code  - expected 401."
-              [ "$code" = "200" ] && echo "      The implant gate is OPEN. Treat as urgent."
+              [ "$code" = "200" ] && echo "      That gate is OPEN. Treat as urgent."
               fail=1
             fi
           done
@@ -339,7 +340,7 @@ jobs:
           # the middleware matcher and to the service workers. They must never
           # answer 200 either: a 401 straight away, or a redirect (Vercel uses
           # 308) to the slashed path, which must then answer 401.
-          for p in "/implant" "/ai-notes"; do
+          for p in "/implant" "/ai-notes" "/audit"; do
             out=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" "$SITE$p")
             code=${out%% *}; loc=${out#* }
             case "$code" in
@@ -390,6 +391,23 @@ jobs:
             echo "warn  /api/auth  $code  - expected 405."
           fi
           exit $fail
+
+      # The audit's database is a free one, which Upstash deletes after about 30
+      # days without a request. Vercel calls /api/keepalive once a day (see
+      # vercel.json); this calls it too, so there are two, and it is the one
+      # that says so if the database stops answering. Anything but ok here means
+      # the audit is saving on the device only: check Storage in Vercel, and the
+      # email Upstash sends before it deletes a database, within the month.
+      - name: The audit's database must be answering
+        run: |
+          body=$(curl -s -w "\n%{http_code}" "$SITE/api/keepalive")
+          code=${body##*$'\n'}
+          if [ "$code" = "200" ] && echo "$body" | grep -q '"ok":true'; then
+            echo "ok    /api/keepalive  200, the database took and returned today's date"
+          else
+            echo "FAIL  /api/keepalive  $code  $(echo "$body" | head -n1 | cut -c1-200)"
+            exit 1
+          fi
 
       - name: AI Notes must stay unindexable and uncached
         run: |

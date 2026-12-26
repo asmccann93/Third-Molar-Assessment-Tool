@@ -88,6 +88,9 @@ const OPEN_PATHS = new Set([
   '/api/auth',            // otherwise there is no way to ever log in
   '/api/account',         // account setup: the invite token is the key, and it
                           // is checked there (throttled, enumeration-safe)
+  '/api/keepalive',       // called daily by Vercel's scheduler and the canary,
+                          // neither of which has a session; reveals nothing
+                          // (see api/keepalive.mjs)
   '/ai-notes/setup',      // the setup page: static, and the person using it
   '/ai-notes/setup/',     // cannot have a session yet
   '/ai-notes/setup/index.html',

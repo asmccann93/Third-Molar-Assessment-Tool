@@ -111,6 +111,15 @@ async function call(cfg, command) {
   return data ? data.result : null;
 }
 
+/* The daily keep-alive (api/keepalive.mjs): write one key of its own and read
+   it back. A write and a read, not a PING, because Upstash does not say which
+   commands count as use. Never touches an audit entry. */
+export const KEEPALIVE_KEY = 'keepalive:v1';
+export async function touch(cfg, stamp) {
+  await call(cfg, ['SET', KEEPALIVE_KEY, stamp]);
+  return (await call(cfg, ['GET', KEEPALIVE_KEY])) === stamp;
+}
+
 /* Everything stored for one clinician, appointments and tombstones. */
 export async function loadAll(cfg, who) {
   const flat = await call(cfg, ['HGETALL', keyFor(who)]);

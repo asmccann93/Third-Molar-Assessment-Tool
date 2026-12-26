@@ -6,7 +6,9 @@
 // stubbed). Pins: admin only; no database answers configured:false; only
 // same-origin writes; a whitelist of fields (a smuggled name never reaches
 // the database); newer copy wins; tombstones; each clinician under their own
-// key; batch and size limits; the field lists match the page's.
+// key; batch and size limits; the field lists match the page's. And
+// /api/keepalive, the daily request that stops the free database being deleted
+// for want of use: open, but it reads and changes no audit entry.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +45,7 @@ function res() {
 const call = async (o) => { const r = res(); await handler(req(o), r); return r; };
 const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 
-/* Fake Upstash: HGETALL and HSET over its REST shape. */
+/* Fake Upstash: HGETALL, HSET, SET and GET over its REST shape. */
 const redis = new Map(); const sent = [];
 globalThis.fetch = async (url, o = {}) => {
   const cmd = JSON.parse(o.body);
@@ -52,6 +54,8 @@ globalThis.fetch = async (url, o = {}) => {
   const h = redis.get(key) || new Map();
   let result = null;
   if (op === 'HGETALL') result = [...h.entries()].flat();
+  if (op === 'SET') { redis.set(key, new Map([['value', rest[0]]])); result = 'OK'; }
+  if (op === 'GET') result = h.has('value') ? h.get('value') : null;
   if (op === 'HSET') { for (let i = 0; i < rest.length; i += 2) h.set(rest[i], rest[i + 1]); redis.set(key, h); result = rest.length / 2; }
   return { ok: true, status: 200, json: async () => ({ result }) };
 };
@@ -138,6 +142,66 @@ section('The lists match the page');
   ok('sedation events', JSON.stringify(sedIds) === JSON.stringify(SED), sedIds.join(','));
   const nerve = [...page.slice(page.indexOf('var NERVE_OUT = ['), page.indexOf('];', page.indexOf('var NERVE_OUT = ['))).matchAll(/\["(\w+)"/g)].map((m) => m[1]);
   ok('nerve outcomes', JSON.stringify(nerve) === JSON.stringify(NERVE_OUT), nerve.join(','));
+}
+
+section('The daily keep-alive');
+{
+  const { default: keepalive, _state } = await import('../api/keepalive.mjs');
+  const { KEEPALIVE_KEY } = await import('../api/_audit.mjs');
+  const { default: middleware } = await import('../middleware.js');
+  const ka = async (method = 'GET') => { const r = res(); await keepalive({ method, url: '/api/keepalive', headers: {} }, r); return r; };
+  const audits = () => JSON.stringify([...redis.entries()].filter(([k]) => k.startsWith('audit:')).map(([k, h]) => [k, [...h.entries()]]));
+
+  const before = audits(); let mark = sent.length;
+  _state.clear();
+  let r = await ka();
+  const cmds = sent.slice(mark).map((s) => s.cmd);
+  ok('with no sign-in, it answers ok and nothing else', r.statusCode === 200 && JSON.stringify(r.body) === '{"ok":true}', JSON.stringify(r.body));
+  ok('after a real write and a read of its own key', cmds.length === 2 && cmds[0][0] === 'SET' && cmds[1][0] === 'GET' &&
+    cmds.every((c) => c[1] === KEEPALIVE_KEY), JSON.stringify(cmds));
+  ok('a key no clinician can have, since theirs all begin audit:', !KEEPALIVE_KEY.startsWith('audit:') && keyFor('keepalive') !== KEEPALIVE_KEY);
+  ok('and no audit entry is read or changed', audits() === before && !cmds.some((c) => /audit:/.test(String(c[1]))));
+  ok('never cached, never indexed', r.headers['cache-control'] === 'no-store' && /noindex/.test(r.headers['x-robots-tag']));
+
+  mark = sent.length;
+  await Promise.all(Array.from({ length: 50 }, () => ka()));
+  ok('fifty more calls send nothing to the database', sent.length === mark);
+  _state.clear();
+  await Promise.all(Array.from({ length: 20 }, () => ka()));
+  ok('and twenty at once share one write and one read', sent.length === mark + 2, String(sent.length - mark));
+  ok('only GET', (await ka('POST')).statusCode === 405 && (await ka('DELETE')).statusCode === 405);
+
+  const real = globalThis.fetch;
+  _state.clear();
+  globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: 'WRONGPASS token tok_test' }) });
+  r = await ka();
+  ok('a database that refuses is not reported as ok, and why is not repeated', r.statusCode === 502 && r.body.ok === false && !/tok_test|WRONGPASS/.test(JSON.stringify(r.body)), JSON.stringify(r.body));
+  _state.clear();
+  globalThis.fetch = async () => { throw new Error('getaddrinfo ENOTFOUND eu1-fake.upstash.io'); };
+  r = await ka();
+  ok('nor one that is no longer there', r.statusCode === 502 && r.body.ok === false && !/upstash/.test(JSON.stringify(r.body)), JSON.stringify(r.body));
+  _state.clear();
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ result: 'something else' }) });
+  r = await ka();
+  ok('nor one that does not give back what was written', r.statusCode === 502 && r.body.ok === false);
+  globalThis.fetch = real;
+  _state.clear();
+  const url = process.env.KV_REST_API_URL; delete process.env.KV_REST_API_URL;
+  r = await ka();
+  ok('nor a missing one', r.statusCode === 503 && r.body.ok === false);
+  process.env.KV_REST_API_URL = url;
+
+  const gate = (path) => middleware(new Request('https://oralsurgeryassess.com' + path, { headers: { accept: '*/*' } }));
+  ok('the sign-in gate lets it through', (await gate('/api/keepalive')) === undefined);
+  ok('and only it: the audit and its storage stay shut', (await gate('/api/audit'))?.status === 401 && (await gate('/audit/'))?.status === 401);
+  ok('as does anything under or beside it', (await gate('/api/keepalive/x'))?.status === 401 && (await gate('/api/keepalive2'))?.status === 401);
+
+  const cfg = JSON.parse(readFileSync(join(here, '..', 'vercel.json'), 'utf8'));
+  const cron = (cfg.crons || []).filter((c) => c.path === '/api/keepalive');
+  // The free plan refuses to deploy anything more often than once a day.
+  ok('Vercel is told to call it once a day', cron.length === 1 && /^\d{1,2} \d{1,2} \* \* \*$/.test(cron[0].schedule), JSON.stringify(cfg.crons));
+  const wf = readFileSync(join(here, '..', '.github', 'workflows', 'site-check.yml'), 'utf8');
+  ok('and the daily check calls it as well', /\$SITE\/api\/keepalive/.test(wf));
 }
 
 console.log(`\n==============================================\n  ${pass} passed, ${fail} failed\n==============================================`);
