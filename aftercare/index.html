@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0F2F63" />
 <meta name="color-scheme" content="light only" />
-<title>Aftercare Leaflets &middot; Oral Surgery Assess</title>
-<meta name="description" content="Patient aftercare leaflets to print or share: after a tooth extraction, and after IV sedation." />
+<title>Patient Leaflets &middot; Oral Surgery Assess</title>
+<meta name="description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, and after a tooth extraction." />
 <link rel="canonical" href="https://oralsurgeryassess.com/aftercare/" />
 <meta name="author" content="Aiden McCann" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Oral Surgery Assess" />
-<meta property="og:title" content="Aftercare Leaflets" />
-<meta property="og:description" content="Patient aftercare leaflets to print or share: after a tooth extraction, and after IV sedation." />
+<meta property="og:title" content="Patient Leaflets" />
+<meta property="og:description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, and after a tooth extraction." />
 <meta property="og:url" content="https://oralsurgeryassess.com/aftercare/" />
 <meta property="og:image" content="https://oralsurgeryassess.com/share-card.png" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Aftercare Leaflets" />
-<meta name="twitter:description" content="Patient aftercare leaflets to print or share: after a tooth extraction, and after IV sedation." />
+<meta name="twitter:title" content="Patient Leaflets" />
+<meta name="twitter:description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, and after a tooth extraction." />
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
 <style>
@@ -255,35 +255,77 @@
   .lf-eyebrow { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
   .lf-title { font-family:var(--serif); font-size:27px; font-weight:700; margin:4px 0 0; line-height:1.2; color:var(--navy); }
   .lf-sub { font-size:15px; color:var(--soft); margin:4px 0 0; }
+  .lf-appt { display:none; }
+  .lf-print { border:1.5px solid var(--chip-line); background:var(--tint-soft); border-radius:8px; padding:4px 14px 12px; margin:16px 0 0; }
+  .lf-print h3 { font-size:15px; font-weight:600; color:var(--navy); margin:10px 0 8px; }
+  .lf-print p { font-size:13.5px; line-height:1.5; color:var(--soft); margin:10px 0 0; }
+  .leaflet button { min-height:44px; }
+  .lf-btns { display:flex; flex-wrap:wrap; gap:8px; }
+  .lf-btns button { text-align:left; }
   .lf-cols { display:grid; grid-template-columns:1fr 1fr; gap:4px 28px; }
-  .lf-cols h3 { font-family:var(--serif); font-size:17px; font-weight:600; margin:16px 0 6px; color:var(--navy); }
-  .lf-cols ul { margin:0; padding-left:18px; }
-  .lf-cols li { font-size:14.5px; line-height:1.55; margin-bottom:6px; color:var(--ink); }
+  .lf-cols h3, .lf-eat h3 { font-family:var(--serif); font-size:17px; font-weight:600; margin:16px 0 6px; color:var(--navy); }
+  .lf-cols ul, .lf-eat ul { margin:0; padding-left:18px; }
+  .lf-cols li, .lf-eat li { font-size:14.5px; line-height:1.55; margin-bottom:6px; color:var(--ink); }
+  .lf-cols p:not(.lf-note):not(.lf-ooh), .lf-eat p { font-size:14.5px; line-height:1.55; margin:0 0 6px; color:var(--ink); }
+  .lf-eat { margin-top:16px; }
+  .lf-ask { display:block; font-family:var(--sans); font-size:14.5px; font-weight:400; color:var(--ink); margin-top:2px; }
+  .lf-eat ul.lf-ticks { list-style:none; padding-left:0; }
+  .lf-ticks li { display:flex; gap:9px; }
+  .tick { flex:none; width:14px; height:14px; margin-top:4px; border:1.5px solid var(--ink); border-radius:2px; background:#fff; }
+  .lf-write { flex:1; min-height:22px; border-bottom:1px solid var(--ink); }
   .lf-note { font-size:13px; line-height:1.5; color:var(--soft); margin:2px 0 6px; }
   .lf-alerts { margin-top:12px; gap:12px; grid-template-columns:1fr; }
   .lf-ooh { font-size:14.5px; font-weight:600; color:var(--navy); margin:8px 0 2px; }
   .lf-box { border:1.5px solid var(--chip-line); background:var(--tint-soft); border-radius:8px; padding:4px 14px 10px; }
   .lf-box h3 { margin-top:10px; }
   .lf-contact { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:10px; margin-top:14px; }
+  .lf-contact.two { grid-template-columns:1.4fr 1fr; }
   .lf-contact > div { border:1.5px solid var(--navy); border-radius:8px; padding:9px 12px; min-height:58px; }
   .lf-contact .k { display:block; font-family:var(--mono); font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
   .lf-contact .v { display:block; font-size:15px; font-weight:600; margin-top:4px; min-height:20px; word-break:break-word; }
   @media (max-width:600px) {
     .leaflet { padding:20px 16px 16px; }
-    .lf-cols, .lf-contact { grid-template-columns:1fr; }
+    .lf-cols, .lf-contact, .lf-contact.two { grid-template-columns:1fr; }
+    .lf-btns { flex-direction:column; }
   }
   @media print {
     @page { size:A4; margin:12mm; }
     .leaflet { border:none; padding:0; margin:0; break-after:page; }
     .leaflet:last-of-type { break-after:auto; }
-    body[data-print="extraction"] #leaflet-sedation, body[data-print="sedation"] #leaflet-extraction { display:none !important; }
+    /* A button prints the leaflets it names, one or several; the browser's own
+       Print prints all of them. */
+    body[data-print] .leaflet { display:none !important; }
+    body[data-print~="extraction"] #leaflet-extraction, body[data-print~="before"] #leaflet-before,
+    body[data-print~="escort"] #leaflet-escort, body[data-print~="sedation"] #leaflet-sedation { display:block !important; }
     .lf-cols { grid-template-columns:1fr 1fr !important; }
     .lf-alerts { grid-template-columns:1fr !important; }
     .lf-ooh { font-size:13.2px; }
     .lf-contact { grid-template-columns:1.4fr 1fr 1fr !important; }
-    .lf-cols li { font-size:13.2px; line-height:1.42; margin-bottom:4px; }
+    .lf-contact.two { grid-template-columns:1.4fr 1fr !important; }
+    .lf-cols li, .lf-eat li { font-size:13.2px; line-height:1.42; margin-bottom:4px; }
+    .lf-cols p:not(.lf-note):not(.lf-ooh), .lf-eat p { font-size:13.2px; line-height:1.42; margin-bottom:4px; }
     .lf-note { font-size:12.4px; line-height:1.4; }
-    .lf-cols h3 { font-size:16px; margin:11px 0 4px; }
+    /* The sedation leaflets have the room for 11 point */
+    .big .lf-cols li, .big .lf-cols p:not(.lf-note):not(.lf-ooh), .big .lf-ooh, .big .lf-eat li, .big .lf-eat p { font-size:14.7px; line-height:1.36; }
+    .lf-ask { display:inline; font-size:13.2px; margin-left:8px; }
+    /* With all the eating and drinking choices on it, that sheet has room for 10.5 */
+    body:not([data-eat]) #leaflet-before :is(li, p) { font-size:14px; }
+    body:not([data-eat]) #leaflet-before .lf-ask { font-size:14px; }
+    /* A box to write the appointment in, where the print button is on screen */
+    .lf-appt { display:block; width:215px; min-height:56px; border:1.5px solid var(--navy); border-radius:8px; padding:7px 11px;
+      font-family:var(--mono); font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+    .lf-top { flex-wrap:nowrap; padding-bottom:11px; }
+    /* One line of eating and drinking advice when a button chose it; all of
+       them, with boxes to tick, when it did not. */
+    body[data-eat] .lf-ask, body[data-eat] .lf-ticks li, body[data-eat] .tick { display:none !important; }
+    body[data-eat="normal"] .lf-ticks li[data-advice="normal"], body[data-eat="light"] .lf-ticks li[data-advice="light"],
+    body[data-eat="fast"] .lf-ticks li[data-advice="fast"] { display:block !important; font-weight:600; }
+    .lf-cols h3, .lf-eat h3 { font-size:16px; margin:11px 0 4px; }
+    .lf-eat { margin-top:9px; }
+    .lf-box h3 { margin-top:7px; }
+    .lf-box, .lf-contact { break-inside:avoid; }
+    .lf-alerts { margin-top:9px; }
+    .lf-contact { margin-top:10px; }
     .lf-title { font-size:28px; }
     .lf-sub { font-size:15px; }
     .lf-box, .lf-contact > div { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -450,14 +492,13 @@
 <div class="wrap-narrow">
 
   <header class="app noprint">
-    <div class="eyebrow-top">For patients &middot; Aftercare</div>
-    <h1 class="app">Aftercare Leaflets</h1>
+    <div class="eyebrow-top">For patients</div>
+    <h1 class="app">Patient Leaflets</h1>
     <div class="byline">Developed by Aiden McCann</div>
   </header>
 
-  <p class="intro noprint">Two leaflets to give patients after treatment, written in plain English. Add your
-    practice's details below and they appear on both leaflets; leave them blank to write them in by hand.
-    Nothing you type here is saved.</p>
+  <p class="intro noprint">Four leaflets in plain English, one page each. Add your practice's details below and they
+    appear on all of them; leave them blank to write them in by hand. Nothing you type here is saved.</p>
 
   <section class="card noprint">
     <h2 class="block">Your practice's details</h2>
@@ -470,6 +511,8 @@
 
   <nav class="toc noprint" aria-label="Leaflets">
     <a href="#leaflet-extraction">After an extraction</a>
+    <a href="#leaflet-before">Before IV sedation</a>
+    <a href="#leaflet-escort">For the escort</a>
     <a href="#leaflet-sedation">After IV sedation</a>
   </nav>
 
@@ -556,7 +599,196 @@
     </div>
   </article>
 
-  <article class="leaflet" id="leaflet-sedation" aria-labelledby="ls-title">
+  <article class="leaflet big" id="leaflet-before" aria-labelledby="lb-title">
+    <div class="lf-top">
+      <div>
+        <div class="lf-eyebrow">Patient information</div>
+        <h2 class="lf-title" id="lb-title">Before your sedation</h2>
+        <p class="lf-sub">How to get ready for sedation through a vein (IV sedation)</p>
+      </div>
+      <div class="lf-appt">Your appointment</div>
+    </div>
+
+    <div class="lf-print noprint" role="group" aria-labelledby="lb-print">
+      <h3 id="lb-print">Print with this eating and drinking advice</h3>
+      <div class="lf-btns">
+        <button type="button" class="btn-primary" data-print="before escort" data-eat="normal">No fasting</button>
+        <button type="button" class="btn-primary" data-print="before escort" data-eat="light">Light meal up to 2 hours before</button>
+        <button type="button" class="btn-primary" data-print="before escort" data-eat="fast">No food for 6 hours, clear fluids until 2 hours before</button>
+        <button type="button" class="btn-quiet" data-print="before escort">Tick boxes, to mark by hand</button>
+      </div>
+      <p>The escort sheet prints with it. Print single-sided, so that the escort has their own sheet.</p>
+    </div>
+
+    <div class="lf-cols">
+      <section>
+        <h3>What to expect</h3>
+        <ul>
+          <li>The sedative, given into a vein, makes you relaxed and drowsy. You stay awake and can talk to us, but
+            may remember little of it.</li>
+          <li>It is not a general anaesthetic, so we still numb your mouth with an injection.</li>
+          <li>A bruise on your hand or arm is common. The sedative can slow your breathing, so we watch it
+            closely. Serious problems are very rare.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>You must bring an escort</h3>
+        <ul>
+          <li>A responsible adult, aged 18 or over, must come with you, take you home by car or taxi, and stay
+            with you for the rest of the day.</li>
+          <li>If you are treated late in the day, they may need to stay overnight.</li>
+          <li><strong>Without an escort, we cannot sedate you.</strong></li>
+          <li>Give them the escort sheet before the day.</li>
+          <li>Please do not bring children or valuables.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="lf-box lf-eat">
+      <h3>Eating and drinking <span class="lf-ask">Follow the advice we have ticked. If nothing is ticked, phone us.</span></h3>
+      <ul class="lf-ticks">
+        <li data-advice="normal"><span class="tick" aria-hidden="true"></span><span>Eat and drink as normal, but do
+          not have a large meal.</span></li>
+        <li data-advice="light"><span class="tick" aria-hidden="true"></span><span>Eat a light meal, like toast, at
+          least 2 hours before your appointment. Drink water as normal.</span></li>
+        <li data-advice="fast"><span class="tick" aria-hidden="true"></span><span>Do not eat for 6 hours before your
+          appointment. Milk counts as food. You can have water, black tea or black coffee until 2 hours before,
+          then only a sip of water with medicines.</span></li>
+        <li><span class="tick" aria-hidden="true"></span><span class="lf-write">Other:</span></li>
+      </ul>
+      <p>If you have diabetes, check with us before the day what to do about food and your medicines.</p>
+    </section>
+
+    <div class="lf-cols">
+      <section>
+        <h3>Getting ready</h3>
+        <ul>
+          <li>Do not drink alcohol or take recreational drugs for 24 hours before.</li>
+          <li>Take your usual medicines, unless we have told you not to. Bring a list of them, and any inhaler or
+            angina spray.</li>
+          <li>Wear loose sleeves and flat shoes. Take nail varnish or a false nail off one finger, for the clip
+            that checks your oxygen.</li>
+          <li>Wear glasses, not contact lenses.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>Plan ahead: for 24 hours after, do not</h3>
+        <ul class="lf-24">
+          <li>drive, ride a bike, go to work, climb ladders, or use machinery or tools</li>
+          <li>drink alcohol, or take sleeping tablets or recreational drugs</li>
+          <li>cook, use kitchen appliances, or look after children or anyone else on your own</li>
+          <li>sign anything important, make big decisions, or buy things or post online</li>
+        </ul>
+        <p>You may feel fine and still not be safe.</p>
+      </section>
+    </div>
+
+    <div class="lf-cols lf-alerts">
+      <section class="lf-box">
+        <h3>Phone us before the day if</h3>
+        <ul>
+          <li>you feel unwell, for example with a cold, a cough, a temperature or sickness</li>
+          <li>your health or medicines have changed, including starting a weight-loss or diabetes injection</li>
+          <li>you are, or might be, pregnant, or you are breastfeeding</li>
+          <li>you do not have an escort who can do everything on the escort sheet</li>
+          <li>you have questions about the risks or other options. You can change your mind at any time.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="lf-contact two">
+      <div><span class="k">Practice</span><span class="v" data-fill="p-name"></span></div>
+      <div><span class="k">Phone</span><span class="v" data-fill="p-phone"></span></div>
+    </div>
+  </article>
+
+  <article class="leaflet big" id="leaflet-escort" aria-labelledby="le-title">
+    <div class="lf-top">
+      <div>
+        <div class="lf-eyebrow">Information for the escort</div>
+        <h2 class="lf-title" id="le-title">Being a sedation escort</h2>
+        <p class="lf-sub">For the adult who takes the patient home and stays with them</p>
+      </div>
+      <button type="button" class="btn-primary noprint" data-print="escort">Print this leaflet</button>
+      <div class="lf-appt">Their appointment</div>
+    </div>
+
+    <div class="lf-cols">
+      <section>
+        <h3>What we need you to do</h3>
+        <p>You must be 18 or over, and able to look after the patient on your own. You will need to:</p>
+        <ul>
+          <li>come to the appointment with them</li>
+          <li>take them home by car or taxi, not public transport</li>
+          <li>stay with them for the rest of the day, or overnight if we ask you to</li>
+        </ul>
+        <p><strong>If you cannot do all of this, phone us as soon as you can. We cannot sedate anyone without an
+          escort.</strong></p>
+
+        <h3>On the day</h3>
+        <ul>
+          <li>Please do not bring children with you.</li>
+          <li>Give us your phone number, and keep your phone on. We cannot say exactly when the patient will be
+            ready to leave.</li>
+          <li>We will go through this sheet with you before you go.</li>
+        </ul>
+
+        <h3>What to expect</h3>
+        <ul>
+          <li>They may be drowsy, unsteady, forgetful or muddled for some hours.</li>
+          <li>Their judgement will be affected. They may feel fine and still not be safe.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>Going home</h3>
+        <ul>
+          <li>Stay beside them on steps, near roads, and getting in and out of the car.</li>
+        </ul>
+
+        <h3>For the rest of the day</h3>
+        <ul>
+          <li>Let them rest. Do not leave them on their own.</li>
+          <li>Help them on the stairs.</li>
+          <li>Offer light food and plenty to drink when they feel ready.</li>
+          <li>Remind them to take their usual medicines, and any painkillers, as we have advised.</li>
+          <li>Follow the other leaflets we give them about their treatment.</li>
+        </ul>
+
+        <h3>For 24 hours, they must not</h3>
+        <ul class="lf-24">
+          <li>drive, ride a bike, or use machinery or tools</li>
+          <li>drink alcohol, or take sleeping tablets or recreational drugs</li>
+          <li>cook or use kitchen appliances unless someone is with them</li>
+          <li>sign anything important, make big decisions, or buy things or post online</li>
+          <li>look after children or another person on their own</li>
+          <li>go to work or climb ladders</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="lf-cols lf-alerts">
+      <section class="lf-box">
+        <h3>Phone us if</h3>
+        <ul>
+          <li>you are worried about them</li>
+          <li>they keep being sick, or are still drowsy the next day</li>
+          <li>they are bleeding, and the steps in their leaflet do not stop it</li>
+        </ul>
+        <p class="lf-ooh">If we are closed, phone NHS 24 on 111.</p>
+      </section>
+    </div>
+
+    <div class="lf-contact">
+      <div><span class="k">Practice</span><span class="v" data-fill="p-name"></span></div>
+      <div><span class="k">Phone</span><span class="v" data-fill="p-phone"></span></div>
+      <div><span class="k">When we are closed</span><span class="v">NHS 24 on 111</span></div>
+    </div>
+  </article>
+
+  <article class="leaflet big" id="leaflet-sedation" aria-labelledby="ls-title">
     <div class="lf-top">
       <div>
         <div class="lf-eyebrow">Patient information</div>
@@ -577,9 +809,9 @@
         </ul>
 
         <h3>For 24 hours after your sedation, do not</h3>
-        <ul>
+        <ul class="lf-24">
           <li>drive, ride a bike, or use machinery or tools</li>
-          <li>drink alcohol or take recreational drugs</li>
+          <li>drink alcohol, or take sleeping tablets or recreational drugs</li>
           <li>cook or use kitchen appliances unless someone is with you</li>
           <li>sign anything important, make big decisions, or buy things or post online</li>
           <li>look after children or another person on your own</li>
@@ -626,8 +858,9 @@
   </article>
 
   <p class="disclaimer noprint">
-    General advice for patients. The dental team giving a leaflet should check that it suits the treatment
-    the patient has had, and tell the patient about anything that differs.
+    General advice for patients. The dental team giving a leaflet should check that it suits the patient and
+    their treatment, and tell the patient about anything that differs. Print the before-sedation leaflet and
+    the escort sheet at the assessment, so that both can be read well before the day.
   </p>
 
 </div>
@@ -636,7 +869,7 @@
 <script>
 "use strict";
 
-/* The practice's details are copied into both leaflets as they are typed.
+/* The practice's details are copied into every leaflet as they are typed.
    Nothing is stored: a reload starts blank, by design. */
 var FIELDS = ["p-name", "p-phone"];
 
@@ -650,16 +883,38 @@ function fill() {
 }
 
 FIELDS.forEach(function (id) { document.getElementById(id).addEventListener("input", fill); });
+/* A browser may put the typed details back after a reload without saying so. */
+window.addEventListener("pageshow", fill);
+
+/* A print button names the leaflets it prints and, for the one given before
+   sedation, the eating and drinking advice that goes on it. Both are marked on
+   <body>, and only the print styles read them. Nothing on the screen changes
+   and nothing stays chosen, so one patient's advice cannot be printed for the
+   next.
+
+   The marks come off when the page is next touched, not when the browser says
+   that printing has ended: a phone or tablet can say so while its print sheet
+   is still open, and then prints the page again, as it stands, if the paper or
+   the printer is changed. */
+var MARKS = ["data-print", "data-eat"];
+
+function unmark() {
+  MARKS.forEach(function (m) { document.body.removeAttribute(m); });
+}
+
+["pointerdown", "pointermove", "wheel", "keydown"].forEach(function (type) {
+  window.addEventListener(type, unmark, { capture: true, passive: true });
+});
 
 document.addEventListener("click", function (e) {
-  var b = e.target.closest("[data-print]");
+  var b = e.target.closest("button[data-print]");
   if (!b) return;
-  document.body.setAttribute("data-print", b.getAttribute("data-print"));
+  unmark();
+  MARKS.forEach(function (m) {
+    if (b.hasAttribute(m)) document.body.setAttribute(m, b.getAttribute(m));
+  });
   window.print();
 });
-window.addEventListener("afterprint", function () { document.body.removeAttribute("data-print"); });
-
-fill();
 </script>
 <footer class="osft">
   <div class="osft-in">
@@ -674,7 +929,7 @@ fill();
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
-      <a href="/aftercare/">Aftercare leaflets</a>
+      <a href="/aftercare/">Patient leaflets</a>
     </nav>
     <nav class="osft-links osft-site" aria-label="About this site">
       <a href="/about/">About the tools</a>

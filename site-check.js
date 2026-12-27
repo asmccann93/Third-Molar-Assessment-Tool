@@ -54,7 +54,7 @@ const TOOLS = [
    their own and no offline worker, but the same bar and footer as everywhere
    else, listed in the sitemap, and covered by the public security headers. */
 const CONTENT = [
-  { name: "Aftercare leaflets", dir: "aftercare", href: "/aftercare/" },
+  { name: "Patient leaflets", dir: "aftercare", href: "/aftercare/" },
   { name: "About the tools", dir: "about", href: "/about/" },
   { name: "Terms of use", dir: "terms", href: "/terms/" },
   { name: "Privacy", dir: "privacy", href: "/privacy/" },
@@ -662,7 +662,7 @@ const UTILITY = [
     if (!foot) { problems.push(`${page.name}: has no site footer.`); continue; }
     for (const c of CONTENT) if (!foot.includes(`href="${c.href}"`)) problems.push(`${page.name}: its footer has no link to ${c.name}.`);
   }
-  notes.push("Content pages (aftercare, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
+  notes.push("Content pages (patient leaflets, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
 }
 
 /* --- report --- */

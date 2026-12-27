@@ -1,7 +1,7 @@
 /* Third molar tool - offline support.
    Bump CACHE and the pdf.js version with APP_VERSION, or installed browsers keep
    serving the old copy. site-check.js fails if the three disagree. */
-const CACHE = "tm-v1-12-0";
+const CACHE = "tm-v1-12-0-b";
 
 const PAGE = "./";
 const PICTURES = [

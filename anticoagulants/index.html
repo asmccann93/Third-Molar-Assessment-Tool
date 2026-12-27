@@ -1020,7 +1020,7 @@ function renderResult() {
     section("During treatment", p.during) +
     section("Watch for", p.cautions, "warn") +
     section("Afterwards", p.after) +
-    (p.after.length ? '<p class="res-link noprint">The <a href="/aftercare/">aftercare leaflets</a> on this site have space for your contact details.</p>' : "") +
+    (p.after.length ? '<p class="res-link noprint">The <a href="/aftercare/">patient leaflets</a> on this site include one for after an extraction, with space for your contact details.</p>' : "") +
     section("If you prescribe", p.prescribing) +
     "</section>";
   host.innerHTML = h;
@@ -1111,7 +1111,7 @@ window.__ac = { S: function () { return S; }, plan: plan, planText: planText, re
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
-      <a href="/aftercare/">Aftercare leaflets</a>
+      <a href="/aftercare/">Patient leaflets</a>
     </nav>
     <nav class="osft-links osft-site" aria-label="About this site">
       <a href="/about/">About the tools</a>

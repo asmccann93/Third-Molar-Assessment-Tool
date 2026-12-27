@@ -1,7 +1,7 @@
 /* Public pages in a real browser (21 December 2026).
  *
  * The hub, the local anaesthetic calculator, the ASA tool and the 404 page had
- * (and, from 22 December 2026, the anticoagulant and MRONJ tools, the aftercare
+ * (and, from 22 December 2026, the anticoagulant and MRONJ tools, the patient
  * leaflets and the about, terms and privacy pages)
  * no browser test at all, so nothing ever ran them under the headers vercel.json
  * gives them. This opens each, does the first thing a clinician would, and
@@ -107,12 +107,12 @@ const server = http.createServer((req, res) => {
     await page.waitForTimeout(100);
     ok('a bisphosphonate for cancer is higher risk', /Higher risk of MRONJ/.test((await page.textContent('#result')) || ''));
 
-    section('Aftercare leaflets');
+    section('Patient leaflets');
     await page.goto(base + '/aftercare/', { waitUntil: 'load' });
     await page.fill('#p-phone', '0141 000 0000');
     await page.locator('#p-phone').dispatchEvent('input');
-    ok('the practice phone number appears on both leaflets',
-      (await page.locator('[data-fill="p-phone"]', { hasText: '0141 000 0000' }).count()) === 2);
+    ok('the practice phone number appears on all four leaflets',
+      (await page.locator('[data-fill="p-phone"]', { hasText: '0141 000 0000' }).count()) === 4);
 
     section('About, terms and privacy');
     for (const [href, title] of [['/about/', 'About the tools'], ['/terms/', 'Terms of use'], ['/privacy/', 'Privacy']]) {
