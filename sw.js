@@ -1,4 +1,4 @@
-const CACHE = "tma-hub-v25";
+const CACHE = "tma-hub-v26";
 
 /* Paths this worker must never handle: the gated tools, bare or slashed, and
    the API. site-check.js runs this worker against these paths, bare, slashed
@@ -72,6 +72,11 @@ self.addEventListener("fetch", (e) => {
   if (skipped(path)) return;
 
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  // Videos go straight to the browser. A player asks for them a piece at a time,
+  // which a saved copy cannot answer, and one opened in its own tab would
+  // otherwise be saved whole, as if it were a page.
+  if (/\.mp4$/.test(path)) return;
 
   // Each page under its own address: Overview, the leaflets, About, Terms and
   // Privacy, which have no worker of their own, and a tool on its very first

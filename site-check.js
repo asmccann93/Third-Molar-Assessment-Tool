@@ -55,6 +55,7 @@ const TOOLS = [
    else, listed in the sitemap, and covered by the public security headers. */
 const CONTENT = [
   { name: "Patient leaflets", dir: "aftercare", href: "/aftercare/" },
+  { name: "Patient information videos", dir: "videos", href: "/videos/" },
   { name: "About the tools", dir: "about", href: "/about/" },
   { name: "Terms of use", dir: "terms", href: "/terms/" },
   { name: "Privacy", dir: "privacy", href: "/privacy/" },
@@ -370,6 +371,8 @@ async function checkHubWorker() {
   }
   hands_off.push("/ai-notes/setup/", "/ai-notes/admin/");
   hands_off.push("/api", "/api/", "/api/auth", "/api/account", "/api/users", "/api/transcribe?jobId=J1", "/api/x.png");
+  // a video: a player asks for it in pieces, and it must never be saved as a page
+  hands_off.push("/videos/any.mp4");
   const handled = [];
   for (const p of hands_off) {
     const modes = [];
@@ -382,7 +385,7 @@ async function checkHubWorker() {
   if (handled.length) {
     problems.push(
       `Hub sw.js handles requests it must leave alone: ${handled.join(", ")}. ` +
-        `It must return before respondWith() for the gated tools, bare or slashed, and for /api/: ` +
+        `It must return before respondWith() for the gated tools, bare or slashed, for /api/ and for videos: ` +
         `a cached gated page opens without the passcode, and a cached API answer is a stale session.`
     );
   }
@@ -662,7 +665,27 @@ const UTILITY = [
     if (!foot) { problems.push(`${page.name}: has no site footer.`); continue; }
     for (const c of CONTENT) if (!foot.includes(`href="${c.href}"`)) problems.push(`${page.name}: its footer has no link to ${c.name}.`);
   }
-  notes.push("Content pages (patient leaflets, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
+  /* The videos. The page plays exactly the files in its folder, and each is small
+     enough to watch on a phone and for the host (100 MB of files on the free plan). */
+  {
+    const dir = path.join(root, "videos"), html = read(path.join(dir, "index.html")) || "";
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(mp4|jpg)$/.test(f)) : [];
+    const used = new Set([...html.matchAll(/(?:src|poster)="([^"]+\.(?:mp4|jpg))"/g)].map((m) => m[1]));
+    for (const f of files) if (!used.has(f)) problems.push(`Patient information videos: ${f} is in videos/ but no video on the page uses it.`);
+    for (const u of used) if (!files.includes(u)) problems.push(`Patient information videos: the page asks for ${u}, which is not in videos/.`);
+    if (!files.some((f) => f.endsWith(".mp4"))) problems.push("Patient information videos: there are no videos in videos/.");
+    let total = 0;
+    for (const f of files) {
+      const b = fs.readFileSync(path.join(dir, f)); total += b.length;
+      const name = f.match(/\.([0-9a-f]{8})\.(?:mp4|jpg)$/);
+      if (!name || crypto.createHash("sha256").update(b).digest("hex").slice(0, 8) !== name[1]) problems.push(`Patient information videos: ${f} is not named after its contents. Browsers keep these files for a year, so a changed video needs a new name.`);
+      if (f.endsWith(".mp4") && b.length > 15e6) problems.push(`Patient information videos: ${f} is ${(b.length / 1e6).toFixed(1)} MB. Keep each video under 15 MB.`);
+      // the index must come before the pictures, or a phone downloads the whole video before it starts
+      if (f.endsWith(".mp4") && !(b.indexOf("moov") > 0 && b.indexOf("moov") < b.indexOf("mdat"))) problems.push(`Patient information videos: ${f} will not start until it has all downloaded (make it with -movflags +faststart).`);
+    }
+    if (total > 60e6) problems.push(`Patient information videos: the folder holds ${(total / 1e6).toFixed(0)} MB. The free hosting plan allows 100 MB for the whole site.`);
+  }
+  notes.push("Content pages (patient leaflets, patient information videos, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
 }
 
 /* --- report --- */

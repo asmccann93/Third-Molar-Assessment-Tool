@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0F2F63" />
+<meta name="color-scheme" content="light only" />
+<title>Patient Information Videos &middot; Oral Surgery Assess</title>
+<meta name="description" content="Four short patient information videos with captions: having IV sedation, being a sedation escort, and lower wisdom tooth surgery, from the options and risks to recovery." />
+<link rel="canonical" href="https://oralsurgeryassess.com/videos/" />
+<meta name="author" content="Aiden McCann" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Oral Surgery Assess" />
+<meta property="og:title" content="Patient Information Videos" />
+<meta property="og:description" content="Four short patient information videos with captions: having IV sedation, being a sedation escort, and lower wisdom tooth surgery, from the options and risks to recovery." />
+<meta property="og:url" content="https://oralsurgeryassess.com/videos/" />
+<meta property="og:image" content="https://oralsurgeryassess.com/share-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Patient Information Videos" />
+<meta name="twitter:description" content="Four short patient information videos with captions: having IV sedation, being a sedation escort, and lower wisdom tooth surgery, from the options and risks to recovery." />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<style>
+  /* Self-hosted fonts, added 21 Aug 2026. Previously these came from Google's
+     servers, so on a first visit without a connection the headings fell back to
+     Georgia and the body to the system sans - the site looked different in exactly
+     the situation the offline support exists for. Same files, same licence (OFL),
+     now served from this origin and cached by each tool's service worker. */
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/source-serif-4-500.woff2") format("woff2");}
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/source-serif-4-600.woff2") format("woff2");}
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/source-serif-4-700.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-500.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-600.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-700.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-500.woff2") format("woff2");}
+  /* Pinned answer (23 Dec 2026): see peek.js. */
+  .peek { position:fixed; left:0; right:0; bottom:0; z-index:60; background:#FFFFFF;
+    border-top:1px solid #D6DCE8; box-shadow:0 -6px 18px rgba(15,47,99,.08);
+    padding:10px clamp(12px,4vw,24px) calc(10px + env(safe-area-inset-bottom)); }
+  .peek[hidden] { display:none; }
+  .peek-in { max-width:720px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  .peek-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .peek-k { font-family:var(--mono); font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:#5A6B86; }
+  .peek-v { font-weight:600; color:#0F2F63; font-size:15px; line-height:1.3; overflow:hidden;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .peek-go { flex-shrink:0; background:#0F2F63; color:#FFFFFF; border:0; border-radius:8px; padding:0 16px;
+    min-height:44px; font:inherit; font-weight:600; font-size:14px; cursor:pointer; }
+  .peek-go:focus-visible { outline:2px solid #1E4D9B; outline-offset:2px; }
+  body.has-peek { padding-bottom:88px; }
+  @media print { .peek { display:none !important; } }
+  .btn-quiet.armed { color:#A3253A; border-color:#E3A9B1; background:#FBEFF1; }
+</style>
+<style>
+  :root {
+    color-scheme: light only;
+    --ink:#0F2F63; --soft:#3F5A8A; --muted:#4A6FA5;
+    --bg:#FFFFFF; --surface:#FFFFFF;
+    --line:#D6DCE8; --accent:#1E4D9B; --navy:#0F2F63;
+    --clay:#A11D2E; --amber:#8A5200;
+    --tint:#E8EEF9; --tint-soft:#F2F7FE; --chip-bg:#E7EEF9; --chip-line:#C9D9F0;
+    --alert-bg:#FDF2F2; --amber-bg:#FDF6EA; --amber-line:#EBD3A8; --ok-bg:#EEF6F1; --ok-line:#BFDCCB; --ok:#1D6B45;
+    --placeholder:#5C7BAE;
+    --serif:"Source Serif 4","Iowan Old Style",Georgia,ui-serif,serif;
+    --sans:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",monospace;
+  }
+  *, *::before, *::after { box-sizing:border-box; }
+  html { background:#FFFFFF; }
+  body { margin:0; background:#FFFFFF; font-family:var(--sans); color:var(--ink); -webkit-text-size-adjust:100%; }
+  @media (prefers-color-scheme: dark) {
+    html, body, .shell { background:#FFFFFF !important; color:var(--ink) !important; }
+  }
+  button { font:inherit; cursor:pointer; }
+
+  .shell { padding:40px 20px 24px; }
+  .wrap-narrow { max-width:660px; margin:0 auto; }
+
+  header.app { margin-bottom:22px; }
+  .eyebrow-top { font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--accent); text-transform:uppercase; }
+  h1.app { font-family:var(--serif); font-size:28px; color:var(--ink); margin:6px 0 0; font-weight:700; line-height:1.2; }
+  .byline { font-size:13px; color:var(--soft); margin-top:4px; }
+  p.intro { font-size:15.5px; line-height:1.7; color:var(--soft); margin:0 0 24px; max-width:62ch; }
+
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:22px; margin-bottom:18px; }
+  .card.accented { border-color:var(--navy); border-width:1.5px; }
+  .card.empty { border-style:dashed; text-align:center; color:var(--soft); font-size:15px; line-height:1.6; }
+  h2.block { font-family:var(--serif); font-size:19px; color:var(--ink); margin:0 0 4px; font-weight:600; }
+  p.lede { font-size:14px; color:var(--soft); margin:0 0 14px; line-height:1.55; }
+
+  .field { margin-bottom:20px; }
+  .field:last-child { margin-bottom:0; }
+  .field.sub { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); margin-bottom:0; }
+  .field-label { font-size:15px; font-weight:600; color:var(--ink); }
+  .field-label.mt { margin-top:14px; }
+  .field-label label { cursor:pointer; }
+  .field-hint { font-size:13px; color:var(--soft); margin-top:3px; line-height:1.5; }
+  .weight-row { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  input.weight { font-family:var(--mono); font-size:22px; width:140px; padding:10px 12px; border-radius:8px;
+    border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
+  input.weight.short { width:120px; }
+  input.weight:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  input.weight[aria-invalid="true"] { border-color:var(--clay); }
+  input.weight::placeholder { color:var(--placeholder); }
+
+  .opts-row { display:flex; gap:10px; margin-top:8px; }
+  .opts-row.wrap { flex-wrap:wrap; }
+  .opt { display:flex; align-items:center; justify-content:center; text-align:center; font-size:14.5px; line-height:1.35;
+    font-weight:600; padding:12px 14px; border-radius:8px; border:1.5px solid var(--line); min-height:46px;
+    background:var(--surface); color:var(--ink); flex:1 1 140px; }
+  .opt:hover { border-color:var(--chip-line); background:var(--tint-soft); }
+  .opt[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .opt:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .med-group { border:1.5px solid var(--line); border-radius:12px; overflow:hidden; margin-top:10px; }
+  .med-group + .med-group { margin-top:12px; }
+  .med-head { font-family:var(--mono); font-size:12px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); background:var(--tint-soft); padding:9px 14px; border-bottom:1px solid var(--line); }
+  .med-row { display:flex; align-items:flex-start; gap:12px; width:100%; text-align:left;
+    background:var(--surface); border:none; border-bottom:1px solid var(--line); padding:12px 14px; }
+  .med-row:last-child { border-bottom:none; }
+  .med-row.solo { border:1.5px solid var(--line); border-radius:12px; }
+  .med-row:hover { background:var(--tint-soft); }
+  .med-row[aria-pressed="true"] { background:var(--tint); }
+  .med-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .med-check { flex-shrink:0; width:19px; height:19px; margin-top:1px; border-radius:5px;
+    border:1.5px solid var(--line); background:var(--surface); position:relative; }
+  .med-row[aria-pressed="true"] .med-check { background:var(--navy); border-color:var(--navy); }
+  .med-row[aria-pressed="true"] .med-check::after { content:""; position:absolute;
+    left:6px; top:2px; width:4px; height:9px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .med-name { display:block; font-size:14.5px; font-weight:600; color:var(--ink); line-height:1.35; }
+  .med-eg { display:block; font-size:12.5px; color:var(--soft); line-height:1.5; margin-top:2px; }
+
+  details.ranges { margin-top:12px; font-size:13.5px; color:var(--soft); }
+  details.ranges summary { cursor:pointer; font-weight:600; color:var(--accent); }
+  details.ranges table { border-collapse:collapse; width:100%; margin-top:10px; font-size:13px; }
+  details.ranges th, details.ranges td { text-align:left; vertical-align:top; padding:7px 8px; border-bottom:1px solid var(--line); line-height:1.45; }
+  details.ranges thead th { font-family:var(--mono); font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  details.ranges tbody th { color:var(--ink); font-weight:600; }
+
+  .result .res-eyebrow { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .result .res-head { font-family:var(--serif); font-size:24px; line-height:1.25; margin:6px 0 0; color:var(--navy); }
+  .result .res-sub { font-size:15px; line-height:1.6; color:var(--ink); margin:8px 0 0; }
+  .result.level-ok { border-color:var(--ok); }
+  .result.level-ok .res-head { color:var(--ok); }
+  .result.level-adjust .res-head { color:var(--navy); }
+  .result.level-consult { border-color:var(--amber); }
+  .result.level-consult .res-head { color:var(--amber); }
+  .result.level-stop { border-color:var(--clay); }
+  .result.level-stop .res-head { color:var(--clay); }
+  .res-facts { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .res-facts > div { flex:1 1 200px; border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .res-facts .k { display:block; font-family:var(--mono); font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .res-facts .v { display:block; font-size:14px; font-weight:600; margin-top:3px; line-height:1.4; }
+  .plan-sec { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .plan-sec h3 { font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 8px; font-weight:500; }
+  .plan-sec ul { margin:0; padding-left:20px; }
+  .plan-sec li { font-size:14.5px; line-height:1.6; margin:0 0 7px; color:var(--ink); }
+  .plan-sec.warn { background:var(--amber-bg); border:1px solid var(--amber-line); border-radius:8px; padding:12px 14px; }
+  .plan-sec.warn h3 { color:var(--amber); }
+  .plan-sec.key { background:var(--tint-soft); border:1px solid var(--chip-line); border-radius:8px; padding:12px 14px; }
+  .plan-sec.key h3 { color:var(--accent); }
+  .res-link { font-size:13.5px; color:var(--soft); margin:6px 0 0; }
+  .res-link a, .prose a { color:var(--accent); }
+
+  .actions { display:flex; flex-wrap:wrap; gap:12px; margin:4px 0 8px; }
+  .btn-quiet { font-size:14px; font-weight:600; color:var(--ink); background:var(--surface);
+    border:1.5px solid var(--line); border-radius:8px; padding:11px 18px; }
+  .btn-quiet:hover { border-color:var(--navy); }
+  .btn-quiet:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .btn-primary { font-size:14px; font-weight:600; color:#fff; background:var(--navy); border:1.5px solid var(--navy);
+    border-radius:8px; padding:11px 18px; }
+  .btn-primary:hover { background:#0A2350; }
+  .btn-primary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .copy-msg { font-size:13.5px; color:var(--ok); min-height:20px; margin-bottom:18px; }
+
+  .sources ol.refs { margin:8px 0 0; padding-left:20px; }
+  .sources ol.refs li { font-size:13px; line-height:1.6; color:var(--soft); margin-bottom:6px; }
+  .sources ol.refs li a { color:inherit; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; }
+  .sources .ref-use { display:block; margin-top:2px; }
+  .sources .reviewed { font-size:13px; color:var(--soft); margin:10px 0 0; }
+  .disclaimer { font-size:13px; color:var(--soft); line-height:1.7; border-top:1px solid var(--line); padding-top:16px; margin:0; }
+
+  /* Prose pages: about, terms, privacy. */
+  .prose h2 { font-family:var(--serif); font-size:21px; font-weight:600; margin:34px 0 8px; line-height:1.3; }
+  .prose h3 { font-family:var(--serif); font-size:17px; font-weight:600; margin:22px 0 6px; }
+  .prose p, .prose li { font-size:15px; line-height:1.7; color:var(--soft); }
+  .prose p { margin:0 0 12px; max-width:66ch; }
+  .prose ul { padding-left:20px; margin:0 0 12px; }
+  .prose li { margin-bottom:6px; }
+  .prose strong { color:var(--ink); }
+  .updated { font-family:var(--mono); font-size:11.5px; letter-spacing:.04em; color:var(--muted); margin-top:8px; }
+  .toc { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
+  .toc a { font-size:13px; font-weight:600; color:var(--soft); text-decoration:none; border:1px solid var(--line);
+    border-radius:999px; padding:6px 12px; }
+  .toc a:hover { border-color:var(--chip-line); background:var(--tint-soft); color:var(--navy); }
+  .tool-about { border:1px solid var(--line); border-radius:12px; padding:20px 22px; margin-top:16px; }
+  .tool-about h2 { display:flex; align-items:center; gap:12px; margin:0 0 4px; font-family:var(--serif); font-size:20px; }
+  .tool-about h2 svg { width:32px; height:32px; flex-shrink:0; }
+  .tool-about .ver { font-family:var(--mono); font-size:11.5px; color:var(--muted); letter-spacing:.04em; }
+  .tool-about dl { margin:12px 0 0; }
+  .tool-about dt { font-family:var(--mono); font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-top:12px; }
+  .tool-about dd { margin:4px 0 0; font-size:14.5px; line-height:1.65; color:var(--ink); }
+  .tool-about dd ul { margin:2px 0 0; padding-left:18px; }
+  .tool-about dd li { font-size:14px; line-height:1.6; color:var(--soft); margin-bottom:4px; }
+  .tool-about a.open { display:inline-block; margin-top:14px; font-size:14px; font-weight:600; color:var(--accent); text-decoration:none; }
+  .tool-about a.open:hover { text-decoration:underline; }
+
+  a, button { -webkit-tap-highlight-color:rgba(15,47,99,0.08); }
+  ::selection { background:var(--tint); color:var(--navy); }
+
+  @media print {
+    .noprint { display:none !important; }
+    body { background:#fff !important; }
+    .shell { padding:0; }
+    .card { break-inside:avoid; }
+    .med-group, #card-drugs, #card-proc, #card-patient, #card-detail, p.intro { display:none !important; }
+  }
+
+  /* Tool switcher - the same rules as every other page. */
+  .ostb { position:sticky;top:0;z-index:50; display:flex; align-items:center; gap:4px; flex-wrap:wrap;
+    font-family:var(--sans); background:#FFFFFF; border-bottom:1px solid var(--line);
+    padding:8px clamp(16px,4vw,32px); }
+  .ostb-label { font-family:var(--mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-right:10px; }
+  .ostb a { font-size:13px; font-weight:600; color:var(--soft); text-decoration:none;
+    padding:6px 12px; border-radius:7px; border:1px solid transparent; line-height:1.2; }
+  .ostb a:hover { color:var(--navy); background:#EDF3FC; }
+  .ostb a[aria-current="page"] { color:var(--navy); background:var(--tint); border-color:var(--chip-line); }
+  .ostb a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media print { .ostb { display:none !important; } }
+  @media (max-width:480px) {
+    .ostb { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .ostb::-webkit-scrollbar { display:none; }
+    .ostb-label { display:none; }
+    .ostb a { white-space:nowrap; }
+  }
+  .toc { margin-bottom:22px; }
+  .video { padding:20px; scroll-margin-top:14px; }
+  .video h2.block { font-size:21px; line-height:1.3; }
+  .video p.lede { margin:4px 0 14px; font-size:14.5px; }
+  .video .len { white-space:nowrap; }
+  .video video { display:block; width:100%; height:auto; aspect-ratio:16 / 9; border-radius:8px; background:var(--navy); }
+  .screen { position:relative; }
+  .play { position:absolute; inset:0; width:100%; padding:0; border:0; background:none; border-radius:8px; }
+  .play svg { width:clamp(64px, 17%, 88px); height:auto; filter:drop-shadow(0 2px 7px rgba(15,47,99,.35)); transition:transform .15s ease; }
+  .play:hover svg { transform:scale(1.06); }
+  .play[hidden] { display:none; }
+  .play:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+  .video .video-sorry { font-size:14.5px; line-height:1.55; color:var(--clay); font-weight:600; margin:12px 0 0; }
+  .video video:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .video .video-note { font-size:14px; line-height:1.55; color:var(--soft); margin:12px 0 0; }
+  .video-links { display:flex; flex-wrap:wrap; gap:4px 20px; margin:10px 0 0; }
+  .video-links a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:600; color:var(--accent); text-decoration:none; }
+  .video-links a:hover { text-decoration:underline; }
+  details.words { margin-top:12px; border-top:1px solid var(--line); }
+  details.words summary { cursor:pointer; font-size:14.5px; font-weight:600; color:var(--accent); line-height:24px; padding:10px 0; min-height:44px; }
+  details.words summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
+  details.words h3 { font-family:var(--serif); font-size:17px; font-weight:600; color:var(--navy); margin:14px 0 4px; }
+  details.words p { font-size:15px; line-height:1.6; color:var(--ink); margin:0 0 6px; }
+  details.words .pic { color:var(--soft); }
+  .about-videos p { font-size:14.5px; line-height:1.65; color:var(--soft); margin:0 0 10px; }
+  .about-videos p:last-child { margin-bottom:0; }
+  @media (max-width:600px) { .video { padding:16px; } .screen { margin:0 -16px; } .video video, .play { border-radius:0; } .play:focus-visible { outline-offset:-4px; } }
+  @media (prefers-reduced-motion: reduce) { .play svg { transition:none; } .play:hover svg { transform:none; } }
+  @media print { .screen, .video-links { display:none; } }
+</style>
+
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+  /* Offline notice. Self-contained and independent of the tool's own code, so it
+     works the same on every page and survives a rebuild. */
+  .osoff{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:none;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    font-size:13.5px;line-height:1.45;text-align:center;
+    color:#FFFFFF;background:#0F2F63;padding:10px 16px;}
+  @media print{.osoff{display:none !important;}}
+</style>
+<script>
+  // The service worker keeps these tools usable without a connection, but nothing
+  // on screen said so - a clinician could not tell a live page from a cached one.
+  // navigator.onLine reports whether the device has a network interface, not
+  // whether the server is reachable, so this is deliberately worded as "offline"
+  // rather than claiming the content is stale.
+  (function () {
+    var el = null;
+    function ensure() {
+      if (el || !document.body) return el;
+      el = document.createElement("div");
+      el.className = "osoff";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.textContent = "Offline \u2014 you are seeing the saved copy of this page. It stays fully usable.";
+      document.body.appendChild(el);
+      return el;
+    }
+    function update() {
+      var n = ensure();
+      if (n) n.style.display = navigator.onLine ? "none" : "block";
+    }
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", update);
+    } else {
+      update();
+    }
+  })();
+</script>
+<style>
+  /* Interaction polish. Self-contained like the offline notice above, so it
+     applies identically on all five pages without touching any tool's own code.
+
+     This block sits after each page's own stylesheet, so where it repeats a
+     property the page already sets, it wins. The transition below therefore
+     names background-color and border-color as well as transform, so it adds
+     the press feedback without discarding hover behaviour the pages already had. */
+
+  a, button, [role="button"], input, select, textarea, label, summary {
+    -webkit-tap-highlight-color: rgba(15, 47, 99, 0.08);
+  }
+
+  button, [role="button"], a.tool, .ostb a {
+    transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease;
+  }
+  /* Nothing on the site acknowledged a touch until the next screen appeared.
+     One pixel of travel is enough to feel like the tap registered. */
+  button:not(:disabled):active,
+  [role="button"]:active,
+  a.tool:active,
+  .ostb a:active {
+    transform: translateY(1px);
+  }
+
+  /* Switcher links were about 29px tall. Touch devices get a full 44px target;
+     pointer devices keep the compact bar. */
+  .ostb a { display: inline-flex; align-items: center; }
+  @media (pointer: coarse) {
+    .ostb a { min-height: 44px; padding-left: 14px; padding-right: 14px; }
+  }
+
+  /* Figures should not change width as they change value. */
+  input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"],
+  table, td, th, output {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  /* The switcher is sticky now, so an in-page jump would land under it.
+     The third molar tool alone has 26 anchor links. */
+  html { scroll-padding-top: 56px; }
+  @media (pointer: coarse) { html { scroll-padding-top: 72px; } }
+
+  ::selection { background: #E8EEF9; color: #0F2F63; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+<style id="ostb-one">
+  /* One bar (23 Dec 2026): a single line at every width. Narrow screens
+     scroll it sideways; the script under the bar centres the current entry. */
+  .ostb { flex-wrap:nowrap !important; overflow-x:auto; overflow-y:hidden;
+    scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .ostb::-webkit-scrollbar { display:none; }
+  .ostb a { white-space:nowrap; flex-shrink:0; }
+  .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
+  @media (max-width: 1000px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+</style>
+</head>
+<body>
+
+<style>
+  /* Site identity (21 Dec 2026): the tooth mark and the site's name at the
+     head of the bar, and a footer on the public pages. Self-contained like the
+     switcher and the offline notice, so every page carries the same block. The
+     mark is the hub's own app icon, traced to vector so it stays sharp. */
+  .ostb a.ostb-brand{display:inline-flex;align-items:center;gap:9px;margin-right:10px;padding:4px 6px 4px 0;
+    border:none;background:none;text-decoration:none;color:#0F2F63;}
+  .ostb a.ostb-brand:hover{background:none;color:#0F2F63;}
+  .ostb-brand svg{width:26px;height:26px;display:block;flex-shrink:0;}
+  .ostb-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;
+    letter-spacing:-.005em;white-space:nowrap;}
+  .ostb-sep{width:1px;height:22px;background:#D6DCE8;margin:0 8px 0 2px;flex-shrink:0;}
+  @media (max-width:640px){ .ostb-brand span, .ostb-sep{display:none;} }
+  .osft{border-top:1px solid #D6DCE8;margin-top:40px;padding:28px clamp(16px,4vw,32px) 40px;
+    font-family:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color:#3F5A8A;}
+  .osft-in{max-width:660px;margin:0 auto;display:grid;gap:10px;}
+  .osft a.osft-brand{display:inline-flex;align-items:center;gap:9px;width:max-content;text-decoration:none;color:#0F2F63;}
+  .osft-brand svg{width:26px;height:26px;display:block;}
+  .osft-brand span{font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;font-size:16px;font-weight:700;}
+  .osft p{margin:0;font-size:13px;line-height:1.6;max-width:66ch;}
+  .osft-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px;font-size:13px;}
+  .osft-links a{color:#1E4D9B;font-weight:500;text-decoration:none;}
+  .osft-links a:hover{text-decoration:underline;text-underline-offset:2px;}
+  .osft-links a:focus-visible, .osft a.osft-brand:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:4px;}
+  @media print{ .osft{display:none !important;} }
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+  .osft-links.osft-site{margin-top:0;}
+  .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+</style>
+<nav class="ostb" aria-label="Assessment tools">
+  <a class="ostb-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a><span class="ostb-sep" aria-hidden="true"></span>
+  <a href="/">Overview</a>
+  <a href="/third-molar/">Third Molar</a>
+  <a href="/sedation/">Sedation</a>
+  <a href="/local-anaesthetic/">Local Anaesthetic</a>
+  <a href="/asa-assessment/">ASA</a>
+  <a href="/anticoagulants/">Anticoagulants</a>
+  <a href="/mronj/">MRONJ</a>
+  <a href="/aftercare/">Leaflets</a>
+  <a href="/#sign-in">Sign-in tools</a>
+</nav>
+<script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script>
+
+<div class="shell">
+<div class="wrap-narrow">
+
+  <header class="app">
+    <div class="eyebrow-top">For patients</div>
+    <h1 class="app">Patient Information Videos</h1>
+    <div class="byline">Developed by Aiden McCann</div>
+  </header>
+
+  <p class="intro">Four short videos in plain English. They have captions and quiet music, and no voiceover, so you
+    can watch with the sound on or off.</p>
+
+  <nav class="toc" aria-label="Videos">
+    <a href="#iv-sedation">Having IV sedation</a>
+    <a href="#escort">For the escort</a>
+    <a href="#wisdom-tooth-options">Wisdom tooth: options and risks</a>
+    <a href="#wisdom-tooth-day">Wisdom tooth: the day and recovery</a>
+  </nav>
+  <section class="card video" id="iv-sedation" aria-labelledby="iv-sedation-t">
+    <h2 class="block" id="iv-sedation-t">Having IV sedation</h2>
+    <p class="lede">What it feels like, and how to get ready. <span class="len">2 minutes 39 seconds.</span></p>
+    <div class="screen">
+      <video src="having-iv-sedation.07f2a795.mp4" poster="having-iv-sedation.426ec14e.jpg" controls playsinline preload="none" width="1920" height="1080"
+        aria-label="Having IV sedation. A video with captions and music. Its words are written out below."></video>
+      <button type="button" class="play" hidden aria-label="Play the video: Having IV sedation"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false"><circle cx="40" cy="40" r="37" fill="#0F2F63" stroke="#fff" stroke-width="5"/><path d="M32 24 V56 L58 40 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p class="video-sorry" role="status" hidden>This video did not load. Check your connection and press play again, or read its words below.</p>
+    <details class="words">
+      <summary>Read the words of this video</summary>
+      <div>
+        <h3>What it feels like</h3>
+        <p>IV sedation helps you feel calm during dental treatment.</p>
+        <p>A sedative goes into a vein in your hand or arm.</p>
+        <p>You will feel relaxed and drowsy, but stay awake and able to talk.</p>
+        <p>It is not a general anaesthetic, so we still numb your mouth with an injection.</p>
+        <p>The sedative can slow your breathing, so we watch you the whole time.</p>
+        <p>Serious problems are very rare.</p>
+        <p>You may remember little of it afterwards.</p>
+        <h3>Getting ready</h3>
+        <p>You must bring an escort: someone aged 18 or over who can look after you.</p>
+        <p>They take you home by car or taxi, and stay with you for the rest of the day.</p>
+        <p>Without an escort, we cannot sedate you.</p>
+        <p>Please do not bring children.</p>
+        <p>Follow the eating and drinking advice on your leaflet.</p>
+        <p>No alcohol or recreational drugs for 24 hours before.</p>
+        <p>Take your usual medicines, unless we have told you not to.</p>
+        <p>If you have diabetes, ask us what to do about food and your medicines.</p>
+        <p>Wear loose sleeves. Take nail varnish or a false nail off one finger.</p>
+        <p>Phone us before the day if you feel unwell, or your health or medicines change.</p>
+        <p>Tell us if you are, or might be, pregnant, or if you are breastfeeding.</p>
+        <h3>For 24 hours afterwards</h3>
+        <p>You may feel fine, but your judgement will be affected.</p>
+        <p>Do not drive, go to work or drink alcohol.</p>
+        <p>Do not cook, or look after children or anyone else, on your own.</p>
+        <p>Do not sign anything important, make big decisions or buy things online.</p>
+        <h3>Before you decide</h3>
+        <p>Ask us about the risks, your other options, or anything you are unsure of.</p>
+        <p>You can change your mind at any time.</p>
+        <p>Your leaflet has the full advice.</p>
+        <p>This video gives general advice. Your dental team will tell you if anything is different for you.</p>
+      </div>
+    </details>
+    <div class="video-links">
+      <a href="/aftercare/#leaflet-before">Leaflet: Before your sedation</a>
+      <a href="#iv-sedation">Link to this video</a>
+    </div>
+  </section>
+  <section class="card video" id="escort" aria-labelledby="escort-t">
+    <h2 class="block" id="escort-t">Being a sedation escort</h2>
+    <p class="lede">Taking someone home, and looking after them. <span class="len">2 minutes 29 seconds.</span></p>
+    <div class="screen">
+      <video src="sedation-escort.ae573f83.mp4" poster="sedation-escort.19a2cc23.jpg" controls playsinline preload="none" width="1920" height="1080"
+        aria-label="Being a sedation escort. A video with captions and music. Its words are written out below."></video>
+      <button type="button" class="play" hidden aria-label="Play the video: Being a sedation escort"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false"><circle cx="40" cy="40" r="37" fill="#0F2F63" stroke="#fff" stroke-width="5"/><path d="M32 24 V56 L58 40 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p class="video-sorry" role="status" hidden>This video did not load. Check your connection and press play again, or read its words below.</p>
+    <details class="words">
+      <summary>Read the words of this video</summary>
+      <div>
+        <h3>Before the day</h3>
+        <p>IV sedation makes people drowsy, so they need an adult to look after them.</p>
+        <p>You must be 18 or over, and able to look after them on your own.</p>
+        <p>Come to the appointment with them, and take them home afterwards.</p>
+        <p>Stay with them for the rest of the day, or overnight if we ask you to.</p>
+        <p>If you cannot do all of this, phone us as soon as you can.</p>
+        <p>Without an escort, we cannot sedate them.</p>
+        <h3>On the day</h3>
+        <p>Please do not bring children with you.</p>
+        <p>Give us your phone number, and keep your phone on.</p>
+        <p>They may be drowsy, unsteady, forgetful or muddled for some hours.</p>
+        <h3>Taking them home</h3>
+        <p>Go by car or taxi, not public transport.</p>
+        <p>Stay beside them on steps, near roads, and getting in and out of the car.</p>
+        <p>Let them rest, help them on the stairs, and do not leave them on their own.</p>
+        <p>Offer light food and plenty to drink when they feel ready.</p>
+        <h3>For 24 hours afterwards</h3>
+        <p>They may feel fine and still not be safe.</p>
+        <p>They must not drive, go to work or drink alcohol.</p>
+        <p>They must not cook, or look after children or anyone else, on their own.</p>
+        <p>They must not sign anything important, make big decisions or buy things online.</p>
+        <h3>When to phone us</h3>
+        <p>Phone us if you are worried about them.</p>
+        <p>Phone us if they keep being sick, or are still drowsy the next day.</p>
+        <p>Phone us if they are bleeding, and the steps in their leaflet do not stop it.</p>
+        <p>If we are closed, phone NHS 24 on 111.</p>
+        <p>The escort sheet has the full advice.</p>
+        <p>This video gives general advice. Your dental team will tell you if anything is different for you.</p>
+      </div>
+    </details>
+    <div class="video-links">
+      <a href="/aftercare/#leaflet-escort">Leaflet: Being a sedation escort</a>
+      <a href="#escort">Link to this video</a>
+    </div>
+  </section>
+  <section class="card video" id="wisdom-tooth-options" aria-labelledby="wisdom-tooth-options-t">
+    <h2 class="block" id="wisdom-tooth-options-t">Lower wisdom tooth surgery: your options, and the risks</h2>
+    <p class="lede">Leaving the tooth, taking it out, or a coronectomy. <span class="len">3 minutes 17 seconds.</span></p>
+    <div class="screen">
+      <video src="wisdom-tooth-options-and-risks.7cb4759c.mp4" poster="wisdom-tooth-options-and-risks.ce012741.jpg" controls playsinline preload="none" width="1920" height="1080"
+        aria-label="Lower wisdom tooth surgery: your options, and the risks. A video with captions and music. Its words are written out below."></video>
+      <button type="button" class="play" hidden aria-label="Play the video: Lower wisdom tooth surgery: your options, and the risks"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false"><circle cx="40" cy="40" r="37" fill="#0F2F63" stroke="#fff" stroke-width="5"/><path d="M32 24 V56 L58 40 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p class="video-sorry" role="status" hidden>This video did not load. Check your connection and press play again, or read its words below.</p>
+    <p class="video-note">The risks shown are for patients in general. Your own dentist will tell you yours.</p>
+    <details class="words">
+      <summary>Read the words of this video</summary>
+      <div>
+        <h3>Your options</h3>
+        <p>Lower wisdom teeth often do not have enough room to come through.</p>
+        <p>This can lead to infection, decay, or damage to the tooth in front.</p>
+        <p>You can leave the tooth, and have it checked regularly.</p>
+        <p>You can have the whole tooth taken out.</p>
+        <p>Or we can take off the top and leave the roots. This is a coronectomy.</p>
+        <h3>Leaving the tooth</h3>
+        <p>A healthy wisdom tooth that causes no trouble is usually best left alone.</p>
+        <p>But problems can still develop, and surgery gets harder as you get older.</p>
+        <h3>Taking the whole tooth out</h3>
+        <p>Expect pain, swelling and bruising, and maybe a stiff jaw, for a week or two.</p>
+        <p>Up to 33 in 100 people get a dry socket, with worse pain after 2 to 4 days. <span class="pic">(That is 1 in 3. 67 in 100 do not.)</span></p>
+        <p>Smoking makes a dry socket much more likely.</p>
+        <p>Up to 10 in 100 people get an infection. <span class="pic">(That is 1 in 10. 90 in 100 do not.)</span></p>
+        <p>A broken jaw is very rare: about 1 in 20,000.</p>
+        <h3>The two nerves</h3>
+        <p>Two nerves run close to a lower wisdom tooth. <span class="pic">(One runs through the jaw bone, under the roots. The other runs beside the tooth, on the tongue side.)</span></p>
+        <p>The inferior alveolar nerve gives feeling to your lower lip and chin.</p>
+        <p>The lingual nerve gives feeling and taste to your tongue.</p>
+        <p>If a nerve is injured, that area can be numb, tingly or painful.</p>
+        <p>For each nerve, up to 5 in 100 people have this for a time, and it gets better. <span class="pic">(That is 1 in 20. 95 in 100 do not.)</span></p>
+        <p>For up to 1 in 100 people, it is permanent. <span class="pic">(99 in 100 do not.)</span></p>
+        <p>Your risk may be higher. We will tell you your own risk for each nerve.</p>
+        <h3>Coronectomy</h3>
+        <p>We may suggest this if the roots are close to the inferior alveolar nerve.</p>
+        <p>For these teeth, full removal causes permanent nerve injury in up to 4 in 100. <span class="pic">(That is 1 in 25. 96 in 100 do not.)</span></p>
+        <p>After a coronectomy, it is fewer than 1 in 500. <span class="pic">(More than 499 in 500 do not.)</span></p>
+        <p>But about 5 in 100 people need a second operation later, to remove the roots. <span class="pic">(That is 1 in 20. 95 in 100 do not.)</span></p>
+        <p>In up to 10 in 100, the roots come loose and the whole tooth has to come out. <span class="pic">(That is 1 in 10. 90 in 100 do not.)</span></p>
+        <p>It does not suit every tooth. We will tell you if it suits yours. <span class="pic">(The pictures show a decayed tooth and a loose tooth, which it does not suit.)</span></p>
+        <h3>Before you decide</h3>
+        <p>This video does not list every risk. Your consent form has the rest.</p>
+        <p>Take your time, and ask us anything you are unsure of.</p>
+        <p>You can change your mind at any time.</p>
+        <p>This video gives general advice. Your dental team will tell you if anything is different for you.</p>
+      </div>
+    </details>
+    <div class="video-links">
+      <a href="#wisdom-tooth-options">Link to this video</a>
+    </div>
+  </section>
+  <section class="card video" id="wisdom-tooth-day" aria-labelledby="wisdom-tooth-day-t">
+    <h2 class="block" id="wisdom-tooth-day-t">Lower wisdom tooth surgery: the day, and your recovery</h2>
+    <p class="lede">What happens, how to look after yourself, and when to phone. <span class="len">3 minutes 22 seconds.</span></p>
+    <div class="screen">
+      <video src="wisdom-tooth-day-and-recovery.cb8cd286.mp4" poster="wisdom-tooth-day-and-recovery.b00fe248.jpg" controls playsinline preload="none" width="1920" height="1080"
+        aria-label="Lower wisdom tooth surgery: the day, and your recovery. A video with captions and music. Its words are written out below."></video>
+      <button type="button" class="play" hidden aria-label="Play the video: Lower wisdom tooth surgery: the day, and your recovery"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false"><circle cx="40" cy="40" r="37" fill="#0F2F63" stroke="#fff" stroke-width="5"/><path d="M32 24 V56 L58 40 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p class="video-sorry" role="status" hidden>This video did not load. Check your connection and press play again, or read its words below.</p>
+    <details class="words">
+      <summary>Read the words of this video</summary>
+      <div>
+        <h3>On the day</h3>
+        <p>Before the day, tell us about your medicines, especially blood thinners.</p>
+        <p>We numb the area with an injection.</p>
+        <p>We cut the gum, remove some bone, and usually split the tooth so it comes out gently.</p>
+        <p>You will feel pushing, but it should not hurt. Tell us if it does.</p>
+        <p>You can ask us to stop at any time.</p>
+        <p>We close the gum with stitches. They usually dissolve within two weeks.</p>
+        <h3>For the rest of the day</h3>
+        <p>Bite firmly on the gauze pad for 20 to 30 minutes.</p>
+        <p>Do not rinse, spit or touch the area today, so that a blood clot can form.</p>
+        <p>No hot drinks, alcohol or hard exercise today.</p>
+        <p>Do not smoke or vape today. The longer you stop, the better it heals.</p>
+        <p>While your mouth is numb, do not chew or have hot food.</p>
+        <p>Today, a cold pack in a towel can ease swelling. Tonight, use an extra pillow.</p>
+        <h3>If it bleeds</h3>
+        <p>A little oozing, or pink saliva, is normal for a day or two.</p>
+        <p>If it bleeds, sit up and bite firmly on clean, damp gauze for 20 minutes.</p>
+        <p>Still bleeding? If you take a blood thinner or have a bleeding disorder, phone us now.</p>
+        <p>Everyone else: do it once more. Phone us if that does not stop it.</p>
+        <h3>The next two weeks</h3>
+        <p>From tomorrow, rinse gently with warm salty water after meals, for about a week.</p>
+        <p>Brush with care around the area, and eat soft food on the other side.</p>
+        <p>Pain, swelling, bruising and a stiff jaw are normal.</p>
+        <p>They are worst for 2 to 3 days, then ease over a week or two.</p>
+        <p>Take the painkillers we recommended. Never take more than the packet says.</p>
+        <p>If you take a blood thinner, keep taking it as you were told. Use paracetamol for pain. <span class="pic">(The picture shows ibuprofen crossed out.)</span></p>
+        <p>You may need 1 to 3 days off work.</p>
+        <h3>When to phone us</h3>
+        <p>Phone us if pain gets worse after 2 to 3 days, or there is a bad taste or smell.</p>
+        <p>Phone us if swelling gets worse after the third day, or you feel unwell or feverish.</p>
+        <p>Phone us if your lip, chin or tongue still feels numb the next day.</p>
+        <p>If we are closed, phone NHS 24 on 111.</p>
+        <p>Get urgent help straight away if it is hard to swallow or breathe.</p>
+        <p>Your leaflet has the full advice.</p>
+        <p>This video gives general advice. Your dental team will tell you if anything is different for you.</p>
+      </div>
+    </details>
+    <div class="video-links">
+      <a href="/aftercare/#leaflet-extraction">Leaflet: After your extraction</a>
+      <a href="#wisdom-tooth-day">Link to this video</a>
+    </div>
+  </section>
+  <section class="card about-videos">
+    <h2 class="block">About these videos</h2>
+    <p>They give general advice, and do not list every risk. Your dental team will tell you if anything is different for you.</p>
+    <p>They are written for Scotland, where NHS 24 is on 111 when your practice is closed.</p>
+    <p><strong>For dental teams:</strong> check that a video suits the patient, and that the risks it shows match the ones you
+      quote. To send a patient straight to a video, copy the address from its &ldquo;Link to this video&rdquo;.</p>
+  </section>
+  <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "VideoObject", "name": "Having IV sedation", "description": "What it feels like, and how to get ready.", "thumbnailUrl": "https://oralsurgeryassess.com/videos/having-iv-sedation.426ec14e.jpg", "contentUrl": "https://oralsurgeryassess.com/videos/having-iv-sedation.07f2a795.mp4", "uploadDate": "2026-12-27", "duration": "PT2M39S", "inLanguage": "en-GB"}, {"@context": "https://schema.org", "@type": "VideoObject", "name": "Being a sedation escort", "description": "Taking someone home, and looking after them.", "thumbnailUrl": "https://oralsurgeryassess.com/videos/sedation-escort.19a2cc23.jpg", "contentUrl": "https://oralsurgeryassess.com/videos/sedation-escort.ae573f83.mp4", "uploadDate": "2026-12-27", "duration": "PT2M29S", "inLanguage": "en-GB"}, {"@context": "https://schema.org", "@type": "VideoObject", "name": "Lower wisdom tooth surgery: your options, and the risks", "description": "Leaving the tooth, taking it out, or a coronectomy.", "thumbnailUrl": "https://oralsurgeryassess.com/videos/wisdom-tooth-options-and-risks.ce012741.jpg", "contentUrl": "https://oralsurgeryassess.com/videos/wisdom-tooth-options-and-risks.7cb4759c.mp4", "uploadDate": "2026-12-27", "duration": "PT3M17S", "inLanguage": "en-GB"}, {"@context": "https://schema.org", "@type": "VideoObject", "name": "Lower wisdom tooth surgery: the day, and your recovery", "description": "What happens, how to look after yourself, and when to phone.", "thumbnailUrl": "https://oralsurgeryassess.com/videos/wisdom-tooth-day-and-recovery.b00fe248.jpg", "contentUrl": "https://oralsurgeryassess.com/videos/wisdom-tooth-day-and-recovery.cb8cd286.mp4", "uploadDate": "2026-12-27", "duration": "PT3M22S", "inLanguage": "en-GB"}]</script>
+
+</div>
+</div>
+
+<script>
+/* The videos (27 December 2026). Without this script each video simply shows the
+   browser's own controls. With it, the title picture stays clear behind one large
+   play button, and starting a video stops any other. */
+(function () {
+  var videos = [].slice.call(document.querySelectorAll('.video video'));
+  videos.forEach(function (v) {
+    var box = v.parentNode, play = box.querySelector('.play'), sorry = box.parentNode.querySelector('.video-sorry');
+    v.controls = false;
+    play.hidden = false;
+    play.addEventListener('click', function () {
+      sorry.hidden = true;
+      if (v.error) v.load();          // a second try, after the connection comes back
+      v.controls = true;
+      play.hidden = true;
+      var started = v.play();
+      if (started) started.catch(function () {});   // the browser's own controls are there to try again
+      v.focus();
+    });
+    v.addEventListener('play', function () {
+      videos.forEach(function (o) { if (o !== v) o.pause(); });
+    });
+    v.addEventListener('error', function () {
+      sorry.hidden = false;
+      v.controls = false;
+      play.hidden = false;
+    });
+  });
+})();
+</script>
+<footer class="osft">
+  <div class="osft-in">
+    <a class="osft-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a>
+    <p>Chairside decision-support tools for oral surgery and dental sedation. They support clinical
+      judgement and do not replace it.</p>
+    <p>Developed by Aiden McCann &middot; Dentist with special interest in oral surgery</p>
+    <nav class="osft-links" aria-label="Tools">
+      <a href="/third-molar/">Third Molar</a>
+      <a href="/sedation/">Sedation</a>
+      <a href="/local-anaesthetic/">Local Anaesthetic</a>
+      <a href="/asa-assessment/">ASA Assessment</a>
+      <a href="/anticoagulants/">Anticoagulants</a>
+      <a href="/mronj/">MRONJ Risk</a>
+      <a href="/aftercare/">Patient leaflets</a>
+      <a href="/videos/">Patient information videos</a>
+    </nav>
+    <nav class="osft-links osft-site" aria-label="About this site">
+      <a href="/about/">About the tools</a>
+      <a href="/terms/">Terms of use</a>
+      <a href="/privacy/">Privacy</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

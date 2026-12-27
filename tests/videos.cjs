@@ -1,0 +1,146 @@
+/* The patient information videos, in a real browser (27 December 2026).
+ *
+ * A patient opens this page on a phone, often on mobile data, so it asks:
+ *
+ *   - does each video play, at the length the page says, under the live site's
+ *     headers? (Chrome, not Playwright's own Chromium, which has no H.264.)
+ *   - does nothing download until somebody presses play?
+ *   - are the words of every video written out, for anyone who cannot see the
+ *     captions or needs them translated?
+ *   - does each link to a leaflet land on that leaflet?
+ *   - does the page fit a small phone?
+ *   - do the words keep to what the owner decided in December 2026: lingual nerve
+ *     and not "tongue nerve", NHS 24 out of hours, no 999 and no practice's name?
+ *     Do not change these without asking him.
+ *
+ * The videos are made outside this repository. site-check.js covers the files
+ * themselves: named after their contents, small, and able to start at once.
+ *
+ *   node -r ./tests/browser-shim.cjs tests/videos.cjs
+ */
+'use strict';
+const { chromium } = require('playwright');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
+
+let pass = 0, fail = 0;
+const failures = [];
+function ok(what, cond, detail) {
+  if (cond) { pass++; console.log('  PASS  ' + what); return; }
+  fail++; failures.push(what);
+  console.log('  FAIL  ' + what + (detail ? '\n        ' + String(detail).slice(0, 400) : ''));
+}
+function section(t) { console.log('\n' + t + '\n' + '-'.repeat(t.length)); }
+const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
+/* Answers a request for part of a file with that part, as the live site does. */
+const asked = [];
+const server = http.createServer((req, res) => {
+  const u = decodeURIComponent(req.url.split('?')[0]);
+  let f = path.join(ROOT, u);
+  if (!f.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+  if (u.endsWith('/')) f = path.join(f, 'index.html');
+  asked.push(u);
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('not found'); }
+  const size = fs.statSync(f).size, type = TYPES[path.extname(f)] || 'application/octet-stream';
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  if (!m) { res.writeHead(200, { 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes' }); return fs.createReadStream(f).pipe(res); }
+  const from = +m[1], to = Math.min(m[2] ? +m[2] : size - 1, size - 1);
+  res.writeHead(206, { 'content-type': type, 'content-length': to - from + 1, 'content-range': `bytes ${from}-${to}/${size}`, 'accept-ranges': 'bytes' });
+  fs.createReadStream(f, { start: from, end: to }).pipe(res);
+});
+
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && !/_vercel\/insights|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+
+    section('The page');
+    const resp = await page.goto(base + '/videos/', { waitUntil: 'load' });
+    ok('it opens with its title', resp.status() === 200 && flat(await page.textContent('h1')) === 'Patient Information Videos');
+    const videos = await page.$$eval('section.video', (all) => all.map((s) => {
+      const v = s.querySelector('video');
+      const b = s.querySelector('.play'), r = b.getBoundingClientRect(), w = v.getBoundingClientRect();
+      return { id: s.id, title: s.querySelector('h2').textContent, said: (s.querySelector('.len') || {}).textContent, auto: v.autoplay, preload: v.preload, inline: v.playsInline,
+        button: !b.hidden && Math.abs(r.width - w.width) < 2 && Math.abs(r.height - w.height) < 2 && b.getAttribute('aria-label').includes(s.querySelector('h2').textContent), bare: !v.controls,
+        poster: v.getAttribute('poster'), src: v.getAttribute('src'), label: v.getAttribute('aria-label') || '',
+        words: [...s.querySelectorAll('details.words p')].map((p) => p.textContent), link: (s.querySelector('.video-links a[href^="/aftercare/"]') || { getAttribute() {} }).getAttribute('href') };
+    }));
+    ok('it has four videos', videos.length === 4, videos.map((f) => f.id).join(' '));
+    ok('each has one play button, as big as the picture, that says which video it plays', videos.every((f) => f.button && f.bare));
+    ok('each plays where it is on a phone, and never starts by itself', videos.every((f) => f.inline && !f.auto));
+    ok('without scripts, each still has the browser\'s own controls', (fs.readFileSync(path.join(ROOT, 'videos/index.html'), 'utf8').match(/<video [^>]*\bcontrols\b/g) || []).length === 4);
+    ok('each says what it is to a screen reader', videos.every((f) => f.label.includes(f.title)));
+    await page.waitForTimeout(600);
+    ok('nothing downloads until somebody presses play', videos.every((f) => f.preload === 'none') && !asked.some((u) => u.endsWith('.mp4')), asked.filter((u) => u.endsWith('.mp4')).join(' '));
+    ok('the list at the top goes to all four', JSON.stringify(await page.$$eval('nav.toc a', (a) => a.map((x) => x.getAttribute('href').slice(1)))) === JSON.stringify(videos.map((f) => f.id)));
+
+    section('Playing');
+    for (const f of videos) {
+      await page.click(`#${f.id} .play`);
+      const got = await page.evaluate(async (id) => {
+        const v = document.querySelector('#' + id + ' video');
+        const wait = (test, ms) => new Promise((r) => { const t0 = Date.now(), t = setInterval(() => { if (test() || Date.now() - t0 > ms) { clearInterval(t); r(); } }, 50); });
+        const others = [...document.querySelectorAll('.video video')].filter((o) => o !== v && !o.paused).length;
+        await wait(() => v.currentTime > 1, 20000); const early = v.currentTime;
+        v.currentTime = v.duration - 3; await wait(() => v.currentTime > v.duration - 2, 20000); const late = v.currentTime;
+        return { others, controls: v.controls, button: !v.parentNode.querySelector('.play').hidden, early, late, duration: v.duration, width: v.videoWidth, height: v.videoHeight, error: v.error && v.error.message };
+      }, f.id);
+      const m = /(\d+) minutes? (\d+) seconds?/.exec(f.said) || [0, 0, 0], said = +m[1] * 60 + +m[2];
+      ok(`${f.title}: pressing play shows the controls and stops any other video`, got.controls && !got.button && got.others === 0, JSON.stringify(got));
+      ok(`${f.title}: plays, and can be moved to the end`, !got.error && got.early > 1 && got.late > got.duration - 2.5, JSON.stringify(got));
+      ok(`${f.title}: is as long as the page says`, Math.abs(got.duration - said) < 1, `${got.duration} against ${said}`);
+      ok(`${f.title}: is full HD`, got.width === 1920 && got.height === 1080, `${got.width} by ${got.height}`);
+    }
+    // a lost connection: say so, and let them try again
+    const lost = await ctx.newPage(); await lost.goto(base + '/videos/', { waitUntil: 'load' });
+    let down = true; await lost.route('**/*.mp4', (r) => (down ? r.abort() : r.fallback()));
+    await lost.click('#escort .play'); await lost.locator('#escort .video-sorry').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+    ok('a video that cannot load says so, and offers play again', await lost.isVisible('#escort .video-sorry') && await lost.isVisible('#escort .play'));
+    down = false; await lost.click('#escort .play'); await lost.waitForFunction(() => document.querySelector('#escort video').currentTime > .5, null, { timeout: 20000 }).catch(() => {});
+    ok('and plays when the connection comes back', await lost.evaluate(() => document.querySelector('#escort video').currentTime > .5) && !(await lost.isVisible('#escort .video-sorry'))); await lost.close();
+
+    section('The words');
+    for (const f of videos) ok(`${f.title}: its words are written out`, f.words.length >= 20 && /This video gives general advice/.test(f.words[f.words.length - 1]), f.words.length);
+    const words = videos.map((f) => f.words.join(' ')).join(' '), body = flat(await page.textContent('body'));
+    ok('the summary opens them', await (async () => { await page.click('#escort summary'); return page.isVisible('#escort details.words p'); })());
+    ok('they name both nerves properly', /inferior alveolar nerve/.test(words) && /lingual nerve/.test(words) && !/tongue nerve/i.test(body));
+    ok('they send people to NHS 24, and not to 999', /phone NHS 24 on 111/.test(words) && !/\b999\b/.test(body));
+    ok('they name no practice', !/Prestige/i.test(body));
+    ok('they do not speak of "your form" beside a figure, which another practice\'s patients would not have', !/on your form/.test(body));
+
+    section('Around it');
+    for (const f of videos.filter((x) => x.link)) {
+      const [p, id] = f.link.split('#'); const l = await ctx.newPage(); await l.goto(base + p, { waitUntil: 'load' });
+      ok(`${f.title}: its leaflet link lands on a leaflet`, (await l.locator('article.leaflet#' + id).count()) === 1, f.link); await l.close();
+    }
+    const data = JSON.parse(await page.textContent('script[type="application/ld+json"]'));
+    ok('search engines are told about the same four videos', data.length === 4 && data.every((d, i) => d['@type'] === 'VideoObject' && d.contentUrl.endsWith('/videos/' + videos[i].src) && d.thumbnailUrl.endsWith('/videos/' + videos[i].poster)));
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      ok(`it fits a phone ${width} wide`, over <= 0, `${over} too wide`);
+    }
+    const small = await page.$$eval('section.video summary, .video-links a', (all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent));
+    ok('everything to press is big enough for a thumb', !small.length, small.join(', '));
+    const home = await ctx.newPage(); await home.goto(base + '/', { waitUntil: 'load' });
+    ok('the home page and the leaflets page link here', (await home.locator('main a.tool[href="/videos/"]').count()) === 1 && /href="\/videos\/"/.test(fs.readFileSync(path.join(ROOT, 'aftercare/index.html'), 'utf8').split('<footer')[0]));
+    ok('nothing threw', !errors.length, errors.join(' | '));
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  console.log(`\n${pass} passed, ${fail} failed`);
+  if (fail) { console.log(failures.map((f) => '  - ' + f).join('\n')); process.exitCode = 1; }
+})().catch((e) => { console.error(e); process.exit(1); });

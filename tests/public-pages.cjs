@@ -2,7 +2,7 @@
  *
  * The hub, the local anaesthetic calculator, the ASA tool and the 404 page had
  * (and, from 22 December 2026, the anticoagulant and MRONJ tools, the patient
- * leaflets and the about, terms and privacy pages)
+ * leaflets and the about, terms and privacy pages; the videos have their own test)
  * no browser test at all, so nothing ever ran them under the headers vercel.json
  * gives them. This opens each, does the first thing a clinician would, and
  * checks the page threw nothing. Run it through tests/browser-shim.cjs (as CI
@@ -120,8 +120,8 @@ const server = http.createServer((req, res) => {
       ok(`${href} opens with its title`, resp.status() === 200 && (await page.textContent('h1')).trim() === title);
     }
     await page.goto(base + '/about/', { waitUntil: 'load' });
-    ok('the about page covers every public tool',
-      (await page.locator('.tool-about').count()) === 7);
+    ok('the about page covers every public tool, the leaflets and the videos',
+      (await page.locator('.tool-about').count()) === 8);
 
     section('Not found');
     const nf = await page.goto(base + '/no-such-page/', { waitUntil: 'load' });

@@ -19,10 +19,10 @@ const ROOT = process.env.SITE_ROOT || path.resolve(__dirname, '..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
 const TOOLS = ['/third-molar/', '/sedation/', '/local-anaesthetic/', '/asa-assessment/', '/anticoagulants/', '/mronj/'];
-const HUB = ['/', '/aftercare/', '/about/', '/terms/', '/privacy/']; // the hub's worker looks after all of these
+const HUB = ['/', '/aftercare/', '/videos/', '/about/', '/terms/', '/privacy/']; // the hub's worker looks after all of these
 const PAGES = [...HUB, ...TOOLS];
 const GATED = ['/audit/', '/implant/', '/ai-notes/'];
-const SOON = 7000; // the wait is 2.5 s; the rest is room for a slow machine opening eleven pages at once
+const SOON = 7000; // the wait is 2.5 s; the rest is room for a slow machine opening twelve pages at once
 
 let pass = 0, fail = 0;
 const ok = (l, c, d = '') => { if (c) { pass++; console.log(`  PASS  ${l}`); } else { fail++; console.log(`  FAIL  ${l}${d ? '  — ' + d : ''}`); } };
@@ -68,7 +68,7 @@ server.listen(0, '127.0.0.1', async () => {
   const wrong = (got, title) => PAGES.filter((u) => got[u].title !== title(u)).map((u) => `${u} showed ${got[u].title === null ? `nothing after ${got[u].ms} ms` : JSON.stringify(got[u].title)}`).join('; ');
   const settle = (ms = 900) => new Promise((r) => setTimeout(r, ms));
   /* Wait until the server has answered every page. Chrome sends six requests at a
-     time to one address, so on the slow connection five of the eleven pages are
+     time to one address, so on the slow connection six of the twelve pages are
      not even asked for until the first six have been answered. A fixed wait here
      passed or failed on how quick the machine was. */
   const allAnswered = async (limit = 40000) => {

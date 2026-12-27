@@ -3,7 +3,7 @@
    the old copy. Only this tool's caches are removed on activate: the other
    tools share this origin and own their own.
    The build rewrites the CACHE line from APP_VERSION. */
-var CACHE = "la-v0-16-0-c";
+var CACHE = "la-v0-16-0-d";
 const PAGE = "./";
 const EXTRAS = ["./apple-touch-icon.png", "./favicon-32.png"];
 

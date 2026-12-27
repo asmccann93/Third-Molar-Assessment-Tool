@@ -15,6 +15,7 @@ Developed by Aiden McCann.
 /sedation/              Sedation                index.html + sw.js
 /local-anaesthetic/     Local Anaesthetic       index.html + sw.js
 /asa-assessment/        ASA Assessment          index.html + sw.js
+/videos/                Patient information videos  index.html + four .mp4 and .jpg files
 /implant/               Implant Case Assessment — PREVIEW, passcode-gated, author only
 /ai-notes/              AI Notes  — PRIVATE, sign-in gated
 /ai-notes/admin/        Staff accounts — admins only (add, new setup link, disable, delete)
@@ -69,11 +70,27 @@ node site-check.js . --record   # accept current state as the baseline
 
 ---
 
+## Patient information videos
+
+Four short videos with captions, at `/videos/`, added on 27 December 2026. They are made
+outside this repository; only the finished files are here.
+
+- Each file is named after its contents (`sedation-escort.1a2b3c4d.mp4`), because browsers
+  keep them for a year. A changed video gets a new name, and the old file is deleted.
+- Keep each video under 15 MB, and make it with `-movflags +faststart`, so that it starts
+  at once on a phone. `site-check.js` checks all of this.
+- The words of each video are written out on the page. Change them when a video changes.
+- The videos follow the patient leaflets, and the risk figures on the developer's consent
+  forms. If one of those changes, check the video.
+
+---
+
 ## Working without a connection
 
 Overview and the six public tools each keep a copy of themselves on the device,
 through the `sw.js` beside their `index.html`. The hub's worker also looks after
-the leaflets, About, Terms and Privacy.
+the leaflets, the videos page, About, Terms and Privacy. It never saves a video: they need a
+connection to play.
 
 A page always tries the network first, so a working connection gets the latest
 version. The saved copy opens instead when:
