@@ -28,18 +28,25 @@ const KEEP_OK_MS = 10 * 60_000;   // after a success, answer from memory for ten
 const KEEP_BAD_MS = 30_000;       // after a failure, look again after half a minute
 let last = null;                  // { at, status, body }
 let running = null;               // calls that arrive together share one request
-export const _state = { clear() { last = null; running = null; } };
+export const _state = { pause: 1500, clear() { last = null; running = null; } };
 
+/* Two tries, so that one dropped connection is not reported as a database that
+   has gone. Why a try failed goes to the function's own log, never to the
+   caller: a status code or the kind of error, nothing that names the database. */
 async function check() {
   const cfg = redisConfig();
   if (!cfg) return { status: 503, body: { ok: false, error: 'not_configured' } };
-  try {
-    return (await touch(cfg, new Date().toISOString()))
-      ? { status: 200, body: { ok: true } }
-      : { status: 502, body: { ok: false, error: 'storage_unavailable' } };
-  } catch {
-    return { status: 502, body: { ok: false, error: 'storage_unavailable' } };
+  for (let tries = 1; tries <= 2; tries++) {
+    if (tries > 1) await new Promise((r) => setTimeout(r, _state.pause));
+    let why = 'mismatch';
+    try {
+      if (await touch(cfg, new Date().toISOString())) return { status: 200, body: { ok: true } };
+    } catch (e) {
+      why = /^redis_\w+$/.test(e && e.message) ? e.message : String((e && e.name) || 'error');
+    }
+    console.error(`keepalive: try ${tries} of 2 failed (${why})`);
   }
+  return { status: 502, body: { ok: false, error: 'storage_unavailable' } };
 }
 
 export default async function handler(req, res) {

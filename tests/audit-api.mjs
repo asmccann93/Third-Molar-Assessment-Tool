@@ -45,20 +45,28 @@ function res() {
 const call = async (o) => { const r = res(); await handler(req(o), r); return r; };
 const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 
-/* Fake Upstash: HGETALL, HSET, SET and GET over its REST shape. */
+/* Fake Upstash: HGETALL, HSET, SET and GET over its REST shape, one to a
+   request, or several in one transaction at /multi-exec. */
 const redis = new Map(); const sent = [];
 globalThis.fetch = async (url, o = {}) => {
   const cmd = JSON.parse(o.body);
   sent.push({ url: String(url), auth: o.headers.authorization, cmd });
-  const [op, key, ...rest] = cmd;
+  if (String(url).endsWith('/multi-exec')) {
+    const out = cmd.map((c) => ({ result: run(c) }));
+    return { ok: true, status: 200, json: async () => out };
+  }
+  const result = run(cmd);
+  return { ok: true, status: 200, json: async () => ({ result }) };
+};
+function run([op, key, ...rest]) {
   const h = redis.get(key) || new Map();
   let result = null;
   if (op === 'HGETALL') result = [...h.entries()].flat();
   if (op === 'SET') { redis.set(key, new Map([['value', rest[0]]])); result = 'OK'; }
   if (op === 'GET') result = h.has('value') ? h.get('value') : null;
   if (op === 'HSET') { for (let i = 0; i < rest.length; i += 2) h.set(rest[i], rest[i + 1]); redis.set(key, h); result = rest.length / 2; }
-  return { ok: true, status: 200, json: async () => ({ result }) };
-};
+  return result;
+}
 
 const T = 1766400000000;
 const visit = (id, over = {}) => ({ id, date: '2026-11-02', sedation: true, sedEvents: { desat: true }, reviewed: '2026-11-12', updated: T,
@@ -152,13 +160,19 @@ section('The daily keep-alive');
   const ka = async (method = 'GET') => { const r = res(); await keepalive({ method, url: '/api/keepalive', headers: {} }, r); return r; };
   const audits = () => JSON.stringify([...redis.entries()].filter(([k]) => k.startsWith('audit:')).map(([k, h]) => [k, [...h.entries()]]));
 
+  _state.pause = 0;               // no need to wait between tries here
+  const complaints = []; const log = console.error;
+  console.error = (...a) => complaints.push(a.join(' '));
   const before = audits(); let mark = sent.length;
   _state.clear();
   let r = await ka();
-  const cmds = sent.slice(mark).map((s) => s.cmd);
+  const asked = sent.slice(mark), cmds = asked.flatMap((s) => s.cmd);
   ok('with no sign-in, it answers ok and nothing else', r.statusCode === 200 && JSON.stringify(r.body) === '{"ok":true}', JSON.stringify(r.body));
   ok('after a real write and a read of its own key', cmds.length === 2 && cmds[0][0] === 'SET' && cmds[1][0] === 'GET' &&
     cmds.every((c) => c[1] === KEEPALIVE_KEY), JSON.stringify(cmds));
+  // Two requests would let the read be answered by a copy that has not had the
+  // write yet: the false alarm of 27 December 2026.
+  ok('in one transaction, so the read cannot miss the write', asked.length === 1 && asked[0].url.endsWith('/multi-exec'), asked.map((s) => s.url).join(' '));
   ok('a key no clinician can have, since theirs all begin audit:', !KEEPALIVE_KEY.startsWith('audit:') && keyFor('keepalive') !== KEEPALIVE_KEY);
   ok('and no audit entry is read or changed', audits() === before && !cmds.some((c) => /audit:/.test(String(c[1]))));
   ok('never cached, never indexed', r.headers['cache-control'] === 'no-store' && /noindex/.test(r.headers['x-robots-tag']));
@@ -168,7 +182,7 @@ section('The daily keep-alive');
   ok('fifty more calls send nothing to the database', sent.length === mark);
   _state.clear();
   await Promise.all(Array.from({ length: 20 }, () => ka()));
-  ok('and twenty at once share one write and one read', sent.length === mark + 2, String(sent.length - mark));
+  ok('and twenty at once share one request', sent.length === mark + 1, String(sent.length - mark));
   ok('only GET', (await ka('POST')).statusCode === 405 && (await ka('DELETE')).statusCode === 405);
 
   const real = globalThis.fetch;
@@ -180,10 +194,23 @@ section('The daily keep-alive');
   globalThis.fetch = async () => { throw new Error('getaddrinfo ENOTFOUND eu1-fake.upstash.io'); };
   r = await ka();
   ok('nor one that is no longer there', r.statusCode === 502 && r.body.ok === false && !/upstash/.test(JSON.stringify(r.body)), JSON.stringify(r.body));
+  for (const [what, answer] of [['does not give back what was written', [{ result: 'OK' }, { result: 'something else' }]],
+    ['refuses the transaction', { error: 'ERR max requests limit exceeded' }],
+    ['refuses the write', [{ error: 'ERR read only' }, { result: null }]]]) {
+    _state.clear();
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => answer });
+    r = await ka();
+    ok('nor one that ' + what, r.statusCode === 502 && r.body.ok === false && !/ERR/.test(JSON.stringify(r.body)), JSON.stringify(r.body));
+  }
+  // One dropped connection, then the database as usual.
   _state.clear();
-  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ result: 'something else' }) });
+  let tries = 0;
+  globalThis.fetch = async (...a) => { if (++tries === 1) throw new TypeError('fetch failed'); return real(...a); };
   r = await ka();
-  ok('nor one that does not give back what was written', r.statusCode === 502 && r.body.ok === false);
+  ok('one dropped connection is not reported as a failure', r.statusCode === 200 && r.body.ok === true && tries === 2, `${r.statusCode} after ${tries}`);
+  ok('each failed try is in the function\u2019s log, by kind and nothing more', complaints.length === 11 &&
+    complaints.every((c) => /^keepalive: try [12] of 2 failed \((redis_401|redis_error|mismatch|Error|TypeError)\)$/.test(c)), complaints.join(' | '));
+  console.error = log;
   globalThis.fetch = real;
   _state.clear();
   const url = process.env.KV_REST_API_URL; delete process.env.KV_REST_API_URL;
@@ -201,7 +228,7 @@ section('The daily keep-alive');
   // The free plan refuses to deploy anything more often than once a day.
   ok('Vercel is told to call it once a day', cron.length === 1 && /^\d{1,2} \d{1,2} \* \* \*$/.test(cron[0].schedule), JSON.stringify(cfg.crons));
   const wf = readFileSync(join(here, '..', '.github', 'workflows', 'site-check.yml'), 'utf8');
-  ok('and the daily check calls it as well', /\$SITE\/api\/keepalive/.test(wf));
+  ok('and the daily check calls it as well, trying again before it complains', /for try in 1 2 3; do\s+body=\$\(curl [^\n]*\$SITE\/api\/keepalive/.test(wf));
 }
 
 console.log(`\n==============================================\n  ${pass} passed, ${fail} failed\n==============================================`);

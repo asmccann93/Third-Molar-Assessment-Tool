@@ -406,14 +406,21 @@ jobs:
       # email Upstash sends before it deletes a database, within the month.
       - name: The audit's database must be answering
         run: |
-          body=$(curl -s -w "\n%{http_code}" "$SITE/api/keepalive")
-          code=${body##*$'\n'}
-          if [ "$code" = "200" ] && echo "$body" | grep -q '"ok":true'; then
-            echo "ok    /api/keepalive  200, the database took and returned today's date"
-          else
-            echo "FAIL  /api/keepalive  $code  $(echo "$body" | head -n1 | cut -c1-200)"
-            exit 1
-          fi
+          # Three tries, so that a passing fault does not send a failure email.
+          # 40 seconds apart, because the page repeats a failure from memory for
+          # the first 30.
+          for try in 1 2 3; do
+            body=$(curl -s -m 30 -w "\n%{http_code}" "$SITE/api/keepalive" || true)
+            code=${body##*$'\n'}
+            if [ "$code" = "200" ] && echo "$body" | grep -q '"ok":true'; then
+              echo "ok    /api/keepalive  200, the database took and returned today's date"
+              exit 0
+            fi
+            echo "try $try of 3: /api/keepalive  $code  $(echo "$body" | head -n1 | cut -c1-200)"
+            if [ "$try" -lt 3 ]; then sleep 40; fi
+          done
+          echo "FAIL  /api/keepalive did not answer ok in three tries"
+          exit 1
 
       - name: AI Notes must stay unindexable and uncached
         run: |

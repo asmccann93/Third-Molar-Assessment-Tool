@@ -113,11 +113,24 @@ async function call(cfg, command) {
 
 /* The daily keep-alive (api/keepalive.mjs): write one key of its own and read
    it back. A write and a read, not a PING, because Upstash does not say which
-   commands count as use. Never touches an audit entry. */
+   commands count as use. Never touches an audit entry.
+
+   The two go together, as one transaction. Until 27 December 2026 they were two
+   requests, and Upstash can answer a read from a copy of the database that has
+   not had the write yet, so a working database could be reported as failing. */
 export const KEEPALIVE_KEY = 'keepalive:v1';
+const TOUCH_MS = 4000;
 export async function touch(cfg, stamp) {
-  await call(cfg, ['SET', KEEPALIVE_KEY, stamp]);
-  return (await call(cfg, ['GET', KEEPALIVE_KEY])) === stamp;
+  const r = await fetch(`${cfg.url}/multi-exec`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${cfg.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify([['SET', KEEPALIVE_KEY, stamp], ['GET', KEEPALIVE_KEY]]),
+    signal: AbortSignal.timeout(TOUCH_MS)
+  });
+  if (!r.ok) throw new Error(`redis_${r.status}`);
+  const out = await r.json();
+  if (!Array.isArray(out) || out.length !== 2 || out.some((x) => !x || x.error)) throw new Error('redis_error');
+  return out[1].result === stamp;
 }
 
 /* Everything stored for one clinician, appointments and tombstones. */
