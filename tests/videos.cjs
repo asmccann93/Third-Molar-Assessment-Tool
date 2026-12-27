@@ -94,13 +94,18 @@ const server = http.createServer((req, res) => {
         const wait = (test, ms) => new Promise((r) => { const t0 = Date.now(), t = setInterval(() => { if (test() || Date.now() - t0 > ms) { clearInterval(t); r(); } }, 50); });
         const others = [...document.querySelectorAll('.video video')].filter((o) => o !== v && !o.paused).length;
         await wait(() => v.currentTime > 1, 20000); const early = v.currentTime;
+        // the watermark: the top right corner is empty in the first scene of every video, but for the mark
+        await new Promise((r) => { v.addEventListener('seeked', r, { once: true }); v.currentTime = 8.5; setTimeout(r, 8000); }); await new Promise((r) => setTimeout(r, 150));
+        const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 461; c.height = 59; x.drawImage(v, 1425, 25, 461, 59, 0, 0, 461, 59);
+        const d = x.getImageData(0, 0, 461, 59).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 200) dark++; const mark = dark / 461 / 59;
         v.currentTime = v.duration - 3; await wait(() => v.currentTime > v.duration - 2, 20000); const late = v.currentTime;
-        return { others, controls: v.controls, button: !v.parentNode.querySelector('.play').hidden, early, late, duration: v.duration, width: v.videoWidth, height: v.videoHeight, error: v.error && v.error.message };
+        return { others, controls: v.controls, button: !v.parentNode.querySelector('.play').hidden, early, late, mark, duration: v.duration, width: v.videoWidth, height: v.videoHeight, error: v.error && v.error.message };
       }, f.id);
       const m = /(\d+) minutes? (\d+) seconds?/.exec(f.said) || [0, 0, 0], said = +m[1] * 60 + +m[2];
       ok(`${f.title}: pressing play shows the controls and stops any other video`, got.controls && !got.button && got.others === 0, JSON.stringify(got));
       ok(`${f.title}: plays, and can be moved to the end`, !got.error && got.early > 1 && got.late > got.duration - 2.5, JSON.stringify(got));
       ok(`${f.title}: is as long as the page says`, Math.abs(got.duration - said) < 1, `${got.duration} against ${said}`);
+      ok(`${f.title}: has the watermark`, got.mark > .1 && got.mark < .5, `${(got.mark * 100).toFixed(1)}% of the corner is marked`);
       ok(`${f.title}: is full HD`, got.width === 1920 && got.height === 1080, `${got.width} by ${got.height}`);
     }
     // a lost connection: say so, and let them try again
@@ -112,7 +117,8 @@ const server = http.createServer((req, res) => {
     ok('and plays when the connection comes back', await lost.evaluate(() => document.querySelector('#escort video').currentTime > .5) && !(await lost.isVisible('#escort .video-sorry'))); await lost.close();
 
     section('The words');
-    for (const f of videos) ok(`${f.title}: its words are written out`, f.words.length >= 20 && /This video gives general advice/.test(f.words[f.words.length - 1]), f.words.length);
+    for (const f of videos) ok(`${f.title}: its words are written out`, f.words.length >= 20 && /This video gives general advice/.test(f.words[f.words.length - 2]), f.words.length);
+    for (const f of videos) ok(`${f.title}: ends with who made it`, f.words[f.words.length - 1] === 'Created by Aiden McCann, dentist with special interest in oral surgery.', f.words[f.words.length - 1]);
     const words = videos.map((f) => f.words.join(' ')).join(' '), body = flat(await page.textContent('body'));
     ok('the summary opens them', await (async () => { await page.click('#escort summary'); return page.isVisible('#escort details.words p'); })());
     ok('they name both nerves properly', /inferior alveolar nerve/.test(words) && /lingual nerve/.test(words) && !/tongue nerve/i.test(body));

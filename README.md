@@ -79,6 +79,7 @@ outside this repository; only the finished files are here.
   keep them for a year. A changed video gets a new name, and the old file is deleted.
 - Keep each video under 15 MB, and make it with `-movflags +faststart`, so that it starts
   at once on a phone. `site-check.js` checks all of this.
+- Each has a watermark, the tooth and oralsurgeryassess.com, and ends with who made it.
 - The words of each video are written out on the page. Change them when a video changes.
 - The videos follow the patient leaflets, and the risk figures on the developer's consent
   forms. If one of those changes, check the video.
