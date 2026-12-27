@@ -671,12 +671,14 @@
    play button, and starting a video stops any other. */
 (function () {
   var videos = [].slice.call(document.querySelectorAll('.video video'));
+  function stopOthers(v) { videos.forEach(function (o) { if (o !== v) o.pause(); }); }
   videos.forEach(function (v) {
     var box = v.parentNode, play = box.querySelector('.play'), sorry = box.parentNode.querySelector('.video-sorry');
     v.controls = false;
     play.hidden = false;
     play.addEventListener('click', function () {
       sorry.hidden = true;
+      stopOthers(v);                  // now, not when this one starts: on a slow phone the two overlapped for a moment
       if (v.error) v.load();          // a second try, after the connection comes back
       v.controls = true;
       play.hidden = true;
@@ -684,9 +686,7 @@
       if (started) started.catch(function () {});   // the browser's own controls are there to try again
       v.focus();
     });
-    v.addEventListener('play', function () {
-      videos.forEach(function (o) { if (o !== v) o.pause(); });
-    });
+    v.addEventListener('play', function () { stopOthers(v); });   // started again with the browser's own controls
     v.addEventListener('error', function () {
       sorry.hidden = false;
       v.controls = false;
