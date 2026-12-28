@@ -48,6 +48,7 @@ const server = http.createServer((req, res) => {
 
 const TITLE = {
   extraction: 'After your extraction',
+  implant: 'After your implant surgery',
   before: 'Before your sedation',
   escort: 'Being a sedation escort',
   sedation: 'After your sedation',
@@ -154,9 +155,9 @@ const LONG = { name: 'The Longest Practice Name Anyone Is Likely To Type, Dental
     await p.mouse.move(20, 20);
     ok('and go when the page is next touched', (await marks()) === '|');
     const whole = await paper(p);
-    ok('the browser\u2019s own Print then gives all four, a page each',
-      JSON.stringify(titles(whole)) === JSON.stringify(['extraction', 'before', 'escort', 'sedation']), titles(whole).join(' / '));
-    ok('with the eating and drinking boxes blank again', /Follow the advice we have ticked/.test(whole[1] || ''));
+    ok('the browser\u2019s own Print then gives all five, a page each',
+      JSON.stringify(titles(whole)) === JSON.stringify(['extraction', 'implant', 'before', 'escort', 'sedation']), titles(whole).join(' / '));
+    ok('with the eating and drinking boxes blank again', /Follow the advice we have ticked/.test(whole[2] || ''));
     await p.locator('button[data-eat="light"]').click();
     await p.locator('button[data-print="sedation"]').click();
     ok('one button never carries over another\u2019s choice', (await marks()) === 'sedation|');
@@ -164,9 +165,9 @@ const LONG = { name: 'The Longest Practice Name Anyone Is Likely To Type, Dental
     section('What they say');
     const said = await p.$$eval('.leaflet', (els) => Object.fromEntries(
       els.map((e) => [e.id.replace('leaflet-', ''), e.textContent.replace(/\s+/g, ' ')])));
-    ok('the same four leaflets are on the page', JSON.stringify(Object.keys(said)) === JSON.stringify(Object.keys(TITLE)));
+    ok('the same five leaflets are on the page', JSON.stringify(Object.keys(said)) === JSON.stringify(Object.keys(TITLE)));
     for (const k of Object.keys(TITLE)) ok(`${k}: no 999`, !/999/.test(said[k]));
-    for (const k of ['extraction', 'escort', 'sedation']) ok(`${k}: NHS 24 on 111 when closed`, /If we are closed, phone NHS 24 on 111\./.test(said[k]));
+    for (const k of ['extraction', 'implant', 'escort', 'sedation']) ok(`${k}: NHS 24 on 111 when closed`, /If we are closed, phone NHS 24 on 111\./.test(said[k]));
     const lists = await p.$$eval('.lf-24', (els) => Object.fromEntries(els.map((e) => [e.closest('.leaflet').id.replace('leaflet-', ''),
       [...e.querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim())])));
     const RULES = ['drive', 'ride a bike', 'machinery or tools', 'climb ladders', 'go to work', 'drink alcohol', 'sleeping tablets',
@@ -178,6 +179,13 @@ const LONG = { name: 'The Longest Practice Name Anyone Is Likely To Type, Dental
     ok('the escort\u2019s list is the patient\u2019s, word for word',
       JSON.stringify((lists.sedation || []).map((t) => t.replace(/\byour own\b/, 'their own').replace(/\bwith you\b/, 'with them'))) ===
       JSON.stringify(lists.escort), JSON.stringify(lists.escort));
+    /* The two warnings that cannot wait: a nerve that is still numb, and
+       swelling that can close the airway. */
+    ok('implant: phone straight away if still numb the next morning',
+      /your lip, chin or tongue is still numb the next morning\. Contact us straight away\./.test(said.implant));
+    ok('implant: urgent help for swelling under the tongue, or trouble swallowing or breathing',
+      /Get urgent help if it swells under your tongue, or it is hard to swallow or breathe\./.test(said.implant));
+    ok('implant: who should not use the mouthwash', /Do not use it if you have ever reacted to chlorhexidine\./.test(said.implant));
     ok('no escort, no sedation, on both sheets given beforehand',
       /Without an escort, we cannot sedate you\./.test(said.before) && /We cannot sedate anyone without an escort\./.test(said.escort));
 
@@ -186,7 +194,7 @@ const LONG = { name: 'The Longest Practice Name Anyone Is Likely To Type, Dental
     const small = await p.$$eval('.leaflet li, .leaflet p', (els) => els.map((e) => ({
       big: e.closest('.leaflet').classList.contains('big'), px: parseFloat(getComputedStyle(e).fontSize), t: e.textContent.trim().slice(0, 40) }))
       .filter((e) => e.px < (e.big ? 14 : 12)));
-    ok('the sedation leaflets print at 10.5 point or larger', !small.length, JSON.stringify(small.slice(0, 4)));
+    ok('the sedation and implant leaflets print at 10.5 point or larger', !small.length, JSON.stringify(small.slice(0, 4)));
     await p.emulateMedia({ media: null });
     await p.context().close();
     const phone = await open({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });

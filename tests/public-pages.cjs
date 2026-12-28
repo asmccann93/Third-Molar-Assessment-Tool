@@ -111,8 +111,8 @@ const server = http.createServer((req, res) => {
     await page.goto(base + '/aftercare/', { waitUntil: 'load' });
     await page.fill('#p-phone', '0141 000 0000');
     await page.locator('#p-phone').dispatchEvent('input');
-    ok('the practice phone number appears on all four leaflets',
-      (await page.locator('[data-fill="p-phone"]', { hasText: '0141 000 0000' }).count()) === 4);
+    ok('the practice phone number appears on all five leaflets',
+      (await page.locator('[data-fill="p-phone"]', { hasText: '0141 000 0000' }).count()) === 5);
 
     section('About, terms and privacy');
     for (const [href, title] of [['/about/', 'About the tools'], ['/terms/', 'Terms of use'], ['/privacy/', 'Privacy']]) {

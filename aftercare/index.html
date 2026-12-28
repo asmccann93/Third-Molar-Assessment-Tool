@@ -6,18 +6,18 @@
 <meta name="theme-color" content="#0F2F63" />
 <meta name="color-scheme" content="light only" />
 <title>Patient Leaflets &middot; Oral Surgery Assess</title>
-<meta name="description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, and after a tooth extraction." />
+<meta name="description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, after a tooth extraction and after implant surgery." />
 <link rel="canonical" href="https://oralsurgeryassess.com/aftercare/" />
 <meta name="author" content="Aiden McCann" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Oral Surgery Assess" />
 <meta property="og:title" content="Patient Leaflets" />
-<meta property="og:description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, and after a tooth extraction." />
+<meta property="og:description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, after a tooth extraction and after implant surgery." />
 <meta property="og:url" content="https://oralsurgeryassess.com/aftercare/" />
 <meta property="og:image" content="https://oralsurgeryassess.com/share-card.png" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Patient Leaflets" />
-<meta name="twitter:description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, and after a tooth extraction." />
+<meta name="twitter:description" content="Plain-English patient leaflets to print: before and after IV sedation, for the escort, after a tooth extraction and after implant surgery." />
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
 <style>
@@ -279,6 +279,9 @@
   .lf-ooh { font-size:14.5px; font-weight:600; color:var(--navy); margin:8px 0 2px; }
   .lf-box { border:1.5px solid var(--chip-line); background:var(--tint-soft); border-radius:8px; padding:4px 14px 10px; }
   .lf-box h3 { margin-top:10px; }
+  .lf-two { columns:2; column-gap:28px; }
+  .lf-two li { break-inside:avoid; }
+  .lf-two .lf-wide { column-span:all; }
   .lf-contact { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:10px; margin-top:14px; }
   .lf-contact.two { grid-template-columns:1.4fr 1fr; }
   .lf-contact > div { border:1.5px solid var(--navy); border-radius:8px; padding:9px 12px; min-height:58px; }
@@ -287,6 +290,7 @@
   @media (max-width:600px) {
     .leaflet { padding:20px 16px 16px; }
     .lf-cols, .lf-contact, .lf-contact.two { grid-template-columns:1fr; }
+    .lf-two { columns:1; }
     .lf-btns { flex-direction:column; }
   }
   @media print {
@@ -296,10 +300,12 @@
     /* A button prints the leaflets it names, one or several; the browser's own
        Print prints all of them. */
     body[data-print] .leaflet { display:none !important; }
-    body[data-print~="extraction"] #leaflet-extraction, body[data-print~="before"] #leaflet-before,
+    body[data-print~="extraction"] #leaflet-extraction, body[data-print~="implant"] #leaflet-implant,
+    body[data-print~="before"] #leaflet-before,
     body[data-print~="escort"] #leaflet-escort, body[data-print~="sedation"] #leaflet-sedation { display:block !important; }
     .lf-cols { grid-template-columns:1fr 1fr !important; }
     .lf-alerts { grid-template-columns:1fr !important; }
+    .lf-two { columns:2 !important; }
     .lf-ooh { font-size:13.2px; }
     .lf-contact { grid-template-columns:1.4fr 1fr 1fr !important; }
     .lf-contact.two { grid-template-columns:1.4fr 1fr !important; }
@@ -498,7 +504,7 @@
     <div class="byline">Developed by Aiden McCann</div>
   </header>
 
-  <p class="intro noprint">Four leaflets in plain English, one page each. Add your practice's details below and they
+  <p class="intro noprint">Five leaflets in plain English, one page each. Add your practice's details below and they
     appear on all of them; leave them blank to write them in by hand. Nothing you type here is saved. There are also
     <a href="/videos/">four patient information videos</a>, on IV sedation and lower wisdom tooth surgery.</p>
 
@@ -513,6 +519,7 @@
 
   <nav class="toc noprint" aria-label="Leaflets">
     <a href="#leaflet-extraction">After an extraction</a>
+    <a href="#leaflet-implant">After an implant</a>
     <a href="#leaflet-before">Before IV sedation</a>
     <a href="#leaflet-escort">For the escort</a>
     <a href="#leaflet-sedation">After IV sedation</a>
@@ -591,6 +598,101 @@
           <li>your lip, chin or tongue still feels numb the day after your treatment</li>
         </ul>
         <p class="lf-ooh">If we are closed, phone NHS 24 on 111.</p>
+      </section>
+    </div>
+
+    <div class="lf-contact">
+      <div><span class="k">Practice</span><span class="v" data-fill="p-name"></span></div>
+      <div><span class="k">Phone</span><span class="v" data-fill="p-phone"></span></div>
+      <div><span class="k">When we are closed</span><span class="v">NHS 24 on 111</span></div>
+    </div>
+  </article>
+
+  <article class="leaflet big" id="leaflet-implant" aria-labelledby="li-title">
+    <div class="lf-top">
+      <div>
+        <div class="lf-eyebrow">Patient information</div>
+        <h2 class="lf-title" id="li-title">After your implant surgery</h2>
+        <p class="lf-sub">How to look after your mouth while a dental implant heals</p>
+      </div>
+      <button type="button" class="btn-primary noprint" data-print="implant">Print this leaflet</button>
+    </div>
+
+    <div class="lf-cols">
+      <section>
+        <h3>Today</h3>
+        <ul>
+          <li>Bite firmly on the gauze for 20 to 30 minutes.</li>
+          <li>Do not rinse, spit or touch the area.</li>
+          <li>No hot drinks, alcohol or hard exercise.</li>
+          <li>Do not chew or eat hot food while numb.</li>
+          <li>A cold pack wrapped in a towel can ease swelling. Use an extra pillow tonight.</li>
+          <li>Do not smoke or vape. It slows healing, and makes losing the
+            implant more likely.</li>
+        </ul>
+
+        <h3>If it bleeds</h3>
+        <ul>
+          <li>A little oozing is normal for a day or two.</li>
+          <li>If it bleeds, sit up and bite firmly on clean, damp gauze for 20 minutes.</li>
+          <li><strong>If you take a blood thinner or have a bleeding disorder,</strong> do this once only. If it
+            still bleeds, or starts again, contact us now.</li>
+          <li><strong>If you do not,</strong> do it once more. If that does not stop it, contact us straight away.</li>
+        </ul>
+
+        <h3>Pain and swelling</h3>
+        <ul>
+          <li>Pain, swelling and bruising are normal for up to a week. They are worst for 2 to 3 days.</li>
+          <li>Take the painkillers we recommended. Never take more than the packet says.</li>
+          <li>If you take a blood thinner, keep taking it as you were told. For pain, use paracetamol,
+            not ibuprofen or aspirin.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>From tomorrow</h3>
+        <ul>
+          <li>Rinse with chlorhexidine mouthwash for 1 minute, twice a day, for 2 weeks. Do not use it if
+            you have ever reacted to chlorhexidine.</li>
+          <li>Use it at a different time from toothpaste, which can stop it working.</li>
+          <li>Do not brush the implant area for a week. Brush your other teeth as normal.</li>
+          <li>Eat soft food, on the other side if you can.</li>
+          <li>Do not wear a denture over the area until we say so. It may be up to 2 weeks.</li>
+          <li>We will say if your stitches need to come out.</li>
+        </ul>
+
+        <h3>While the bone heals</h3>
+        <ul>
+          <li>This takes about 2 to 6 months.</li>
+          <li>You may see a small metal healing cap. Do not bite on it. After a week, clean it gently with a soft
+            brush.</li>
+          <li>If your gum covers the implant, we will uncover it later in a small operation.</li>
+          <li>If we fitted temporary teeth, eat only soft food until we tell you.</li>
+        </ul>
+
+        <h3>If you also had a sinus lift</h3>
+        <ul>
+          <li>For 2 weeks, do not blow your nose hard, and sneeze with your mouth open. Do not fly or dive unless
+            we say it is safe.</li>
+          <li>A slight nosebleed is normal for a day or two.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="lf-cols lf-alerts">
+      <section class="lf-box">
+        <h3>Contact us if</h3>
+        <ul class="lf-two">
+          <li class="lf-wide"><strong>your lip, chin or tongue is still numb the next morning. Contact us straight
+            away.</strong></li>
+          <li>the steps above do not stop the bleeding</li>
+          <li>pain or swelling gets worse after day 3</li>
+          <li>you feel unwell or feverish</li>
+          <li>there is a bad taste or pus</li>
+          <li>the healing cap, implant or a temporary tooth feels loose. If one comes out, keep it.</li>
+        </ul>
+        <p class="lf-ooh">If we are closed, phone NHS 24 on 111. Get urgent help if it swells under your tongue, or it
+          is hard to swallow or breathe.</p>
       </section>
     </div>
 
