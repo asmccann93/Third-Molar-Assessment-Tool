@@ -321,7 +321,7 @@ jobs:
               fail=1
             fi
           done
-          if [ "$n" != "4" ]; then echo "FAIL  the page plays $n videos, and it should be 4."; fail=1; fi
+          if [ "$n" != "7" ]; then echo "FAIL  the page plays $n videos, and it should be 7."; fail=1; fi
           exit $fail
       - name: AI Notes, the implant preview and the audit must stay shut
         run: |

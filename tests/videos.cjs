@@ -77,14 +77,14 @@ const server = http.createServer((req, res) => {
         poster: v.getAttribute('poster'), src: v.getAttribute('src'), label: v.getAttribute('aria-label') || '',
         words: [...s.querySelectorAll('details.words p')].map((p) => p.textContent), link: (s.querySelector('.video-links a[href^="/aftercare/"]') || { getAttribute() {} }).getAttribute('href') };
     }));
-    ok('it has four videos', videos.length === 4, videos.map((f) => f.id).join(' '));
+    ok('it has seven videos', videos.length === 7, videos.map((f) => f.id).join(' '));
     ok('each has one play button, as big as the picture, that says which video it plays', videos.every((f) => f.button && f.bare));
     ok('each plays where it is on a phone, and never starts by itself', videos.every((f) => f.inline && !f.auto));
-    ok('without scripts, each still has the browser\'s own controls', (fs.readFileSync(path.join(ROOT, 'videos/index.html'), 'utf8').match(/<video [^>]*\bcontrols\b/g) || []).length === 4);
+    ok('without scripts, each still has the browser\'s own controls', (fs.readFileSync(path.join(ROOT, 'videos/index.html'), 'utf8').match(/<video [^>]*\bcontrols\b/g) || []).length === 7);
     ok('each says what it is to a screen reader', videos.every((f) => f.label.includes(f.title)));
     await page.waitForTimeout(600);
     ok('nothing downloads until somebody presses play', videos.every((f) => f.preload === 'none') && !asked.some((u) => u.endsWith('.mp4')), asked.filter((u) => u.endsWith('.mp4')).join(' '));
-    ok('the list at the top goes to all four', JSON.stringify(await page.$$eval('nav.toc a', (a) => a.map((x) => x.getAttribute('href').slice(1)))) === JSON.stringify(videos.map((f) => f.id)));
+    ok('the list at the top goes to all seven', JSON.stringify(await page.$$eval('nav.toc a', (a) => a.map((x) => x.getAttribute('href').slice(1)))) === JSON.stringify(videos.map((f) => f.id)));
 
     section('Playing');
     for (const f of videos) {
@@ -122,6 +122,7 @@ const server = http.createServer((req, res) => {
     const words = videos.map((f) => f.words.join(' ')).join(' '), body = flat(await page.textContent('body'));
     ok('the summary opens them', await (async () => { await page.click('#escort summary'); return page.isVisible('#escort details.words p'); })());
     ok('they name both nerves properly', /inferior alveolar nerve/.test(words) && /lingual nerve/.test(words) && !/tongue nerve/i.test(body));
+    ok('they say what only the pictures show: no chlorhexidine for anyone allergic to it, and how common each risk is', /not if you are allergic to it/.test(words) && (words.match(/That is (?:about )?1 in \d+/g) || []).length >= 10, (words.match(/That is (?:about )?1 in \d+/g) || []).join(', '));
     ok('they send people to NHS 24, and not to 999', /phone NHS 24 on 111/.test(words) && !/\b999\b/.test(body));
     ok('they name no practice', !/Prestige/i.test(body));
     ok('they do not speak of "your form" beside a figure, which another practice\'s patients would not have', !/on your form/.test(body));
@@ -132,7 +133,7 @@ const server = http.createServer((req, res) => {
       ok(`${f.title}: its leaflet link lands on a leaflet`, (await l.locator('article.leaflet#' + id).count()) === 1, f.link); await l.close();
     }
     const data = JSON.parse(await page.textContent('script[type="application/ld+json"]'));
-    ok('search engines are told about the same four videos', data.length === 4 && data.every((d, i) => d['@type'] === 'VideoObject' && d.contentUrl.endsWith('/videos/' + videos[i].src) && d.thumbnailUrl.endsWith('/videos/' + videos[i].poster)));
+    ok('search engines are told about the same seven videos', data.length === 7 && data.every((d, i) => d['@type'] === 'VideoObject' && d.contentUrl.endsWith('/videos/' + videos[i].src) && d.thumbnailUrl.endsWith('/videos/' + videos[i].poster)));
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 700 });
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

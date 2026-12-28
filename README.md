@@ -15,7 +15,7 @@ Developed by Aiden McCann.
 /sedation/              Sedation                index.html + sw.js
 /local-anaesthetic/     Local Anaesthetic       index.html + sw.js
 /asa-assessment/        ASA Assessment          index.html + sw.js
-/videos/                Patient information videos  index.html + four .mp4 and .jpg files
+/videos/                Patient information videos  index.html + seven .mp4 and .jpg files
 /implant/               Implant Case Assessment — PREVIEW, passcode-gated, author only
 /ai-notes/              AI Notes  — PRIVATE, sign-in gated
 /ai-notes/admin/        Staff accounts — admins only (add, new setup link, disable, delete)
@@ -72,17 +72,20 @@ node site-check.js . --record   # accept current state as the baseline
 
 ## Patient information videos
 
-Four short videos with captions, at `/videos/`, added on 27 December 2026. They are made
+Seven short videos with captions, at `/videos/`: four added on 27 December 2026, on IV sedation
+and lower wisdom tooth surgery, and three on 28 December, on dental implants. They are made
 outside this repository; only the finished files are here.
 
 - Each file is named after its contents (`sedation-escort.1a2b3c4d.mp4`), because browsers
   keep them for a year. A changed video gets a new name, and the old file is deleted.
 - Keep each video under 15 MB, and make it with `-movflags +faststart`, so that it starts
-  at once on a phone. `site-check.js` checks all of this.
+  at once on a phone. Keep the folder under 80 MB, because the whole site should stay under
+  100 MB on the free hosting plan. `site-check.js` checks all of this.
 - Each has a watermark, the tooth and oralsurgeryassess.com, and ends with who made it.
 - The words of each video are written out on the page. Change them when a video changes.
 - The videos follow the patient leaflets, and the risk figures on the developer's consent
-  forms. If one of those changes, check the video.
+  forms. The implant figures come from the reviews listed on the About page. If one of
+  those changes, check the video.
 
 ---
 

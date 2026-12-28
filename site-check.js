@@ -683,7 +683,7 @@ const UTILITY = [
       // the index must come before the pictures, or a phone downloads the whole video before it starts
       if (f.endsWith(".mp4") && !(b.indexOf("moov") > 0 && b.indexOf("moov") < b.indexOf("mdat"))) problems.push(`Patient information videos: ${f} will not start until it has all downloaded (make it with -movflags +faststart).`);
     }
-    if (total > 60e6) problems.push(`Patient information videos: the folder holds ${(total / 1e6).toFixed(0)} MB. The free hosting plan allows 100 MB for the whole site.`);
+    if (total > 80e6) problems.push(`Patient information videos: the folder holds ${(total / 1e6).toFixed(0)} MB. Keep it under 80 MB: the free hosting plan allows 100 MB for the whole site.`);
   }
   notes.push("Content pages (patient leaflets, patient information videos, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
 }
