@@ -179,15 +179,17 @@ const LONG = { name: 'The Longest Practice Name Anyone Is Likely To Type, Dental
     ok('the escort\u2019s list is the patient\u2019s, word for word',
       JSON.stringify((lists.sedation || []).map((t) => t.replace(/\byour own\b/, 'their own').replace(/\bwith you\b/, 'with them'))) ===
       JSON.stringify(lists.escort), JSON.stringify(lists.escort));
-    /* The two warnings that cannot wait: a nerve that is still numb, and
-       swelling that can close the airway. */
+    /* The warnings that cannot wait: a nerve that is still numb, swelling that
+       can close the airway, and a patient who is too deeply sedated. */
     ok('implant: phone straight away if still numb the next morning',
       /your lip, chin or tongue is still numb the next morning\. Contact us straight away\./.test(said.implant));
     ok('implant: urgent help for swelling under the tongue, or trouble swallowing or breathing',
-      /Get urgent help if it swells under your tongue, or it is hard to swallow or breathe\./.test(said.implant));
+      /Get urgent help straight away for swelling under your tongue, or if it is hard to swallow or breathe\./.test(said.implant));
+    for (const k of ['escort', 'sedation']) ok(`${k}: urgent help if they are hard to wake, or have trouble breathing`,
+      /Get urgent help straight away if they are hard to wake, or have trouble breathing\./.test(said[k]));
     ok('implant: who should not use the mouthwash', /Do not use it if you have ever reacted to chlorhexidine\./.test(said.implant));
     ok('no escort, no sedation, on both sheets given beforehand',
-      /Without an escort, we cannot sedate you\./.test(said.before) && /We cannot sedate anyone without an escort\./.test(said.escort));
+      /We cannot sedate you without an escort\./.test(said.before) && /We cannot sedate anyone without an escort\./.test(said.escort));
 
     section('Reading it');
     await p.emulateMedia({ media: 'print' });
