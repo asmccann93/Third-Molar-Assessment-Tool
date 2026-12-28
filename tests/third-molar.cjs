@@ -134,7 +134,9 @@ async function readSummary(page) {
     if (/Failed to load resource/.test(m.text()) && !where) return;
     errors.push(`${m.text()} @ ${where || 'unknown'}`);
   });
-  page.on('requestfailed', (r) => { if (!ignorable(r.url())) errors.push('requestfailed ' + r.url()); });
+  // A file still on its way when the test moves on is cut short. That is not a
+  // fault in the page, and on GitHub's slower computer it happened now and then.
+  page.on('requestfailed', (r) => { const why = (r.failure() || {}).errorText; if (why !== 'net::ERR_ABORTED' && !ignorable(r.url())) errors.push(`requestfailed ${why} ${r.url()}`); });
   page.on('response', (r) => {
     if (r.status() >= 400 && !ignorable(r.url())) errors.push(`${r.status()} ${r.url()}`);
   });
