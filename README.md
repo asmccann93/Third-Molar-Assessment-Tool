@@ -83,6 +83,9 @@ outside this repository; only the finished files are here.
   100 MB on the free hosting plan. `site-check.js` checks all of this.
 - Each has a watermark, the tooth and oralsurgeryassess.com, and ends with who made it.
 - The words of each video are written out on the page. Change them when a video changes.
+- "Share this video" opens the share sheet on a phone or tablet, and copies the address on a
+  computer. The address ends in the video's id (`/videos/#escort`). Patients may have been
+  sent these, so never change an id.
 - The videos follow the patient leaflets, and the risk figures on the developer's consent
   forms. The implant figures come from the reviews listed on the About page. If one of
   those changes, check the video.

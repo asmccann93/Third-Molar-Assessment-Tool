@@ -8,6 +8,8 @@
  *   - are the words of every video written out, for anyone who cannot see the
  *     captions or needs them translated?
  *   - does each link to a leaflet land on that leaflet?
+ *   - does "Share this video" do something you can see, on any phone or computer,
+ *     and does the address it gives open at that video?
  *   - does the page fit a small phone?
  *   - do the words keep to what the owner decided in December 2026: lingual nerve
  *     and not "tongue nerve", NHS 24 out of hours, no 999 and no practice's name?
@@ -127,6 +129,61 @@ const server = http.createServer((req, res) => {
     ok('they name no practice', !/Prestige/i.test(body));
     ok('they do not speak of "your form" beside a figure, which another practice\'s patients would not have', !/on your form/.test(body));
 
+    /* "Link to this video" was a jump link until 29 December 2026: on an iPhone,
+       tapping it changed nothing you could see. So each case here asks for
+       something visible: the share sheet, or words under the button. */
+    section('Sharing one');
+    // The ends of the addresses. Patients may have been sent these, so never change one.
+    const ENDS = ['iv-sedation', 'escort', 'wisdom-tooth-options', 'wisdom-tooth-day', 'implant-options', 'implant-day', 'implant-care'];
+    const SITE = 'https://oralsurgeryassess.com/videos/#';
+    ok('the seven addresses have not changed', videos.map((f) => f.id).join() === ENDS.join(), videos.map((f) => f.id).join());
+    const device = async (options, sheet, clipboard) => {
+      const c = await browser.newContext(options), p = await c.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.addInitScript(([sheet, clipboard]) => {
+        window.shared = []; window.copied = [];
+        const refuse = (name) => Promise.reject(new DOMException(name, name));
+        Object.defineProperty(navigator, 'share', { configurable: true, value: sheet === 'none' ? undefined
+          : (what) => { window.shared.push(what); return sheet === 'opens' ? Promise.resolve() : refuse(sheet); } });
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboard === 'none' ? undefined
+          : { writeText: (t) => { if (clipboard !== 'works') return refuse(clipboard); window.copied.push(t); return Promise.resolve(); } } });
+      }, [sheet, clipboard]);
+      await p.goto(base + '/videos/', { waitUntil: 'load' });
+      const press = async (id) => { await p.click(`#${id} .share`); await p.waitForTimeout(60); return p.evaluate((id) => ({ shared: window.shared, copied: window.copied, said: document.querySelector(`#${id} .share-said`).textContent, others: [...document.querySelectorAll('.share-said')].filter((e) => e.textContent).length }), id); };
+      return { p, press, close: () => c.close() };
+    };
+    const PHONE = { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true }, COMPUTER = { viewport: { width: 1280, height: 800 } };
+
+    let d = await device(PHONE, 'opens', 'works');
+    ok('every video has the button, and the old link is gone', (await d.p.locator('.share:visible').count()) === 7 && !/Link to this video/.test(await d.p.innerText('body')));
+    let r; for (const id of ENDS) r = await d.press(id);
+    ok('on a phone it opens the phone\'s own share sheet, with that video\'s name and address', r.shared.length === 7 && r.shared.every((s, i) => s.url === SITE + ENDS[i] && s.title === videos[i].title && Object.keys(s).length === 2) && !r.copied.length, JSON.stringify(r.shared));
+    await d.close();
+    d = await device(PHONE, 'AbortError', 'works'); r = await d.press('escort');
+    ok('closing the sheet without choosing is left alone', r.shared.length === 1 && !r.copied.length && !r.said, r.said); await d.close();
+    d = await device(PHONE, 'NotAllowedError', 'works'); r = await d.press('escort');
+    ok('if the sheet will not open, it copies the address and says so', r.copied[0] === SITE + 'escort' && /^Link copied\./.test(r.said), r.said); await d.close();
+    d = await device(PHONE, 'none', 'works'); r = await d.press('escort');
+    ok('a phone with no share sheet copies it and says so', r.copied[0] === SITE + 'escort' && /^Link copied\./.test(r.said), r.said); await d.close();
+    for (const clipboard of ['NotAllowedError', 'none']) {
+      d = await device(PHONE, 'NotAllowedError', clipboard); r = await d.press('escort');
+      ok(`if it cannot copy either (${clipboard === 'none' ? 'an old browser' : 'refused'}), it shows the address`, r.said === 'Copy this address: ' + SITE + 'escort', r.said);
+      if (clipboard === 'none') ok('and that still fits the phone', await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await d.close();
+    }
+    d = await device(COMPUTER, 'opens', 'works'); await d.press('escort'); r = await d.press('implant-care');
+    ok('a computer copies it and says so, under that video only', r.copied.join() === [SITE + 'escort', SITE + 'implant-care'].join() && !r.shared.length && /^Link copied\./.test(r.said) && r.others === 1, JSON.stringify(r)); await d.close();
+    d = await device({ ...PHONE, javaScriptEnabled: false }, 'opens', 'works');
+    ok('without the page\'s script, the plain link is there instead', (await d.p.locator('.share-link:visible').count()) === 7 && (await d.p.locator('.share:visible').count()) === 0); await d.close();
+    const landed = [];
+    for (const id of ENDS) {
+      const l = await ctx.newPage(); await l.goto(base + '/videos/#' + id, { waitUntil: 'load' }); await l.waitForTimeout(120);
+      const at = await l.evaluate((id) => { const bar = document.querySelector('nav.ostb').getBoundingClientRect().bottom, h = document.querySelector(`#${id} h2`).getBoundingClientRect(), v = document.querySelector(`#${id} video`).getBoundingClientRect(); return { hidden: h.top < bar, far: h.top - bar, seen: v.bottom <= innerHeight }; }, id);
+      if (at.hidden || at.far > 80 || !at.seen) landed.push(`${id} ${JSON.stringify(at)}`);
+      await l.close();
+    }
+    ok('each address opens with its video on screen, clear of the bar at the top', !landed.length, landed.join(' | '));
+
     section('Around it');
     for (const f of videos.filter((x) => x.link)) {
       const [p, id] = f.link.split('#'); const l = await ctx.newPage(); await l.goto(base + p, { waitUntil: 'load' });
@@ -139,7 +196,7 @@ const server = http.createServer((req, res) => {
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       ok(`it fits a phone ${width} wide`, over <= 0, `${over} too wide`);
     }
-    const small = await page.$$eval('section.video summary, .video-links a', (all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent));
+    const small = await page.$$eval('section.video summary, .video-links a, .video-links button', (all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent));
     ok('everything to press is big enough for a thumb', !small.length, small.join(', '));
     const home = await ctx.newPage(); await home.goto(base + '/', { waitUntil: 'load' });
     ok('the home page and the leaflets page link here', (await home.locator('main a.tool[href="/videos/"]').count()) === 1 && /href="\/videos\/"/.test(fs.readFileSync(path.join(ROOT, 'aftercare/index.html'), 'utf8').split('<footer')[0]));
