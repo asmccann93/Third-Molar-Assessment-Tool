@@ -664,6 +664,16 @@ const UTILITY = [
     const foot = html && (html.match(/<footer class="osft">[\s\S]*?<\/footer>/) || [""])[0];
     if (!foot) { problems.push(`${page.name}: has no site footer.`); continue; }
     for (const c of CONTENT) if (!foot.includes(`href="${c.href}"`)) problems.push(`${page.name}: its footer has no link to ${c.name}.`);
+    if (!foot.includes('href="/privacy/#contact"')) problems.push(`${page.name}: its footer has no link to Contact about this website.`);
+    /* Patients read this site too. The address is on the privacy page only, always
+       under the line telling them to phone, so that nobody emails about bleeding. */
+    if (page.name !== "Privacy" && /mailto:|contact@oralsurgeryassess\.com/i.test(html)) problems.push(`${page.name}: gives the email address. Link to /privacy/#contact instead, where patients are told to phone first.`);
+  }
+  {
+    const html = read(path.join(root, "privacy", "index.html")) || "";
+    const at = html.indexOf('id="contact"'), phone = html.indexOf("NHS 24 on 111", at), mail = html.indexOf('href="mailto:contact@oralsurgeryassess.com"', at);
+    if (at < 0 || mail < 0) problems.push("Privacy: has no contact section with the site's email address.");
+    else if (phone < 0 || phone > mail) problems.push("Privacy: the email address comes before the line telling patients to phone.");
   }
   /* The videos. The page plays exactly the files in its folder, and each is small
      enough to watch on a phone and for the host (100 MB of files on the free plan). */

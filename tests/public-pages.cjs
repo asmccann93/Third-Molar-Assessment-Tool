@@ -123,6 +123,26 @@ const server = http.createServer((req, res) => {
     ok('the about page covers every public tool, the leaflets and the videos',
       (await page.locator('.tool-about').count()) === 8);
 
+    section('Contact about this website');
+    /* The link is on every page, the leaflets and videos included, so a patient may
+       follow it. What they meet first is the line telling them to phone. */
+    await page.goto(base + '/aftercare/', { waitUntil: 'load' });
+    await page.locator('footer.osft a', { hasText: 'Contact about this website' }).click();
+    await page.waitForURL('**/privacy/#contact');
+    const seen = await page.evaluate(async () => {
+      await document.fonts.ready; await new Promise((r) => setTimeout(r, 400));
+      const top = (el) => el.getBoundingClientRect().top, bar = document.querySelector('.ostb').getBoundingClientRect().bottom;
+      const h = document.getElementById('contact'), warn = h.nextElementSibling, mail = document.querySelector('a[href^="mailto:"]');
+      return { bar, h: top(h), warn: top(warn), warnText: warn.textContent.replace(/\s+/g, ' ').trim(), mail: top(mail), href: mail.getAttribute('href'), text: mail.textContent.trim(), n: document.querySelectorAll('a[href^="mailto:"]').length, high: innerHeight };
+    });
+    ok('the footer link opens the contact section, clear of the bar', seen.h >= seen.bar && seen.h < seen.high / 2, JSON.stringify(seen));
+    ok('patients are told to phone, not email, before they reach the address',
+      /^If you have a problem after treatment, do not email\. Phone your dental practice, or NHS 24 on 111 when it is closed\./.test(seen.warnText) && seen.warn < seen.mail, JSON.stringify(seen));
+    ok('the address is shown once, in full, and opens an email to it',
+      seen.n === 1 && seen.text === 'contact@oralsurgeryassess.com' && seen.href === 'mailto:contact@oralsurgeryassess.com', JSON.stringify(seen));
+    ok('dental teams are asked not to send patient details', /please do not send anything that identifies a patient/.test(await page.textContent('body')));
+    ok('it says what emails are used for and how long they are kept', /Emails are used only to answer you, and kept only as long as that takes\./.test(await page.textContent('body')));
+
     section('Not found');
     const nf = await page.goto(base + '/no-such-page/', { waitUntil: 'load' });
     ok('a missing page gets the branded 404', nf.status() === 404 && /That page isn.t here/.test(await page.textContent('body')));
