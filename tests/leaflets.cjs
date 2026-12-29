@@ -185,6 +185,8 @@ const LONG = { name: 'The Longest Practice Name Anyone Is Likely To Type, Dental
       /your lip, chin or tongue is still numb the next morning\. Contact us straight away\./.test(said.implant));
     ok('implant: urgent help for swelling under the tongue, or trouble swallowing or breathing',
       /Get urgent help straight away for swelling under your tongue, or if it is hard to swallow or breathe\./.test(said.implant));
+    ok('extraction: urgent help for trouble swallowing or breathing, as the wisdom tooth video says',
+      /Get urgent help straight away if it is hard to swallow or breathe\./.test(said.extraction));
     for (const k of ['escort', 'sedation']) ok(`${k}: urgent help if they are hard to wake, or have trouble breathing`,
       /Get urgent help straight away if they are hard to wake, or have trouble breathing\./.test(said[k]));
     ok('implant: who should not use the mouthwash', /Do not use it if you have ever reacted to chlorhexidine\./.test(said.implant));
