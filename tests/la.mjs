@@ -82,7 +82,7 @@ section('The agents, as signed off on 19 December 2026');
   ok('articaine in children stops at the licence cap of 385 mg (a heavy 80 kg child would otherwise get 400)', lim('artic4adr100', 80, true).maxMg === 385 && lim('artic4adr200', 80, true).maxMg === 385);
   ok('and an adult of the same weight still gets the adult cap of 500 mg', lim('artic4adr100', 80, false).maxMg === 500);
   ok('the adrenaline ceilings are unchanged: 200 µg, and 40 µg with cardiac disease', win.adrenalineCeiling(false) === 200 && win.adrenalineCeiling(true) === 40);
-  ok('the page version is current (0.15.0 carried the 19 Dec figures; 0.16.0 is the 23 Dec ease-of-use change)', win.APP_VERSION === '0.16.0');
+  ok('the page version is current (0.15.0 carried the 19 Dec figures; 0.16.0 is the 23 Dec ease-of-use change; 0.16.1 a wording change)', win.APP_VERSION === '0.16.1');
 }
 
 section('Where each figure comes from, on screen');
@@ -103,7 +103,8 @@ section('Where each figure comes from, on screen');
   ok('the reference list runs BNF, Septanest, Citanest, Scandonest, the bupivacaine label, AAPD, then the two SPS pages, in that order',
     ['British National Formulary', 'Septanest', 'Citanest', 'Scandonest', 'Vivacaine', 'American Academy of Pediatric Dentistry', 'Managing interactions', 'Considering interactions']
       .reduce((at, t) => { const i = r.indexOf(t, at); return i === -1 ? Infinity : i; }, 0) !== Infinity);
-  ok('prilocaine says it is kept below its licence (600 mg), so the stricter figure is not mistaken for an error', /licence allows up to 600 mg \(10 cartridges\)/.test(r));
+  ok('prilocaine says it is kept below its licence (600 mg), so the stricter figure is not mistaken for an error', /licence allows up to 600 mg in a healthy adult/.test(r));
+  ok('and does not repeat the licence\'s "10 cartridges": ten of 2.2 ml hold 660 mg', !/10 cartridges/.test(r));
   ok('the adrenaline ceilings are labelled conventional limits, not from a UK source', /conventional limits from North American teaching, not from a UK source/.test(r));
   ok('StatPearls, no longer the source of any figure, is no longer listed', !/StatPearls/.test(r));
   ui.group('child');

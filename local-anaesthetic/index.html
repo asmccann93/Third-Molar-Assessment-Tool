@@ -540,7 +540,7 @@ function armTwice(btn, armedText, fn) {
   });
 }
 
-var APP_VERSION = "0.16.0";
+var APP_VERSION = "0.16.1";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ---------- */
@@ -646,7 +646,9 @@ var AGENTS = [
      This tool keeps the stricter 6 mg/kg up to 400 mg, inside the licence: the
      dose-related risk is methaemoglobinaemia, where caution is the defensible
      direction. The note on screen says so, so a clinician who has read the licence
-     does not think the tool wrong.
+     does not think the tool wrong. It leaves out the licence's "10 cartridges"
+     (29 Dec 2026): ten 2.2 ml cartridges, the size the same licence gives, hold
+     660 mg, more than the 600 mg it allows.
 
      Children: the licence gives no figure, only that children need smaller doses.
      6 mg/kg is the clinical lead's figure, signed off as such, not a cited one.
@@ -656,7 +658,7 @@ var AGENTS = [
   { id:"prilo3fely",   drug:"prilocaine",  label:"Prilocaine 3% with felypressin 0.03 IU/ml",
     mgPerMl:30, mgPerKg:6, childMgPerKg:6, capMg:400, adrenalineUgPerMl:0,
     felypressinIuPerMl:0.03, methaemoglobin:true,
-    conservativeNote:"The product licence allows up to 600 mg (10 cartridges) in a healthy adult; this tool keeps 6 mg/kg up to 400 mg.",
+    conservativeNote:"The product licence allows up to 600 mg in a healthy adult; this tool keeps 6 mg/kg up to 400 mg.",
     source:"citanest", verified:true, childSource:"clinical", childVerified:true },
   /* Read off the Scandonest licence, EU-harmonised in 2018 (Article 30, with the UK
      a party): adults 4.4 mg/kg with an absolute maximum of 300 mg above 70 kg;
