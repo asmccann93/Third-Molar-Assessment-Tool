@@ -255,7 +255,7 @@ section('Page');
   const { ui, win, doc, errors } = boot();
   ui.drug('alendronate'); ui.benign({ years: 'under5' });
   const t = win.__mronj.planText();
-  ok('the copied text carries the risk group and the version', /Low risk of MRONJ/.test(t) && /v0\.3\.2/.test(t));
+  ok('the copied text carries the risk group, and the date the guidance was checked, with no version number', /Low risk of MRONJ/.test(t) && /Guidance last checked 24 December 2026\.$/.test(t) && !/v\d+\.\d/.test(t) && doc.querySelector('#checked').textContent === '24 December 2026', t.slice(-160));
   doc.querySelector('#clear').click();
   ok('one tap on Clear only arms it', !/Select the patient/.test(ui.result()) && /Tap again/.test(doc.querySelector('#clear').textContent));
   ok('the pinned answer shows while the plan is out of view', !!doc.querySelector('.peek') && /\S/.test(doc.querySelector('.peek-v').textContent));

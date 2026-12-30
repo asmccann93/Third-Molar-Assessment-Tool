@@ -48,6 +48,18 @@ section('Start page');
   ok('and a single Begin button', /Begin assessment/.test(text()) && !$('[data-act="restart"]'));
 }
 
+/* 30 December 2026: the version number under the title gave way to the date the
+   guidance was last checked, on every screen that carries the title. */
+section('Under the title');
+{
+  const { $, act, answer } = boot();
+  const by = () => [...$('#root').querySelectorAll('.byline')].map((b) => b.textContent).join(' | ');
+  const want = 'Developed by Aiden McCann | Guidance last checked 26 December 2026';
+  ok('the start page says when the guidance was last checked, and shows no version number', by() === want, by());
+  act('begin'); ok('so does a step', by() === want, by());
+  answer('age16', 'no'); ok('and the under-16 screen', by() === want, by());
+}
+
 section('A step');
 {
   const { $, text, act, answer, win } = boot();
@@ -96,6 +108,66 @@ section('Under 16');
   answer('age16', 'no');
   act('unhalt'); await tick(40);
   ok('and so does its own Back, clearing the mis-tap', /Step 1 of 6/i.test(text()) && $('[data-q="age16"][data-v="no"]').getAttribute('aria-pressed') === 'false');
+}
+
+/* A healthy adult took 31 taps on 30 December 2026, nearly all of them "None". */
+section('Asked, nothing of note');
+{
+  const { $, text, act, answer, doc, win } = boot();
+  let taps = 0;
+  const tap = (sel) => { taps++; $(sel).click(); };
+  const val = (id) => win.eval(`answers[${JSON.stringify(id)}]`);
+  tap('[data-act="begin"]');
+  ok('step 1 has no such button: age and exercise tolerance are always answered', !$('[data-act="clear"]'));
+  tap('[data-q="age16"][data-v="yes"]'); tap('[data-q="stairs"][data-v="easy"]'); tap('[data-act="next"]');
+  ok('step 2 offers it, with how many answers it will fill, and what it records', $('[data-act="clear"]').textContent === 'Asked, nothing of note \u00b7 9' && /Records none of these conditions\. It fills in only what is still blank\./.test(text()));
+  answer('htn', 'ctrl');
+  ok('a finding already recorded lowers the count', $('[data-act="clear"]').textContent === 'Asked, nothing of note \u00b7 8');
+  tap('[data-act="clear"]');
+  ok('one press fills the rest, never the finding', val('htn') === 'ctrl' && ['angina', 'mi', 'cva', 'stent', 'hf', 'valve', 'af'].every((q) => val(q) === 'none') && val('pace') === 'no');
+  ok('the button then goes, the step reads as answered, and the keyboard is on Continue', !$('[data-act="clear"]') && /All answered/.test(text()) && doc.activeElement === $('[data-act="next"]'));
+  answer('htn', 'none');
+  tap('[data-act="next"]'); tap('[data-act="clear"]');
+  ok('step 3: no asthma, COPD or sleep apnoea, and a non-smoker', val('asthma') === 'none' && val('copd') === 'none' && val('osa') === 'no' && val('smoke') === 'no');
+  tap('[data-act="next"]');
+  ok('step 4 has no such button: diabetes, height, weight and pregnancy are always answered', !$('[data-act="clear"]'));
+  tap('[data-q="dm"][data-v="none"]'); tap('[data-q="preg"][data-v="na"]');
+  for (const [id, v] of [['bmi-h', '178'], ['bmi-w', '74']]) { taps++; $('#' + id).value = v; $('#' + id).dispatchEvent(new win.Event('input', { bubbles: true })); }
+  tap('[data-act="next"]'); tap('[data-act="clear"]'); tap('[data-act="next"]');
+  tap('[data-act="clear"]');
+  ok('step 6: alcohol is left for the clinician, and the keyboard goes to what is left', val('epi') === 'none' && val('othercond') === 'none' && val('alc') === undefined && doc.activeElement === $('[data-act="seek"]'));
+  tap('[data-q="alc"][data-v="none"]'); tap('[data-act="next"]');
+  ok('a healthy adult reaches the grade in 18 taps, with every question answered', taps === 18 && /Suggested: ASA I/.test(text()) && !/not answered/.test(text()), String(taps));
+  ok('each button only ever records the answer that carries no weight', win.eval(`SECTIONS.every(function(sec){ return !sec.clear || Object.keys(sec.clear.set).every(function(id){
+      var q = sec.qs.filter(function(x){ return x.id === id; })[0], o = q && q.opts.filter(function(x){ return x.v === sec.clear.set[id]; })[0];
+      return o && /^(None|No)$/.test(o.t) && !o.w && !o.flag; }); })`));
+}
+
+/* Copy and Print on the result (30 December 2026). The start page had promised a
+   Print button that was not there. */
+section('Copying and printing the result');
+{
+  const { $, text, act, answer, doc, win } = boot();
+  let copied = null, printed = 0;
+  doc.execCommand = () => { copied = doc.querySelector('body > textarea').value; return true; };
+  win.print = () => { printed++; };
+  act('begin'); answer('age16', 'yes'); answer('stairs', 'easy'); act('next');
+  answer('htn', 'ctrl'); act('clear'); act('next'); answer('osa', 'ctrl'); act('clear'); act('next');
+  answer('dm', 'none'); answer('preg', 'no'); act('next'); act('clear'); act('next'); act('clear'); answer('alc', 'none'); act('next');
+  act('print');
+  ok('Print prints', printed === 1);
+  act('copy');
+  ok('Copy says the grade is only suggested until the clinician chooses it', /^ASA physical status assessment\n\nSuggested grade: ASA II\. Not yet confirmed by the clinician\./.test(copied) && /marked as not yet confirmed/.test($('#copy-msg').textContent), copied);
+  ok('what was found is listed, and what was asked and not found', /- Aged 16 or over: yes\n/.test(copied) && /- Hypertension: diagnosed, well controlled/.test(copied) && /Asked, and none: angina; myocardial infarction; /.test(copied) && /; COPD; current smoker; diabetes; /.test(copied), copied);
+  ok('what was missed is named', /Not answered: Height and weight\./.test(copied));
+  ok('the sleep apnoea prompt goes with it', /Also consider:\n- Sleep apnoea/.test(copied));
+  ok('no sedation setting is copied while the grade rests on a blank, as on screen', !/Sedation setting:/.test(copied) && /No sedation setting is given/.test(text()));
+  $('[data-grade="2"]').click(); act('copy');
+  ok('once chosen, it is recorded as confirmed, with the setting', /Grade: ASA II, confirmed by the clinician\./.test(copied) && /Sedation setting: Conscious sedation in primary care/.test(copied) && $('#copy-msg').textContent === 'Copied. Paste it into the notes.', copied);
+  $('[data-grade="3"]').click(); act('copy');
+  ok('a different choice says what the tool suggested', /Grade: ASA III, chosen by the clinician\. The tool suggested ASA II\./.test(copied));
+  ok('with the date the guidance was checked, and no version number', /Guidance last checked 26 December 2026\.$/.test(copied) && !/\bv\d/.test(copied));
+  ok('and nothing is stored', win.localStorage.length === 0 && win.sessionStorage.length === 0);
 }
 
 section('Result and storage');

@@ -93,7 +93,9 @@
   .ostb::-webkit-scrollbar { display:none; }
   .ostb a { white-space:nowrap; flex-shrink:0; }
   .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
-  @media (max-width: 1240px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  @media (max-width: 1430px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
+  @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
 </head>
 <body>
@@ -134,6 +136,8 @@
   <a href="/asa-assessment/">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
   <a href="/mronj/">MRONJ</a>
+  <a href="/endocarditis/">Endocarditis</a>
+  <a href="/extraction-problems/">Post-extraction</a>
   <a href="/aftercare/">Leaflets</a>
   <a href="/videos/">Videos</a>
   <a href="/#sign-in">Sign-in tools</a>
@@ -154,6 +158,8 @@
     <li><a class="tool" href="/asa-assessment/">ASA Assessment</a></li>
     <li><a class="tool" href="/anticoagulants/">Anticoagulants and Antiplatelets</a></li>
     <li><a class="tool" href="/mronj/">MRONJ Risk</a></li>
+    <li><a class="tool" href="/endocarditis/">Endocarditis Prophylaxis</a></li>
+    <li><a class="tool" href="/extraction-problems/">Problems After an Extraction</a></li>
     <li><a class="tool" href="/aftercare/">Patient Leaflets</a></li>
     <li><a class="tool" href="/videos/">Patient Information Videos</a></li>
   </ul>
@@ -171,6 +177,8 @@
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
+      <a href="/endocarditis/">Endocarditis</a>
+      <a href="/extraction-problems/">Problems after an extraction</a>
       <a href="/aftercare/">Patient leaflets</a>
       <a href="/videos/">Patient information videos</a>
     </nav>

@@ -84,7 +84,7 @@ server.listen(0, '127.0.0.1', async () => {
   const one = async (v) => { await yn(0, v); await p.waitForTimeout(600); };
   const go = async () => { await p.locator('.tma-nav button').last().click(); await p.waitForTimeout(650); };
   const drawn = async () => p.evaluate(async () => { const i = [...document.querySelectorAll('#root img')]; await Promise.all(i.map((x) => x.decode().catch(() => 0))); return i.length && i.every((x) => x.naturalWidth === 500); });
-  await tap('48 (lower right)'); await one('Yes'); await one('Yes');
+  await tap('48 (lower right)'); await tap('Pericoronitis: repeated episodes'); await go(); await one('Yes');
   await tap('26 to 40'); await one('No'); await yn(0, 'No'); await yn(1, 'No'); await one('No');
   await go(); // nothing wrong with the crown
   let all = await drawn();

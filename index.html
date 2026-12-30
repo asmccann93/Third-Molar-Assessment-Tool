@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Oral Surgery Assess</title>
-<meta name="description" content="Chairside tools for oral surgery and dental sedation: third molars, sedation, ASA, local anaesthetic dose, anticoagulants and MRONJ, with patient leaflets and videos." />
+<meta name="description" content="Chairside tools for oral surgery and dental sedation: third molars, sedation, ASA, anaesthetic dose, anticoagulants, MRONJ, endocarditis and problems after extraction." />
 <link rel="canonical" href="https://oralsurgeryassess.com/" />
 <meta name="author" content="Aiden McCann" />
 <meta property="og:type" content="website" />
@@ -300,7 +300,9 @@
   .ostb::-webkit-scrollbar { display:none; }
   .ostb a { white-space:nowrap; flex-shrink:0; }
   .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
-  @media (max-width: 1240px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  @media (max-width: 1430px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
+  @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
 </head>
 <body>
@@ -341,6 +343,8 @@
   <a href="/asa-assessment/">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
   <a href="/mronj/">MRONJ</a>
+  <a href="/endocarditis/">Endocarditis</a>
+  <a href="/extraction-problems/">Post-extraction</a>
   <a href="/aftercare/">Leaflets</a>
   <a href="/videos/">Videos</a>
   <a href="/#sign-in">Sign-in tools</a>
@@ -372,7 +376,7 @@
             <span class="tool-name">Third Molar Assessment</span>
           </span>
           <span class="tool-desc">Structured assessment for extraction, giving a surgical difficulty
-          score, clinical findings, and the recommended level of clinician.</span>
+          score, clinical findings, the recommended level of clinician, and a referral to finish and send.</span>
         </span>
       </a>
     </li>
@@ -397,6 +401,18 @@
           </span>
           <span class="tool-desc">Places patients on bisphosphonates, denosumab or anti-angiogenic drugs in a risk group,
           and sets out how to manage extractions, healing review and referral.</span>
+        </span>
+      </a>
+    </li>
+    <li>
+      <a class="tool" href="/endocarditis/">
+        <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='rotate(-45 50 50)'><rect x='18' y='33.5' width='64' height='33' rx='16.5' fill='#FFFFFF'/><path fill='#1E4D9B' d='M50 38.5 H65.5 A11.5 11.5 0 0 1 65.5 61.5 H50 Z'/></g></svg></span>
+        <span class="tool-body">
+          <span class="tool-top">
+            <span class="tool-name">Endocarditis Prophylaxis</span>
+          </span>
+          <span class="tool-desc">Shows whether a patient with a heart condition should be offered antibiotic prophylaxis,
+          which antibiotic, and the dose for an adult or a child.</span>
         </span>
       </a>
     </li>
@@ -434,8 +450,23 @@
           <span class="tool-top">
             <span class="tool-name">Local Anaesthetic Maximum Dose</span>
           </span>
-          <span class="tool-desc">Calculates safe maximum doses by agent and body weight, with
-          cartridge counts.</span>
+          <span class="tool-desc">Shows the most of each anaesthetic a patient can safely have, in cartridges and
+          milligrams, and keeps count as you give it.</span>
+        </span>
+      </a>
+    </li>
+  </ul>
+  <h2 class="tools-head">After treatment</h2>
+  <ul class="tools">
+    <li>
+      <a class="tool" href="/extraction-problems/">
+        <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><path fill='#FFFFFF' d='M14 56 Q14 50 20 50 H32 Q37 50 37 55 V64 Q37 74 50 74 Q63 74 63 64 V55 Q63 50 68 50 H80 Q86 50 86 56 V78 Q86 84 80 84 H20 Q14 84 14 78 Z'/><path fill='#FFFFFF' d='M45.5 15 H54.5 V24.5 H64 V33.5 H54.5 V43 H45.5 V33.5 H36 V24.5 H45.5 Z'/></svg></span>
+        <span class="tool-body">
+          <span class="tool-top">
+            <span class="tool-name">Problems After an Extraction</span>
+          </span>
+          <span class="tool-desc">What to do about bleeding, a dry socket, infection, numbness, an opening into the sinus or a
+          socket that is not healing, and when to refer.</span>
         </span>
       </a>
     </li>
@@ -449,8 +480,8 @@
           <span class="tool-top">
             <span class="tool-name">Patient Leaflets</span>
           </span>
-          <span class="tool-desc">Plain-English leaflets to print: before and after IV sedation, for the escort,
-          after an extraction and after implant surgery. With space for your practice's details.</span>
+          <span class="tool-desc">Plain-English leaflets to print, or to open on the patient's own phone: before and after
+          IV sedation, for the escort, after an extraction and after implant surgery.</span>
         </span>
       </a>
     </li>
@@ -461,8 +492,8 @@
           <span class="tool-top">
             <span class="tool-name">Patient Information Videos</span>
           </span>
-          <span class="tool-desc">Seven short videos with captions: IV sedation, being an escort, lower wisdom tooth
-          surgery and dental implants.</span>
+          <span class="tool-desc">Seven short videos with captions, to show, share or open on the patient's own phone: IV
+          sedation, being an escort, lower wisdom tooth surgery and dental implants.</span>
         </span>
       </a>
     </li>
@@ -534,6 +565,8 @@
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
+      <a href="/endocarditis/">Endocarditis</a>
+      <a href="/extraction-problems/">Problems after an extraction</a>
       <a href="/aftercare/">Patient leaflets</a>
       <a href="/videos/">Patient information videos</a>
     </nav>

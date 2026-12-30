@@ -228,7 +228,7 @@ const A4 = { format: 'A4', printBackground: false,
       ['nothing outstanding, stated rather than left blank', /None\s*\u2014\s*all confirmed/i],
       ['the eating and drinking advice as chosen', /Light meal up to 2 hours before/i],
       ['both declarations', /Margaret Example[\s\S]*A McCann/],
-      ['and the record is stamped', /v0\.|Developed by Aiden McCann/i]
+      ['and the record is stamped with the day the form last changed', /form updated \d+ \w+ 20\d\d/i]
     /* The failure detail quotes the paper around the FIRST literal word of the
        pattern. Building a regex out of a truncated source — which the first
        version did — can cut a character class in half and throw while

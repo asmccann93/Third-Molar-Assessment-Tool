@@ -98,6 +98,14 @@
   .dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--disabled);flex-shrink:0;}
   .opt[aria-pressed="true"] .dot{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px #fff;}
 
+  .clearbar{margin:16px 0 4px;}
+  .btn-clear{font-family:var(--sans);font-size:15px;font-weight:600;color:var(--navy);background:var(--tint);
+    border:1.5px solid var(--chip-line);border-radius:8px;padding:12px 18px;min-height:46px;cursor:pointer;}
+  .btn-clear:hover{border-color:var(--navy);}
+  .btn-clear:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .clear-says{font-size:13px;color:var(--soft);line-height:1.55;margin:8px 0 0;}
+  .copy-msg{font-size:13.5px;color:#1D6B45;min-height:20px;margin:12px 0 0;}
+
   .num{display:flex;gap:10px;flex-wrap:wrap;}
   .num input{font-family:var(--sans);font-size:16px;padding:12px 13px;border:1.5px solid var(--line);border-radius:8px;width:150px;color:var(--ink);background:var(--surface);}
   .num input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
@@ -147,7 +155,7 @@
   .flaglist li{font-size:14.5px;line-height:1.65;margin-bottom:8px;}
   .attrib{font-size:12.5px;color:var(--soft);line-height:1.65;margin-top:30px;padding-top:18px;border-top:1px solid var(--line);}
   .attrib a{color:var(--accent);text-underline-offset:2px;}
-  .warnrow{font-size:14.5px;color:var(--clay);font-weight:600;margin-top:12px;}
+  .warnrow{font-size:14.5px;color:#8A5200;font-weight:600;margin-top:12px;}
   .note{font-size:13.5px;color:var(--soft);line-height:1.65;margin-top:12px;padding-top:12px;border-top:1px solid var(--chip-line);}
   h2.res{font-family:var(--serif);font-size:27px;margin:6px 0 4px;color:var(--ink);line-height:1.25;}
   .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);}
@@ -281,7 +289,9 @@
   .ostb::-webkit-scrollbar { display:none; }
   .ostb a { white-space:nowrap; flex-shrink:0; }
   .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
-  @media (max-width: 1240px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  @media (max-width: 1430px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
+  @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
 </head>
 <body>
@@ -322,6 +332,8 @@
   <a href="/asa-assessment/" aria-current="page">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
   <a href="/mronj/">MRONJ</a>
+  <a href="/endocarditis/">Endocarditis</a>
+  <a href="/extraction-problems/">Post-extraction</a>
   <a href="/aftercare/">Leaflets</a>
   <a href="/videos/">Videos</a>
   <a href="/#sign-in">Sign-in tools</a>
@@ -337,10 +349,12 @@
    recorded and shows its reasoning; the clinician confirms or
    overrides, and the confirmed grade is what drives the output.
 
-   Deliberately holds no patient identifiers, writes nothing to
-   storage, and produces no export. It is a chairside check.
+   Deliberately holds no patient identifiers and writes nothing to
+   storage. The result can be copied into the notes or printed.
    ============================================================ */
-var VERSION = "0.3.0";
+/* The day the grades and settings below were last read against their sources.
+   Change it only when that has been done again. */
+var CHECKED = "26 December 2026";
 
 /* ---------- ASA classes.
    Definitions are those of the American Society of Anesthesiologists,
@@ -383,12 +397,13 @@ var SECTIONS = [
   { id: "fn", title: "Patient and functional capacity", chip: "Function",
     helper: "The boundary between ASA II and III is substantive functional limitation rather than the diagnosis itself, so this is asked directly.",
     qs: [
-      { id: "age16", label: "Is the patient aged 16 or over?",
+      { id: "age16", label: "Is the patient aged 16 or over?", short: "Aged 16 or over",
         opts: [
           { v: "yes", t: "Yes" },
           { v: "no",  t: "No \u2014 under 16", halt: true }
         ] },
       { id: "stairs", label: "Can the patient climb a flight of stairs, or walk on the flat, without stopping for breath or chest pain?",
+        short: "Climbs a flight of stairs, or walks on the flat, without stopping for breath or chest pain",
         opts: [
           { v: "easy", t: "Yes, without difficulty" },
           { v: "some", t: "Yes, but with some limitation", w: 2, why: "some functional limitation" },
@@ -398,7 +413,10 @@ var SECTIONS = [
         ] }
     ] },
 
-  { id: "cvs", title: "Cardiovascular", chip: "CVS", qs: [
+  { id: "cvs", title: "Cardiovascular", chip: "CVS",
+    clear: { says: "Records none of these conditions. It fills in only what is still blank.",
+      set: { htn: "none", angina: "none", mi: "none", cva: "none", stent: "none", hf: "none", valve: "none", pace: "no", af: "none" } },
+    qs: [
       { id: "htn", label: "Hypertension", opts: [
           { v: "none", t: "None" },
           { v: "ctrl", t: "Diagnosed, well controlled", w: 2, why: "well-controlled hypertension" },
@@ -441,7 +459,10 @@ var SECTIONS = [
           { v: "poor", t: "Not controlled", w: 3, why: "uncontrolled arrhythmia" } ] }
     ] },
 
-  { id: "resp", title: "Respiratory", chip: "Resp", qs: [
+  { id: "resp", title: "Respiratory", chip: "Resp",
+    clear: { says: "Records no asthma, COPD or sleep apnoea, and a non-smoker. It fills in only what is still blank.",
+      set: { asthma: "none", copd: "none", smoke: "no", osa: "no" } },
+    qs: [
       { id: "asthma", label: "Asthma", opts: [
           { v: "none", t: "None" },
           { v: "mild", t: "Mild, well controlled", w: 2, why: "mild well-controlled asthma" },
@@ -478,7 +499,10 @@ var SECTIONS = [
             flag: "Pregnancy \u2014 sedation is usually put off until after the birth. If treatment cannot wait, get specialist advice on the technique." } ] }
     ] },
 
-  { id: "ren", title: "Renal and hepatic", chip: "Renal", qs: [
+  { id: "ren", title: "Renal and hepatic", chip: "Renal",
+    clear: { says: "Records no kidney or liver disease. It fills in only what is still blank.",
+      set: { ckd: "none", liver: "none" } },
+    qs: [
       { id: "ckd", label: "Kidney disease", opts: [
           { v: "none", t: "None" },
           { v: "mod",  t: "Mild to moderate chronic kidney disease", w: 2, why: "mild to moderate chronic kidney disease" },
@@ -491,7 +515,10 @@ var SECTIONS = [
           { v: "sev",  t: "Active hepatitis or cirrhosis", w: 3, why: "active hepatitis or cirrhosis" } ] }
     ] },
 
-  { id: "other", title: "Neurological and other", chip: "Other", qs: [
+  { id: "other", title: "Neurological and other", chip: "Other",
+    clear: { says: "Records no epilepsy and no other long-term condition. Alcohol is not filled in: answer it yourself.",
+      set: { epi: "none", othercond: "none" } },
+    qs: [
       { id: "epi", label: "Epilepsy", opts: [
           { v: "none", t: "None" },
           { v: "ctrl", t: "Well controlled, no recent seizures", w: 2, why: "well-controlled epilepsy" },
@@ -510,6 +537,17 @@ var SECTIONS = [
           { v: "life", t: "A constant threat to life", w: 4, why: "another condition that is a constant threat to life" } ] }
     ] },
 ];
+
+/* "Asked, nothing of note" (30 December 2026). A healthy adult took 31 taps, nearly
+   all of them "None". One press now fills the rest of a step, as on the sedation
+   form, and by the same two rules: it fills only what is still blank, never a finding
+   already recorded, and it says what it will record and how many answers that is.
+   Exercise tolerance, height and weight, pregnancy, diabetes and alcohol are always
+   answered one by one: they are measured, or have no safe answer to assume. */
+function clearPending(sec){
+  if (!sec.clear) return [];
+  return Object.keys(sec.clear.set).filter(function(id){ return answers[id] === undefined; });
+}
 
 /* ---------- state ---------- */
 var answers = {};   // qid -> value
@@ -607,17 +645,22 @@ function computeSuggestion(){
 /* ---------- rendering ---------- */
 function h(html){ document.getElementById("root").innerHTML = html; }
 
+function bylineHTML(){
+  return '<div class="byline">Developed by Aiden McCann</div>' +
+    '<div class="byline">Guidance last checked ' + CHECKED + '</div>';
+}
+
 function coverHTML(){
   return '<header class="app">' +
     '<div class="eyebrow-top">Oral Surgery \u00b7 Chairside support tool</div>' +
     '<h1 class="app" tabindex="-1">ASA Assessment</h1>' +
-    '<div class="byline">Developed by Aiden McCann \u00b7 v' + VERSION + '</div>' +
+    bylineHTML() +
     '</header>' +
     '<p class="lede">Suggests an <strong>ASA physical status</strong> grade for adults being considered for dental ' +
       'conscious sedation, in ' + (['one','two','three','four','five','six','seven','eight','nine','ten'][SECTIONS.length - 1] || SECTIONS.length) +
       ' short steps. You confirm or change the grade, and the summary gives the sedation setting it suits.</p>' +
     '<div class="infobox"><p><strong>Adults aged 16 and over.</strong> Nothing is saved: the tool holds no patient ' +
-      'identifiers and stores nothing on the device. Use Print if you need a copy.</p></div>' +
+      'identifiers and stores nothing on the device. At the end you can copy the result into the notes, or print it.</p></div>' +
     '<div class="nav" style="border-top:none;padding-top:0;">' +
       '<button type="button" class="btn primary" data-act="begin">' + (Object.keys(answers).length ? 'Carry on' : 'Begin assessment') + '</button>' +
       (Object.keys(answers).length ? '<button type="button" class="btn" data-act="restart">Start again</button>' : '') +
@@ -631,7 +674,7 @@ function haltHTML(){
   return '<header class="app">' +
     '<div class="eyebrow-top">Oral Surgery \u00b7 Chairside support tool</div>' +
     '<h1 class="app">ASA Assessment</h1>' +
-    '<div class="byline">Developed by Aiden McCann \u00b7 v' + VERSION + '</div>' +
+    bylineHTML() +
     '</header>' +
     '<span class="eyebrow">Outside the scope of this tool</span>' +
     '<h2 class="res" tabindex="-1">Patient is under 16</h2>' +
@@ -648,7 +691,7 @@ function headerHTML(){
   return '<header class="app">' +
     '<div class="eyebrow-top">Oral Surgery · Chairside support tool</div>' +
     '<h1 class="app">ASA Assessment</h1>' +
-    '<div class="byline">Developed by Aiden McCann · v' + VERSION + '</div>' +
+    bylineHTML() +
     '</header>';
 }
 
@@ -675,6 +718,11 @@ function sectionHTML(){
   out += railHTML();
   out += '<h2 class="q" tabindex="-1">' + esc(sec.title) + '</h2>';
   if (sec.helper) out += '<p class="helper">' + esc(sec.helper) + '</p>';
+  var blank = clearPending(sec);
+  if (blank.length) {
+    out += '<div class="clearbar"><button type="button" class="btn-clear" data-act="clear">Asked, nothing of note \u00b7 ' + blank.length + '</button>' +
+      '<p class="clear-says">' + esc(sec.clear.says) + '</p></div>';
+  }
 
   sec.qs.forEach(function(q){
     out += '<div class="field" data-field="' + esc(q.id) + '">';
@@ -822,13 +870,82 @@ function resultHTML(){
   }
 
   out += '<div class="nav noprint">';
+  out += '<button type="button" class="btn primary" data-act="copy">Copy for the notes</button>';
+  out += '<button type="button" class="btn" data-act="print">Print</button>';
   out += '<button type="button" class="btn" data-act="back">Back to questions</button>';
   out += '<button type="button" class="btn" data-act="restart">Start again</button>';
   out += '</div>';
+  out += '<p class="copy-msg noprint" id="copy-msg" role="status"></p>';
 
   out += '<p class="attrib">The ASA Physical Status Classification System, including the class definitions and examples used here, is the work of the American Society of Anesthesiologists, last amended 13 December 2020, and is reproduced for clinical reference. ASA physical status is a clinical judgement made by the treating clinician; it is not derived from a score or formula.<br /><br />' +
     'Sedation setting guidance follows SDCEP, <em>Conscious Sedation in Dentistry</em>, 3rd edition (2017), the Intercollegiate Advisory Committee for Sedation in Dentistry, <em>Standards for Conscious Sedation in the Provision of Dental Care</em> (V1.1, 2020), and SAAD, <em>Guidance on Conscious Sedation for Dentistry</em> (2026). The full list is on the <a href="/about/#asa-assessment">About page</a>. This tool supports clinical assessment and does not replace it. It records no patient identifiers and stores nothing.</p>';
   return out;
+}
+
+/* The result as plain text for the clinical notes: what was found, what was asked
+   and not found, the grade and whose it is. It holds nothing that names the patient,
+   because nothing that names the patient is ever asked. */
+function notesText(){
+  var s = suggested, missing = gaps(), left = TOTAL_QUESTIONS - answeredCount();
+  var L = ["ASA physical status assessment", ""];
+  var sug = s.grade === 1 && left > 0 ? null : s.grade;
+  var g = confirmedGrade !== null ? confirmedGrade : sug;
+  if (confirmedGrade === null) {
+    L.push(sug === null ? "No grade suggested: the assessment is not complete." : "Suggested grade: " + ASA_CLASSES[sug].label + ". Not yet confirmed by the clinician.");
+  } else if (sug === null) {
+    L.push("Grade: " + ASA_CLASSES[g].label + ", assigned by the clinician.");
+  } else if (confirmedGrade === sug) {
+    L.push("Grade: " + ASA_CLASSES[g].label + ", confirmed by the clinician.");
+  } else {
+    L.push("Grade: " + ASA_CLASSES[g].label + ", chosen by the clinician. The tool suggested " + ASA_CLASSES[sug].label + ".");
+  }
+  if (g !== null) L.push(ASA_CLASSES[g].defn);
+
+  var found = [], none = [];
+  SECTIONS.forEach(function(sec){ sec.qs.forEach(function(q){
+    if (q.type === "bmi") { var b = bmiValue(); if (b !== null) found.push("BMI: " + b.toFixed(1)); return; }
+    if (answers[q.id] === undefined) return;
+    var opt = q.opts.filter(function(o){ return o.v === answers[q.id]; })[0];
+    if (/^(None|No)$/.test(opt.t)) none.push(q.label);
+    else found.push((q.short || q.label) + ": " + (/^[A-Z][a-z]/.test(opt.t) ? opt.t.charAt(0).toLowerCase() + opt.t.slice(1) : opt.t));
+  }); });
+  if (found.length) L.push("", "Recorded:"); found.forEach(function(t){ L.push("- " + t); });
+  if (none.length) L.push("", "Asked, and none: " + none.map(function(t){ return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }).join("; ") + ".");
+  if (missing.length) L.push("", "Not answered: " + missing.map(function(m){ return m.missing.join("; "); }).join("; ") + ".");
+
+  // The same rules as the result on screen: no setting while the grade rests on blanks.
+  var shown = confirmedGrade !== null ? confirmedGrade : (left > 0 && s.grade < 3 ? null : s.grade);
+  if (shown !== null && (answers.age16 === "yes" || shown >= 3)) L.push("", "Sedation setting: " + SETTING[shown].text);
+  if (s.flags.length) { L.push("", "Also consider:"); s.flags.forEach(function(f){ L.push("- " + f); }); }
+  if (s.soften) L.push("", s.soften);
+  L.push("", "Oral Surgery Assess, ASA Assessment. Guidance last checked " + CHECKED + ".");
+  return L.join("\n");
+}
+
+function copyNotes(){
+  var t = notesText();
+  function say(m){ var el = document.getElementById("copy-msg"); if (el) el.textContent = m; }
+  function done(){
+    say(confirmedGrade === null
+      ? "Copied, with the grade marked as not yet confirmed. To confirm it, choose it above and copy again."
+      : "Copied. Paste it into the notes.");
+  }
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = t; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (err) { say("Copy failed. Print the result instead."); }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+  else fallback();
+}
+
+/* A screen is drawn again after each answer, which took the keyboard off the button
+   just pressed. Put it back. */
+function refocus(sel){
+  var el = document.querySelector(sel);
+  if (el) el.focus({ preventScroll: true });
 }
 
 /* Which screen is on show. Answering a question re-renders the same screen, and
@@ -878,11 +995,13 @@ document.addEventListener("click", function(e){
     if (chosen && chosen.halt) { halted = true; try { history.pushState({ asa: 1, started: true, step: step, result: false, halt: true }, ""); } catch (err) {} render(); return; }
     if (showResult) { suggested = computeSuggestion(); }
     render();
+    refocus('[data-q="' + t.dataset.q + '"][data-v="' + t.dataset.v + '"]');
     return;
   }
   if (t.dataset.grade) {
     confirmedGrade = parseInt(t.dataset.grade, 10);
     render();
+    refocus('[data-grade="' + confirmedGrade + '"]');
     return;
   }
   var act = t.dataset.act;
@@ -910,6 +1029,15 @@ document.addEventListener("click", function(e){
       var first = box.querySelector("button, input");
       if (first) first.focus({ preventScroll: true });
     }
+  } else if (act === "clear") {
+    var sec = SECTIONS[step];
+    clearPending(sec).forEach(function(id){ answers[id] = sec.clear.set[id]; });
+    render();
+    refocus('.nav.pinned [data-act="' + (sectionGaps(step).length ? 'seek' : 'next') + '"]');
+  } else if (act === "copy") {
+    copyNotes();
+  } else if (act === "print") {
+    window.print();
   } else if (act === "begin") {
     started = true; remember(); render();
   } else if (act === "unhalt") {
@@ -988,6 +1116,8 @@ if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
+      <a href="/endocarditis/">Endocarditis</a>
+      <a href="/extraction-problems/">Problems after an extraction</a>
       <a href="/aftercare/">Patient leaflets</a>
       <a href="/videos/">Patient information videos</a>
     </nav>

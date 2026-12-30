@@ -321,7 +321,7 @@ section('Page');
   ui.drug('apixaban'); ui.proc('flap');
   const t = win.__ac.planText();
   ok('the copied plan carries the headline and the dose instruction', /Adjust the dose on the day/.test(t) && /Miss the morning dose of apixaban/.test(t));
-  ok('and the version', /v0\.3\.2/.test(t));
+  ok('and the date the guidance was checked, with no version number', /Guidance last checked 24 December 2026\.$/.test(t) && !/v\d+\.\d/.test(t) && doc.querySelector('#checked').textContent === '24 December 2026', t.slice(-160));
   doc.querySelector('#clear').click();
   ok('one tap on Clear only arms it', !/Select the patient/.test(ui.result()) && /Tap again/.test(doc.querySelector('#clear').textContent));
   ok('the pinned answer shows while the plan is out of view', !!doc.querySelector('.peek') && /\S/.test(doc.querySelector('.peek-v').textContent));

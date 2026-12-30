@@ -208,6 +208,7 @@
   .tool-about h2 { display:flex; align-items:center; gap:12px; margin:0 0 4px; font-family:var(--serif); font-size:20px; }
   .tool-about h2 svg { width:32px; height:32px; flex-shrink:0; }
   .tool-about .ver { font-family:var(--mono); font-size:11.5px; color:var(--muted); letter-spacing:.04em; }
+  .tool-about .ver span { display:inline-block; margin-right:14px; }
   .tool-about dl { margin:12px 0 0; }
   .tool-about dt { font-family:var(--mono); font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-top:12px; }
   .tool-about dd { margin:4px 0 0; font-size:14.5px; line-height:1.65; color:var(--ink); }
@@ -224,6 +225,22 @@
     body { background:#fff !important; }
     .shell { padding:0; }
     .card { break-inside:avoid; }
+    /* A plan is often longer than what is left of the page, and was sent whole to the
+       next one, leaving the title on a sheet by itself. It may be divided, but not in
+       the middle of a point or straight after a heading. */
+    .card.result { break-inside:auto; padding:12px 18px; margin-bottom:8px; }
+    .plan-sec { margin-top:9px; padding-top:7px; }
+    .plan-sec.warn, .plan-sec.key, .plan-sec.stop { padding:7px 12px; break-inside:avoid; }
+    .plan-sec h3 { margin-bottom:5px; break-after:avoid; }
+    .plan-sec li { font-size:13.4px; line-height:1.4; margin-bottom:3px; break-inside:avoid; }
+    .wrap-narrow { max-width:none; }
+    .result .res-head { font-size:21px; }
+    .result .res-sub { font-size:14px; line-height:1.5; margin-top:5px; }
+    header.app { margin-bottom:12px; }
+    h1.app { font-size:25px; margin-top:3px; }
+    .byline { display:inline-block; margin:2px 16px 0 0; }
+    .result .res-eyebrow { display:none; }
+    .disclaimer { font-size:12px; line-height:1.5; padding-top:10px; break-inside:avoid; }
     .med-group, #card-drugs, #card-proc, #card-patient, #card-detail, p.intro { display:none !important; }
   }
 
@@ -257,6 +274,18 @@
   .lf-title { font-family:var(--serif); font-size:27px; font-weight:700; margin:4px 0 0; line-height:1.2; color:var(--navy); }
   .lf-sub { font-size:15px; color:var(--soft); margin:4px 0 0; }
   .lf-appt { display:none; }
+  .lf-acts { display:flex; flex-wrap:wrap; gap:8px; }
+  .lf-watch { display:inline-flex; align-items:center; min-height:44px; margin-bottom:-8px; font-size:14.5px; font-weight:600; color:var(--accent); text-decoration:none; }
+  .lf-watch::after { content:"\2192"; margin-left:5px; }
+  .lf-watch:hover { text-decoration:underline; }
+  .lf-watch:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .lf-code { display:none; }   /* on paper only: see the print rules */
+  /* Read on a patient's own phone, nobody has filled these in. Paper keeps the blank, to write on. */
+  @media screen {
+    .lf-contact .v[data-fill]:empty::before { font-weight:400; color:var(--soft); }
+    .lf-contact .v[data-fill="p-name"]:empty::before { content:"Your dental practice"; }
+    .lf-contact .v[data-fill="p-phone"]:empty::before { content:"Its usual number"; }
+  }
   .lf-print { border:1.5px solid var(--chip-line); background:var(--tint-soft); border-radius:8px; padding:4px 14px 12px; margin:16px 0 0; }
   .lf-print h3 { font-size:15px; font-weight:600; color:var(--navy); margin:10px 0 8px; }
   .lf-print p { font-size:13.5px; line-height:1.5; color:var(--soft); margin:10px 0 0; }
@@ -292,6 +321,8 @@
     .lf-cols, .lf-contact, .lf-contact.two { grid-template-columns:1fr; }
     .lf-two { columns:1; }
     .lf-btns { flex-direction:column; }
+    .lf-acts { width:100%; }
+    .lf-acts button { flex:1 1 150px; justify-content:center; }
   }
   @media print {
     @page { size:A4; margin:12mm; }
@@ -319,9 +350,17 @@
     body:not([data-eat]) #leaflet-before :is(li, p) { font-size:14px; }
     body:not([data-eat]) #leaflet-before .lf-ask { font-size:14px; }
     /* A box to write the appointment in, where the print button is on screen */
-    .lf-appt { display:block; width:215px; min-height:56px; border:1.5px solid var(--navy); border-radius:8px; padding:7px 11px;
+    .lf-appt { display:block; width:182px; min-height:50px; border:1.5px solid var(--navy); border-radius:8px; padding:6px 10px;
       font-family:var(--mono); font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
     .lf-top { flex-wrap:nowrap; padding-bottom:11px; }
+    .lf-top > div:first-child { flex:1 1 auto; }
+    /* The video's code, 22 mm wide with its margin, which is what a phone needs to read it */
+    .lf-code { display:flex; align-items:center; gap:2px; flex:none; margin:-9px -8px -9px 0; }
+    .lf-code span { width:112px; text-align:right; font-size:12px; line-height:1.3; color:var(--soft); }
+    .lf-code.with-appt { margin-right:0; align-items:flex-start; }
+    .lf-code.with-appt > div { margin-top:9px; }
+    .lf-code.with-appt span { display:block; width:auto; text-align:left; margin-top:4px; }
+    .lf-code svg { width:84px; height:84px; flex:none; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     /* One line of eating and drinking advice when a button chose it; all of
        them, with boxes to tick, when it did not. */
     body[data-eat] .lf-ask, body[data-eat] .lf-ticks li, body[data-eat] .tick { display:none !important; }
@@ -337,6 +376,24 @@
     .lf-sub { font-size:15px; }
     .lf-box, .lf-contact > div { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   }
+  /* Codes to scan (30 Dec 2026): see codes.js. */
+  .btn-code { display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:600; color:var(--navy); background:var(--surface);
+    border:1.5px solid var(--chip-line); border-radius:8px; min-height:44px; padding:0 16px; }
+  .btn-code[hidden] { display:none; }
+  .btn-code svg { width:17px; height:17px; flex:none; }
+  .btn-code:hover { border-color:var(--navy); background:var(--tint-soft); }
+  .btn-code:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .code-box { width:min(400px, calc(100vw - 32px)); max-height:calc(100vh - 24px); overflow:auto; padding:22px 22px 20px; border:0; border-radius:14px; background:#fff; color:var(--ink);
+    text-align:center; box-shadow:0 18px 60px rgba(15,47,99,.35); }
+  .code-box:not([open]) { display:none; }
+  .code-box::backdrop { background:rgba(15,47,99,.55); }
+  .code-box h2 { font-family:var(--serif); font-size:21px; font-weight:600; line-height:1.3; color:var(--navy); margin:0; }
+  .code-box h2:focus { outline:none; }
+  .code-box p { font-size:15px; line-height:1.55; color:var(--ink); margin:8px 0 0; }
+  .code-box .code-small { font-size:13px; color:var(--soft); margin:0 0 16px; }
+  .code-pic svg { display:block; width:min(300px, 100%); height:auto; margin:4px auto 0; }
+  .code-box button { width:100%; min-height:48px; font-size:15px; }
+  @media print { .code-box { display:none !important; } }
 </style>
 
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
@@ -446,7 +503,9 @@
   .ostb::-webkit-scrollbar { display:none; }
   .ostb a { white-space:nowrap; flex-shrink:0; }
   .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
-  @media (max-width: 1240px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  @media (max-width: 1430px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
+  @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
 </head>
 <body>
@@ -490,13 +549,15 @@
   <a href="/asa-assessment/">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
   <a href="/mronj/">MRONJ</a>
+  <a href="/endocarditis/">Endocarditis</a>
+  <a href="/extraction-problems/">Post-extraction</a>
   <a href="/aftercare/" aria-current="page">Leaflets</a>
   <a href="/videos/">Videos</a>
   <a href="/#sign-in">Sign-in tools</a>
 </nav>
 <script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script>
 
-<div class="shell">
+<main class="shell">
 <div class="wrap-narrow">
 
   <header class="app noprint">
@@ -505,13 +566,14 @@
     <div class="byline">Developed by Aiden McCann</div>
   </header>
 
-  <p class="intro noprint">Five leaflets in plain English, one page each. Add your practice's details below and they
-    appear on all of them; leave them blank to write them in by hand. Nothing you type here is saved. There are also
-    <a href="/videos/">seven patient information videos</a>, on IV sedation, lower wisdom tooth surgery and dental implants.</p>
+  <p class="intro noprint">Five leaflets in plain English, one page each. Print one, or press &ldquo;Code to scan&rdquo;
+    and the patient can open it on their own phone. There are also <a href="/videos/">seven patient information
+    videos</a>, on IV sedation, lower wisdom tooth surgery and dental implants.</p>
 
   <section class="card noprint">
     <h2 class="block">Your practice's details</h2>
-    <p class="lede">Optional. Printed in the contact box at the foot of each leaflet.</p>
+    <p class="lede">Optional. Printed in the contact box at the foot of each leaflet. Leave them blank to write them in
+      by hand. Nothing you type here is saved.</p>
     <div class="field"><label class="field-label" for="p-name">Practice name</label>
       <input class="text-in" id="p-name" type="text" autocomplete="organization" maxlength="80" /></div>
     <div class="field"><label class="field-label" for="p-phone">Phone number</label>
@@ -532,8 +594,13 @@
         <div class="lf-eyebrow">Patient information</div>
         <h2 class="lf-title" id="lx-title">After your extraction</h2>
         <p class="lf-sub">How to look after your mouth after having a tooth out</p>
+        <a class="lf-watch noprint" href="/videos/#wisdom-tooth-day">Lower wisdom tooth out? Watch the video</a>
       </div>
-      <button type="button" class="btn-primary noprint" data-print="extraction">Print this leaflet</button>
+      <div class="lf-acts noprint">
+        <button type="button" class="btn-primary" data-print="extraction">Print this leaflet</button>
+        <button type="button" class="btn-code noprint" hidden data-code="leaflet-extraction" aria-label="Code to scan: After your extraction"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M2 2h8v8H2z M4 4v4h4V4z M14 2h8v8h-8z M16 4v4h4V4z M2 14h8v8H2z M4 16v4h4v-4z M14 14h3v3h-3z M19 14h3v3h-3z M14 19h3v3h-3z M19 19h3v3h-3z"/></svg>Code to scan</button>
+      </div>
+      <div class="lf-code"><span>Lower wisdom tooth out? Scan to watch the video</span><svg viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="Code to scan for the video"><rect width="41" height="41" fill="#fff"/><path fill="#0F2F63" d="M4 4h7v1h-7zM13 4h1v1h-1zM15 4h1v1h-1zM23 4h2v1h-2zM26 4h2v1h-2zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h3v1h-3zM19 5h2v1h-2zM22 5h1v1h-1zM24 5h3v1h-3zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h4v1h-4zM18 6h3v1h-3zM23 6h1v1h-1zM25 6h4v1h-4zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h3v1h-3zM21 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM16 8h5v1h-5zM23 8h6v1h-6zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h2v1h-2zM17 9h2v1h-2zM21 9h2v1h-2zM25 9h2v1h-2zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h4v1h-4zM18 11h1v1h-1zM20 11h1v1h-1zM24 11h3v1h-3zM4 12h1v1h-1zM6 12h5v1h-5zM15 12h1v1h-1zM17 12h2v1h-2zM21 12h1v1h-1zM24 12h1v1h-1zM26 12h2v1h-2zM30 12h5v1h-5zM5 13h2v1h-2zM8 13h2v1h-2zM11 13h1v1h-1zM15 13h1v1h-1zM17 13h2v1h-2zM20 13h8v1h-8zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM5 14h3v1h-3zM9 14h2v1h-2zM13 14h8v1h-8zM22 14h1v1h-1zM24 14h3v1h-3zM28 14h2v1h-2zM32 14h1v1h-1zM34 14h2v1h-2zM5 15h2v1h-2zM8 15h1v1h-1zM17 15h1v1h-1zM20 15h1v1h-1zM25 15h1v1h-1zM29 15h2v1h-2zM32 15h3v1h-3zM4 16h4v1h-4zM9 16h3v1h-3zM13 16h2v1h-2zM16 16h1v1h-1zM18 16h1v1h-1zM20 16h1v1h-1zM22 16h1v1h-1zM26 16h4v1h-4zM32 16h2v1h-2zM35 16h1v1h-1zM4 17h2v1h-2zM8 17h1v1h-1zM12 17h1v1h-1zM14 17h2v1h-2zM19 17h1v1h-1zM22 17h4v1h-4zM27 17h1v1h-1zM30 17h1v1h-1zM33 17h4v1h-4zM5 18h2v1h-2zM8 18h6v1h-6zM16 18h1v1h-1zM18 18h3v1h-3zM24 18h1v1h-1zM29 18h2v1h-2zM32 18h4v1h-4zM5 19h1v1h-1zM11 19h2v1h-2zM14 19h1v1h-1zM18 19h2v1h-2zM24 19h2v1h-2zM27 19h1v1h-1zM29 19h3v1h-3zM33 19h2v1h-2zM5 20h2v1h-2zM8 20h1v1h-1zM10 20h1v1h-1zM12 20h2v1h-2zM15 20h1v1h-1zM19 20h1v1h-1zM21 20h1v1h-1zM23 20h1v1h-1zM26 20h4v1h-4zM31 20h2v1h-2zM36 20h1v1h-1zM6 21h1v1h-1zM12 21h1v1h-1zM15 21h1v1h-1zM20 21h1v1h-1zM23 21h2v1h-2zM27 21h1v1h-1zM30 21h2v1h-2zM33 21h2v1h-2zM36 21h1v1h-1zM4 22h1v1h-1zM6 22h1v1h-1zM8 22h3v1h-3zM13 22h1v1h-1zM16 22h5v1h-5zM22 22h1v1h-1zM24 22h1v1h-1zM26 22h1v1h-1zM30 22h3v1h-3zM34 22h2v1h-2zM4 23h1v1h-1zM7 23h1v1h-1zM11 23h1v1h-1zM13 23h6v1h-6zM22 23h1v1h-1zM25 23h2v1h-2zM28 23h2v1h-2zM31 23h5v1h-5zM9 24h5v1h-5zM15 24h3v1h-3zM19 24h1v1h-1zM22 24h2v1h-2zM26 24h1v1h-1zM28 24h2v1h-2zM31 24h3v1h-3zM36 24h1v1h-1zM4 25h3v1h-3zM8 25h1v1h-1zM12 25h1v1h-1zM15 25h1v1h-1zM17 25h4v1h-4zM22 25h2v1h-2zM25 25h1v1h-1zM27 25h1v1h-1zM29 25h3v1h-3zM33 25h1v1h-1zM36 25h1v1h-1zM4 26h1v1h-1zM8 26h1v1h-1zM10 26h1v1h-1zM13 26h1v1h-1zM15 26h1v1h-1zM17 26h2v1h-2zM21 26h2v1h-2zM26 26h1v1h-1zM28 26h3v1h-3zM32 26h2v1h-2zM35 26h1v1h-1zM4 27h1v1h-1zM11 27h3v1h-3zM15 27h1v1h-1zM17 27h1v1h-1zM20 27h1v1h-1zM25 27h2v1h-2zM29 27h2v1h-2zM32 27h3v1h-3zM36 27h1v1h-1zM4 28h1v1h-1zM6 28h1v1h-1zM10 28h1v1h-1zM12 28h2v1h-2zM15 28h2v1h-2zM18 28h1v1h-1zM21 28h1v1h-1zM23 28h2v1h-2zM26 28h1v1h-1zM28 28h6v1h-6zM35 28h1v1h-1zM12 29h1v1h-1zM15 29h1v1h-1zM17 29h2v1h-2zM20 29h2v1h-2zM23 29h2v1h-2zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM36 29h1v1h-1zM4 30h7v1h-7zM15 30h2v1h-2zM19 30h1v1h-1zM21 30h1v1h-1zM26 30h3v1h-3zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h3v1h-3zM18 31h1v1h-1zM20 31h4v1h-4zM25 31h4v1h-4zM32 31h3v1h-3zM36 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h4v1h-4zM17 32h2v1h-2zM20 32h1v1h-1zM26 32h1v1h-1zM28 32h6v1h-6zM35 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h3v1h-3zM16 33h1v1h-1zM18 33h2v1h-2zM22 33h5v1h-5zM29 33h1v1h-1zM32 33h1v1h-1zM34 33h3v1h-3zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h1v1h-1zM14 34h1v1h-1zM17 34h1v1h-1zM19 34h4v1h-4zM25 34h2v1h-2zM28 34h4v1h-4zM33 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h1v1h-1zM19 35h1v1h-1zM24 35h3v1h-3zM32 35h1v1h-1zM34 35h1v1h-1zM4 36h7v1h-7zM12 36h2v1h-2zM16 36h1v1h-1zM18 36h2v1h-2zM21 36h2v1h-2zM24 36h1v1h-1zM26 36h6v1h-6zM35 36h1v1h-1z"/></svg></div>
     </div>
 
     <div class="lf-cols">
@@ -616,8 +683,13 @@
         <div class="lf-eyebrow">Patient information</div>
         <h2 class="lf-title" id="li-title">After your implant surgery</h2>
         <p class="lf-sub">How to look after your mouth while a dental implant heals</p>
+        <a class="lf-watch noprint" href="/videos/#implant-day">Watch the video</a>
       </div>
-      <button type="button" class="btn-primary noprint" data-print="implant">Print this leaflet</button>
+      <div class="lf-acts noprint">
+        <button type="button" class="btn-primary" data-print="implant">Print this leaflet</button>
+        <button type="button" class="btn-code noprint" hidden data-code="leaflet-implant" aria-label="Code to scan: After your implant surgery"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M2 2h8v8H2z M4 4v4h4V4z M14 2h8v8h-8z M16 4v4h4V4z M2 14h8v8H2z M4 16v4h4v-4z M14 14h3v3h-3z M19 14h3v3h-3z M14 19h3v3h-3z M19 19h3v3h-3z"/></svg>Code to scan</button>
+      </div>
+      <div class="lf-code"><span>Scan to watch the video</span><svg viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="Code to scan for the video"><rect width="41" height="41" fill="#fff"/><path fill="#0F2F63" d="M4 4h7v1h-7zM13 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM25 4h1v1h-1zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h3v1h-3zM17 5h2v1h-2zM20 5h2v1h-2zM24 5h1v1h-1zM26 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h4v1h-4zM17 6h1v1h-1zM19 6h5v1h-5zM25 6h1v1h-1zM27 6h2v1h-2zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM15 7h2v1h-2zM19 7h1v1h-1zM25 7h2v1h-2zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM17 8h1v1h-1zM19 8h1v1h-1zM22 8h1v1h-1zM25 8h1v1h-1zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM17 9h2v1h-2zM20 9h3v1h-3zM24 9h1v1h-1zM26 9h1v1h-1zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h3v1h-3zM16 11h1v1h-1zM18 11h1v1h-1zM26 11h2v1h-2zM4 12h1v1h-1zM10 12h1v1h-1zM12 12h1v1h-1zM16 12h4v1h-4zM21 12h1v1h-1zM24 12h1v1h-1zM26 12h2v1h-2zM29 12h2v1h-2zM33 12h3v1h-3zM4 13h1v1h-1zM6 13h2v1h-2zM11 13h4v1h-4zM19 13h1v1h-1zM22 13h2v1h-2zM25 13h1v1h-1zM27 13h1v1h-1zM32 13h3v1h-3zM4 14h1v1h-1zM7 14h1v1h-1zM10 14h2v1h-2zM16 14h1v1h-1zM19 14h2v1h-2zM22 14h1v1h-1zM24 14h3v1h-3zM28 14h1v1h-1zM30 14h1v1h-1zM32 14h1v1h-1zM34 14h2v1h-2zM4 15h2v1h-2zM8 15h1v1h-1zM11 15h1v1h-1zM13 15h1v1h-1zM15 15h2v1h-2zM18 15h3v1h-3zM26 15h1v1h-1zM29 15h1v1h-1zM31 15h4v1h-4zM4 16h3v1h-3zM9 16h2v1h-2zM12 16h3v1h-3zM16 16h3v1h-3zM20 16h5v1h-5zM28 16h1v1h-1zM30 16h2v1h-2zM36 16h1v1h-1zM6 17h1v1h-1zM8 17h1v1h-1zM13 17h2v1h-2zM17 17h2v1h-2zM20 17h1v1h-1zM24 17h1v1h-1zM27 17h1v1h-1zM30 17h2v1h-2zM33 17h4v1h-4zM4 18h3v1h-3zM8 18h3v1h-3zM14 18h1v1h-1zM18 18h1v1h-1zM23 18h1v1h-1zM29 18h2v1h-2zM32 18h4v1h-4zM4 19h1v1h-1zM6 19h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM13 19h2v1h-2zM16 19h1v1h-1zM19 19h1v1h-1zM23 19h1v1h-1zM26 19h1v1h-1zM28 19h2v1h-2zM32 19h3v1h-3zM36 19h1v1h-1zM4 20h4v1h-4zM10 20h1v1h-1zM13 20h2v1h-2zM21 20h1v1h-1zM23 20h1v1h-1zM26 20h1v1h-1zM28 20h2v1h-2zM31 20h2v1h-2zM36 20h1v1h-1zM4 21h1v1h-1zM6 21h2v1h-2zM11 21h3v1h-3zM16 21h6v1h-6zM23 21h2v1h-2zM27 21h1v1h-1zM30 21h1v1h-1zM33 21h2v1h-2zM36 21h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM10 22h1v1h-1zM13 22h1v1h-1zM15 22h2v1h-2zM19 22h1v1h-1zM23 22h1v1h-1zM25 22h1v1h-1zM27 22h1v1h-1zM31 22h1v1h-1zM33 22h2v1h-2zM36 22h1v1h-1zM4 23h1v1h-1zM7 23h2v1h-2zM12 23h2v1h-2zM16 23h1v1h-1zM19 23h1v1h-1zM21 23h2v1h-2zM28 23h2v1h-2zM32 23h4v1h-4zM6 24h6v1h-6zM14 24h1v1h-1zM16 24h1v1h-1zM18 24h3v1h-3zM23 24h1v1h-1zM26 24h1v1h-1zM28 24h2v1h-2zM31 24h3v1h-3zM36 24h1v1h-1zM4 25h2v1h-2zM7 25h1v1h-1zM11 25h2v1h-2zM15 25h1v1h-1zM17 25h1v1h-1zM20 25h1v1h-1zM22 25h1v1h-1zM24 25h1v1h-1zM26 25h2v1h-2zM29 25h1v1h-1zM32 25h2v1h-2zM4 26h1v1h-1zM8 26h3v1h-3zM12 26h4v1h-4zM18 26h5v1h-5zM26 26h1v1h-1zM28 26h3v1h-3zM32 26h2v1h-2zM35 26h1v1h-1zM4 27h1v1h-1zM6 27h3v1h-3zM14 27h2v1h-2zM18 27h1v1h-1zM26 27h1v1h-1zM29 27h7v1h-7zM4 28h2v1h-2zM7 28h1v1h-1zM9 28h5v1h-5zM15 28h2v1h-2zM18 28h3v1h-3zM23 28h1v1h-1zM28 28h5v1h-5zM35 28h2v1h-2zM12 29h1v1h-1zM15 29h3v1h-3zM19 29h2v1h-2zM23 29h2v1h-2zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM36 29h1v1h-1zM4 30h7v1h-7zM13 30h1v1h-1zM15 30h1v1h-1zM17 30h1v1h-1zM19 30h1v1h-1zM22 30h1v1h-1zM25 30h1v1h-1zM27 30h2v1h-2zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h2v1h-2zM18 31h2v1h-2zM23 31h2v1h-2zM27 31h2v1h-2zM32 31h3v1h-3zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM13 32h2v1h-2zM17 32h2v1h-2zM22 32h1v1h-1zM26 32h1v1h-1zM28 32h6v1h-6zM35 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM13 33h3v1h-3zM18 33h1v1h-1zM20 33h1v1h-1zM26 33h1v1h-1zM29 33h1v1h-1zM31 33h2v1h-2zM34 33h3v1h-3zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM14 34h1v1h-1zM16 34h1v1h-1zM18 34h1v1h-1zM20 34h1v1h-1zM22 34h2v1h-2zM25 34h1v1h-1zM27 34h2v1h-2zM31 34h2v1h-2zM35 34h2v1h-2zM4 35h1v1h-1zM10 35h1v1h-1zM14 35h1v1h-1zM17 35h4v1h-4zM26 35h1v1h-1zM31 35h2v1h-2zM34 35h1v1h-1zM4 36h7v1h-7zM12 36h3v1h-3zM16 36h1v1h-1zM18 36h1v1h-1zM21 36h4v1h-4zM26 36h3v1h-3zM31 36h1v1h-1zM35 36h1v1h-1z"/></svg></div>
     </div>
 
     <div class="lf-cols">
@@ -709,8 +781,12 @@
         <div class="lf-eyebrow">Patient information</div>
         <h2 class="lf-title" id="lb-title">Before your sedation</h2>
         <p class="lf-sub">How to get ready for sedation through a vein (IV sedation)</p>
+        <a class="lf-watch noprint" href="/videos/#iv-sedation">Watch the video</a>
       </div>
-      <div class="lf-appt">Your appointment</div>
+      <div class="lf-acts noprint">
+        <button type="button" class="btn-code noprint" hidden data-code="leaflet-before" aria-label="Code to scan: Before your sedation"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M2 2h8v8H2z M4 4v4h4V4z M14 2h8v8h-8z M16 4v4h4V4z M2 14h8v8H2z M4 16v4h4v-4z M14 14h3v3h-3z M19 14h3v3h-3z M14 19h3v3h-3z M19 19h3v3h-3z"/></svg>Code to scan</button>
+      </div>
+      <div class="lf-code with-appt"><svg viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="Code to scan for the video"><rect width="41" height="41" fill="#fff"/><path fill="#0F2F63" d="M4 4h7v1h-7zM12 4h4v1h-4zM18 4h2v1h-2zM21 4h1v1h-1zM26 4h2v1h-2zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM14 5h1v1h-1zM20 5h2v1h-2zM23 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM14 6h1v1h-1zM16 6h2v1h-2zM19 6h1v1h-1zM23 6h1v1h-1zM25 6h1v1h-1zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h3v1h-3zM18 7h1v1h-1zM21 7h2v1h-2zM24 7h1v1h-1zM27 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h3v1h-3zM16 8h1v1h-1zM18 8h1v1h-1zM22 8h3v1h-3zM26 8h2v1h-2zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM16 9h1v1h-1zM20 9h4v1h-4zM26 9h1v1h-1zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h1v1h-1zM16 11h1v1h-1zM18 11h5v1h-5zM25 11h1v1h-1zM27 11h2v1h-2zM4 12h1v1h-1zM8 12h1v1h-1zM10 12h4v1h-4zM16 12h1v1h-1zM21 12h1v1h-1zM23 12h1v1h-1zM25 12h2v1h-2zM29 12h5v1h-5zM36 12h1v1h-1zM4 13h5v1h-5zM12 13h1v1h-1zM17 13h1v1h-1zM19 13h2v1h-2zM22 13h1v1h-1zM26 13h2v1h-2zM29 13h1v1h-1zM33 13h3v1h-3zM4 14h2v1h-2zM7 14h5v1h-5zM13 14h3v1h-3zM19 14h1v1h-1zM21 14h1v1h-1zM24 14h2v1h-2zM27 14h1v1h-1zM30 14h1v1h-1zM33 14h1v1h-1zM35 14h1v1h-1zM5 15h1v1h-1zM7 15h2v1h-2zM11 15h1v1h-1zM14 15h1v1h-1zM18 15h1v1h-1zM21 15h2v1h-2zM25 15h5v1h-5zM4 16h1v1h-1zM6 16h1v1h-1zM9 16h2v1h-2zM12 16h2v1h-2zM15 16h1v1h-1zM17 16h3v1h-3zM22 16h7v1h-7zM30 16h1v1h-1zM32 16h2v1h-2zM36 16h1v1h-1zM8 17h1v1h-1zM11 17h1v1h-1zM13 17h1v1h-1zM16 17h1v1h-1zM20 17h1v1h-1zM23 17h1v1h-1zM27 17h1v1h-1zM31 17h1v1h-1zM33 17h2v1h-2zM5 18h1v1h-1zM10 18h2v1h-2zM15 18h1v1h-1zM18 18h1v1h-1zM20 18h4v1h-4zM26 18h5v1h-5zM35 18h1v1h-1zM11 19h2v1h-2zM14 19h1v1h-1zM16 19h1v1h-1zM18 19h1v1h-1zM21 19h12v1h-12zM4 20h1v1h-1zM6 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM14 20h1v1h-1zM17 20h3v1h-3zM21 20h1v1h-1zM24 20h3v1h-3zM28 20h1v1h-1zM30 20h1v1h-1zM32 20h1v1h-1zM35 20h1v1h-1zM4 21h2v1h-2zM7 21h1v1h-1zM13 21h1v1h-1zM16 21h1v1h-1zM19 21h3v1h-3zM25 21h1v1h-1zM27 21h1v1h-1zM29 21h1v1h-1zM33 21h3v1h-3zM4 22h2v1h-2zM9 22h7v1h-7zM17 22h1v1h-1zM19 22h1v1h-1zM22 22h1v1h-1zM24 22h6v1h-6zM31 22h1v1h-1zM33 22h1v1h-1zM35 22h1v1h-1zM8 23h1v1h-1zM12 23h4v1h-4zM17 23h2v1h-2zM20 23h1v1h-1zM25 23h1v1h-1zM27 23h1v1h-1zM30 23h2v1h-2zM35 23h1v1h-1zM4 24h1v1h-1zM7 24h2v1h-2zM10 24h1v1h-1zM14 24h1v1h-1zM16 24h2v1h-2zM20 24h1v1h-1zM24 24h3v1h-3zM28 24h3v1h-3zM32 24h2v1h-2zM35 24h1v1h-1zM4 25h2v1h-2zM8 25h1v1h-1zM14 25h3v1h-3zM22 25h3v1h-3zM27 25h1v1h-1zM29 25h1v1h-1zM33 25h1v1h-1zM35 25h1v1h-1zM6 26h1v1h-1zM10 26h1v1h-1zM12 26h2v1h-2zM15 26h2v1h-2zM18 26h2v1h-2zM27 26h4v1h-4zM34 26h2v1h-2zM6 27h1v1h-1zM9 27h1v1h-1zM11 27h1v1h-1zM13 27h1v1h-1zM16 27h1v1h-1zM18 27h5v1h-5zM25 27h1v1h-1zM29 27h2v1h-2zM35 27h1v1h-1zM4 28h3v1h-3zM8 28h1v1h-1zM10 28h3v1h-3zM14 28h3v1h-3zM18 28h1v1h-1zM21 28h1v1h-1zM23 28h1v1h-1zM25 28h2v1h-2zM28 28h6v1h-6zM35 28h2v1h-2zM12 29h1v1h-1zM15 29h6v1h-6zM25 29h1v1h-1zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h2v1h-2zM4 30h7v1h-7zM12 30h2v1h-2zM16 30h2v1h-2zM19 30h3v1h-3zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h2v1h-2zM35 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h2v1h-2zM21 31h3v1h-3zM25 31h1v1h-1zM28 31h1v1h-1zM32 31h1v1h-1zM36 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h1v1h-1zM18 32h2v1h-2zM22 32h5v1h-5zM28 32h6v1h-6zM36 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM13 33h1v1h-1zM15 33h4v1h-4zM20 33h1v1h-1zM23 33h2v1h-2zM30 33h3v1h-3zM34 33h1v1h-1zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM14 34h1v1h-1zM17 34h1v1h-1zM20 34h1v1h-1zM25 34h1v1h-1zM27 34h1v1h-1zM29 34h4v1h-4zM34 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h1v1h-1zM15 35h1v1h-1zM17 35h2v1h-2zM21 35h5v1h-5zM28 35h3v1h-3zM33 35h1v1h-1zM4 36h7v1h-7zM12 36h1v1h-1zM14 36h1v1h-1zM16 36h2v1h-2zM19 36h1v1h-1zM21 36h2v1h-2zM25 36h4v1h-4zM30 36h1v1h-1zM36 36h1v1h-1z"/></svg><div><div class="lf-appt">Your appointment</div><span>Scan the code to watch the video</span></div></div>
     </div>
 
     <div class="lf-print noprint" role="group" aria-labelledby="lb-print">
@@ -814,9 +890,13 @@
         <div class="lf-eyebrow">Information for the escort</div>
         <h2 class="lf-title" id="le-title">Being a sedation escort</h2>
         <p class="lf-sub">For the adult who takes the patient home and stays with them</p>
+        <a class="lf-watch noprint" href="/videos/#escort">Watch the video</a>
       </div>
-      <button type="button" class="btn-primary noprint" data-print="escort">Print this leaflet</button>
-      <div class="lf-appt">Their appointment</div>
+      <div class="lf-acts noprint">
+        <button type="button" class="btn-primary" data-print="escort">Print this leaflet</button>
+        <button type="button" class="btn-code noprint" hidden data-code="leaflet-escort" aria-label="Code to scan: Being a sedation escort"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M2 2h8v8H2z M4 4v4h4V4z M14 2h8v8h-8z M16 4v4h4V4z M2 14h8v8H2z M4 16v4h4v-4z M14 14h3v3h-3z M19 14h3v3h-3z M14 19h3v3h-3z M19 19h3v3h-3z"/></svg>Code to scan</button>
+      </div>
+      <div class="lf-code with-appt"><svg viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="Code to scan for the video"><rect width="41" height="41" fill="#fff"/><path fill="#0F2F63" d="M4 4h7v1h-7zM12 4h3v1h-3zM18 4h3v1h-3zM23 4h2v1h-2zM26 4h2v1h-2zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM16 5h3v1h-3zM20 5h1v1h-1zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h1v1h-1zM15 6h1v1h-1zM17 6h2v1h-2zM22 6h2v1h-2zM25 6h4v1h-4zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h2v1h-2zM16 7h1v1h-1zM18 7h1v1h-1zM20 7h1v1h-1zM22 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM18 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM25 8h1v1h-1zM27 8h2v1h-2zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h2v1h-2zM16 9h1v1h-1zM18 9h5v1h-5zM25 9h2v1h-2zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM14 11h2v1h-2zM19 11h1v1h-1zM24 11h5v1h-5zM5 12h7v1h-7zM15 12h1v1h-1zM17 12h1v1h-1zM20 12h2v1h-2zM24 12h1v1h-1zM26 12h1v1h-1zM31 12h2v1h-2zM36 12h1v1h-1zM5 13h1v1h-1zM9 13h1v1h-1zM12 13h1v1h-1zM14 13h4v1h-4zM20 13h8v1h-8zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM9 14h4v1h-4zM15 14h1v1h-1zM18 14h1v1h-1zM21 14h1v1h-1zM24 14h1v1h-1zM28 14h2v1h-2zM32 14h1v1h-1zM34 14h1v1h-1zM4 15h4v1h-4zM11 15h7v1h-7zM20 15h3v1h-3zM25 15h2v1h-2zM30 15h1v1h-1zM32 15h5v1h-5zM4 16h1v1h-1zM9 16h2v1h-2zM12 16h2v1h-2zM15 16h3v1h-3zM19 16h2v1h-2zM24 16h1v1h-1zM26 16h2v1h-2zM29 16h1v1h-1zM32 16h2v1h-2zM4 17h1v1h-1zM6 17h3v1h-3zM12 17h1v1h-1zM14 17h1v1h-1zM18 17h1v1h-1zM22 17h4v1h-4zM27 17h1v1h-1zM30 17h1v1h-1zM33 17h1v1h-1zM35 17h2v1h-2zM4 18h2v1h-2zM8 18h1v1h-1zM10 18h1v1h-1zM12 18h2v1h-2zM15 18h7v1h-7zM29 18h2v1h-2zM32 18h1v1h-1zM35 18h1v1h-1zM6 19h4v1h-4zM11 19h2v1h-2zM17 19h2v1h-2zM20 19h4v1h-4zM25 19h1v1h-1zM27 19h1v1h-1zM29 19h2v1h-2zM32 19h3v1h-3zM4 20h2v1h-2zM7 20h1v1h-1zM9 20h2v1h-2zM15 20h1v1h-1zM18 20h1v1h-1zM26 20h4v1h-4zM31 20h2v1h-2zM36 20h1v1h-1zM4 21h5v1h-5zM11 21h1v1h-1zM19 21h2v1h-2zM23 21h3v1h-3zM27 21h1v1h-1zM30 21h2v1h-2zM33 21h4v1h-4zM5 22h1v1h-1zM7 22h2v1h-2zM10 22h1v1h-1zM13 22h3v1h-3zM17 22h3v1h-3zM21 22h2v1h-2zM24 22h3v1h-3zM30 22h3v1h-3zM34 22h2v1h-2zM4 23h2v1h-2zM14 23h1v1h-1zM18 23h3v1h-3zM22 23h1v1h-1zM25 23h2v1h-2zM28 23h2v1h-2zM31 23h6v1h-6zM6 24h1v1h-1zM8 24h3v1h-3zM12 24h2v1h-2zM23 24h2v1h-2zM26 24h1v1h-1zM28 24h2v1h-2zM31 24h3v1h-3zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM14 25h1v1h-1zM17 25h5v1h-5zM23 25h5v1h-5zM30 25h2v1h-2zM34 25h1v1h-1zM36 25h1v1h-1zM4 26h1v1h-1zM7 26h1v1h-1zM10 26h3v1h-3zM14 26h1v1h-1zM16 26h1v1h-1zM20 26h3v1h-3zM24 26h1v1h-1zM26 26h1v1h-1zM29 26h2v1h-2zM33 26h1v1h-1zM35 26h1v1h-1zM4 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM12 27h2v1h-2zM15 27h3v1h-3zM19 27h1v1h-1zM23 27h4v1h-4zM29 27h2v1h-2zM32 27h3v1h-3zM4 28h1v1h-1zM6 28h2v1h-2zM10 28h3v1h-3zM19 28h1v1h-1zM23 28h2v1h-2zM26 28h1v1h-1zM28 28h5v1h-5zM35 28h2v1h-2zM12 29h1v1h-1zM15 29h2v1h-2zM21 29h5v1h-5zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h3v1h-3zM4 30h7v1h-7zM12 30h6v1h-6zM20 30h2v1h-2zM27 30h2v1h-2zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM16 31h1v1h-1zM18 31h1v1h-1zM21 31h3v1h-3zM25 31h4v1h-4zM32 31h4v1h-4zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h3v1h-3zM16 32h1v1h-1zM18 32h3v1h-3zM26 32h1v1h-1zM28 32h6v1h-6zM35 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h2v1h-2zM18 33h2v1h-2zM22 33h4v1h-4zM29 33h1v1h-1zM32 33h2v1h-2zM36 33h1v1h-1zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h1v1h-1zM15 34h5v1h-5zM24 34h3v1h-3zM28 34h4v1h-4zM33 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM12 35h1v1h-1zM14 35h3v1h-3zM18 35h1v1h-1zM21 35h3v1h-3zM25 35h2v1h-2zM29 35h1v1h-1zM32 35h3v1h-3zM4 36h7v1h-7zM16 36h2v1h-2zM19 36h2v1h-2zM22 36h1v1h-1zM24 36h1v1h-1zM26 36h3v1h-3zM31 36h1v1h-1zM35 36h1v1h-1z"/></svg><div><div class="lf-appt">Their appointment</div><span>Scan the code to watch the video</span></div></div>
     </div>
 
     <div class="lf-cols">
@@ -900,7 +980,10 @@
         <h2 class="lf-title" id="ls-title">After your sedation</h2>
         <p class="lf-sub">For you, and for the adult looking after you today</p>
       </div>
-      <button type="button" class="btn-primary noprint" data-print="sedation">Print this leaflet</button>
+      <div class="lf-acts noprint">
+        <button type="button" class="btn-primary" data-print="sedation">Print this leaflet</button>
+        <button type="button" class="btn-code noprint" hidden data-code="leaflet-sedation" aria-label="Code to scan: After your sedation"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M2 2h8v8H2z M4 4v4h4V4z M14 2h8v8h-8z M16 4v4h4V4z M2 14h8v8H2z M4 16v4h4v-4z M14 14h3v3h-3z M19 14h3v3h-3z M14 19h3v3h-3z M19 19h3v3h-3z"/></svg>Code to scan</button>
+      </div>
     </div>
 
     <div class="lf-cols">
@@ -969,8 +1052,16 @@
     the escort sheet at the assessment, so that both can be read well before the day.
   </p>
 
+  <dialog class="code-box" id="code-box" aria-labelledby="code-title">
+    <h2 id="code-title" tabindex="-1"></h2>
+    <p>Point your phone's camera at the code, then tap the link that appears.</p>
+    <div class="code-pic"></div>
+    <p class="code-small">The code holds only the address of this page.</p>
+    <button type="button" class="btn-primary">Close</button>
+  </dialog>
+
 </div>
-</div>
+</main>
 
 <script>
 "use strict";
@@ -1021,6 +1112,28 @@ document.addEventListener("click", function (e) {
   });
   window.print();
 });
+var CODES = {"leaflet-extraction":{"title":"After your extraction","size":41,"path":"M4 4h7v1h-7zM15 4h1v1h-1zM17 4h1v1h-1zM23 4h5v1h-5zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM15 5h8v1h-8zM24 5h1v1h-1zM26 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM15 6h3v1h-3zM19 6h2v1h-2zM22 6h2v1h-2zM25 6h1v1h-1zM27 6h2v1h-2zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM16 7h1v1h-1zM18 7h1v1h-1zM21 7h1v1h-1zM24 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h2v1h-2zM17 8h1v1h-1zM19 8h1v1h-1zM22 8h4v1h-4zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h4v1h-4zM21 9h2v1h-2zM25 9h2v1h-2zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h1v1h-1zM14 11h1v1h-1zM18 11h2v1h-2zM24 11h3v1h-3zM28 11h1v1h-1zM4 12h1v1h-1zM6 12h5v1h-5zM14 12h1v1h-1zM17 12h3v1h-3zM21 12h1v1h-1zM24 12h1v1h-1zM26 12h1v1h-1zM30 12h5v1h-5zM4 13h5v1h-5zM11 13h4v1h-4zM20 13h1v1h-1zM22 13h3v1h-3zM26 13h2v1h-2zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM7 14h1v1h-1zM10 14h1v1h-1zM13 14h2v1h-2zM19 14h2v1h-2zM22 14h1v1h-1zM24 14h3v1h-3zM28 14h2v1h-2zM32 14h1v1h-1zM34 14h2v1h-2zM4 15h6v1h-6zM13 15h3v1h-3zM18 15h1v1h-1zM20 15h1v1h-1zM25 15h1v1h-1zM29 15h1v1h-1zM32 15h3v1h-3zM10 16h1v1h-1zM14 16h2v1h-2zM21 16h1v1h-1zM24 16h1v1h-1zM26 16h3v1h-3zM31 16h3v1h-3zM35 16h1v1h-1zM9 17h1v1h-1zM11 17h2v1h-2zM17 17h3v1h-3zM22 17h4v1h-4zM27 17h1v1h-1zM30 17h1v1h-1zM33 17h4v1h-4zM4 18h3v1h-3zM9 18h2v1h-2zM12 18h3v1h-3zM19 18h1v1h-1zM29 18h7v1h-7zM4 19h1v1h-1zM7 19h1v1h-1zM11 19h2v1h-2zM14 19h3v1h-3zM18 19h1v1h-1zM20 19h1v1h-1zM25 19h1v1h-1zM29 19h3v1h-3zM33 19h2v1h-2zM5 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM15 20h1v1h-1zM17 20h1v1h-1zM21 20h1v1h-1zM23 20h1v1h-1zM26 20h1v1h-1zM28 20h2v1h-2zM31 20h3v1h-3zM36 20h1v1h-1zM4 21h2v1h-2zM7 21h1v1h-1zM9 21h1v1h-1zM11 21h4v1h-4zM17 21h1v1h-1zM20 21h1v1h-1zM23 21h3v1h-3zM27 21h1v1h-1zM30 21h2v1h-2zM33 21h4v1h-4zM6 22h2v1h-2zM9 22h3v1h-3zM13 22h4v1h-4zM18 22h5v1h-5zM24 22h3v1h-3zM29 22h4v1h-4zM34 22h2v1h-2zM4 23h2v1h-2zM8 23h1v1h-1zM13 23h1v1h-1zM15 23h4v1h-4zM25 23h2v1h-2zM28 23h7v1h-7zM36 23h1v1h-1zM5 24h3v1h-3zM10 24h2v1h-2zM13 24h2v1h-2zM17 24h1v1h-1zM19 24h1v1h-1zM21 24h1v1h-1zM23 24h2v1h-2zM26 24h1v1h-1zM28 24h1v1h-1zM32 24h2v1h-2zM35 24h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM11 25h3v1h-3zM16 25h1v1h-1zM20 25h1v1h-1zM23 25h5v1h-5zM30 25h1v1h-1zM34 25h1v1h-1zM36 25h1v1h-1zM4 26h1v1h-1zM9 26h4v1h-4zM15 26h1v1h-1zM17 26h6v1h-6zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h3v1h-3zM35 26h1v1h-1zM4 27h1v1h-1zM9 27h1v1h-1zM12 27h1v1h-1zM16 27h1v1h-1zM18 27h1v1h-1zM20 27h1v1h-1zM24 27h3v1h-3zM29 27h3v1h-3zM33 27h4v1h-4zM4 28h1v1h-1zM6 28h1v1h-1zM8 28h10v1h-10zM21 28h1v1h-1zM24 28h1v1h-1zM26 28h7v1h-7zM36 28h1v1h-1zM12 29h2v1h-2zM16 29h1v1h-1zM18 29h1v1h-1zM20 29h1v1h-1zM23 29h3v1h-3zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM36 29h1v1h-1zM4 30h7v1h-7zM14 30h1v1h-1zM17 30h1v1h-1zM19 30h1v1h-1zM25 30h4v1h-4zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM16 31h1v1h-1zM20 31h1v1h-1zM22 31h2v1h-2zM25 31h1v1h-1zM27 31h2v1h-2zM32 31h4v1h-4zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h2v1h-2zM15 32h1v1h-1zM17 32h1v1h-1zM21 32h1v1h-1zM28 32h6v1h-6zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h1v1h-1zM17 33h2v1h-2zM20 33h1v1h-1zM22 33h4v1h-4zM29 33h1v1h-1zM32 33h1v1h-1zM34 33h3v1h-3zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h2v1h-2zM16 34h1v1h-1zM18 34h5v1h-5zM24 34h3v1h-3zM28 34h4v1h-4zM33 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM19 35h1v1h-1zM24 35h3v1h-3zM32 35h3v1h-3zM4 36h7v1h-7zM12 36h2v1h-2zM16 36h1v1h-1zM18 36h1v1h-1zM21 36h4v1h-4zM26 36h6v1h-6zM35 36h1v1h-1z"},"leaflet-implant":{"title":"After your implant surgery","size":41,"path":"M4 4h7v1h-7zM14 4h3v1h-3zM21 4h1v1h-1zM23 4h5v1h-5zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM15 5h2v1h-2zM19 5h2v1h-2zM24 5h1v1h-1zM26 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h3v1h-3zM18 6h3v1h-3zM22 6h2v1h-2zM25 6h1v1h-1zM27 6h2v1h-2zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM21 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM15 8h1v1h-1zM17 8h4v1h-4zM22 8h4v1h-4zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h3v1h-3zM16 9h3v1h-3zM21 9h2v1h-2zM25 9h2v1h-2zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h1v1h-1zM15 11h1v1h-1zM18 11h1v1h-1zM20 11h1v1h-1zM25 11h2v1h-2zM28 11h1v1h-1zM4 12h1v1h-1zM6 12h5v1h-5zM13 12h1v1h-1zM15 12h1v1h-1zM17 12h2v1h-2zM21 12h1v1h-1zM24 12h1v1h-1zM26 12h1v1h-1zM30 12h5v1h-5zM5 13h1v1h-1zM8 13h1v1h-1zM12 13h1v1h-1zM15 13h3v1h-3zM20 13h1v1h-1zM22 13h3v1h-3zM26 13h2v1h-2zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM4 14h3v1h-3zM9 14h12v1h-12zM22 14h1v1h-1zM24 14h3v1h-3zM28 14h2v1h-2zM32 14h1v1h-1zM34 14h2v1h-2zM4 15h3v1h-3zM11 15h2v1h-2zM15 15h3v1h-3zM20 15h1v1h-1zM25 15h1v1h-1zM29 15h1v1h-1zM32 15h3v1h-3zM4 16h1v1h-1zM6 16h5v1h-5zM13 16h2v1h-2zM18 16h1v1h-1zM20 16h2v1h-2zM24 16h1v1h-1zM26 16h3v1h-3zM31 16h3v1h-3zM35 16h1v1h-1zM8 17h1v1h-1zM11 17h1v1h-1zM14 17h1v1h-1zM16 17h2v1h-2zM19 17h1v1h-1zM22 17h4v1h-4zM27 17h1v1h-1zM30 17h1v1h-1zM33 17h4v1h-4zM4 18h1v1h-1zM10 18h2v1h-2zM13 18h1v1h-1zM16 18h2v1h-2zM19 18h2v1h-2zM24 18h1v1h-1zM29 18h7v1h-7zM4 19h1v1h-1zM6 19h4v1h-4zM11 19h3v1h-3zM15 19h2v1h-2zM19 19h1v1h-1zM24 19h2v1h-2zM29 19h3v1h-3zM33 19h2v1h-2zM4 20h3v1h-3zM9 20h5v1h-5zM19 20h1v1h-1zM21 20h1v1h-1zM23 20h1v1h-1zM26 20h1v1h-1zM28 20h2v1h-2zM31 20h3v1h-3zM36 20h1v1h-1zM5 21h5v1h-5zM15 21h2v1h-2zM20 21h2v1h-2zM23 21h3v1h-3zM27 21h1v1h-1zM30 21h2v1h-2zM33 21h4v1h-4zM4 22h2v1h-2zM8 22h3v1h-3zM16 22h2v1h-2zM19 22h3v1h-3zM24 22h3v1h-3zM29 22h4v1h-4zM34 22h2v1h-2zM4 23h2v1h-2zM9 23h1v1h-1zM15 23h1v1h-1zM18 23h1v1h-1zM22 23h1v1h-1zM25 23h2v1h-2zM28 23h7v1h-7zM36 23h1v1h-1zM6 24h1v1h-1zM9 24h2v1h-2zM13 24h1v1h-1zM17 24h1v1h-1zM19 24h1v1h-1zM21 24h1v1h-1zM23 24h1v1h-1zM26 24h1v1h-1zM28 24h1v1h-1zM32 24h2v1h-2zM35 24h1v1h-1zM4 25h4v1h-4zM9 25h1v1h-1zM11 25h1v1h-1zM19 25h2v1h-2zM23 25h5v1h-5zM30 25h1v1h-1zM34 25h1v1h-1zM36 25h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM10 26h1v1h-1zM12 26h1v1h-1zM14 26h1v1h-1zM16 26h3v1h-3zM21 26h2v1h-2zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h3v1h-3zM35 26h1v1h-1zM4 27h1v1h-1zM7 27h1v1h-1zM9 27h1v1h-1zM17 27h1v1h-1zM20 27h1v1h-1zM25 27h2v1h-2zM29 27h3v1h-3zM33 27h2v1h-2zM4 28h1v1h-1zM8 28h6v1h-6zM16 28h1v1h-1zM21 28h1v1h-1zM23 28h2v1h-2zM26 28h7v1h-7zM36 28h1v1h-1zM12 29h6v1h-6zM20 29h1v1h-1zM23 29h3v1h-3zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM36 29h1v1h-1zM4 30h7v1h-7zM15 30h5v1h-5zM25 30h4v1h-4zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h3v1h-3zM18 31h1v1h-1zM20 31h1v1h-1zM22 31h2v1h-2zM25 31h1v1h-1zM27 31h2v1h-2zM32 31h4v1h-4zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h1v1h-1zM22 32h1v1h-1zM28 32h6v1h-6zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h1v1h-1zM14 33h1v1h-1zM17 33h3v1h-3zM22 33h4v1h-4zM29 33h1v1h-1zM32 33h1v1h-1zM34 33h3v1h-3zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h2v1h-2zM15 34h3v1h-3zM19 34h1v1h-1zM21 34h2v1h-2zM24 34h3v1h-3zM28 34h4v1h-4zM33 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM14 35h1v1h-1zM16 35h1v1h-1zM19 35h1v1h-1zM24 35h3v1h-3zM32 35h3v1h-3zM4 36h7v1h-7zM12 36h1v1h-1zM14 36h2v1h-2zM17 36h1v1h-1zM19 36h1v1h-1zM21 36h4v1h-4zM26 36h6v1h-6zM35 36h1v1h-1z"},"leaflet-before":{"title":"Before your sedation","size":41,"path":"M4 4h7v1h-7zM15 4h3v1h-3zM21 4h1v1h-1zM23 4h5v1h-5zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM15 5h1v1h-1zM17 5h5v1h-5zM24 5h1v1h-1zM26 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h4v1h-4zM19 6h2v1h-2zM23 6h1v1h-1zM25 6h1v1h-1zM27 6h2v1h-2zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM18 7h1v1h-1zM20 7h2v1h-2zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h4v1h-4zM17 8h1v1h-1zM19 8h1v1h-1zM23 8h3v1h-3zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM16 9h7v1h-7zM25 9h2v1h-2zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h2v1h-2zM15 11h2v1h-2zM18 11h2v1h-2zM23 11h4v1h-4zM28 11h1v1h-1zM4 12h1v1h-1zM6 12h5v1h-5zM15 12h5v1h-5zM21 12h1v1h-1zM24 12h1v1h-1zM26 12h1v1h-1zM30 12h5v1h-5zM4 13h1v1h-1zM8 13h2v1h-2zM11 13h1v1h-1zM13 13h4v1h-4zM20 13h1v1h-1zM22 13h3v1h-3zM26 13h2v1h-2zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM4 14h3v1h-3zM10 14h1v1h-1zM12 14h1v1h-1zM15 14h2v1h-2zM19 14h4v1h-4zM24 14h3v1h-3zM28 14h2v1h-2zM32 14h1v1h-1zM34 14h2v1h-2zM6 15h1v1h-1zM8 15h1v1h-1zM11 15h3v1h-3zM15 15h2v1h-2zM18 15h1v1h-1zM20 15h1v1h-1zM22 15h1v1h-1zM25 15h1v1h-1zM29 15h1v1h-1zM32 15h3v1h-3zM4 16h1v1h-1zM7 16h1v1h-1zM9 16h5v1h-5zM15 16h1v1h-1zM21 16h1v1h-1zM26 16h3v1h-3zM31 16h3v1h-3zM35 16h1v1h-1zM5 17h2v1h-2zM11 17h1v1h-1zM15 17h2v1h-2zM18 17h3v1h-3zM22 17h4v1h-4zM27 17h1v1h-1zM30 17h1v1h-1zM33 17h4v1h-4zM4 18h2v1h-2zM7 18h1v1h-1zM10 18h3v1h-3zM16 18h1v1h-1zM18 18h1v1h-1zM24 18h1v1h-1zM29 18h7v1h-7zM4 19h2v1h-2zM7 19h1v1h-1zM9 19h1v1h-1zM12 19h1v1h-1zM15 19h1v1h-1zM17 19h2v1h-2zM20 19h1v1h-1zM24 19h2v1h-2zM29 19h3v1h-3zM33 19h2v1h-2zM6 20h1v1h-1zM8 20h3v1h-3zM12 20h1v1h-1zM15 20h3v1h-3zM21 20h1v1h-1zM26 20h1v1h-1zM28 20h2v1h-2zM31 20h3v1h-3zM36 20h1v1h-1zM7 21h1v1h-1zM12 21h1v1h-1zM16 21h2v1h-2zM20 21h1v1h-1zM23 21h3v1h-3zM27 21h1v1h-1zM30 21h2v1h-2zM33 21h4v1h-4zM4 22h2v1h-2zM7 22h2v1h-2zM10 22h2v1h-2zM13 22h4v1h-4zM18 22h3v1h-3zM24 22h3v1h-3zM29 22h4v1h-4zM34 22h2v1h-2zM4 23h6v1h-6zM16 23h1v1h-1zM25 23h2v1h-2zM28 23h7v1h-7zM36 23h1v1h-1zM5 24h3v1h-3zM10 24h5v1h-5zM19 24h2v1h-2zM22 24h2v1h-2zM26 24h1v1h-1zM28 24h1v1h-1zM32 24h2v1h-2zM35 24h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM12 25h5v1h-5zM18 25h2v1h-2zM22 25h6v1h-6zM30 25h1v1h-1zM34 25h1v1h-1zM36 25h1v1h-1zM4 26h1v1h-1zM6 26h2v1h-2zM9 26h2v1h-2zM12 26h2v1h-2zM15 26h1v1h-1zM19 26h4v1h-4zM26 26h1v1h-1zM28 26h3v1h-3zM35 26h1v1h-1zM4 27h1v1h-1zM6 27h3v1h-3zM11 27h2v1h-2zM14 27h1v1h-1zM16 27h4v1h-4zM23 27h1v1h-1zM25 27h2v1h-2zM29 27h3v1h-3zM33 27h4v1h-4zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h1v1h-1zM14 28h1v1h-1zM16 28h4v1h-4zM21 28h1v1h-1zM24 28h1v1h-1zM26 28h7v1h-7zM35 28h1v1h-1zM12 29h5v1h-5zM18 29h1v1h-1zM20 29h1v1h-1zM23 29h3v1h-3zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM36 29h1v1h-1zM4 30h7v1h-7zM13 30h1v1h-1zM16 30h1v1h-1zM19 30h1v1h-1zM22 30h1v1h-1zM25 30h4v1h-4zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h3v1h-3zM20 31h1v1h-1zM22 31h2v1h-2zM25 31h1v1h-1zM27 31h2v1h-2zM32 31h4v1h-4zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h2v1h-2zM16 32h1v1h-1zM22 32h1v1h-1zM28 32h6v1h-6zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h1v1h-1zM14 33h1v1h-1zM19 33h2v1h-2zM22 33h4v1h-4zM29 33h1v1h-1zM32 33h1v1h-1zM34 33h3v1h-3zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h5v1h-5zM18 34h1v1h-1zM21 34h2v1h-2zM24 34h3v1h-3zM28 34h4v1h-4zM33 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h4v1h-4zM20 35h1v1h-1zM24 35h3v1h-3zM32 35h3v1h-3zM4 36h7v1h-7zM12 36h2v1h-2zM15 36h1v1h-1zM18 36h1v1h-1zM21 36h4v1h-4zM26 36h6v1h-6zM35 36h1v1h-1z"},"leaflet-escort":{"title":"Being a sedation escort","size":41,"path":"M4 4h7v1h-7zM12 4h3v1h-3zM16 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM25 4h1v1h-1zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h4v1h-4zM20 5h2v1h-2zM23 5h1v1h-1zM25 5h2v1h-2zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h3v1h-3zM19 6h1v1h-1zM25 6h4v1h-4zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM16 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM24 7h2v1h-2zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM15 8h1v1h-1zM17 8h3v1h-3zM21 8h1v1h-1zM23 8h1v1h-1zM25 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h6v1h-6zM22 9h1v1h-1zM24 9h1v1h-1zM27 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM17 11h1v1h-1zM24 11h1v1h-1zM26 11h1v1h-1zM28 11h1v1h-1zM4 12h1v1h-1zM7 12h6v1h-6zM14 12h3v1h-3zM18 12h4v1h-4zM23 12h2v1h-2zM29 12h1v1h-1zM32 12h1v1h-1zM34 12h3v1h-3zM6 13h4v1h-4zM11 13h2v1h-2zM15 13h2v1h-2zM18 13h2v1h-2zM22 13h2v1h-2zM25 13h1v1h-1zM27 13h1v1h-1zM32 13h3v1h-3zM4 14h1v1h-1zM8 14h1v1h-1zM10 14h1v1h-1zM14 14h1v1h-1zM16 14h1v1h-1zM18 14h3v1h-3zM22 14h1v1h-1zM25 14h6v1h-6zM32 14h5v1h-5zM6 15h2v1h-2zM11 15h4v1h-4zM16 15h1v1h-1zM18 15h2v1h-2zM21 15h2v1h-2zM26 15h2v1h-2zM29 15h1v1h-1zM31 15h1v1h-1zM34 15h1v1h-1zM5 16h3v1h-3zM9 16h2v1h-2zM14 16h1v1h-1zM17 16h2v1h-2zM20 16h1v1h-1zM23 16h2v1h-2zM28 16h4v1h-4zM36 16h1v1h-1zM5 17h2v1h-2zM12 17h2v1h-2zM15 17h1v1h-1zM17 17h1v1h-1zM20 17h1v1h-1zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM33 17h2v1h-2zM4 18h1v1h-1zM8 18h1v1h-1zM10 18h1v1h-1zM14 18h2v1h-2zM17 18h2v1h-2zM20 18h1v1h-1zM23 18h2v1h-2zM26 18h1v1h-1zM30 18h2v1h-2zM33 18h2v1h-2zM4 19h3v1h-3zM8 19h2v1h-2zM11 19h1v1h-1zM13 19h3v1h-3zM17 19h1v1h-1zM19 19h1v1h-1zM23 19h2v1h-2zM26 19h1v1h-1zM29 19h1v1h-1zM32 19h3v1h-3zM36 19h1v1h-1zM8 20h1v1h-1zM10 20h1v1h-1zM16 20h3v1h-3zM24 20h1v1h-1zM26 20h7v1h-7zM8 21h2v1h-2zM12 21h6v1h-6zM19 21h1v1h-1zM21 21h1v1h-1zM23 21h2v1h-2zM26 21h1v1h-1zM30 21h1v1h-1zM32 21h1v1h-1zM34 21h3v1h-3zM5 22h3v1h-3zM10 22h1v1h-1zM12 22h1v1h-1zM14 22h1v1h-1zM16 22h2v1h-2zM19 22h1v1h-1zM21 22h1v1h-1zM23 22h1v1h-1zM25 22h1v1h-1zM27 22h1v1h-1zM31 22h1v1h-1zM33 22h2v1h-2zM36 22h1v1h-1zM4 23h2v1h-2zM11 23h2v1h-2zM14 23h1v1h-1zM16 23h4v1h-4zM22 23h3v1h-3zM26 23h1v1h-1zM28 23h1v1h-1zM32 23h4v1h-4zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM12 24h3v1h-3zM16 24h2v1h-2zM19 24h1v1h-1zM22 24h1v1h-1zM24 24h1v1h-1zM28 24h2v1h-2zM33 24h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h2v1h-2zM11 25h2v1h-2zM15 25h1v1h-1zM20 25h1v1h-1zM22 25h2v1h-2zM27 25h1v1h-1zM31 25h2v1h-2zM34 25h1v1h-1zM4 26h1v1h-1zM7 26h1v1h-1zM10 26h1v1h-1zM12 26h2v1h-2zM15 26h1v1h-1zM18 26h3v1h-3zM22 26h1v1h-1zM26 26h4v1h-4zM33 26h1v1h-1zM35 26h2v1h-2zM4 27h1v1h-1zM6 27h2v1h-2zM9 27h1v1h-1zM13 27h1v1h-1zM15 27h1v1h-1zM17 27h2v1h-2zM20 27h2v1h-2zM24 27h1v1h-1zM27 27h1v1h-1zM29 27h2v1h-2zM32 27h1v1h-1zM34 27h3v1h-3zM4 28h2v1h-2zM7 28h1v1h-1zM9 28h2v1h-2zM15 28h2v1h-2zM19 28h2v1h-2zM23 28h1v1h-1zM28 28h6v1h-6zM36 28h1v1h-1zM12 29h5v1h-5zM19 29h2v1h-2zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h2v1h-2zM4 30h7v1h-7zM12 30h3v1h-3zM16 30h5v1h-5zM22 30h2v1h-2zM25 30h1v1h-1zM27 30h2v1h-2zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h3v1h-3zM17 31h1v1h-1zM19 31h1v1h-1zM22 31h3v1h-3zM26 31h3v1h-3zM32 31h5v1h-5zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h2v1h-2zM15 32h1v1h-1zM18 32h1v1h-1zM21 32h2v1h-2zM24 32h1v1h-1zM27 32h6v1h-6zM36 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h2v1h-2zM18 33h1v1h-1zM21 33h4v1h-4zM26 33h2v1h-2zM29 33h1v1h-1zM31 33h1v1h-1zM33 33h4v1h-4zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM13 34h1v1h-1zM15 34h3v1h-3zM20 34h1v1h-1zM22 34h2v1h-2zM25 34h1v1h-1zM27 34h2v1h-2zM31 34h2v1h-2zM35 34h2v1h-2zM4 35h1v1h-1zM10 35h1v1h-1zM14 35h2v1h-2zM17 35h4v1h-4zM23 35h1v1h-1zM26 35h1v1h-1zM29 35h8v1h-8zM4 36h7v1h-7zM12 36h4v1h-4zM17 36h2v1h-2zM20 36h3v1h-3zM24 36h1v1h-1zM27 36h2v1h-2zM30 36h3v1h-3z"},"leaflet-sedation":{"title":"After your sedation","size":41,"path":"M4 4h7v1h-7zM13 4h2v1h-2zM16 4h5v1h-5zM23 4h1v1h-1zM27 4h1v1h-1zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM17 5h3v1h-3zM21 5h1v1h-1zM24 5h1v1h-1zM27 5h2v1h-2zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h1v1h-1zM16 6h2v1h-2zM21 6h1v1h-1zM23 6h1v1h-1zM26 6h1v1h-1zM28 6h1v1h-1zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM15 7h1v1h-1zM17 7h2v1h-2zM20 7h1v1h-1zM22 7h2v1h-2zM26 7h2v1h-2zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM14 8h3v1h-3zM18 8h1v1h-1zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM15 9h1v1h-1zM19 9h3v1h-3zM23 9h4v1h-4zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM14 11h1v1h-1zM16 11h1v1h-1zM18 11h5v1h-5zM24 11h2v1h-2zM27 11h1v1h-1zM4 12h1v1h-1zM7 12h1v1h-1zM9 12h2v1h-2zM12 12h2v1h-2zM15 12h1v1h-1zM17 12h2v1h-2zM20 12h1v1h-1zM24 12h2v1h-2zM27 12h1v1h-1zM29 12h1v1h-1zM31 12h1v1h-1zM4 13h1v1h-1zM6 13h1v1h-1zM8 13h1v1h-1zM11 13h1v1h-1zM15 13h1v1h-1zM17 13h1v1h-1zM20 13h2v1h-2zM24 13h1v1h-1zM26 13h1v1h-1zM28 13h4v1h-4zM35 13h2v1h-2zM4 14h1v1h-1zM6 14h2v1h-2zM10 14h3v1h-3zM16 14h3v1h-3zM20 14h1v1h-1zM23 14h1v1h-1zM26 14h1v1h-1zM28 14h1v1h-1zM30 14h3v1h-3zM34 14h1v1h-1zM36 14h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1zM9 15h1v1h-1zM12 15h1v1h-1zM15 15h3v1h-3zM20 15h1v1h-1zM23 15h3v1h-3zM28 15h1v1h-1zM30 15h1v1h-1zM32 15h2v1h-2zM35 15h2v1h-2zM7 16h1v1h-1zM10 16h2v1h-2zM13 16h2v1h-2zM18 16h4v1h-4zM24 16h2v1h-2zM27 16h2v1h-2zM30 16h1v1h-1zM33 16h1v1h-1zM35 16h2v1h-2zM4 17h3v1h-3zM8 17h2v1h-2zM11 17h3v1h-3zM16 17h1v1h-1zM18 17h2v1h-2zM21 17h1v1h-1zM23 17h4v1h-4zM28 17h1v1h-1zM30 17h1v1h-1zM32 17h1v1h-1zM35 17h2v1h-2zM9 18h4v1h-4zM15 18h2v1h-2zM18 18h4v1h-4zM24 18h4v1h-4zM29 18h2v1h-2zM34 18h2v1h-2zM4 19h1v1h-1zM7 19h1v1h-1zM9 19h1v1h-1zM11 19h3v1h-3zM15 19h3v1h-3zM20 19h6v1h-6zM27 19h2v1h-2zM30 19h2v1h-2zM35 19h1v1h-1zM5 20h1v1h-1zM8 20h1v1h-1zM10 20h2v1h-2zM13 20h1v1h-1zM15 20h1v1h-1zM17 20h1v1h-1zM19 20h1v1h-1zM21 20h1v1h-1zM23 20h4v1h-4zM28 20h1v1h-1zM30 20h1v1h-1zM32 20h2v1h-2zM35 20h1v1h-1zM4 21h1v1h-1zM12 21h1v1h-1zM20 21h3v1h-3zM25 21h1v1h-1zM27 21h3v1h-3zM31 21h1v1h-1zM33 21h1v1h-1zM9 22h3v1h-3zM15 22h1v1h-1zM22 22h1v1h-1zM29 22h1v1h-1zM34 22h3v1h-3zM4 23h1v1h-1zM6 23h4v1h-4zM11 23h2v1h-2zM15 23h4v1h-4zM20 23h3v1h-3zM25 23h1v1h-1zM27 23h1v1h-1zM29 23h3v1h-3zM36 23h1v1h-1zM4 24h2v1h-2zM8 24h1v1h-1zM10 24h1v1h-1zM14 24h2v1h-2zM17 24h2v1h-2zM20 24h1v1h-1zM23 24h1v1h-1zM25 24h1v1h-1zM27 24h2v1h-2zM31 24h1v1h-1zM35 24h1v1h-1zM7 25h2v1h-2zM12 25h1v1h-1zM14 25h1v1h-1zM17 25h1v1h-1zM19 25h1v1h-1zM21 25h1v1h-1zM24 25h3v1h-3zM28 25h3v1h-3zM33 25h1v1h-1zM35 25h2v1h-2zM4 26h4v1h-4zM9 26h2v1h-2zM13 26h1v1h-1zM21 26h3v1h-3zM25 26h2v1h-2zM28 26h1v1h-1zM31 26h1v1h-1zM36 26h1v1h-1zM5 27h5v1h-5zM16 27h4v1h-4zM22 27h1v1h-1zM24 27h3v1h-3zM28 27h1v1h-1zM31 27h1v1h-1zM33 27h1v1h-1zM36 27h1v1h-1zM4 28h1v1h-1zM8 28h3v1h-3zM12 28h4v1h-4zM18 28h1v1h-1zM20 28h2v1h-2zM25 28h1v1h-1zM27 28h6v1h-6zM12 29h1v1h-1zM14 29h1v1h-1zM16 29h3v1h-3zM22 29h7v1h-7zM32 29h2v1h-2zM36 29h1v1h-1zM4 30h7v1h-7zM13 30h1v1h-1zM15 30h1v1h-1zM17 30h1v1h-1zM20 30h1v1h-1zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h4v1h-4zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM20 31h3v1h-3zM25 31h1v1h-1zM28 31h1v1h-1zM32 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM14 32h3v1h-3zM19 32h1v1h-1zM21 32h1v1h-1zM23 32h1v1h-1zM25 32h1v1h-1zM28 32h6v1h-6zM35 32h2v1h-2zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h3v1h-3zM17 33h1v1h-1zM19 33h1v1h-1zM25 33h1v1h-1zM28 33h1v1h-1zM30 33h1v1h-1zM32 33h1v1h-1zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM13 34h1v1h-1zM16 34h2v1h-2zM20 34h3v1h-3zM28 34h2v1h-2zM32 34h2v1h-2zM36 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h2v1h-2zM18 35h1v1h-1zM21 35h2v1h-2zM24 35h2v1h-2zM27 35h2v1h-2zM4 36h7v1h-7zM12 36h2v1h-2zM15 36h1v1h-1zM18 36h3v1h-3zM22 36h4v1h-4zM28 36h3v1h-3zM32 36h2v1h-2zM35 36h1v1h-1z"}};
+/* Codes to scan (30 December 2026). "Code to scan" shows the address of one leaflet
+   or video as a code, for a patient to open on their own phone while they are in the
+   room. CODES is made with the page (gen.py), so nothing is fetched to draw one, and a
+   code holds the address and nothing else. */
+(function () {
+  var box = document.getElementById('code-box'), title = box.querySelector('h2'), pic = box.querySelector('.code-pic');
+  [].slice.call(document.querySelectorAll('[data-code]')).forEach(function (b) { b.hidden = false; });   // of no use without this script
+  function close() { if (box.close) box.close(); else box.removeAttribute('open'); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-code]');
+    if (!b) return;
+    var c = CODES[b.getAttribute('data-code')];
+    title.textContent = c.title;
+    pic.innerHTML = '<svg viewBox="0 0 ' + c.size + ' ' + c.size + '" shape-rendering="crispEdges" role="img" aria-label="Code to scan: ' + c.title.replace(/"/g, '') + '">' +
+      '<rect width="' + c.size + '" height="' + c.size + '" fill="#fff"/><path fill="#0F2F63" d="' + c.path + '"/></svg>';
+    if (box.showModal) { if (!box.open) box.showModal(); } else box.setAttribute('open', '');   // an older browser shows it in the page
+    title.focus();      // so that a screen reader says what the code opens
+  });
+  box.querySelector('button').addEventListener('click', close);
+  box.addEventListener('click', function (e) { if (e.target === box) close(); });   // a press beside it
+})();
 </script>
 <footer class="osft">
   <div class="osft-in">
@@ -1035,6 +1148,8 @@ document.addEventListener("click", function (e) {
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
+      <a href="/endocarditis/">Endocarditis</a>
+      <a href="/extraction-problems/">Problems after an extraction</a>
       <a href="/aftercare/">Patient leaflets</a>
       <a href="/videos/">Patient information videos</a>
     </nav>

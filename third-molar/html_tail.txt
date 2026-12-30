@@ -12,6 +12,8 @@
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
+      <a href="/endocarditis/">Endocarditis</a>
+      <a href="/extraction-problems/">Problems after an extraction</a>
       <a href="/aftercare/">Patient leaflets</a>
       <a href="/videos/">Patient information videos</a>
     </nav>

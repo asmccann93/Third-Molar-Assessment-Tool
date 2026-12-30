@@ -42,6 +42,12 @@ async function yesNo(page, n, value) {
   await page.waitForTimeout(30);
 }
 
+/* Why the tooth is being considered (30 December 2026: until then, a plain Yes or No).
+   Any reason will do for a case that is not about the reason. */
+async function reason(page, value = 'Yes') {
+  await tap(page, value === 'Yes' ? 'Pericoronitis: repeated episodes' : value === 'No' ? 'No clear reason for extraction' : value);
+}
+
 /* On to the next step: by itself if the answer moves on, otherwise with the
    button at the foot, whatever it says. */
 async function next(page) {
@@ -58,4 +64,4 @@ async function next(page) {
   seen.set(page, await here(page));
 }
 
-module.exports = { install, begin, tap, yesNo, next, here };
+module.exports = { install, begin, tap, yesNo, reason, next, here };

@@ -48,6 +48,8 @@ const TOOLS = [
   { name: "ASA Assessment", dir: "asa-assessment", href: "/asa-assessment/" },
   { name: "Anticoagulants", dir: "anticoagulants", href: "/anticoagulants/" },
   { name: "MRONJ Risk", dir: "mronj", href: "/mronj/" },
+  { name: "Endocarditis Prophylaxis", dir: "endocarditis", href: "/endocarditis/" },
+  { name: "Problems After an Extraction", dir: "extraction-problems", href: "/extraction-problems/" },
 ];
 
 /* Public pages that are not tools (22 December 2026): no offline worker, but the
@@ -407,7 +409,7 @@ async function checkHubWorker() {
   /* Activation clears every older hub cache (older ones may hold a cached
      /api/auth or a gated page) and nobody else's. */
   if (handlers.activate && hubCache) {
-    keys = ["tma-hub-v1", "tma-hub-v14", hubCache, "tm-v1-4-25-g", "sedation-v11", "la-v0-14-2-i", "asa-v14", "anticoag-v0-1-0", "mronj-v0-1-0", "audit-v0-1-0"];
+    keys = ["tma-hub-v1", "tma-hub-v14", hubCache, "tm-v1-4-25-g", "sedation-v11", "la-v0-14-2-i", "asa-v14", "anticoag-v0-1-0", "mronj-v0-1-0", "endo-v1", "xprob-v1", "audit-v0-1-0"];
     let done = null;
     handlers.activate({ waitUntil: (p) => { done = Promise.resolve(p); } });
     if (done) await done.catch(() => {});
@@ -741,6 +743,6 @@ function report() {
     process.exit(1);
   }
 
-  console.log("\n  Site check passed: hub and six public tools, one bar on every page, caches in step, content pages wired,\n  the sign-in tools listed on the hub and reached through every bar, gated and storing nothing.\n");
+  console.log("\n  Site check passed: hub and eight public tools, one bar on every page, caches in step, content pages wired,\n  the sign-in tools listed on the hub and reached through every bar, gated and storing nothing.\n");
   process.exit(0);
 }

@@ -172,7 +172,9 @@ function helper() {
 const CONTINUE = '^(Continue|View summary|See grade|See the plan|None of these)';
 const PAGES = [
   { path: '/' }, { path: '/aftercare/' }, { path: '/videos/' }, { path: '/about/' }, { path: '/terms/' }, { path: '/privacy/' }, { path: '/404.html' },
-  { path: '/anticoagulants/' }, { path: '/mronj/' },
+  { path: '/anticoagulants/' }, { path: '/mronj/' }, { path: '/endocarditis/' }, { path: '/extraction-problems/' },
+  { path: '/endocarditis/', name: 'an extraction for a child', ready: async (p) => { for (const s of ['[data-heart="chd"]', '[data-proc="ext"]', '[data-age="child"]']) await p.click(s); await p.fill('#kg', '20'); await p.click('[data-allergy="yes"]'); } },
+  ...['bleeding', 'pain', 'swelling', 'numb', 'sinus', 'healing'].map((x) => ({ path: '/extraction-problems/', name: x, ready: async (p) => { await p.click(`[data-problem="${x}"]`); if (x === 'swelling') await p.click('[data-tick="face"]'); } })),
   { path: '/local-anaesthetic/', name: 'with a weight entered', ready: async (p) => { await p.fill('#weight', '70'); } },
   { path: '/asa-assessment/' }, ...Array.from({ length: 7 }, (_, i) => ({ path: '/asa-assessment/', name: `screen ${i + 1}`, begin: true, steps: i })),
   { path: '/sedation/' }, ...Array.from({ length: 9 }, (_, i) => ({ path: '/sedation/', name: i < 8 ? `step ${i + 1}` : 'the record', begin: true, steps: i })),
@@ -205,8 +207,9 @@ const PAGES = [
         if (/select any of the following/i.test(h)) return false;
         const group = [...new Set([...document.querySelectorAll('#root [aria-pressed]')].map((b) => b.parentElement))][g];
         if (!group) return false;
-        const l = [...group.querySelectorAll('[aria-pressed]')], want = /justification|radiograph available/i.test(h) ? 'Yes' : 'No';
-        (l.find((x) => x.innerText.trim() === want) || l[1]).click();
+        const l = [...group.querySelectorAll('[aria-pressed]')], want = /radiograph available/i.test(h) ? 'Yes' : 'No';
+        // "Why is this tooth being considered": the first reason, then Continue
+        (l.find((x) => x.innerText.trim() === want) || l[/being considered for extraction/i.test(h) ? 0 : 1]).click();
         return true;
       }, g);
       if (!more) break;

@@ -361,7 +361,9 @@
   .ostb::-webkit-scrollbar { display:none; }
   .ostb a { white-space:nowrap; flex-shrink:0; }
   .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
-  @media (max-width: 1240px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  @media (max-width: 1430px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
+  @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
 </head>
 <body>
@@ -400,6 +402,8 @@
   <a href="/asa-assessment/">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
   <a href="/mronj/">MRONJ</a>
+  <a href="/endocarditis/">Endocarditis</a>
+  <a href="/extraction-problems/">Post-extraction</a>
   <a href="/aftercare/">Leaflets</a>
   <a href="/videos/">Videos</a>
   <a href="/#sign-in" aria-current="true">Sign-in tools</a>
@@ -428,7 +432,6 @@
    Deliberately holds no patient identifiers, writes nothing to
    storage, and sends nothing anywhere.
    ============================================================ */
-var VERSION = "0.3.0-preview";
 
 /* ---------- Sites. Single teeth, FDI, third molars excluded. ---------- */
 var SITES = [17,16,15,14,13,12,11,21,22,23,24,25,26,27,47,46,45,44,43,42,41,31,32,33,34,35,36,37];
@@ -1241,7 +1244,7 @@ function headerHTML() {
   return '<header class="app">' +
     '<div class="eyebrow-top">Oral Surgery · Implant planning</div>' +
     '<h1 class="app" tabindex="-1">Implant Case Assessment</h1>' +
-    '<div class="byline">Developed by Aiden McCann · v' + VERSION + '</div>' +
+    '<div class="byline">Developed by Aiden McCann</div>' +
     '</header>';
 }
 
@@ -1666,7 +1669,7 @@ function measureName(k, s) {
 
 function planText(r) {
   var L = [];
-  L.push("IMPLANT CASE ASSESSMENT (v" + VERSION + ")");
+  L.push("IMPLANT CASE ASSESSMENT");
   L.push("PREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE");
   if (r.site) L.push("Site: " + r.site.tooth + " — " + siteLine(r.site));
   else L.push("Site: not selected");
@@ -1731,7 +1734,7 @@ function letterText(r) {
   L.push("Reason for referral: " + (reason || BLANK));
   if (reason) L.push("Anything further: " + BLANK);
   L.push("");
-  L.push("My assessment (Implant Case Assessment, v" + VERSION + "):");
+  L.push("My assessment (Implant Case Assessment):");
   if (r.hard.length) {
     L.push("  Outside routine placement, because of:");
     r.hard.forEach(function (x) { L.push("    - " + qa(x.q, x.t)); });

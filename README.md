@@ -15,6 +15,11 @@ Developed by Aiden McCann.
 /sedation/              Sedation                index.html + sw.js
 /local-anaesthetic/     Local Anaesthetic       index.html + sw.js
 /asa-assessment/        ASA Assessment          index.html + sw.js
+/anticoagulants/        Anticoagulants          index.html + sw.js
+/mronj/                 MRONJ Risk              index.html + sw.js
+/endocarditis/          Endocarditis            index.html + sw.js
+/extraction-problems/   Problems after an extraction  index.html + sw.js
+/aftercare/             Patient leaflets        index.html
 /videos/                Patient information videos  index.html + seven .mp4 and .jpg files
 /implant/               Implant Case Assessment — PREVIEW, passcode-gated, author only
 /ai-notes/              AI Notes  — PRIVATE, sign-in gated
@@ -99,7 +104,7 @@ outside this repository; only the finished files are here.
 
 ## Working without a connection
 
-Overview and the six public tools each keep a copy of themselves on the device,
+Overview and the eight public tools each keep a copy of themselves on the device,
 through the `sw.js` beside their `index.html`. The hub's worker also looks after
 the leaflets, the videos page, About, Terms and Privacy. It never saves a video: they need a
 connection to play.

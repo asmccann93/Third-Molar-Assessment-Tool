@@ -69,7 +69,7 @@
     --ink:#0F2F63; --soft:#3F5A8A; --muted:#4A6FA5;
     --bg:#FFFFFF; --surface:#FFFFFF;
     --line:#D6DCE8; --accent:#1E4D9B; --navy:#0F2F63;
-    --clay:#A11D2E; --amber:#C43A32;
+    --clay:#A11D2E; --amber:#8A5200; --amber-bg:#FDF6EA; --amber-line:#EBD3A8;
     --tint:#E8EEF9; --tint-soft:#F2F7FE; --chip-bg:#E7EEF9; --chip-line:#C9D9F0;
     --alert-bg:#FDF2F2;
     --placeholder:#5C7BAE; --disabled:#9FB0CC;
@@ -183,10 +183,24 @@
   .callout { display:flex; gap:10px; align-items:flex-start; border-radius:8px; padding:12px 14px; margin-top:12px;
     font-size:14px; line-height:1.6; }
   .callout.info { background:var(--tint-soft); border:1px solid var(--chip-line); color:var(--ink); }
+  .callout.care { background:var(--amber-bg); border:1px solid var(--amber-line); color:var(--ink); }
   .callout.warn { background:var(--alert-bg); border:1px solid #EFCBD1; color:var(--ink); }
   .callout .glyph { flex-shrink:0; font-family:var(--mono); font-weight:600; }
   .callout.info .glyph { color:var(--accent); }
+  .callout.care .glyph { color:var(--amber); }
   .callout.warn .glyph { color:var(--clay); }
+
+  /* The most of each anaesthetic: the answer, so its figures are the largest type here */
+  .mx-row { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:12px 0;
+    border-bottom:1px solid var(--line); }
+  .mx-row:last-child { border-bottom:none; padding-bottom:0; }
+  .mx-name { font-size:15px; font-weight:600; line-height:1.35; }
+  .mx-why { display:block; font-size:13px; font-weight:400; color:var(--soft); line-height:1.5; margin-top:2px; }
+  .mx-n { flex-shrink:0; text-align:right; font-size:12px; color:var(--soft); line-height:1.3; }
+  .mx-n b { display:block; font-family:var(--mono); font-size:24px; font-weight:600; color:var(--navy); line-height:1.15; }
+  .mx-n.none { font-size:14px; font-weight:600; color:var(--clay); max-width:88px; }
+  .mx-foot { font-size:14px; line-height:1.55; color:var(--soft); margin:0; padding-top:14px; }
+  .copy-msg { font-size:13.5px; color:#1D6B45; min-height:20px; margin:-16px 0 18px; }
 
   .headline { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
   .headline .num { font-family:var(--mono); font-size:46px; font-weight:600; color:var(--navy); line-height:1; }
@@ -213,7 +227,7 @@
   .headroom .hr-n.none { color:var(--clay); }
   .headroom .hr-mark { color:var(--clay); font-family:var(--mono); font-weight:600; }
 
-  .actions { display:flex; gap:12px; margin:4px 0 26px; }
+  .actions { display:flex; flex-wrap:wrap; gap:12px; margin:4px 0 26px; }
   .btn-quiet { font-size:14px; font-weight:600; color:var(--ink); background:var(--surface);
     border:1.5px solid var(--line); border-radius:8px; padding:11px 18px; }
   .btn-quiet:hover { border-color:var(--navy); }
@@ -370,7 +384,9 @@
   .ostb::-webkit-scrollbar { display:none; }
   .ostb a { white-space:nowrap; flex-shrink:0; }
   .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
-  @media (max-width: 1240px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  @media (max-width: 1430px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
+  @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
 </head>
 <body>
@@ -412,18 +428,21 @@
   <a href="/asa-assessment/">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
   <a href="/mronj/">MRONJ</a>
+  <a href="/endocarditis/">Endocarditis</a>
+  <a href="/extraction-problems/">Post-extraction</a>
   <a href="/aftercare/">Leaflets</a>
   <a href="/videos/">Videos</a>
   <a href="/#sign-in">Sign-in tools</a>
 </nav>
 <script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script>
-<div class="shell">
+<main class="shell">
 <div class="wrap-narrow">
 
   <header class="app">
     <div class="eyebrow-top">Oral Surgery &middot; Chairside support tool</div>
     <h1 class="app">Local Anaesthetic Maximum Dose</h1>
-    <div class="byline">Developed by Aiden McCann &middot; v<span id="ver"></span></div>
+    <div class="byline">Developed by Aiden McCann</div>
+    <div class="byline">Guidance last checked <span id="checked"></span></div>
   </header>
 
   <section class="card">
@@ -469,10 +488,12 @@
     </div>
   </section>
 
+  <div id="most" aria-live="polite"></div>
+
   <section class="card">
-    <h2 class="block">Agents given</h2>
-    <p class="lede">Add every agent used this appointment. Cartridges are pre-filled and are not
-      physically combined &mdash; this is the cumulative dose across the visit.</p>
+    <h2 class="block">Cartridges given</h2>
+    <p class="lede">Count each cartridge as you give it, to see the total and what is left. Include
+      every anaesthetic used at this appointment.</p>
     <div id="mix"></div>
     <div id="add-wrap"></div>
     <div id="mix-cautions"></div>
@@ -482,8 +503,10 @@
 
   <div class="actions noprint">
     <button type="button" class="btn-quiet" id="clear">Clear</button>
+    <button type="button" class="btn-quiet" id="copy">Copy for the notes</button>
     <button type="button" class="btn-quiet" id="print">Print</button>
   </div>
+  <div id="copy-msg" class="copy-msg noprint" role="status"></div>
 
   <p class="disclaimer">
     This is a chairside decision-support tool. It is not designed to replace clinical
@@ -491,17 +514,18 @@
   </p>
 
 </div>
-</div>
+</main>
 
 <script>
 "use strict";
 
 /* Pinned answer (23 Dec 2026). The tool's headline sits at the foot of the
    screen, with a button to the full answer, until that answer is in view.
-   It is a pointer only: the result itself stays the one announced to screen
-   readers (aria-live on #result), so this copy is not a live region. */
+   It points at the maximum until a cartridge is counted, then at the running
+   total (30 Dec 2026). It is a pointer only: the answers themselves are the ones
+   announced to screen readers, so this copy is not a live region. */
 var Peek = (function () {
-  var el = null, target = null, inView = false, text = null;
+  var el = null, target = null, seen = {}, text = null;
   function build() {
     el = document.createElement("div");
     el.className = "peek noprint";
@@ -515,20 +539,24 @@ var Peek = (function () {
       var h = target.querySelector("h2");
       if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
     });
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; sync(); },
-        { rootMargin: "0px 0px -20% 0px" }).observe(target);
-    }
+  }
+  function watch(node) {
+    if (node.id in seen) return;
+    seen[node.id] = false;
+    if (!("IntersectionObserver" in window)) return;
+    new IntersectionObserver(function (es) { seen[node.id] = es[es.length - 1].isIntersecting; sync(); },
+      { rootMargin: "0px 0px -20% 0px" }).observe(node);
   }
   function sync() {
-    var on = !!text && !inView;
+    var on = !!text && !seen[target.id];
     el.hidden = !on;
     document.body.classList.toggle("has-peek", on);
   }
   return function (targetId, label, headline, button) {
-    target = target || document.getElementById(targetId);
+    target = document.getElementById(targetId);
     if (!target) return;
     if (!el) build();
+    watch(target);
     text = headline || null;
     el.querySelector(".peek-k").textContent = label || "";
     el.querySelector(".peek-v").textContent = headline || "";
@@ -550,8 +578,10 @@ function armTwice(btn, armedText, fn) {
   });
 }
 
-var APP_VERSION = "0.16.2";
-document.getElementById("ver").textContent = APP_VERSION;
+/* The day every figure below was last read against its source. Change it only
+   when that has been done again. */
+var CHECKED = "19 December 2026";
+document.getElementById("checked").textContent = CHECKED;
 
 /* ---------- clinical content ---------- */
 
@@ -743,12 +773,12 @@ var SOURCES = {
   },
   sps: {
     n: 7, short: "SPS",
-    ref: "Specialist Pharmacy Service. Managing interactions with local anaesthetics in dentistry. London: NHS England; 2025 [cited 2026 Aug 1]. Available from: ",
+    ref: "Specialist Pharmacy Service. Managing interactions with local anaesthetics in dentistry. London: NHS England; 2025 [cited 2026 Dec 30]. Available from: ",
     url: "https://sps.nhs.uk/articles/managing-interactions-with-local-anaesthetics-in-dentistry/"
   },
   spsBackground: {
     n: 8, short: "SPS",
-    ref: "Specialist Pharmacy Service. Considering interactions with local anaesthetics in dentistry. London: NHS England; 2025 [updated 2025 Jan 6; cited 2026 Aug 1]. Available from: ",
+    ref: "Specialist Pharmacy Service. Considering interactions with local anaesthetics in dentistry. London: NHS England; 2025 [updated 2025 Jan 6; cited 2026 Dec 30]. Available from: ",
     url: "https://sps.nhs.uk/articles/considering-interactions-with-local-anaesthetics-in-dentistry/"
   },
   /* Not a reference: a figure the clinical lead set and signed off where no source
@@ -988,20 +1018,21 @@ function headroomParts(agent, weightKg, isChild, cardiac, load) {
   var limit = anaestheticLimit(agent, weightKg, isChild);
   var remainingLa = Math.max(0, 1 - load.laFraction);
   var byLa = remainingLa * limit.maxCartridges;
-  var left = byLa, byUg = null;
+  var left = byLa, byUg = null, limitedBy = "anaesthetic";
 
   if (agent.adrenalineUgPerMl > 0) {
     var perCart = agent.adrenalineUgPerMl * mlOf(agent);
     var remainingUg = Math.max(0, load.adrenalineCeilingUg - load.adrenalineUg);
     byUg = remainingUg / perCart;
-    left = Math.min(left, byUg);
+    if (byUg < left) { left = byUg; limitedBy = "adrenaline"; }
 
     /* An interaction cap bites on cartridge count regardless of concentration. */
     if (load.interactionCap !== null) {
-      left = Math.min(left, Math.max(0, load.interactionCap - load.adrCartridges));
+      var byCount = Math.max(0, load.interactionCap - load.adrCartridges);
+      if (byCount < left || load.interactionCap === 0) { left = byCount; limitedBy = "medicine"; }
     }
   }
-  return { left: left, byLa: byLa, byUg: byUg };
+  return { left: left, byLa: byLa, byUg: byUg, limitedBy: limitedBy, limitMg: limit.maxMg };
 }
 
 /* ---------- state ---------- */
@@ -1019,7 +1050,7 @@ function esc(s) {
 }
 
 function callout(tone, html) {
-  var glyph = tone === "warn" ? "!" : "i";
+  var glyph = tone === "info" ? "i" : "!";
   return '<div class="callout ' + tone + '"><span class="glyph">' + glyph + '</span><div>' + html + "</div></div>";
 }
 
@@ -1154,10 +1185,10 @@ function renderMixCautions() {
   state.mix.forEach(function (row) {
     var agent = agentById(row.agentId);
     if (agent.methaemoglobin && !seen.meth) { out += callout("info", esc(CAUTIONS.methaemoglobin)); seen.meth = 1; }
-    if (agent.longActing && !seen.longActing) { out += callout("warn", esc(CAUTIONS.longActing)); seen.longActing = 1; }
+    if (agent.longActing && !seen.longActing) { out += callout("care", esc(CAUTIONS.longActing)); seen.longActing = 1; }
     if (agent.felypressinIuPerMl && !seen.fely) { out += callout("info", esc(CAUTIONS.felypressin)); seen.fely = 1; }
     if (state.group === "child" && agent.childNote && !seen["child:" + agent.drug]) {
-      out += callout("warn", esc(agent.childNote)); seen["child:" + agent.drug] = 1;
+      out += callout("care", esc(agent.childNote)); seen["child:" + agent.drug] = 1;
     }
   });
   document.getElementById("mix-cautions").innerHTML = out;
@@ -1170,24 +1201,87 @@ function renderWeightMsg() {
   if (problem) {
     out = callout("warn", esc(problem));
   } else if (parseWeight(state.weight) !== null && parseWeight(state.weight) < WEIGHT_CHECK_BELOW_KG) {
-    out = callout("warn", esc(String(parseWeight(state.weight))) +
+    out = callout("care", esc(String(parseWeight(state.weight))) +
       " kg is an infant or small child weight. Confirm it is right before using this figure.");
   }
   document.getElementById("weight-msg").innerHTML = out;
 }
 
+function currentLoad() {
+  return mixLoad(state.mix, parseWeight(state.weight), state.group === "child", state.cardiac === "yes", state.interactions);
+}
+
+/* Has anything been counted yet? Until it has, the question is how much can be
+   given; after that, how much has been and what is left. */
+function counted() {
+  return state.mix.some(function (r) { return r.cartridges > 0; });
+}
+
+function cartridges(n) { return n.toFixed(1) + " cartridge" + (n === 1 ? "" : "s"); }
+function midSentence(label) { return label.charAt(0).toLowerCase() + label.slice(1); }
+
+/* One line for each anaesthetic: what is left, and which limit decides it. */
+function mostRows(load) {
+  var weightKg = parseWeight(state.weight), isChild = state.group === "child", cardiac = state.cardiac === "yes";
+  var some = counted();
+  return AGENTS.map(function (a) {
+    var hp = headroomParts(a, weightKg, isChild, cardiac, load);
+    var noKids = isChild && (a.childMgPerKg === null || a.childMgPerKg === undefined);
+    var why = hp.limitedBy === "medicine"
+      ? (load.interactionCap === 0 ? "No adrenaline within 24 hours of cocaine"
+        : "Medication limit" + (some ? "" : ", " + load.interactionCap + " cartridges with adrenaline"))
+      : hp.limitedBy === "adrenaline"
+        ? "Adrenaline limit" + (some ? "" : ", " + load.adrenalineCeilingUg + " micrograms")
+        : "Anaesthetic limit" + (some ? "" : ", " + floorTo(hp.limitMg, 0) + " mg");
+    return { agent: a, left: floorTo(hp.left, 1), noKids: noKids, why: noKids ? "" : why,
+             note: isChild && a.childNote ? a.childNote : "" };
+  });
+}
+
+function renderMost() {
+  var host = document.getElementById("most");
+  if (!isReady()) {
+    host.innerHTML = '<section class="card empty">' + esc(missingText()) + "</section>";
+    return;
+  }
+  var load = currentLoad(), some = counted();
+  /* Once cartridges are counted the printed record is the total, not what is left */
+  host.innerHTML = '<section class="card accented' + (some ? " noprint" : "") + '">' +
+    '<h2 class="block">' + (some ? "Still available" : "Most this patient can have") + "</h2>" +
+    '<p class="lede">' + (some
+      ? "How much more of any one of these, after what you have counted."
+      : "In one appointment, using one of these on its own. If you mix them, count each cartridge below.") + "</p>" +
+    mostRows(load).map(function (r) {
+      return '<div class="mx-row"><div class="mx-name">' + esc(r.agent.label) +
+        (r.why ? '<span class="mx-why">' + esc(r.why) + "</span>" : "") +
+        (r.note ? '<span class="mx-why">' + esc(r.note) + "</span>" : "") + "</div>" +
+        (r.noKids ? '<div class="mx-n none">not for children</div>'
+          : r.left <= 0 ? '<div class="mx-n none">none</div>'
+          : '<div class="mx-n"><b>' + r.left.toFixed(1) + "</b>cartridge" + (r.left === 1 ? "" : "s") + "</div>") +
+        "</div>";
+    }).join("") +
+    '<p class="mx-foot">A cartridge here is 2.2 ml. These are limits, not targets: give the least that works.</p></section>';
+}
+
+/* Which limit is nearer, in words. */
+function nearerLimit(load) {
+  if (load.governedBy !== "adrenaline") return "Limited by the <strong>anaesthetic</strong>.";
+  return load.capFraction !== null && load.capFraction >= load.adrFraction
+    ? "Limited by <strong>their medication</strong>."
+    : "Limited by the <strong>adrenaline</strong>.";
+}
+
 function renderResult() {
   var host = document.getElementById("result");
   if (!isReady()) {
-    host.innerHTML = '<section class="card empty">' + esc(missingText()) + '</section>';
-    Peek("result", "", null);
+    host.innerHTML = "";
+    Peek("most", "", null);
     return;
   }
 
-  var weightKg = parseWeight(state.weight);
   var isChild = state.group === "child";
-  var cardiac = state.cardiac === "yes";
-  var load = mixLoad(state.mix, weightKg, isChild, cardiac, state.interactions);
+  var load = currentLoad();
+  var html = "";
 
   /* An "avoid entirely" rule with adrenaline already given is a prohibition, not a
      percentage - Infinity is the honest model but not a printable figure. */
@@ -1197,16 +1291,16 @@ function renderResult() {
   var over = prohibited || load.load > 1;
   var colour = over ? "var(--clay)" : (pct >= 75 ? "var(--amber)" : "var(--accent)");
 
-  var html = '<section class="card accented">';
-  html += '<div style="margin-bottom:14px"><span class="chip">Combined load</span></div>';
-  html += '<div class="headline"><span class="num"' + (prohibited ? ' style="color:var(--clay)"' : "") +
+  if (counted()) {
+  html += '<section class="card accented">';
+  html += '<h2 class="block" style="margin-bottom:14px">Total given</h2>';
+  html += '<div class="headline"><span class="num"' + (over ? ' style="color:var(--clay)"' : "") +
           ">" + (prohibited ? "Stop" : Math.round(pct) + "%") + "</span>" +
           '<span class="unit-long">' +
           (prohibited ? (notForChild ? "an agent not for children has been counted" : "adrenaline should not have been used")
                       : "of this patient&rsquo;s maximum") +
           "</span></div>";
-  html += '<div class="restated">Governed by the <strong>' +
-          (load.governedBy === "adrenaline" ? "adrenaline ceiling" : "anaesthetic total") + "</strong>.</div>";
+  if (!prohibited) html += '<div class="restated">' + nearerLimit(load) + "</div>";
   html += '<div class="bar"><span style="width:' + Math.min(100, pct) + "%;background:" + colour + '"></span></div>';
 
   html += '<div class="dual">' +
@@ -1236,10 +1330,10 @@ function renderResult() {
   if (load.interactionCap !== null && load.capFraction !== null &&
       load.capFraction >= load.adrFraction && load.capFraction >= load.laFraction &&
       load.adrCartridges > 0) {
-    html += callout("warn", load.interactionCap === 0
-      ? "Adrenaline-containing cartridges should not be used here. " +
-        floorTo(load.adrCartridges, 1) + " have been counted."
-      : "The <strong>interaction limit</strong> governs: " + floorTo(load.adrCartridges, 1) +
+    html += load.interactionCap === 0
+      ? callout("warn", "Adrenaline-containing cartridges should not be used here. " +
+        floorTo(load.adrCartridges, 1) + " have been counted.")
+      : callout(over ? "warn" : "care", "Their medication sets the limit: " + floorTo(load.adrCartridges, 1) +
         " of " + load.interactionCap + " adrenaline-containing cartridges. " +
         "The microgram ceiling alone would allow more, but SPS caps the count regardless " +
         "of concentration.");
@@ -1258,62 +1352,39 @@ function renderResult() {
      card), as conventional limits kept by the clinical lead, so they are not
      listed here as unchecked. */
   if (unverified.length) {
-    html += callout("warn", "Not yet checked against a primary source: " + unverified.join("; ") + ".");
+    html += callout("care", "Not yet checked against a primary source: " + unverified.join("; ") + ".");
   }
 
   if (over) {
     html += callout("warn", "This exceeds the maximum for this patient. Stop and reassess before giving any more.");
   } else if (pct >= 75) {
-    html += callout("warn", "Approaching the maximum. Check the figure before the next cartridge.");
+    html += callout("care", "Approaching the maximum. Check the figure before the next cartridge.");
   }
 
   html += callout("info", "Toxicity is treated as additive: each agent counts as a share of its own " +
     "maximum and the shares are summed. Two presentations of the same drug share one allowance.");
   html += "</section>";
+  }
 
-  /* The pinned answer: the load, and what more of the last agent added can be given. */
+  /* The pinned answer: the most of the last agent added, then the running total
+     and what more of it can be given. */
   (function () {
-    var last = agentById(state.mix[state.mix.length - 1].agentId);
-    var its = last.label.charAt(0).toLowerCase() + last.label.slice(1);   /* it comes mid-sentence here */
-    var hp = headroomParts(last, weightKg, isChild, cardiac, load);
-    var left = floorTo(hp.left, 1);
-    var noKids = isChild && (last.childMgPerKg === null || last.childMgPerKg === undefined);
-    var more = noKids ? its + " is not for children"
-      : left <= 0 ? "no more " + its
-      : left.toFixed(1) + " more cartridge" + (left === 1 ? "" : "s") + " of " + its;
-    Peek("result", "Combined load",
+    var last = agentById(state.mix[state.mix.length - 1].agentId), its = midSentence(last.label);
+    var row = mostRows(load).filter(function (r) { return r.agent === last; })[0];
+    if (!counted()) {
+      Peek("most", "Most this patient can have",
+        row.noKids ? last.label + " is not for children"
+          : row.left <= 0 ? "No " + its
+          : cartridges(row.left) + " of " + its, "See all");
+      return;
+    }
+    var more = row.noKids ? its + " is not for children"
+      : row.left <= 0 ? "no more " + its
+      : row.left.toFixed(1) + " more cartridge" + (row.left === 1 ? "" : "s") + " of " + its;
+    Peek("result", "Total given",
       prohibited ? (notForChild ? "Stop: an agent not for children has been counted" : "Stop: adrenaline should not have been used")
                  : Math.round(pct) + "% of this patient\u2019s maximum \u00b7 " + more, "See detail");
   })();
-
-  /* Headroom is the question actually asked chairside: what can I still give? */
-  html += '<section class="card noprint"><h2 class="block">Still available</h2>' +
-    '<p class="lede">How much more of each agent the remaining headroom allows.</p><div class="headroom">';
-  /* A row whose figure rests on an unverified number - the agent's own maximum,
-     or the adrenaline ceiling where that is what limits it - carries a marker,
-     explained once below the list. */
-  var anyMarked = false;
-  AGENTS.forEach(function (a) {
-    var parts = headroomParts(a, weightKg, isChild, cardiac, load);
-    var left = floorTo(parts.left, 1);
-    var notForChild = isChild && (a.childMgPerKg === null || a.childMgPerKg === undefined);
-    var marked = !notForChild && !(isChild ? a.childVerified : a.verified);
-    if (marked) anyMarked = true;
-    html += '<div class="hr-row"><span>' + esc(a.label) +
-      (marked ? ' <span class="hr-mark" title="Not yet checked against a primary source">*</span>' : "") + "</span>" +
-      '<span class="hr-n' + (notForChild || left <= 0 ? " none" : "") + '">' +
-      (notForChild ? "not for children" : left <= 0 ? "none" : left.toFixed(1) + " cart") + "</span></div>";
-    if (isChild && a.childNote) {
-      html += '<div class="hr-row hr-note" style="border-bottom:none;padding-top:0">' +
-        '<span style="font-size:12.5px;opacity:.8">' + esc(a.childNote) + "</span></div>";
-    }
-  });
-  html += "</div>";
-  if (anyMarked) {
-    html += '<p class="lede" style="margin:12px 0 0">* Rests on a figure not yet checked against a primary source: ' +
-      "the agent&rsquo;s own maximum" + (isChild ? " for children" : "") + ".</p>";
-  }
-  html += "</section>";
 
   /* References. Per-agent provenance first, then the numbered list. */
   html += '<section class="card"><h2 class="block">References</h2>' +
@@ -1367,12 +1438,49 @@ function renderResult() {
   host.innerHTML = html;
 }
 
+/* The result as plain text for the clinical notes. It holds what was entered here,
+   so nothing that names the patient. */
+function notesText() {
+  if (!isReady()) return "";
+  var load = currentLoad(), some = counted(), rows = mostRows(load);
+  var meds = state.interactions.map(function (id) { return midSentence(interactionById(id).label); });
+  var L = ["Local anaesthetic: " + (some ? "total given" : "most this patient can have"),
+    parseWeight(state.weight) + " kg " + state.group + ". Cardiac disease limiting adrenaline: " + state.cardiac +
+      ". Medication limiting adrenaline: " + (meds.length ? meds.join("; ").replace(/^cOMT|; cOMT/g, function (m) { return m.replace("cOMT", "COMT"); }).replace(/^sNRIs|; sNRIs/g, function (m) { return m.replace("sNRIs", "SNRIs"); }) : "none") + ".", ""];
+  if (some) {
+    load.rows.forEach(function (r) {
+      if (!r.cartridges) return;
+      L.push("- " + r.agent.label + ": " + cartridges(r.cartridges) + " of " + mlOf(r.agent) + " ml (" + floorTo(r.mg, 1) + " mg" +
+        (r.adrenalineUg ? ", " + floorTo(r.adrenalineUg, 1) + " micrograms of adrenaline" : "") + ")");
+    });
+    L.push("");
+    if (load.notForChildren) L.push("STOP: an agent not for children has been counted.");
+    else if (!isFinite(load.load)) L.push("STOP: adrenaline should not have been used within 24 hours of cocaine.");
+    else {
+      L.push((load.load > 1 ? "OVER THE MAXIMUM: " : "Total: ") + Math.round(load.load * 100) + "% of this patient's maximum.");
+      L.push("Anaesthetic " + Math.round(load.laFraction * 100) + "%. Adrenaline " + floorTo(load.adrenalineUg, 1) + " of " +
+        load.adrenalineCeilingUg + " micrograms" + (load.interactionCap !== null
+          ? ", " + floorTo(load.adrCartridges, 1) + " of " + load.interactionCap + " cartridges with adrenaline allowed with their medication" : "") + ".");
+    }
+  } else {
+    L.push("Each used on its own, in 2.2 ml cartridges:");
+    rows.forEach(function (r) {
+      L.push("- " + r.agent.label + ": " + (r.noKids ? "not for children" : (r.left <= 0 ? "none" : r.left.toFixed(1)) +
+        " (" + r.why.charAt(0).toLowerCase() + r.why.slice(1) + ")"));
+    });
+  }
+  L.push("", "Oral Surgery Assess, Local Anaesthetic Maximum Dose. Guidance last checked " + CHECKED + ".");
+  return L.join("\n");
+}
+
 function renderAll() {
   renderInteractions();
+  renderMost();
   renderMix();
   renderMixCautions();
   renderWeightMsg();
   renderResult();
+  document.getElementById("copy-msg").textContent = "";   /* it spoke of the result before this one */
 }
 
 /* ---------- listeners ---------- */
@@ -1463,6 +1571,21 @@ armTwice(document.getElementById("clear"), "Tap again to clear", function () {
 });
 
 document.getElementById("print").addEventListener("click", function () { window.print(); });
+document.getElementById("copy").addEventListener("click", function () {
+  var msg = document.getElementById("copy-msg");
+  var t = notesText();
+  if (!t) { msg.textContent = missingText().replace("To calculate the maximum dose", "Before copying"); return; }
+  function done() { msg.textContent = "Copied. Paste it into the notes."; }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = t; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (err) { msg.textContent = "Copy failed. Print the page instead."; }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+  else fallback();
+});
 
 renderAll();
 </script>
@@ -1479,6 +1602,8 @@ renderAll();
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
+      <a href="/endocarditis/">Endocarditis</a>
+      <a href="/extraction-problems/">Problems after an extraction</a>
       <a href="/aftercare/">Patient leaflets</a>
       <a href="/videos/">Patient information videos</a>
     </nav>

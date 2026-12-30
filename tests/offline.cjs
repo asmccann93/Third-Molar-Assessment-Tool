@@ -18,11 +18,11 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 const ROOT = process.env.SITE_ROOT || path.resolve(__dirname, '..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
-const TOOLS = ['/third-molar/', '/sedation/', '/local-anaesthetic/', '/asa-assessment/', '/anticoagulants/', '/mronj/'];
+const TOOLS = ['/third-molar/', '/sedation/', '/local-anaesthetic/', '/asa-assessment/', '/anticoagulants/', '/mronj/', '/endocarditis/', '/extraction-problems/'];
 const HUB = ['/', '/aftercare/', '/videos/', '/about/', '/terms/', '/privacy/']; // the hub's worker looks after all of these
 const PAGES = [...HUB, ...TOOLS];
 const GATED = ['/audit/', '/implant/', '/ai-notes/'];
-const SOON = 7000; // the wait is 2.5 s; the rest is room for a slow machine opening twelve pages at once
+const SOON = 7000; // the wait is 2.5 s; the rest is room for a slow machine opening fourteen pages at once
 
 let pass = 0, fail = 0;
 const ok = (l, c, d = '') => { if (c) { pass++; console.log(`  PASS  ${l}`); } else { fail++; console.log(`  FAIL  ${l}${d ? '  — ' + d : ''}`); } };

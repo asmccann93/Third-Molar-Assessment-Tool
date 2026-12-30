@@ -297,7 +297,7 @@ section('Page');
 {
   const t = boot();
   ok('no script errors', t.errors.length === 0, t.errors.join(' | '));
-  const app = html.slice(html.indexOf('var APP_VERSION'), html.indexOf('<footer class="osft">'));
+  const app = html.slice(html.lastIndexOf('"use strict";'), html.indexOf('<footer class="osft">'));
   const calls = app.match(/fetch\(\s*"[^"]*"/g) || [];
   ok('the audit script talks only to its own endpoint', app.length > 1000 && calls.length >= 2 &&
     calls.every((c) => /fetch\(\s*"\/api\/audit"/.test(c)) && !/XMLHttpRequest|sendBeacon|WebSocket/.test(app), calls.join(' '));

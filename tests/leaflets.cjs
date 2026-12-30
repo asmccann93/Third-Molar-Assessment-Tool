@@ -13,6 +13,8 @@
  *     sedation leaflets?
  *   - do they say NHS 24 out of hours, and not 999? The owner decided that on
  *     22 December 2026: do not add a 999 line without asking him.
+ *   - do the codes scan (30 December 2026): each leaflet's on the screen, and on
+ *     paper the one for the video that goes with it?
  *
  *   node -r ./tests/browser-shim.cjs tests/leaflets.cjs
  */
@@ -141,6 +143,57 @@ const LONG = { name: 'The Longest Practice Name Anyone Is Likely To Type, Dental
         }
         await p.context().close();
       }
+    }
+
+    section('Codes to scan');
+    const scan = await require('./scan.cjs')(browser);
+    const SITE = 'https://oralsurgeryassess.com';
+    const VIDEO = { extraction: 'wisdom-tooth-day', implant: 'implant-day', before: 'iv-sedation', escort: 'escort', sedation: null };
+    const videoPage = fs.readFileSync(path.join(ROOT, 'videos', 'index.html'), 'utf8');
+    {
+      const c = await open({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+      for (const k of Object.keys(TITLE)) {
+        await c.locator(`[data-code="leaflet-${k}"]`).tap();
+        const box = c.locator('#code-box');
+        const got = await scan(await box.screenshot());
+        ok(`${k}: its code opens this leaflet`, got === `${SITE}/aftercare/#leaflet-${k}` && (await c.locator(`#leaflet-${k}`).count()) === 1, got);
+        ok(`${k}: and says which leaflet it is`, flat(await box.locator('h2').textContent()) === TITLE[k] && await box.locator('h2').evaluate((e) => e === document.activeElement));
+        const fits = await box.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && e.scrollHeight <= e.clientHeight + 1; });
+        ok(`${k}: all of it on a small phone's screen`, fits);
+        await box.getByRole('button', { name: 'Close' }).tap();
+        ok(`${k}: Close closes it`, !(await box.isVisible()));
+      }
+      await c.locator('[data-code="leaflet-implant"]').tap(); await c.keyboard.press('Escape');
+      ok('Escape closes it too', !(await c.locator('#code-box').isVisible()));
+      await c.locator('[data-code="leaflet-implant"]').tap(); await c.touchscreen.tap(8, 8);
+      ok('and so does a tap beside it', !(await c.locator('#code-box').isVisible()));
+      /* Nobody has typed the practice's details on a patient's phone. */
+      const told = await c.$$eval('#leaflet-extraction .v[data-fill]', (els) => els.map((e) => getComputedStyle(e, '::before').content));
+      ok('on a phone, the empty contact boxes say who to phone', /Your dental practice/.test(told[0]) && /usual number/.test(told[1]), told.join());
+      const landed = [];
+      for (const k of Object.keys(TITLE)) {
+        const l = await c.context().newPage(); await l.goto(`${url}#leaflet-${k}`, { waitUntil: 'load' }); await l.waitForTimeout(120);
+        const at = await l.evaluate((k) => document.querySelector(`#leaflet-${k} h2`).getBoundingClientRect().top - document.querySelector('nav.ostb').getBoundingClientRect().bottom, k);
+        if (at < 0 || at > 90) landed.push(`${k} ${Math.round(at)}`);
+        await l.close();
+      }
+      ok('each address opens at the top of its leaflet, clear of the bar', !landed.length, landed.join(', '));
+      await c.emulateMedia({ media: 'print' });
+      ok('on paper they stay blank, to write on', (await c.$$eval('#leaflet-extraction .v[data-fill]', (els) => els.map((e) => getComputedStyle(e, '::before').content))).every((t) => t === 'none'));
+      await c.context().close();
+    }
+    for (const k of Object.keys(TITLE)) {
+      const c = await open();
+      await c.locator(k === 'before' ? 'button[data-eat="normal"]' : `button[data-print="${k}"]`).click();
+      const file = path.join(OUT, `code-${k}`);
+      await c.pdf({ path: file + '.pdf', preferCSSPageSize: true, printBackground: true });
+      execFileSync('pdftoppm', ['-r', '200', '-f', '1', '-l', '1', '-x', '0', '-y', '0', '-W', '1654', '-H', '420', '-png', '-singlefile', file + '.pdf', file]);
+      const got = await scan(fs.readFileSync(file + '.png'));
+      ok(VIDEO[k] ? `${k}, on paper: its code opens the video that goes with it` : `${k}, on paper: no code, as no video goes with it`,
+        got === (VIDEO[k] ? `${SITE}/videos/#${VIDEO[k]}` : null) && (!VIDEO[k] || videoPage.includes(`id="${VIDEO[k]}"`)), String(got));
+      const link = await c.$$eval(`#leaflet-${k} .lf-watch`, (a) => a.map((x) => x.getAttribute('href')));
+      ok(`${k}, on the screen: ${VIDEO[k] ? 'a link to the same video' : 'no link either'}`, link.join() === (VIDEO[k] ? `/videos/#${VIDEO[k]}` : ''), link.join());
+      await c.context().close();
     }
 
     section('Nothing is left chosen for the next patient');

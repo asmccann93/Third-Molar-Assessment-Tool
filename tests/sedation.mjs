@@ -1427,6 +1427,50 @@ async function testSaysWhatItMeans() {
   ok('smoking offers whole words', smoke.join() === 'Non-smoker,Ex-smoker,Current smoker', smoke.join());
 }
 
+/* 30 December 2026: every prompt was the same red, so "do not sedate" looked like
+   "agree whether the denture stays in". */
+async function testStopsAreRed() {
+  section('Red means stop or refer');
+  const ctx = await boot(); const { doc, win } = ctx;
+  await begin(ctx);
+  const red = (t) => win.eval(`isStop(${JSON.stringify(t)})`);
+  /* Every prompt that can be shown for a condition or a contraindication, by its own words. */
+  const all = JSON.parse(win.eval(`JSON.stringify((function () { var out = [];
+    (function walk(o) { if (!o || typeof o !== "object") return; if (typeof o.flag === "string") out.push(o.flag); Object.keys(o).forEach(function (k) { walk(o[k]); }); })([HISTORY_GROUPS, CONTRA_IV, CONTRA_INHALATION]);
+    return out; })())`));
+  const starts = (list) => list.map((x) => x.split(' \u2014 ')[0]).sort();
+  ok('the red ones are those that say not to give it, or to refer', all.length > 30 && starts(all.filter(red)).join('|') ===
+    ['Benzodiazepine allergy', 'Bowel obstruction or distension', 'Collapsed lung or bullous emphysema', 'Gas in the eye', 'Head injury or raised intracranial pressure', 'Little breathing reserve', 'Neuromuscular disease', 'Recent dive or decompression sickness'].join('|'),
+    starts(all.filter(red)).join('|'));
+  ok('"is ASA IV: refer to hospital" is what to do if something else is true, so it stays amber', all.filter((x) => /ASA IV: refer to hospital/.test(x)).length >= 4 && !all.some((x) => /ASA IV: refer to hospital/.test(x) && red(x)));
+  const summary = async (more) => { win.__m = JSON.stringify(more); win.eval('state.a = JSON.parse(window.__m); navTo("summary", 7)'); await tick(30);
+    return [...doc.querySelectorAll('.resultcard.prompts .flag')].map((e) => ({ stop: e.classList.contains('stop'), text: e.textContent.replace(/^\u2022/, '') })); };
+  let f = await summary({ dob: '1985-04-12', date: '2026-11-16', asa: 'II', mallampati: 'III', bpSys: '190', bpDia: '100', beard: 'Yes', fit: 'Yes', technique: 'IV Midazolam', cvBenzoAllergy: 'Yes', arrangements: ['Responsible adult escort confirmed'] });
+  ok('on the summary they come first, and are read out as such', f.slice(0, 2).every((x) => x.stop && /^Stop or refer: /.test(x.text)) && !f.slice(2).some((x) => x.stop) && /Do not sedate/.test(f.map((x) => x.text).join()) && /do not give midazolam/.test(f.map((x) => x.text).join()), JSON.stringify(f.map((x) => [x.stop, x.text.slice(0, 50)])));
+  f = await summary({ asa: 'III', capacity: 'No', technique: 'IV Midazolam', arrangements: [] });
+  ok('ASA III, a missing escort and a patient who lacks capacity are red too', f.filter((x) => x.stop).map((x) => x.text.replace('Stop or refer: ', '').slice(0, 8)).sort().join() === 'ASA III ,No escor,Patient ', JSON.stringify(f.map((x) => [x.stop, x.text.slice(0, 60)])));
+  f = await summary({ asa: 'II', beard: 'Yes', arrangements: ['Responsible adult escort confirmed'] });
+  ok('a beard is not', f.length > 0 && !f.some((x) => x.stop), JSON.stringify(f.map((x) => [x.stop, x.text.slice(0, 50)])));
+}
+
+async function testCopyForNotes() {
+  section('Copy for the notes');
+  const ctx = await boot(); const { doc, win } = ctx;
+  await fillStraightforward(ctx);
+  win.__m = JSON.stringify({ escortName: 'Mary Escort', escortPhone: '07700900123', clinician: 'A McCann', allergyStatus: 'Allergies recorded', allergies: 'Penicillin, rash', patientTypedName: 'Test Patient' });
+  win.eval('Object.assign(state.a, JSON.parse(window.__m)); navTo("summary", 7)'); await tick(30);
+  let copied = null; doc.execCommand = () => { copied = doc.querySelector('body > textarea').value; return true; };
+  click(act(doc, 'copyNotes')); await tick(20);
+  ok('it starts with the date, the record and the assessor', /^Sedation pre-assessment, 16 November 2026 \(SPA-[^)]+\)\nAssessed by: A McCann\n/.test(copied || ''), String(copied).slice(0, 200));
+  ok('and carries the findings under their headings', /\nPHYSICAL STATUS\nASA classification: ASA II\n/.test(copied) && /\nAIRWAY\nMallampati class: II\n/.test(copied) && /Allergy details: Penicillin, rash/.test(copied) && /TECHNIQUE & CONTRAINDICATIONS/.test(copied), copied);
+  ok('no name, date of birth, phone, escort or signature', !/Test Patient|1985|April|01416473135|Mary Escort|07700900123|DECLARATIONS|signature:/i.test(copied), (copied.match(/.{0,30}(?:Test Patient|1985|April|0141|Mary|0770|DECLARATIONS).{0,30}/i) || [''])[0]);
+  ok('and the page says what it left out', /without the patient\u2019s name, date of birth or phone number, the escort\u2019s details or the signatures/.test(doc.querySelector('#copy-said').textContent));
+  ok('what was never recorded is not listed line by line, but what is missing is named', !/Not recorded/.test(copied) && (!/Incomplete:/.test(screen(doc)) || /\nINCOMPLETE: /.test(copied)), copied);
+  ok('it ends with the day the guidance was checked, and no version number', /Guidance last checked 26 December 2026\.$/.test(copied) && !/\bv\d+\.\d/.test(copied));
+  const shown = screen(doc);
+  ok('nor is there one anywhere on the record', /form updated \d+ December 2026/.test(shown) && !/\bv\d+\.\d/.test(shown), (shown.match(/.{20}\bv\d+\.\d.{10}/) || [''])[0]);
+}
+
 async function run() {
   const t0 = Date.now();
   await testBoots();
@@ -1463,6 +1507,8 @@ async function run() {
   await testClearNeedsSomething();
   await testRemoveNeedsSomething();
   await testSaysWhatItMeans();
+  await testStopsAreRed();
+  await testCopyForNotes();
   console.log('\n' + '='.repeat(60));
   console.log(`  ${pass} passed, ${fail} failed   (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   if (fail) { console.log('\nFailed:\n' + failures.map((f) => '  - ' + f).join('\n')); process.exit(1); }

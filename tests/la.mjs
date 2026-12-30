@@ -34,6 +34,11 @@ function boot(opts = {}) {
     add(id) { const s = $('#add-agent'); s.value = id; s.dispatchEvent(new win.Event('change', { bubbles: true })); },
     plus(i, n = 2) { for (let k = 0; k < n; k++) $(`[data-plus="${i}"]`).click(); },   // half a cartridge per press
     result() { return $('#result').textContent; },
+    most() { return $('#most').textContent; },
+    // each anaesthetic's row in the first answer: [figure, what limits it]
+    rows() { return Object.fromEntries([...doc.querySelectorAll('#most .mx-row')].map((r) => {
+      const name = r.querySelector('.mx-name').firstChild.textContent, why = r.querySelector('.mx-why');
+      return [name, [r.querySelector('.mx-n').textContent, why ? why.textContent : '']]; })); },
     cautions() { return $('#mix-cautions').textContent; }
   };
   // Since 23 Dec 2026 the patient group and the cardiac question start
@@ -48,16 +53,16 @@ section('Nothing is answered for the clinician');
   const { doc, $, ui } = boot({ blank: true });
   ok('neither patient group nor the cardiac answer is chosen on arrival', !$('[data-group][aria-pressed="true"]') && !$('[data-cardiac][aria-pressed="true"]'));
   ui.weight(70);
-  ok('a weight alone gives no dose, and says what is missing', /choose Adult or Child and answer the cardiac question/.test(ui.result()) && !/% of this patient/.test(ui.result()), ui.result());
+  ok('a weight alone gives no dose, and says what is missing', /choose Adult or Child and answer the cardiac question/.test(ui.most()) && !/cartridge/.test(ui.most()) && !ui.result(), ui.most());
   ui.group('adult');
-  ok('then only the cardiac question', /To calculate the maximum dose, answer the cardiac question\./.test(ui.result()), ui.result());
+  ok('then only the cardiac question', /To calculate the maximum dose, answer the cardiac question\./.test(ui.most()), ui.most());
   $('[data-cardiac="no"]').click();
-  ok('once both are answered the dose appears', /of this patient/.test(ui.result()));
-  ok('and the pinned answer carries the load and what is left', /% of this patient\u2019s maximum/.test($('.peek-v').textContent) && /more cartridges of lidocaine 2% with adrenaline 1:80,000$/.test($('.peek-v').textContent), $('.peek-v').textContent);
+  ok('once both are answered the dose appears', /Most this patient can have/.test(ui.most()));
+  ok('and the pinned answer leads with it', $('.peek-k').textContent === 'Most this patient can have' && $('.peek-v').textContent === '7.2 cartridges of lidocaine 2% with adrenaline 1:80,000', $('.peek-v').textContent);
   $('#clear').click();
-  ok('one tap on Clear only arms it', /of this patient/.test(ui.result()) && /Tap again/.test($('#clear').textContent));
+  ok('one tap on Clear only arms it', /Most this patient can have/.test(ui.most()) && /Tap again/.test($('#clear').textContent));
   $('#clear').click();
-  ok('the second clears, back to nothing answered', /enter the weight/.test(ui.result()) && !$('[data-group][aria-pressed="true"]') && !$('[data-cardiac][aria-pressed="true"]'), ui.result());
+  ok('the second clears, back to nothing answered', /enter the weight/.test(ui.most()) && !ui.result() && !$('[data-group][aria-pressed="true"]') && !$('[data-cardiac][aria-pressed="true"]'), ui.most());
   ok('and the pinned answer goes', $('.peek').hidden === true);
 }
 
@@ -82,7 +87,8 @@ section('The agents, as signed off on 19 December 2026');
   ok('articaine in children stops at the licence cap of 385 mg (a heavy 80 kg child would otherwise get 400)', lim('artic4adr100', 80, true).maxMg === 385 && lim('artic4adr200', 80, true).maxMg === 385);
   ok('and an adult of the same weight still gets the adult cap of 500 mg', lim('artic4adr100', 80, false).maxMg === 500);
   ok('the adrenaline ceilings are unchanged: 200 µg, and 40 µg with cardiac disease', win.adrenalineCeiling(false) === 200 && win.adrenalineCeiling(true) === 40);
-  ok('the page version is current (0.15.0 carried the 19 Dec figures; 0.16.0 is the 23 Dec ease-of-use change; 0.16.1 a wording change; 0.16.2 the minus button)', win.APP_VERSION === '0.16.2');
+  ok('under the title: when the figures were last checked, and no version number', win.CHECKED === '19 December 2026' &&
+    /Guidance last checked 19 December 2026/.test(win.document.querySelector('header.app').textContent) && !/\bv\d/.test(win.document.querySelector('header.app').textContent));
 }
 
 section('Where each figure comes from, on screen');
@@ -140,7 +146,7 @@ section('Bupivacaine and children');
   ui.weight(30); ui.group('child');
   const opt = doc.querySelector('#add-agent option[value="bupi05adr200"]');
   ok('in the child calculation bupivacaine cannot be added', opt && opt.disabled && /not for children/.test(opt.textContent));
-  ok('its row under "still available" reads "not for children"', /Bupivacaine 0\.5% with adrenaline 1:200,000\s*not for children/.test(ui.result()));
+  ok('its row in the first answer reads "not for children", with why', ui.rows()['Bupivacaine 0.5% with adrenaline 1:200,000'][0] === 'not for children' && /not recommended for children under twelve/.test(ui.most()), ui.most());
   const b = boot();
   b.ui.weight(30); b.ui.add('bupi05adr200'); b.ui.plus(1, 2); b.ui.group('child');
   const res = b.ui.result();
@@ -158,6 +164,88 @@ section('Mepivacaine in children');
   ui.weight(20); ui.group('child'); ui.add('mepi3plain'); ui.plus(1, 2);
   ok('one cartridge (66 mg) in a 20 kg child is over the licence maximum of 60 mg', /Mepivacaine 3% plain 66 of 60 mg = 110%/.test(ui.result()));
   ok('and the under-four contraindication is shown', /contraindicated below four years of age \(about 20 kg\)/.test(ui.cautions()));
+}
+
+/* 30 December 2026. Before anything was counted the tool answered "0% of this
+   patient's maximum", and named the anaesthetic as the limit for a patient whose
+   heart disease makes the adrenaline the limit. The first answer is now the most
+   the patient can have, and each row says which limit decides it. */
+section('The most this patient can have');
+{
+  const { ui, doc, $ } = boot();
+  ui.weight(70);
+  const L = 'Lidocaine 2% with adrenaline 1:80,000', A1 = 'Articaine 4% with adrenaline 1:100,000', A2 = 'Articaine 4% with adrenaline 1:200,000',
+    P = 'Prilocaine 3% with felypressin 0.03 IU/ml', M = 'Mepivacaine 3% plain', B = 'Bupivacaine 0.5% with adrenaline 1:200,000';
+  const n = (r) => r[0].replace(/cartridges?$/, '');
+  let r = ui.rows();
+  ok('a healthy 70 kg adult: 7.2 lidocaine, 5.5 of either articaine, 6.0 prilocaine, 4.5 mepivacaine, 8.1 bupivacaine',
+    [L, A1, A2, P, M, B].map((k) => n(r[k])).join() === '7.2,5.5,5.5,6.0,4.5,8.1', JSON.stringify(r));
+  ok('adrenaline limits lidocaine; the anaesthetic limits the rest', r[L][1] === 'Adrenaline limit, 200 micrograms' &&
+    [A1, A2, P, M, B].every((k) => /^Anaesthetic limit, \d+ mg$/.test(r[k][1])), JSON.stringify(r));
+  ok('no percentage before anything is counted', !/%\s*of this patient/.test(ui.result()) && !/Total given/.test(ui.result()));
+  ok('and it says these are limits, not targets', /limits, not targets: give the least that works/.test(ui.most()));
+  $('[data-cardiac="yes"]').click(); r = ui.rows();
+  ok('with heart disease: 1.4 lidocaine, 1.8 and 3.6 articaine, 3.6 bupivacaine, and the plain ones unchanged',
+    [L, A1, A2, P, M, B].map((k) => n(r[k])).join() === '1.4,1.8,3.6,6.0,4.5,3.6', JSON.stringify(r));
+  ok('and the adrenaline is named as the limit wherever there is any', [L, A1, A2, B].every((k) => r[k][1] === 'Adrenaline limit, 40 micrograms') && [P, M].every((k) => /^Anaesthetic limit/.test(r[k][1])));
+  ok('the pinned answer: 1.4 cartridges of lidocaine', $('.peek-v').textContent === '1.4 cartridges of lidocaine 2% with adrenaline 1:80,000');
+  $('[data-cardiac="no"]').click(); $('[data-interaction="tca"]').click(); r = ui.rows();
+  ok('on a tricyclic: 2.0 of anything with adrenaline, and the medication is named as the limit',
+    [L, A1, A2, B].every((k) => n(r[k]) === '2.0' && r[k][1] === 'Medication limit, 2 cartridges with adrenaline') && n(r[P]) === '6.0' && n(r[M]) === '4.5', JSON.stringify(r));
+  $('[data-cardiac="yes"]').click(); r = ui.rows();
+  ok('on a tricyclic with heart disease, whichever is stricter: adrenaline for lidocaine, the medication for articaine 1:200,000',
+    r[L][1] === 'Adrenaline limit, 40 micrograms' && r[A2][1] === 'Medication limit, 2 cartridges with adrenaline' && n(r[A2]) === '2.0', JSON.stringify(r));
+  $('[data-interaction="tca"]').click(); $('[data-cardiac="no"]').click(); $('[data-interaction="cocaine"]').click(); r = ui.rows();
+  ok('after cocaine: none of those with adrenaline, and why', [L, A1, A2, B].every((k) => r[k][0] === 'none' && r[k][1] === 'No adrenaline within 24 hours of cocaine') && n(r[P]) === '6.0', JSON.stringify(r));
+  ok('and the pinned answer says none', $('.peek-v').textContent === 'No lidocaine 2% with adrenaline 1:80,000', $('.peek-v').textContent);
+}
+
+section('Counting cartridges');
+{
+  const { ui, doc, $ } = boot();
+  ui.weight(70); $('[data-cardiac="yes"]').click(); ui.plus(0, 1);
+  ok('the first card turns to what is left', /^Still available/.test(ui.most()) && ui.rows()['Lidocaine 2% with adrenaline 1:80,000'][0] === '0.9cartridges', ui.most().slice(0, 200));
+  ok('the total appears with the right reason', /Total given/.test(ui.result()) && /34% of this patient\u2019s maximum/.test(ui.result().replace(/%of/, '% of')) && /Limited by the adrenaline\./.test(ui.result()), ui.result().slice(0, 160));
+  ok('and the pinned answer carries both', $('.peek-k').textContent === 'Total given' && $('.peek-v').textContent === '34% of this patient\u2019s maximum \u00b7 0.9 more cartridges of lidocaine 2% with adrenaline 1:80,000', $('.peek-v').textContent);
+  ui.plus(0, 1); ui.plus(0, 1);
+  ok('one and a half is over: a red stop', /103%/.test(ui.result()) && /This exceeds the maximum for this patient/.test(ui.result()) && [...doc.querySelectorAll('#result .callout.warn')].length === 1);
+  ok('and none is left', ui.rows()['Lidocaine 2% with adrenaline 1:80,000'][0] === 'none');
+}
+{
+  const { ui, doc } = boot();
+  ui.weight(70); ui.add('mepi3plain'); ui.plus(1, 7);   // 3.5 cartridges, 231 of 300 mg
+  ok('nearing the maximum is a caution, in amber, not red', /77%/.test(ui.result()) && /Approaching the maximum/.test(doc.querySelector('#result .callout.care').textContent) && !doc.querySelector('#result .callout.warn'));
+  ok('and the anaesthetic is named as the limit', /Limited by the anaesthetic\./.test(ui.result()));
+}
+{
+  const { ui, $ } = boot();
+  ui.weight(70); $('[data-interaction="tca"]').click(); ui.plus(0, 2);
+  ok('one of two on a tricyclic: the medication sets the limit, as a caution', /Limited by their medication\./.test(ui.result()) && /Their medication sets the limit: 1 of 2/.test(ui.result()) && !!$('#result .callout.care'), ui.result().slice(0, 400));
+}
+
+/* Copied into the notes (30 December 2026). */
+section('Copying the result');
+{
+  const { ui, win, doc, $ } = boot({ blank: true });
+  let copied = null;
+  doc.execCommand = () => { copied = doc.querySelector('body > textarea').value; return true; };
+  $('#copy').click();
+  ok('with nothing entered it says what is missing, and copies nothing', copied === null && $('#copy-msg').textContent === 'Before copying, enter the weight, choose Adult or Child and answer the cardiac question.', $('#copy-msg').textContent);
+  ui.weight(70); ui.group('adult'); $('[data-cardiac="yes"]').click(); $('[data-interaction="tca"]').click(); $('[data-interaction="comt"]').click(); $('[data-interaction="snri"]').click();
+  $('#copy').click();
+  ok('before a cartridge is counted: the patient, and the most of each', /^Local anaesthetic: most this patient can have\n70 kg adult\. Cardiac disease limiting adrenaline: yes\. Medication limiting adrenaline: tricyclic antidepressants; COMT inhibitors; SNRIs or bupropion\.\n/.test(copied) &&
+    /- Lidocaine 2% with adrenaline 1:80,000: 1\.4 \(adrenaline limit, 40 micrograms\)/.test(copied) && /- Mepivacaine 3% plain: 4\.5 \(anaesthetic limit, 300 mg\)/.test(copied), copied);
+  ok('and it says so', $('#copy-msg').textContent === 'Copied. Paste it into the notes.');
+  ui.plus(0, 2);
+  ok('the message goes when the figures change', $('#copy-msg').textContent === '');
+  $('#copy').click();
+  ok('once counted: what was given, the total and the adrenaline', /^Local anaesthetic: total given\n/.test(copied) && /- Lidocaine 2% with adrenaline 1:80,000: 1\.0 cartridge of 2\.2 ml \(44 mg, 27\.5 micrograms of adrenaline\)/.test(copied) &&
+    /Total: 69% of this patient's maximum\./.test(copied) && /Adrenaline 27\.5 of 40 micrograms, 1 of 2 cartridges with adrenaline allowed with their medication\./.test(copied), copied);
+  ok('with the date the figures were checked, and no version number', /Guidance last checked 19 December 2026\.$/.test(copied) && !/\bv\d/.test(copied));
+  ui.plus(0, 2); $('#copy').click();
+  ok('over the maximum, it says so in capitals', /OVER THE MAXIMUM: 138% of this patient's maximum\./.test(copied), copied);
+  $('[data-interaction="cocaine"]').click(); $('#copy').click();
+  ok('after cocaine, it says stop', /STOP: adrenaline should not have been used within 24 hours of cocaine\./.test(copied), copied);
 }
 
 /* Pressed at nought, the minus did nothing and looked as if it should. */

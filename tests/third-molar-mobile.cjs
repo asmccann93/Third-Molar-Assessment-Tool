@@ -31,7 +31,7 @@ srv.listen(0,'127.0.0.1',async()=>{
   const ct=(t)=>steps.tap(p,t), yn=(n,v)=>steps.yesNo(p,n,v), go=()=>steps.next(p);
   await steps.install(p); await steps.begin(p,base+PAGE);
   await ct(arch==='upper'?'18 (upper right)':'38 (lower left)');await go();
-  await yn(0,'Yes');await go();
+  await steps.reason(p);await go();
   await yn(0,'Yes');await go();
   await ct('51+');await go();
   await yn(0,'Yes');await ct('Haemophilia or von Willebrand disease');

@@ -2,7 +2,7 @@
    Bump CACHE whenever index.html changes, or installed browsers keep serving
    the old copy. Only this tool's caches are removed on activate: the other
    tools share this origin and own their own. */
-const CACHE = "anticoag-v0-3-2-b";
+const CACHE = "anticoag-v0-3-3";
 const PAGE = "./";
 const EXTRAS = ["./apple-touch-icon.png", "./favicon-32.png"];
 

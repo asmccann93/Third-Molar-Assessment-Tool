@@ -52,7 +52,7 @@ server.listen(0, '127.0.0.1', async () => {
   // smoker, heavy drinker, older patient, restricted opening, three IAN signs.
   const ARCH = process.env.TM_ARCH || 'lower';
   await ct(ARCH === 'upper' ? '18 (upper right)' : '38 (lower left)'); await go();
-  await yn(0, 'Yes'); await go();
+  await steps.reason(page); await go();
   await yn(0, 'Yes'); await go();
   await ct('51+'); await go();
   await yn(0, 'Yes');

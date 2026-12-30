@@ -10,6 +10,7 @@
  *   - does each link to a leaflet land on that leaflet?
  *   - does "Share this video" do something you can see, on any phone or computer,
  *     and does the address it gives open at that video?
+ *   - does each code scan, on a phone's screen and a computer's?
  *   - does the page fit a small phone?
  *   - do the words keep to what the owner decided in December 2026: lingual nerve
  *     and not "tongue nerve", NHS 24 out of hours, no 999 and no practice's name?
@@ -174,7 +175,7 @@ const server = http.createServer((req, res) => {
     d = await device(COMPUTER, 'opens', 'works'); await d.press('escort'); r = await d.press('implant-care');
     ok('a computer copies it and says so, under that video only', r.copied.join() === [SITE + 'escort', SITE + 'implant-care'].join() && !r.shared.length && /^Link copied\./.test(r.said) && r.others === 1, JSON.stringify(r)); await d.close();
     d = await device({ ...PHONE, javaScriptEnabled: false }, 'opens', 'works');
-    ok('without the page\'s script, the plain link is there instead', (await d.p.locator('.share-link:visible').count()) === 7 && (await d.p.locator('.share:visible').count()) === 0); await d.close();
+    ok('without the page\'s script, the plain link is there instead, and no button that would do nothing', (await d.p.locator('.share-link:visible').count()) === 7 && (await d.p.locator('.share:visible').count()) === 0 && (await d.p.locator('[data-code]:visible').count()) === 0); await d.close();
     const landed = [];
     for (const id of ENDS) {
       const l = await ctx.newPage(); await l.goto(base + '/videos/#' + id, { waitUntil: 'load' }); await l.waitForTimeout(120);
@@ -183,6 +184,23 @@ const server = http.createServer((req, res) => {
       await l.close();
     }
     ok('each address opens with its video on screen, clear of the bar at the top', !landed.length, landed.join(' | '));
+
+    /* The patient's own phone, pointed at the dentist's screen (30 December 2026). */
+    section('Codes to scan');
+    const scan = await require('./scan.cjs')(browser);
+    for (const [name, options] of [['a phone', PHONE], ['a computer', COMPUTER]]) {
+      const c = await browser.newContext({ ...options, deviceScaleFactor: 2 }), p = await c.newPage(), read = [];
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto(base + '/videos/', { waitUntil: 'load' });
+      for (const f of videos) {
+        await p.click(`#${f.id} [data-code]`);
+        const box = p.locator('#code-box');
+        read.push(`${await scan(await box.screenshot())} ${flat(await box.locator('h2').textContent()) === flat(f.title) ? 'named' : 'not named'}`);
+        await box.getByRole('button', { name: 'Close' }).click();
+      }
+      ok(`shown on ${name}, all seven scan, each to its own video`, read.join() === videos.map((f) => `${SITE}${f.id} named`).join(), read.join(' | '));
+      await c.close();
+    }
 
     section('Around it');
     for (const f of videos.filter((x) => x.link)) {

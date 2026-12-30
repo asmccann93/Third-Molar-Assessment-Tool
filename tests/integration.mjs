@@ -1488,7 +1488,7 @@ async function testMiddleware() {
   // function 401s anything it is handed, which is why the matcher is the thing
   // to assert. A stray prefix here would take the whole site off the air.
   const covered = (p) => config.matcher.some((m) => new RegExp('^' + m.replace('/:path*', '(/.*)?$')).test(p));
-  for (const open of ['/', '/third-molar/', '/sedation/', '/local-anaesthetic/', '/asa-assessment/', '/404.html']) {
+  for (const open of ['/', '/third-molar/', '/sedation/', '/local-anaesthetic/', '/asa-assessment/', '/anticoagulants/', '/mronj/', '/endocarditis/', '/extraction-problems/', '/aftercare/', '/videos/', '/404.html']) {
     ok(`the matcher leaves ${open} alone`, !covered(open));
   }
   for (const shut of ['/implant/', '/implant', '/implant/viewer.js', '/ai-notes/', '/ai-notes', '/api/auth']) {

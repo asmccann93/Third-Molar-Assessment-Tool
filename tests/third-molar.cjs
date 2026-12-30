@@ -62,7 +62,8 @@ async function run(page, base, a) {
   await begin(page, base);
 
   await clickText(page, a.tooth); await next(page);                 // tooth
-  await ynNth(page, 0, a.justification || 'Yes'); await next(page);  // justification
+  for (const r of a.reasons || ['Yes']) await steps.reason(page, r);  // why
+  await next(page);
   await ynNth(page, 0, a.radiograph || 'Yes'); await next(page);     // radiograph
   await clickText(page, a.age || '18 to 25'); await next(page);      // age
 
@@ -249,7 +250,7 @@ async function readSummary(page) {
     ok('the note under an upper score names what was recorded for it', /additional factors below \(root morphology, sinus proximity, position, tuberosity risk factors, mouth opening/.test(s.body), (s.body.match(/additional factors below[^)]*/) || [''])[0]);
     ok('and nothing on an upper summary mentions the inferior alveolar nerve', !/IAN\b|inferior alveolar/i.test(s.body), (s.body.match(/.{40}(?:IAN\b|inferior alveolar)/i) || [''])[0]);
     for (const [tooth, says, not] of [['18 (upper right)', /relationship to the maxillary sinus/, /alveolar nerve|IAN\b/], ['48 (lower right)', /relationship of the tooth to the inferior alveolar nerve/, /maxillary sinus/]]) {
-      await begin(page, base); await clickText(page, tooth); await next(page); await ynNth(page, 0, 'Yes'); await next(page);
+      await begin(page, base); await clickText(page, tooth); await next(page); await steps.reason(page); await next(page);
       const asked = await page.locator('#root').innerText(); await ynNth(page, 0, 'No'); const advised = await page.locator('#root').innerText();
       ok(`${tooth}: the radiograph question says what it is for`, says.test(asked) && !not.test(asked), asked.slice(0, 400));
       ok(`${tooth}: so does the advice when there is none`, says.test(advised.slice(advised.indexOf('Consider taking'))) && !not.test(advised), advised.slice(-300));
@@ -400,7 +401,7 @@ async function readSummary(page) {
     section('Saved progress: the cover page offers it rather than restoring silently');
     await begin(page, base);
     await clickText(page, '48 (lower right)'); await next(page);
-    await ynNth(page, 0, 'Yes'); await next(page);
+    await steps.reason(page); await next(page);
     await ynNth(page, 0, 'Yes'); await next(page);
     await clickText(page, '41 to 50'); await next(page);
     await page.waitForTimeout(250);
@@ -515,8 +516,10 @@ async function readSummary(page) {
     await run(page, base, { ...easyLower, medical: true,
       medicalItems: ['High risk of infective endocarditis'] });
     s = await readSummary(page);
-    ok('prophylaxis is recommended for the high-risk group',
-      /antibiotic prophylaxis is recommended for this group/.test(s.body), '');
+    ok('prophylaxis is offered to the high-risk group',
+      /antibiotic prophylaxis should be offered to this group/.test(s.body), '');
+    ok('which takes in the conditions SDCEP lists for the first 6 months, and a transplant',
+      /a heart transplant, or a heart defect repaired or a vascular graft fitted in the last 6 months/.test(s.body), '');
     ok('with the regimen, both options and the penicillin alternative',
       /amoxicillin 2 g or 3 g/.test(s.body) && /30 to 60 minutes beforehand/.test(s.body) &&
       /clarithromycin or azithromycin 500 mg/.test(s.body), '');
@@ -539,7 +542,7 @@ async function readSummary(page) {
       medicalItems: ['High risk of infective endocarditis', 'Moderate risk of infective endocarditis'] });
     s = await readSummary(page);
     ok('with both recorded the high-risk advice holds, on its own',
-      /antibiotic prophylaxis is recommended for this group/.test(s.body) && !/prophylaxis is not recommended for this group/.test(s.body), '');
+      /antibiotic prophylaxis should be offered to this group/.test(s.body) && !/prophylaxis is not recommended for this group/.test(s.body), '');
 
     section('Coronectomy is no longer recommended without its contraindications');
     const coronectomyCase = {
@@ -671,7 +674,7 @@ async function readSummary(page) {
     // items are replaced with the ids an earlier version would have written.
     await begin(page, base);
     await clickText(page, '48 (lower right)'); await next(page);
-    await ynNth(page, 0, 'Yes'); await next(page);
+    await steps.reason(page); await next(page);
     await ynNth(page, 0, 'Yes'); await next(page);
     await clickText(page, '41 to 50'); await next(page);
     await ynNth(page, 0, 'Yes');

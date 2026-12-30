@@ -31,7 +31,7 @@ srv.listen(0,'127.0.0.1',async()=>{
  const ct=(t)=>steps.tap(p,t), yn=(n,v)=>steps.yesNo(p,n,v), go=()=>steps.next(p);
  await steps.install(p); await steps.begin(p,base+PAGE);
  await ct('38 (lower left)');await go();
- await yn(0,'Yes');await go();
+ await steps.reason(p);await steps.reason(p,'Caries in the second molar');await go();
  await yn(0,'Yes');await go();
  await ct('51+');await go();
  await yn(0,'Yes');await ct('Haemophilia or von Willebrand disease');await go();
@@ -67,12 +67,15 @@ srv.listen(0,'127.0.0.1',async()=>{
    !/Escalated above the surgical difficulty score/.test(flat) &&
    !/Escalated above the surgical difficulty score/.test(screenFlat), '');
  ok('the assessor name and date are in the PDF', /Assessed by: Mr A McCann/.test(flat) && /Date: \d+ \w+ \d{4}/.test(flat), '');
- // Read from the source rather than hard-coded, so a version bump does not
- // look like a defect and a missing stamp still does.
- const declared = (fs.readFileSync(ROOT+'/third-molar/src/bundle_entry.jsx','utf8')
-   .match(/APP_VERSION = "([^"]+)"/) || [])[1];
- ok(`the tool version is stamped on it (${declared})`,
-   !!declared && flat.includes('Tool version ' + declared), '');
+ // A record has to say which edition of the tool wrote it. The version number gave way
+ // to the two dates on 30 December 2026. Read from the source rather than hard-coded,
+ // so a new date does not look like a defect and a missing one still does.
+ const source = fs.readFileSync(ROOT+'/third-molar/src/bundle_entry.jsx','utf8');
+ const [updated, checked] = ['UPDATED', 'CHECKED'].map((k) => (source.match(new RegExp(`${k} = "([^"]+)"`)) || [])[1]);
+ ok(`the day the tool changed and the day its guidance was checked are on it (${updated}; ${checked})`,
+   !!updated && !!checked && flat.includes(`Tool updated ${updated}. Guidance last checked ${checked}.`) && !/Tool version/.test(flat), flat.slice(0, 200));
+ ok('so are the reasons for extraction, in words',
+   /Reason for extraction: Repeated episodes of pericoronitis; caries in the second molar, or removal needed so that it can be restored/.test(flat), (flat.match(/Reason for extraction.{0,160}/) || [''])[0]);
  ok('the recorded responses are in the PDF', /Disto-angular/.test(flat) && /Class III/.test(flat) && /Darkening of the root/.test(flat), '');
  const screenFindings=(await p.locator('#root').innerText())
    .split(/SUGGESTED PROVIDER[^\n]*\n[^\n]*\n/)[1].split(/RECORDED RESPONSES/)[0]

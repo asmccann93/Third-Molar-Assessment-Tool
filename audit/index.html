@@ -209,6 +209,7 @@
   .tool-about h2 { display:flex; align-items:center; gap:12px; margin:0 0 4px; font-family:var(--serif); font-size:20px; }
   .tool-about h2 svg { width:32px; height:32px; flex-shrink:0; }
   .tool-about .ver { font-family:var(--mono); font-size:11.5px; color:var(--muted); letter-spacing:.04em; }
+  .tool-about .ver span { display:inline-block; margin-right:14px; }
   .tool-about dl { margin:12px 0 0; }
   .tool-about dt { font-family:var(--mono); font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-top:12px; }
   .tool-about dd { margin:4px 0 0; font-size:14.5px; line-height:1.65; color:var(--ink); }
@@ -225,6 +226,22 @@
     body { background:#fff !important; }
     .shell { padding:0; }
     .card { break-inside:avoid; }
+    /* A plan is often longer than what is left of the page, and was sent whole to the
+       next one, leaving the title on a sheet by itself. It may be divided, but not in
+       the middle of a point or straight after a heading. */
+    .card.result { break-inside:auto; padding:12px 18px; margin-bottom:8px; }
+    .plan-sec { margin-top:9px; padding-top:7px; }
+    .plan-sec.warn, .plan-sec.key, .plan-sec.stop { padding:7px 12px; break-inside:avoid; }
+    .plan-sec h3 { margin-bottom:5px; break-after:avoid; }
+    .plan-sec li { font-size:13.4px; line-height:1.4; margin-bottom:3px; break-inside:avoid; }
+    .wrap-narrow { max-width:none; }
+    .result .res-head { font-size:21px; }
+    .result .res-sub { font-size:14px; line-height:1.5; margin-top:5px; }
+    header.app { margin-bottom:12px; }
+    h1.app { font-size:25px; margin-top:3px; }
+    .byline { display:inline-block; margin:2px 16px 0 0; }
+    .result .res-eyebrow { display:none; }
+    .disclaimer { font-size:12px; line-height:1.5; padding-top:10px; break-inside:avoid; }
     .med-group, #card-drugs, #card-proc, #card-patient, #card-detail, p.intro { display:none !important; }
   }
 
@@ -465,7 +482,9 @@
   .ostb::-webkit-scrollbar { display:none; }
   .ostb a { white-space:nowrap; flex-shrink:0; }
   .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
-  @media (max-width: 1240px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  @media (max-width: 1430px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
+  @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
 </head>
 <body>
@@ -509,19 +528,21 @@
   <a href="/asa-assessment/">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
   <a href="/mronj/">MRONJ</a>
+  <a href="/endocarditis/">Endocarditis</a>
+  <a href="/extraction-problems/">Post-extraction</a>
   <a href="/aftercare/">Leaflets</a>
   <a href="/videos/">Videos</a>
   <a href="/#sign-in" aria-current="true">Sign-in tools</a>
 </nav>
 <script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script>
 
-<div class="shell">
+<main class="shell">
 <div class="wrap-narrow">
 
   <header class="app">
     <div class="eyebrow-top">Oral surgery &middot; Your outcomes</div>
     <h1 class="app">Complication Audit</h1>
-    <div class="byline">Developed by Aiden McCann &middot; v<span id="ver"></span></div>
+    <div class="byline">Developed by Aiden McCann</div>
   </header>
 
   <p class="intro">Record each surgical appointment, add any complication when it happens or is reported to you, and see your own complication
@@ -542,13 +563,11 @@
   </p>
 
 </div>
-</div>
+</main>
 
 <script>
 "use strict";
 
-var APP_VERSION = "0.3.0";
-document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- what can be recorded ----------
    One record per appointment ("visit"): its date, whether it was under IV
@@ -1262,7 +1281,7 @@ function ratesText() {
     lines.push("");
   }
   lines.push("Counts only the complications recorded, including those reported later.");
-  lines.push("Oral Surgery Assess, Complication Audit v" + APP_VERSION);
+  lines.push("Oral Surgery Assess, Complication Audit");
   return lines.join("\n");
 }
 
@@ -1509,6 +1528,8 @@ window.__audit = {
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
+      <a href="/endocarditis/">Endocarditis</a>
+      <a href="/extraction-problems/">Problems after an extraction</a>
       <a href="/aftercare/">Patient leaflets</a>
       <a href="/videos/">Patient information videos</a>
     </nav>

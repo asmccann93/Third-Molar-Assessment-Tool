@@ -208,6 +208,7 @@
   .tool-about h2 { display:flex; align-items:center; gap:12px; margin:0 0 4px; font-family:var(--serif); font-size:20px; }
   .tool-about h2 svg { width:32px; height:32px; flex-shrink:0; }
   .tool-about .ver { font-family:var(--mono); font-size:11.5px; color:var(--muted); letter-spacing:.04em; }
+  .tool-about .ver span { display:inline-block; margin-right:14px; }
   .tool-about dl { margin:12px 0 0; }
   .tool-about dt { font-family:var(--mono); font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-top:12px; }
   .tool-about dd { margin:4px 0 0; font-size:14.5px; line-height:1.65; color:var(--ink); }
@@ -224,6 +225,22 @@
     body { background:#fff !important; }
     .shell { padding:0; }
     .card { break-inside:avoid; }
+    /* A plan is often longer than what is left of the page, and was sent whole to the
+       next one, leaving the title on a sheet by itself. It may be divided, but not in
+       the middle of a point or straight after a heading. */
+    .card.result { break-inside:auto; padding:12px 18px; margin-bottom:8px; }
+    .plan-sec { margin-top:9px; padding-top:7px; }
+    .plan-sec.warn, .plan-sec.key, .plan-sec.stop { padding:7px 12px; break-inside:avoid; }
+    .plan-sec h3 { margin-bottom:5px; break-after:avoid; }
+    .plan-sec li { font-size:13.4px; line-height:1.4; margin-bottom:3px; break-inside:avoid; }
+    .wrap-narrow { max-width:none; }
+    .result .res-head { font-size:21px; }
+    .result .res-sub { font-size:14px; line-height:1.5; margin-top:5px; }
+    header.app { margin-bottom:12px; }
+    h1.app { font-size:25px; margin-top:3px; }
+    .byline { display:inline-block; margin:2px 16px 0 0; }
+    .result .res-eyebrow { display:none; }
+    .disclaimer { font-size:12px; line-height:1.5; padding-top:10px; break-inside:avoid; }
     .med-group, #card-drugs, #card-proc, #card-patient, #card-detail, p.intro { display:none !important; }
   }
 
@@ -356,7 +373,9 @@
   .ostb::-webkit-scrollbar { display:none; }
   .ostb a { white-space:nowrap; flex-shrink:0; }
   .ostb a[aria-current="true"] { color:#0F2F63; background:#EEF3FB; border-color:#C9D6EC; }
-  @media (max-width: 1240px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  @media (max-width: 1430px) { .ostb-brand span, .ostb-sep { display:none !important; } .ostb a.ostb-brand { margin-right:4px; } }
+  /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
+  @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
 </head>
 <body>
@@ -400,19 +419,21 @@
   <a href="/asa-assessment/">ASA</a>
   <a href="/anticoagulants/">Anticoagulants</a>
   <a href="/mronj/">MRONJ</a>
+  <a href="/endocarditis/">Endocarditis</a>
+  <a href="/extraction-problems/">Post-extraction</a>
   <a href="/aftercare/">Leaflets</a>
   <a href="/videos/">Videos</a>
   <a href="/#sign-in">Sign-in tools</a>
 </nav>
 <script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script>
 
-<div class="shell">
+<main class="shell">
 <div class="wrap-narrow">
 
   <header class="app">
     <div class="eyebrow-top">Oral Surgery Assess</div>
     <h1 class="app">Privacy</h1>
-    <div class="updated">Last updated 29 December 2026</div>
+    <div class="updated">Last updated 30 December 2026</div>
   </header>
 
   <div class="prose">
@@ -420,8 +441,7 @@
       by Aiden McCann, who is responsible for it.</p>
 
     <h2>The public tools keep what you enter on your device</h2>
-    <p>The third molar, sedation, local anaesthetic, ASA, anticoagulant and MRONJ tools, and the patient
-      leaflets, run entirely in your browser. Nothing you enter is sent to this website or to anyone else,
+    <p>The tools that are open to everyone, and the patient leaflets, run entirely in your browser. Nothing you enter is sent to this website or to anyone else,
       and none of them stores a patient's name or other identifiers.</p>
     <ul>
       <li><strong>Third molar assessment.</strong> Saves your progress and your recent assessments in your
@@ -486,7 +506,7 @@
   </div>
 
 </div>
-</div>
+</main>
 <footer class="osft">
   <div class="osft-in">
     <a class="osft-brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a>
@@ -500,6 +520,8 @@
       <a href="/asa-assessment/">ASA Assessment</a>
       <a href="/anticoagulants/">Anticoagulants</a>
       <a href="/mronj/">MRONJ Risk</a>
+      <a href="/endocarditis/">Endocarditis</a>
+      <a href="/extraction-problems/">Problems after an extraction</a>
       <a href="/aftercare/">Patient leaflets</a>
       <a href="/videos/">Patient information videos</a>
     </nav>

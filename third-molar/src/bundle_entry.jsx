@@ -130,8 +130,17 @@ const surface = "#FFFFFF";
 const border = "#D6DCE8";
 const teal = "#1E4D9B";
 const tealDeep = "#0F2F63";
+/* Red means stop, or refer. Amber means take care. Blue is information. Until
+   30 December 2026 the amber was a lighter red (#D64545), so an easy tooth in a
+   healthy 30-year-old was given a red warning for their age. */
 const clay = "#A11D2E";
-const amber = "#D64545";
+const amber = "#8A5200";
+const FINDING = {
+  clay: { edge: clay, line: "#EFCBD1", fill: "#FDF2F2" },
+  amber: { edge: "#B26A00", line: "#EBD3A8", fill: "#FDF6EA" },
+  teal: { edge: teal, line: "#C9D9F0", fill: surface },
+};
+const FINDING_ORDER = { clay: 0, amber: 1, teal: 2 };
 
 const serif =
   '"Source Serif 4", "Iowan Old Style", Georgia, ui-serif, serif';
@@ -164,7 +173,7 @@ const SPACE_CLASS_III = pic("space-class-iii");
 
 /* ---------- clinical content ---------- */
 const MEDICAL_ITEMS = [
-  { id: "chemoRadio", label: "Currently undergoing chemotherapy, or radiotherapy to the head and neck" },
+  { id: "chemoRadio", label: "Chemotherapy now, or radiotherapy to the head and neck at any time" },
   { id: "haemophilia", label: "Haemophilia or von Willebrand disease" },
   { id: "adrenal", label: "Adrenal insufficiency or long-term corticosteroid therapy" },
   /* The drugs linked to MRONJ, in SDCEP's risk groups since 25 December 2026. One item
@@ -193,7 +202,7 @@ const MEDICAL_ITEMS = [
      SDCEP for the high-risk group, where prophylaxis IS recommended; the
      previous single "high risk of endocarditis" item gave the moderate-risk
      advice to everyone. */
-  { id: "ieHigh", label: "High risk of infective endocarditis \u2013 previous IE, prosthetic valve, untreated or palliated cyanotic congenital heart disease, or a ventricular assist device" },
+  { id: "ieHigh", label: "High risk of infective endocarditis \u2013 previous IE, a replaced heart valve (including one fitted through a vessel), a valve repaired with implanted material or through a vessel, untreated or palliated cyanotic congenital heart disease, a ventricular assist device, a heart transplant, or a heart defect repaired or a vascular graft fitted in the last 6 months" },
   { id: "ieModerate", label: "Moderate risk of infective endocarditis \u2013 rheumatic or degenerative valve disease, bicuspid aortic valve, an implanted cardiac device, or hypertrophic cardiomyopathy" },
 ];
 
@@ -229,7 +238,7 @@ const ANTITHROMBOTIC_IDS = [...ANTICOAGULANT_IDS, ...ANTIPLATELET_IDS, "anticoag
 /* An anticoagulant and an antiplatelet together: neither drug's own advice holds,
    and this takes the place of both. */
 const COMBINED_ANTITHROMBOTICS = {
-  level: "clay",
+  level: "amber",
   text: "An anticoagulant and an antiplatelet drug together \u2013 the bleeding risk is higher, and depends on the combination and the reason for it. Consult the prescribing clinician before planning the extraction, and do not stop either drug without written advice from the patient's cardiologist. Some patients take a combination for only three to four weeks, so it may be possible to delay the extraction until it ends.",
 };
 
@@ -250,7 +259,7 @@ const mronjFinding = (meds) => {
   const healing = "Review healing, and refer if the socket has not healed at eight weeks and MRONJ is suspected.";
   if (meds.includes("cancerBisphosphonates")) {
     return {
-      level: "clay",
+      level: "amber",
       text: `Bisphosphonates, denosumab or an anti-angiogenic drug for cancer \u2013 a substantially higher risk of medication-related osteonecrosis of the jaw (MRONJ) than treatment for osteoporosis. Liaise with the oncology team, and consider consulting a Specialist Oral Surgeon or a Specialist in Special Care Dentistry about the assessment and treatment plan. ${cautious} ${healing}`,
     };
   }
@@ -320,8 +329,8 @@ const MEDICAL_CONSIDERATIONS = {
     text: "Anticoagulant or antiplatelet therapy was recorded by an earlier version of this tool, which did not ask which drug. The advice now differs by drug class, so re-record it on the medical history step to get it.",
   },
   ieHigh: {
-    level: "clay",
-    text: "High risk of infective endocarditis \u2013 an extraction is an at-risk procedure and antibiotic prophylaxis is recommended for this group. Offer amoxicillin 2 g or 3 g by mouth 30 to 60 minutes beforehand, or clarithromycin or azithromycin 500 mg where the patient is allergic to penicillin. Discuss the benefits and the harms, including hypersensitivity and anaphylaxis, so the patient can decide. Check the BNF for interactions, and give advice on oral health, the symptoms of endocarditis and when to seek help.",
+    level: "amber",
+    text: "High risk of infective endocarditis \u2013 an extraction is an at-risk procedure and antibiotic prophylaxis should be offered to this group. Give amoxicillin 2 g or 3 g by mouth 30 to 60 minutes beforehand, or clarithromycin or azithromycin 500 mg where the patient is allergic to penicillin. Discuss the benefits and the harms, including hypersensitivity and anaphylaxis, so the patient can decide. Check the BNF for interactions, and give advice on oral health, the symptoms of endocarditis and when to seek help. The Endocarditis tool on this site has the full list of who is at risk, the drug interactions and what to tell the patient.",
   },
   ieModerate: {
     level: "amber",
@@ -410,9 +419,47 @@ const TUBEROSITY_RISKS = [
   { id: "periapical", label: "Chronic periapical infection" },
 ];
 
+/* Why the tooth is being considered for extraction (30 December 2026). The step used
+   to ask only whether there was a clear justification and record "Yes", so the summary
+   could not say what it was, and a referral that leaves out the history comes back.
+   The reasons cover the five categories in the RCS England parameters of care -
+   therapeutic, medical, surgical, high risk of disease and access to care - and NICE
+   TA1. `label` is what is ticked; `said` is how it reads in a sentence. */
+const REASON_GROUPS = [
+  { head: "Disease in or around the tooth", items: [
+    { id: "pericoronitisOnce", label: "Pericoronitis: one severe episode", said: "one severe episode of pericoronitis" },
+    { id: "pericoronitis", label: "Pericoronitis: repeated episodes", said: "repeated episodes of pericoronitis" },
+    { id: "caries", label: "Caries in the third molar that cannot be restored", said: "unrestorable caries in the third molar" },
+    { id: "secondMolar", label: "Caries in the second molar, or removal needed so that it can be restored", said: "caries in the second molar, or removal needed so that it can be restored" },
+    { id: "periodontal", label: "Periodontal disease affecting the third molar, the second molar or both", said: "periodontal disease affecting the third molar, the second molar or both" },
+    { id: "periapical", label: "Periapical abscess, irreversible pulpitis or spreading infection", said: "periapical abscess, irreversible pulpitis or spreading infection" },
+    { id: "resorption", label: "Resorption of the third molar, the second molar or both", said: "resorption of the third molar, the second molar or both" },
+    { id: "fractured", label: "Fractured third molar", said: "a fractured third molar" },
+    { id: "pathology", label: "Cyst or tumour associated with the third molar", said: "a cyst or tumour associated with the third molar" },
+  ] },
+  { head: "Before other treatment", items: [
+    { id: "medical", label: "Before treatment that would make a later extraction riskier: bisphosphonates, denosumab, an anti-angiogenic drug, chemotherapy, radiotherapy to the head and neck, or immunosuppressants", said: "to be done before medical treatment that would make a later extraction riskier" },
+    { id: "surgical", label: "The tooth lies in the way of other surgery: a fractured jaw, orthognathic surgery, or removal of a cyst or tumour", said: "the tooth lies within a planned surgical field" },
+  ] },
+  { head: "Prevention and access to care", items: [
+    { id: "highRisk", label: "High risk of disease: partially erupted, and angled mesially or horizontally by 30 to 90 degrees", said: "high risk of disease (partially erupted, and angled mesially or horizontally by 30 to 90 degrees)" },
+    { id: "access", label: "Limited access to dental care, such as deployed service personnel or long periods overseas", said: "limited access to dental care" },
+  ] },
+  { head: "Anything else", items: [
+    { id: "other", label: "Another clear reason", said: "another clear reason" },
+  ] },
+];
+const REASONS = REASON_GROUPS.flatMap((g) => g.items);
+/* What the summary says. A record saved before the question existed holds "Yes" alone. */
+const reasonText = (ans) => {
+  if (ans.justification !== "Yes") return ans.justification;
+  const said = REASONS.filter((r) => ans.reasons.includes(r.id)).map((r) => r.said).join("; ");
+  return said ? said.charAt(0).toUpperCase() + said.slice(1) : "Yes (the reason was not recorded)";
+};
+
 const STEPS = [
   { key: "tooth", label: "Tooth being assessed", tag: "" },
-  { key: "justification", label: "Justification for extraction", tag: "" },
+  { key: "justification", label: "Reason for extraction", tag: "" },
   { key: "radiograph", label: "Radiographic assessment available", tag: "" },
   { key: "ageGroup", label: "Age group", tag: "" },
   { key: "medicalHistory", label: "Relevant medical history", tag: "" },
@@ -450,7 +497,7 @@ const CHECKLISTS = ["crownState", "ianSigns", "tuberosityRisk"];
    taps in an assessment used to be Continue. These answers do not, because each
    one stops the assessment, changes what follows, or opens more to fill in, and
    that should take a second, deliberate tap. */
-const WAIT_FOR_CONTINUE = { justification: "No", radiograph: "No", medicalHistory: "Yes" };
+const WAIT_FOR_CONTINUE = { radiograph: "No", medicalHistory: "Yes" };
 const HOLD_MS = 180;  // long enough to see which answer was taken
 const GUARD_MS = 400; // a double tap must not answer the next question too
 
@@ -500,9 +547,9 @@ const REFERENCES = [
   { id: "sdcepmronj", group: "Guidance",
     short: "SDCEP MRONJ",
     text: "Scottish Dental Clinical Effectiveness Programme. Oral health management of patients at risk of medication-related osteonecrosis of the jaw. SDCEP; 2017, reviewed and extant with a guidance supplement March 2024." },
-  { id: "rcsonc2018", group: "Guidance",
-    short: "RCS England oncology 2018",
-    text: "Royal College of Surgeons of England. The oral management of oncology patients requiring radiotherapy, chemotherapy and/or bone marrow transplantation. Clinical guidelines. RCS England; 2018." },
+  { id: "rcsonc2025", group: "Guidance",
+    short: "RCS England cancer therapy 2025",
+    text: "Kumar N, Stockham L, Koshal S, et al. The oral and dental management of patients before, during and after cancer therapy. Faculty of Dental Surgery, Royal College of Surgeons of England; 2025 (this version February 2026)." },
   { id: "sdcepie", group: "Guidance",
     short: "SDCEP endocarditis 2026",
     text: "Scottish Dental Clinical Effectiveness Programme. Antibiotic prophylaxis against infective endocarditis: implementation advice for the dentally relevant recommendations of NICE CG64. 2nd edition. SDCEP; March 2026." },
@@ -563,7 +610,7 @@ const REFERENCES = [
 /* What each figure or recommendation in this tool rests on. */
 const EVIDENCE_MAP = [
   { topic: "Justification for extraction",
-    claim: "The recognised indications for removal, and the halt when none is present. The five categories listed are those in the RCS England parameters of care: therapeutic, high risk of disease, medical, surgical and access. NICE TA1 is from 2000 and SIGN 43, the only Scottish guideline on third molars, is also from 2000 and has no replacement; the NHS Scotland dental library points to TA1 alongside it.",
+    claim: "The recognised indications for removal, and the halt when none is present. The reasons offered cover the five categories in the RCS England parameters of care: therapeutic, high risk of disease, medical, surgical and access. NICE TA1 is from 2000 and SIGN 43, the only Scottish guideline on third molars, is also from 2000 and has no replacement; the NHS Scotland dental library points to TA1 alongside it.",
     refs: ["niceta1", "rcsfds2020"] },
   { topic: "Surgical difficulty score",
     claim: "The three-factor structure of angulation, depth, and a third factor that differs by arch: the ramus relationship in the mandible, the relationship to the second molar in the maxilla. The published indices this follows were developed and validated on mandibular third molars only.",
@@ -609,15 +656,15 @@ const EVIDENCE_MAP = [
     refs: ["baus2024"] },
   { topic: "Medication-related osteonecrosis of the jaw",
     claim: "The risk groups are SDCEP's. Low risk: a bisphosphonate for less than five years, or denosumab, for osteoporosis or another non-malignant bone disease, without systemic steroids. Higher risk: a bisphosphonate for more than five years, systemic steroids alongside either drug, any of these drugs or an anti-angiogenic drug given for cancer, or previous MRONJ. Exactly five years falls between the two groups and is treated here as higher risk. A bisphosphonate counts however long ago it was taken. For both groups SDCEP advises straightforward extractions in primary care, once alternatives have been considered for those at higher risk, and finds no benefit in referring for the drug alone, so none of these drugs sets a minimum referral level here. Where the drug is for cancer, it advises considering a specialist's opinion on assessment and treatment planning, and the summary says so beside the suggested provider.",
-    refs: ["sdcepmronj", "rcsonc2018"] },
+    refs: ["sdcepmronj", "rcsonc2025"] },
   { topic: "Anticoagulants and antiplatelet drugs",
     claim: "A simple extraction is in SDCEP's low-risk group and a surgical removal in its higher-risk group. A direct oral anticoagulant is not interrupted for the first; for the second, miss the morning dose of apixaban or dabigatran or delay a morning dose of rivaroxaban or edoxaban, with the next dose no earlier than four hours after haemostasis. The dose is adjusted rather than the drug stopped, and the guidance does not require contacting the prescriber to do it. Treat on warfarin where the INR is below 4, and delay or refer at 4 or above. Treat through single or dual antiplatelet therapy (a strong recommendation) and through a prophylactic dose of low molecular weight heparin. Consult the prescriber about a treatment dose of heparin, or an anticoagulant taken with an antiplatelet.",
     refs: ["sdcepanticoag"] },
   { topic: "Infective endocarditis",
-    claim: "Prophylaxis is not recommended routinely, and since its 2024 surveillance review NICE directs dental teams to SDCEP's implementation advice for patients at high risk. In that advice, which NICE endorses, prophylaxis IS recommended before extractions and oral surgery for the high-risk group - previous infective endocarditis, a prosthetic valve, untreated or palliated cyanotic congenital heart disease, or a ventricular assist device - and is not recommended for the moderate-risk group unless the cardiac team has specified it. Amoxicillin 2 g or 3 g, or clarithromycin or azithromycin 500 mg where penicillin is not an option, 30 to 60 minutes beforehand.",
+    claim: "Prophylaxis is not recommended routinely, and since its 2024 surveillance review NICE directs dental teams to SDCEP's implementation advice for patients at high risk. In that advice, which NICE endorses, prophylaxis IS recommended before extractions and oral surgery for the high-risk group - previous infective endocarditis, a prosthetic valve, untreated or palliated cyanotic congenital heart disease, or a ventricular assist device. It should be considered after a transcatheter mitral or tricuspid valve repair or a heart transplant, and for the first six months after some other devices and grafts, all of which SDCEP counts as high risk. It is not recommended for the moderate-risk group unless the cardiac team has specified it. Amoxicillin 2 g or 3 g, or clarithromycin or azithromycin 500 mg where penicillin is not an option, 30 to 60 minutes beforehand.",
     refs: ["sdcepie", "nicecg64"] },
   { topic: "Referral levels",
-    claim: "The four referral levels, and the score bands that set them, are not derived from published evidence. They reflect UK service configuration and professional judgement, and should be read as a local convention rather than a validated threshold. Four factors set a minimum level independently of the score: roots projecting into the antrum, current chemotherapy or head and neck radiotherapy, haemophilia or von Willebrand disease, and adrenal insufficiency or long-term corticosteroid therapy.",
+    claim: "The four referral levels, and the score bands that set them, are not derived from published evidence. They reflect UK service configuration and professional judgement, and should be read as a local convention rather than a validated threshold. Four factors set a minimum level independently of the score: roots projecting into the antrum, chemotherapy now or head and neck radiotherapy at any time, haemophilia or von Willebrand disease, and adrenal insufficiency or long-term corticosteroid therapy.",
     refs: ["rcsfds2020", "baos"] },
 ];
 
@@ -708,7 +755,15 @@ const SM_IMPACTED = "smImpacted";
 
 
 
-const APP_VERSION = "1.12.1";
+/* Used only to keep the page and its PDF maker from the same release. It is no longer
+   shown (30 December 2026): what a clinician needs to know is when the guidance was
+   last checked, and a record needs the day the tool last changed. */
+const APP_VERSION = "1.13.0";
+/* The day the UK guidance below was last read against this tool. Change it only when
+   that has been done again. */
+const CHECKED = "30 December 2026";
+/* The day the tool last changed. The About page gives the same date, with what changed. */
+const UPDATED = "30 December 2026";
 
 /* The PDF maker (src/pdf.js) is fetched when a summary opens, not with the page.
    The version in the address keeps a page and its PDF maker from the same
@@ -741,6 +796,12 @@ const SHORT = {
   sinusSeparate: "Clear", sinusClose: "Close", sinusInto: "Into the antrum",
   smClear: "Clear", smContact: "Contacting", smImpacted: "Impacted",
 };
+const REASON_SHORT = {
+  pericoronitisOnce: "Pericoronitis", pericoronitis: "Pericoronitis", caries: "Caries", secondMolar: "Second molar", periodontal: "Periodontal disease",
+  periapical: "Pulp or periapical infection", resorption: "Resorption", fractured: "Fractured tooth", pathology: "Cyst or tumour",
+  medical: "Before medical treatment", surgical: "Other jaw surgery", highRisk: "High risk of disease", access: "Access to care",
+  other: "Another reason",
+};
 const shortAnswer = (ans, key) => {
   /* One finding by name if it is short enough to read at a glance: the longest,
      on cancer drugs, would be four lines above the next question. */
@@ -751,7 +812,8 @@ const shortAnswer = (ans, key) => {
   const pick = (group) => SHORT[ans[group]] || optionLabel(group, ans[group]);
   switch (key) {
     case "tooth": return ["Tooth", ans.tooth];
-    case "justification": return ["Justification", ans.justification];
+    case "justification":
+      return ["Reason", ans.reasons.length > 1 ? `${ans.reasons.length} recorded` : ans.reasons.length ? REASON_SHORT[ans.reasons[0]] : ans.justification];
     case "radiograph": return ["Radiograph", ans.radiograph];
     case "ageGroup": return ["Age", ans.ageGroup];
     case "medicalHistory":
@@ -826,6 +888,7 @@ const sanitizeAnswers = (a) => {
   out.unreadableAnswers = [...new Set([...earlier, ...unreadable])];
   return {
     ...out,
+    reasons: keepKnownIds(REASONS, a.reasons),
     medicalItems: keepKnownIds(MEDICAL_ITEMS_ALL, a.medicalItems),
     ianSigns: keepKnownIds(IAN_SIGNS, a.ianSigns),
     tuberosityRisk: keepKnownIds(TUBEROSITY_RISKS, a.tuberosityRisk),
@@ -913,6 +976,7 @@ const INITIAL_ANSWERS = {
   tooth: null,
   ageGroup: null,
   justification: null,
+  reasons: [],
   radiograph: null,
   radiographImage: null,
   medicalHistory: null,
@@ -1140,7 +1204,7 @@ const NavBar = ({ onBack, onNext, canGoBack, canGoNext, label, hidden }) => (
           const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           rows[rows.length - 1].scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
         }}
-        style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: teal, background: "transparent", border: "none", padding: "11px 4px", marginLeft: "auto", cursor: "pointer" }}
+        style={{ fontFamily: sans, fontSize: 13, fontWeight: 600, color: teal, background: "transparent", border: "none", padding: "11px 4px", marginLeft: "auto", whiteSpace: "nowrap", cursor: "pointer" }}
       >
         {hidden} more below ↓
       </button>
@@ -1168,7 +1232,7 @@ const NavBar = ({ onBack, onNext, canGoBack, canGoNext, label, hidden }) => (
       </button>
     ) : (
       <span style={{ fontFamily: sans, fontSize: 13, color: inkSoft, textAlign: "right", lineHeight: 1.4, padding: "11px 0" }}>
-        Choose an answer to move on
+        {hidden > 0 ? "Choose an answer" : "Choose an answer to move on"}
       </span>
     )}
   </div>
@@ -1237,6 +1301,11 @@ function ThirdMolarAssessment() {
   const [carried, setCarried] = useState(saved ? !!saved.carried : false);
   const moveTimer = useRef(null);
   const lastMove = useRef(0);
+  // The referral text for the assessment on screen, once it has been asked for, and
+  // whether it is open. Not saved: it is written from the answers, which are.
+  const [referral, setReferral] = useState(null);
+  const [referralOpen, setReferralOpen] = useState(false);
+  const [copied, setCopied] = useState("");
 
   /* Moving between screens is a navigation, but nothing in the DOM says so: focus
      stays on the button that was pressed and the scroll position is left where it
@@ -1246,6 +1315,11 @@ function ThirdMolarAssessment() {
      Skipped on first render, so it neither steals focus on load nor fights the
      restored-session banner. */
   const viewKey = showReferences ? "references" : halted ? "halt" : finished ? "summary" : `step-${step}`;
+  useEffect(() => { setCopied(""); }, [viewKey]);
+  const forgetReferral = () => {
+    setReferral(null);
+    setReferralOpen(false);
+  };
   const isFirstView = useRef(true);
   useEffect(() => {
     if (isFirstView.current) {
@@ -1362,11 +1436,27 @@ function ThirdMolarAssessment() {
     });
   };
 
+  /* A reason ticked is a justification; "no clear reason" is the opposite, and
+     clears them. Neither moves on by itself: there may be a second reason, and
+     "no" stops the assessment. */
+  const toggleReason = (id) => {
+    if (tooSoon()) return;
+    setAnswers((a) => {
+      const reasons = a.reasons.includes(id) ? a.reasons.filter((x) => x !== id) : [...a.reasons, id];
+      return { ...a, reasons, justification: reasons.length ? "Yes" : null };
+    });
+  };
+  const noReason = () => {
+    if (tooSoon()) return;
+    setAnswers((a) => ({ ...a, reasons: [], justification: a.justification === "No" ? null : "No" }));
+  };
+
   /* A new patient. With a tooth, as from the cover, the tooth question is
      already answered and the assessment opens on the one after it. */
   const restart = (tooth) => {
     lastMove.current = performance.now();
     archiveCurrent();
+    forgetReferral();
     setOpenedFromHistory(false);
     setAssessedOn(null);
     setCompletedOn(null);
@@ -1447,6 +1537,7 @@ function ThirdMolarAssessment() {
   const nextTooth = (tooth) => {
     lastMove.current = performance.now();
     archiveCurrent();
+    forgetReferral();
     setOpenedFromHistory(false);
     setAssessedOn(null);
     setCompletedOn(null);
@@ -1492,6 +1583,7 @@ function ThirdMolarAssessment() {
       return;
     }
     const entryAnswers = { ...INITIAL_ANSWERS, ...sanitizeAnswers(entry.answers) };
+    forgetReferral();
     setAnswers(entryAnswers);
     setEditing(false);
     setCarried(false);
@@ -1644,7 +1736,8 @@ function ThirdMolarAssessment() {
 
   const hiddenChecks = useHiddenChecks(
     started && !finished && !halted && !showReferences &&
-      (CHECKLISTS.includes(STEPS[step].key) || (STEPS[step].key === "medicalHistory" && answers.medicalHistory === "Yes")),
+      (CHECKLISTS.includes(STEPS[step].key) || STEPS[step].key === "justification" ||
+        (STEPS[step].key === "medicalHistory" && answers.medicalHistory === "Yes")),
     step
   );
 
@@ -1923,7 +2016,7 @@ function ThirdMolarAssessment() {
 
     if (answers.ageGroup === "51+") {
       findings.push({
-        level: "clay",
+        level: "amber",
         text: "Patient is aged 51 or over. Older patients are more vulnerable to severe post-operative complications such as pain, swelling and trismus, and often present with denser bone and more complete root formation. Registry data report demanding extractions around eight times more frequent in patients aged 50 to 59 than in the youngest age group.",
       });
     }
@@ -1949,10 +2042,11 @@ function ThirdMolarAssessment() {
     if (
       arch === "lower" &&
       (answers.angulation === ANG_MESIOANGULAR || answers.angulation === ANG_HORIZONTAL) &&
-      (answers.depth === DEPTH_A || answers.depth === DEPTH_B)
+      (answers.depth === DEPTH_A || answers.depth === DEPTH_B) &&
+      !answers.reasons.includes("highRisk")
     ) {
       findings.push({
-        level: "amber",
+        level: "teal",
         text: "A partially erupted mandibular third molar angulated mesially or horizontally falls within the \u201chigh risk of disease\u201d category in the RCS England parameters of care, where intervention may be needed sooner rather than later. This bears on whether the tooth should be removed, not on how difficult the removal will be.",
       });
     }
@@ -2037,7 +2131,7 @@ function ThirdMolarAssessment() {
     const ianPredictive = ianSelected.filter((id) => RCS_IAN_IDS.includes(id)).length;
     if (ianPredictive >= 2) {
       findings.push({
-        level: "clay",
+        level: "amber",
         text: `${ianPredictive === 3 ? "All three" : ianPredictive === 2 ? "Two of the three" : ianPredictive} radiographic signs that RCS England associates with nerve injury are present${
           ianCount > ianPredictive ? `, alongside ${ianCount - ianPredictive} other sign${ianCount - ianPredictive === 1 ? "" : "s"} of a close relationship` : ""
         } (Rood & Shehab criteria). CBCT clarifies the root-canal relationship but has not been shown to reduce the incidence of nerve injury, so it is best reserved for cases where it would change the surgical plan or the decision on coronectomy rather than obtained routinely. Consent should include the increased risk of altered inferior alveolar or lingual nerve sensation.`,
@@ -2156,7 +2250,11 @@ function ThirdMolarAssessment() {
         text: "No additional risk factors were flagged from the responses recorded. Continue to plan surgery according to standard local protocol.",
       });
     }
-    return findings;
+    // The most serious first. The order within each level is the order above.
+    return findings
+      .map((f, i) => [f, i])
+      .sort(([a, i], [b, j]) => FINDING_ORDER[a.level] - FINDING_ORDER[b.level] || i - j)
+      .map(([f]) => f);
   };
 
   const previousAssessments = history.length > 0 ? (
@@ -2284,7 +2382,7 @@ function ThirdMolarAssessment() {
           ))}
 
           <p style={{ ...para, marginTop: 26 }}>
-            Evidence base reviewed August 2026. Advice on anticoagulants, antiplatelets and MRONJ checked against SDCEP in December 2026. Tool version {APP_VERSION}.
+            UK guidance last checked {CHECKED}. Research papers last reviewed August 2026. Tool last updated {UPDATED}.
           </p>
 
           <div style={{ marginTop: 24 }}>
@@ -2411,13 +2509,18 @@ function ThirdMolarAssessment() {
             Extraction not currently justified
           </h2>
           <p style={{ fontFamily: sans, fontSize: 15, color: inkSoft, lineHeight: 1.6, marginTop: 10 }}>
-            No clear justification for extraction has been recorded. In line with RCS England and NICE
+            No clear reason for extraction has been recorded. In line with RCS England and NICE
             guidance, extraction should not proceed on this basis. Do not continue with the assessment
-            unless the clinical justification is reviewed.
+            unless the reason is reviewed.
           </p>
-          <button onClick={() => restart()} style={restartBtnStyle}>
-            <RotateCcw size={15} /> Start again
-          </button>
+          <div style={{ display: "flex", gap: "0 12px", flexWrap: "wrap" }}>
+            <button type="button" onClick={() => setHalted(false)} style={restartBtnStyle}>
+              <ArrowLeft size={15} /> Back to the reasons
+            </button>
+            <button type="button" onClick={() => restart()} style={restartBtnStyle}>
+              <RotateCcw size={15} /> Start again
+            </button>
+          </div>
         </div>
       </Shell>
     );
@@ -2431,7 +2534,7 @@ function ThirdMolarAssessment() {
     const colorFor = { clay, amber, teal };
     const responseRows = [
       ["Tooth assessed", answers.tooth, "tooth"],
-      ["Justification for extraction", answers.justification, "justification"],
+      ["Reason for extraction", reasonText(answers), "justification"],
       ["Radiograph available", answers.radiograph, "radiograph"],
       ["Age group", answers.ageGroup, "ageGroup"],
       [
@@ -2508,10 +2611,23 @@ function ThirdMolarAssessment() {
           noRadiograph: answers.radiograph === "No",
           incomplete: incompleteScoreText(),
           floor: referralFloor,
-        }, APP_VERSION);
+        }, `Tool updated ${UPDATED}. Guidance last checked ${CHECKED}.`);
       } catch (e) {
         alert("Sorry \u2013 the PDF could not be generated. Please try again, or use the Print summary option instead.");
       }
+    };
+    const copyNotes = async () => {
+      const done = await copyText(notesText({
+        answers, rows: responseRows, findings, score, floor: referralFloor, incomplete: incompleteScoreText(),
+        date: assessedOn || completedOn || Date.now(),
+      }));
+      setCopied(done ? "Copied. Paste it into the notes." : "Copy failed. Download the PDF instead.");
+    };
+    const referralBase = referralText({ answers, score });
+    const toggleReferral = () => {
+      setCopied("");
+      if (!referral) setReferral(startReferral(referralBase));
+      setReferralOpen((o) => !o);
     };
     return (
       <Shell width={680}>
@@ -2532,7 +2648,15 @@ function ThirdMolarAssessment() {
             <button type="button" onClick={() => window.print()} style={{ ...restartBtnStyle, marginTop: 0 }}>
               <Printer size={15} /> Print
             </button>
+            <button type="button" onClick={copyNotes} style={{ ...restartBtnStyle, marginTop: 0 }}>
+              Copy for the notes
+            </button>
+            <button type="button" aria-expanded={referralOpen} onClick={toggleReferral} style={{ ...restartBtnStyle, marginTop: 0 }}>
+              {referralOpen ? "Close the referral" : "Write a referral"}
+            </button>
           </div>
+          <p className="tma-noprint" role="status" style={{ fontFamily: sans, fontSize: 13.5, color: "#1D6B45", margin: copied ? "10px 0 0" : 0 }}>{copied}</p>
+          {referralOpen && referral && <ReferralPanel base={referralBase} value={referral} onChange={setReferral} />}
           <div className="tma-noprint" style={{ display: "flex", alignItems: "center", gap: "8px 10px", flexWrap: "wrap", marginTop: 14 }}>
             <span className="tma-next-label" style={{ fontFamily: sans, fontSize: 14, color: inkSoft }}>Another tooth, same patient:</span>
             {TEETH.filter((tooth) => tooth !== answers.tooth).map((tooth) => (
@@ -2667,7 +2791,7 @@ function ThirdMolarAssessment() {
                 </p>
               )}
               {score.referralConsult && (
-                <p style={{ fontFamily: sans, fontSize: 12, color: clay, lineHeight: 1.55, marginTop: 8 }}>
+                <p style={{ fontFamily: sans, fontSize: 12, color: amber, lineHeight: 1.55, marginTop: 8 }}>
                   {score.referralConsult}
                 </p>
               )}
@@ -2681,9 +2805,9 @@ function ThirdMolarAssessment() {
                 style={{
                   display: "flex",
                   gap: 12,
-                  background: surface,
-                  border: `1.5px solid ${colorFor[f.level]}55`,
-                  borderLeft: `4px solid ${colorFor[f.level]}`,
+                  background: FINDING[f.level].fill,
+                  border: `1.5px solid ${FINDING[f.level].line}`,
+                  borderLeft: `4px solid ${FINDING[f.level].edge}`,
                   borderRadius: 8,
                   padding: "16px 18px",
                 }}
@@ -2811,6 +2935,19 @@ function ThirdMolarAssessment() {
             <button onClick={() => window.print()} style={endBtnStyle}>
               <Printer size={15} /> Print summary
             </button>
+            {!referralOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  toggleReferral();
+                  // It opens at the top of the summary, by the buttons that do the same
+                  setTimeout(() => { const el = document.querySelector(".tma-referral"); if (el) el.scrollIntoView({ block: "start" }); }, 0);
+                }}
+                style={endBtnStyle}
+              >
+                Write a referral
+              </button>
+            )}
             <button type="button" onClick={() => setShowReferences(true)} style={endBtnStyle}>
               Evidence and references
             </button>
@@ -2936,6 +3073,8 @@ function ThirdMolarAssessment() {
             answers={answers}
             choose={choose}
             toggleInList={toggleInList}
+            toggleReason={toggleReason}
+            noReason={noReason}
             YesNo={YesNo}
             SingleSelect={SingleSelect}
             MultiSelect={MultiSelect}
@@ -3070,7 +3209,7 @@ function Row({ label, value, onChange }) {
   );
 }
 
-function QuestionBody({ current, answers, choose, toggleInList, YesNo, SingleSelect, MultiSelect }) {
+function QuestionBody({ current, answers, choose, toggleInList, toggleReason, noReason, YesNo, SingleSelect, MultiSelect }) {
   const arch = archOfTooth(answers.tooth);
   switch (current.key) {
     case "tooth":
@@ -3100,12 +3239,40 @@ function QuestionBody({ current, answers, choose, toggleInList, YesNo, SingleSel
     case "justification":
       return (
         <>
-          <h2 style={qStyle}>Is there a clear justification for extraction?</h2>
+          <h2 style={qStyle}>Why is this tooth being considered for extraction?</h2>
           <p style={helperStyle}>
-            If no clear justification exists, extraction should not go ahead.
+            Select every reason that applies. Without a clear reason, extraction should not go ahead.
           </p>
-          <YesNo value={answers.justification} onChange={(v) => choose("justification", v)} />
-          <IndicationsReference />
+          {REASON_GROUPS.map((g) => (
+            <div key={g.head} role="group" aria-label={g.head}>
+              <p style={{ ...helperStyle, marginTop: 20, marginBottom: -12, fontWeight: 600, color: ink }}>{g.head}</p>
+              <MultiSelect items={g.items} values={answers.reasons} onToggle={toggleReason} />
+            </div>
+          ))}
+          <p style={{ ...helperStyle, marginTop: 24, marginBottom: 0, fontWeight: 600, color: ink }}>If none of these applies</p>
+          <button
+            type="button"
+            aria-pressed={answers.justification === "No"}
+            onClick={noReason}
+            style={{
+              fontFamily: sans, fontSize: 15, fontWeight: 600, textAlign: "left", width: "100%",
+              padding: "13px 16px", marginTop: 10, borderRadius: 8, cursor: "pointer",
+              border: `1.5px solid ${answers.justification === "No" ? clay : border}`,
+              background: answers.justification === "No" ? FINDING.clay.fill : surface,
+              color: ink,
+            }}
+          >
+            No clear reason for extraction
+          </button>
+          {/* This line named a document that does not exist - "The Management of
+              Patients with Third Molar Teeth, April 2021", which appears to have
+              come from the PDF's filename - and duplicated, under that invented
+              title, a document already in the references list. */}
+          <p style={{ fontFamily: sans, fontSize: 12, color: inkSoft, lineHeight: 1.55, marginTop: 18, marginBottom: 0 }}>
+            Source: Royal College of Surgeons of England, Faculty of Dental Surgery. Parameters of care
+            for patients undergoing mandibular third molar surgery, 2020 (edited May 2021), and NICE
+            technology appraisal TA1.
+          </p>
         </>
       );
 
@@ -3460,132 +3627,15 @@ function Advisory({ children }) {
         display: "flex",
         gap: 10,
         marginTop: 18,
-        background: "#FBEAEA",
-        border: `1.5px solid ${amber}66`,
-        borderLeft: `4px solid ${amber}`,
+        background: FINDING.amber.fill,
+        border: `1.5px solid ${FINDING.amber.line}`,
+        borderLeft: `4px solid ${FINDING.amber.edge}`,
         borderRadius: 8,
         padding: "13px 16px",
       }}
     >
       <AlertTriangle size={16} color={amber} style={{ flexShrink: 0, marginTop: 2 }} />
       <p style={{ fontFamily: sans, fontSize: 13.5, color: ink, lineHeight: 1.55, margin: 0 }}>{children}</p>
-    </div>
-  );
-}
-
-function IndicationsReference() {
-  const therapeutic = [
-    "A single severe episode of acute pericoronitis, or recurrent subacute episodes",
-    "Unrestorable caries of the third molar, or to assist restoration of the adjacent tooth",
-    "Periodontal disease compromising the third molar, the adjacent tooth, or both",
-    "Resorption of the third molar, the adjacent tooth, or both",
-    "Fractured third molar",
-    "Periapical abscess, irreversible pulpitis or acute spreading infection",
-    "Surrounding pathology (cysts or tumours) associated with the third molar",
-  ];
-  const medicalFactors = [
-    "Pharmaceutical therapy (bisphosphonates, anti-angiogenics, chemotherapy)",
-    "Radiotherapy of the head and neck",
-    "Immunosuppressant therapy",
-  ];
-  const surgicalFactors = [
-    "Mandibular fractures",
-    "Orthognathic surgery",
-    "Resection of disease (benign or malignant lesions)",
-  ];
-  /* Two of the five categories in the RCS England parameters of care were
-     missing from this box until 29 November 2026. */
-  const diseaseRisk = [
-    "Partially erupted third molars angulated horizontally or mesially at 30 to 90 degrees, where intervention may be needed sooner rather than later",
-  ];
-  const accessFactors = [
-    "Restricted access to dental care, for example deployed service personnel or long periods overseas",
-  ];
-
-  const Section = ({ title, items }) => (
-    <div style={{ marginTop: 14 }}>
-      <div style={{ fontFamily: sans, fontSize: 13, fontWeight: 700, color: ink }}>{title}</div>
-      <ul style={{ margin: "6px 0 0", paddingLeft: 18, listStyleType: "disc" }}>
-        {items.map((item, i) => (
-          <li key={i} style={{ fontFamily: sans, fontSize: 13, color: inkSoft, lineHeight: 1.55, marginBottom: 3 }}>
-            {item}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-
-  return (
-    <div
-      style={{
-        marginTop: 18,
-        background: surface,
-        border: `1.5px solid ${border}`,
-        borderRadius: 10,
-        padding: "16px 18px",
-      }}
-    >
-      <span style={{ fontFamily: mono, fontSize: 11, letterSpacing: "0.06em", color: teal, textTransform: "uppercase" }}>
-        Recognised indications
-      </span>
-
-      <Section title="Therapeutic indications (symptomatic)" items={therapeutic} />
-
-      <div style={{ marginTop: 14 }}>
-        <div style={{ fontFamily: sans, fontSize: 13, fontWeight: 700, color: ink }}>
-          Factors for consideration – prophylactic removal
-        </div>
-        <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: inkSoft, marginTop: 8 }}>
-          Medical factors – planned treatment that may complicate future surgery:
-        </div>
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18, listStyleType: "disc" }}>
-          {medicalFactors.map((item, i) => (
-            <li key={i} style={{ fontFamily: sans, fontSize: 13, color: inkSoft, lineHeight: 1.55, marginBottom: 3 }}>
-              {item}
-            </li>
-          ))}
-        </ul>
-        <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: inkSoft, marginTop: 10 }}>
-          Surgical factors – the tooth lies within a planned surgical field:
-        </div>
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18, listStyleType: "disc" }}>
-          {surgicalFactors.map((item, i) => (
-            <li key={i} style={{ fontFamily: sans, fontSize: 13, color: inkSoft, lineHeight: 1.55, marginBottom: 3 }}>
-              {item}
-            </li>
-          ))}
-        </ul>
-        <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: inkSoft, marginTop: 10 }}>
-          High risk of disease:
-        </div>
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18, listStyleType: "disc" }}>
-          {diseaseRisk.map((item, i) => (
-            <li key={i} style={{ fontFamily: sans, fontSize: 13, color: inkSoft, lineHeight: 1.55, marginBottom: 3 }}>
-              {item}
-            </li>
-          ))}
-        </ul>
-        <div style={{ fontFamily: sans, fontSize: 12.5, fontWeight: 600, color: inkSoft, marginTop: 10 }}>
-          Access to care:
-        </div>
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18, listStyleType: "disc" }}>
-          {accessFactors.map((item, i) => (
-            <li key={i} style={{ fontFamily: sans, fontSize: 13, color: inkSoft, lineHeight: 1.55, marginBottom: 3 }}>
-              {item}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* This line named a document that does not exist - "The Management of
-          Patients with Third Molar Teeth, April 2021", which appears to have
-          come from the PDF's filename - and duplicated, under that invented
-          title, a document already in the references list. */}
-      <p style={{ fontFamily: sans, fontSize: 11.5, color: inkSoft, marginTop: 14, marginBottom: 0, fontStyle: "italic" }}>
-        Source: Royal College of Surgeons of England, Faculty of Dental Surgery. Parameters of care
-        for patients undergoing mandibular third molar surgery, 2020 (edited May 2021), and NICE
-        technology appraisal TA1.
-      </p>
     </div>
   );
 }
@@ -3610,6 +3660,238 @@ const restartBtnStyle = {
 };
 
 const endBtnStyle = { ...restartBtnStyle, marginTop: 0 };
+
+/* ---------- text to paste elsewhere (30 December 2026) ----------
+   Two plain-text versions of a finished assessment: one for the clinical notes, one
+   for a referral. Neither holds anything that names the patient, because the tool
+   never asks for it. */
+const copyText = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    // No clipboard permission, or a browser without it: the older way
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let done = false;
+    try { done = document.execCommand("copy"); } catch (e2) {}
+    document.body.removeChild(ta);
+    return done;
+  }
+};
+const lowerFirst = (t) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+const longDate = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+const notesText = ({ answers, rows, findings, score, floor, incomplete, date }) => {
+  const lines = [`Third molar assessment, ${longDate(date)}`];
+  if (answers.assessor && answers.assessor.trim()) lines.push(`Assessed by: ${answers.assessor.trim()}`);
+  lines.push("");
+  if (score) {
+    lines.push(`Surgical difficulty: ${score.total} out of 10, ${lowerFirst(score.category)}`);
+    lines.push(`Suggested provider: ${score.referral}`);
+    if (score.referralEscalated) lines.push(`Raised above the difficulty score because of: ${score.referralFloorReasons.join("; ")}.`);
+    if (score.referralConsult) lines.push(score.referralConsult);
+  } else {
+    lines.push(answers.radiograph === "No"
+      ? "Provisional: no radiograph was available, so no surgical difficulty score was calculated."
+      : `Provisional: ${incomplete}. No surgical difficulty score was calculated.`);
+    if (floor) lines.push(`Suggested provider (minimum): ${floor.text} Set by: ${floor.reasons.join("; ")}.`);
+  }
+  lines.push("", "Recorded:");
+  rows.forEach(([label, value]) => lines.push(`- ${label}: ${value || "\u2013"}`));
+  const cautions = findings.filter((f) => f.level !== "teal");
+  if (cautions.length) lines.push("", "Points to act on:");
+  cautions.forEach((f) => lines.push(`- ${f.text}`));
+  lines.push("", `Oral Surgery Assess, Third Molar Assessment. Guidance last checked ${CHECKED}.`);
+  return lines.join("\n");
+};
+
+/* The referral. What a hospital department asks for and sends referrals back for
+   leaving out: the reason and its history, what was found, the radiograph, the
+   medical history with medication and allergies, and what is being asked for. The
+   tool fills in what it holds. The rest is left in [square brackets], so a gap
+   cannot be mistaken for an answer. */
+/* The endocarditis items list every condition in their group. Whoever reads the referral
+   needs to know which one this patient has. */
+const inReferral = (id) => {
+  const label = labelFor(MEDICAL_ITEMS_ALL, id);
+  return /^ie(High|Moderate)$/.test(id) ? `${label.split(" \u2013 ")[0]} [which heart condition]` : label;
+};
+const referralText = ({ answers, score }) => {
+  const upper = archOfTooth(answers.tooth) === "upper";
+  const number = String(answers.tooth || "").slice(0, 2);
+  const said = (group) => (answers[group] ? lowerFirst(optionLabel(group, answers[group])) : "[not recorded]");
+  const listed = (items, ids, none) => (ids.length ? ids.map((id) => lowerFirst(labelFor(items, id))).join("; ") : none);
+  const reasons = REASONS.filter((r) => answers.reasons.includes(r.id) && r.id !== "other").map((r) => r.said);
+  if (answers.reasons.includes("other") || !reasons.length) reasons.push("[the reason]");
+  const alcohol = answers.alcohol === "Yes"
+    ? answers.alcoholOver14 === "Yes" ? "more than 14 units a week" : "14 units a week or fewer"
+    : answers.alcohol === "No" ? "none" : "[not recorded]";
+  const lines = [
+    `Referral: ${answers.tooth} third molar`,
+    "Urgency: routine",
+    "",
+    "REASON FOR REFERRAL",
+    `The ${number} is being considered for extraction.`,
+    `Reason: ${reasons.join("; ")}`,
+    "History: [when it started, how often it happens, and treatment so far]",
+    "",
+    "EXAMINATION",
+    "Eruption: [fully erupted, partially erupted or unerupted]",
+    `Crown: ${answers.crownStateUnasked ? "[condition of the crown]" : listed(CROWN_STATE, answers.crownState, "nothing of note")}`,
+    "Second molar: [sound, restored or decayed, and deepest probing depth]",
+    "Opposing third molar: [present or absent, and any trauma from it]",
+    `Mouth opening: ${answers.mouthOpening === "Yes" ? "restricted" : answers.mouthOpening === "No" ? "not restricted" : "[not recorded]"}`,
+    "",
+    "IMAGING",
+  ];
+  if (answers.radiograph === "No") {
+    lines.push("Radiograph: none taken, because [the reason]");
+  } else {
+    lines.push("Radiograph: [OPT or periapical], taken [date], attached");
+    lines.push(`Angulation: ${said("angulation")}`);
+    lines.push(`Depth: ${said("depth")}`);
+    if (upper) {
+      lines.push(`Relationship to the second molar: ${said("secondMolarRelation")}`);
+      lines.push(`Maxillary sinus: ${said("sinusProximity")}`);
+      lines.push(`Position: ${said("buccalPalatal")}`);
+      lines.push(`Tuberosity: ${listed(TUBEROSITY_RISKS, answers.tuberosityRisk, "no risk factors for fracture recorded")}`);
+    } else {
+      lines.push(`Space: ${answers.spaceAvailable ? optionLabel("spaceAvailable", answers.spaceAvailable) : "[not recorded]"}`);
+    }
+    lines.push(`Roots: ${said("rootMorphology")}`);
+    if (!upper) lines.push(`Inferior alveolar nerve: ${listed(IAN_SIGNS, answers.ianSigns, "no radiographic signs of a close relationship")}`);
+    if (score) lines.push(`Expected surgical difficulty: ${score.total} out of 10, ${lowerFirst(score.category).replace(" difficulty", "")}`);
+  }
+  lines.push(
+    "",
+    "PATIENT",
+    `Age group: ${answers.ageGroup || "[not recorded]"}`,
+    `Medical history: ${answers.medicalHistory === "Yes"
+      ? answers.medicalItems.length ? answers.medicalItems.map(inReferral).join("; ") : "[details]"
+      : answers.medicalHistory === "No" ? "nothing relevant recorded" : "[not recorded]"}`,
+    "Medication: [names and doses, or none]",
+    "Allergies: [what and the reaction, or none known]",
+    `Smoker: ${answers.smoker ? answers.smoker.toLowerCase() : "[not recorded]"}. Alcohol: ${alcohol}`,
+    "Support needed: [anxiety, mobility, interpreter or other, or none]",
+    "",
+    "REQUEST",
+    "Treatment requested: [opinion only, or removal under local anaesthetic, sedation or general anaesthetic]",
+    `Referred by: ${answers.assessor && answers.assessor.trim() ? answers.assessor.trim() : "[name]"}, [direct number]`
+  );
+  return lines.join("\n");
+};
+
+/* What a dentist would otherwise type, one tap each. Each rewrites its own line and
+   leaves the rest of the text, edited or not, as it is. */
+const REFERRAL_PICKS = [
+  { line: "Urgency", ask: "Urgency", options: [["Routine", "routine"], ["Urgent", "urgent, because [the reason]"]] },
+  { line: "Eruption", ask: "Eruption", options: [["Full", "fully erupted"], ["Partial", "partially erupted"], ["Unerupted", "unerupted"]] },
+  { line: "Second molar", ask: "Second molar", options: [["Sound", "sound, deepest probing depth [mm]"], ["Restored", "restored, deepest probing depth [mm]"], ["Decayed", "decayed, deepest probing depth [mm]"]] },
+  { line: "Opposing third molar", ask: "Opposing third molar", options: [["Absent", "absent"], ["Present", "present, no trauma from it"], ["Causing trauma", "present, and causing trauma"]] },
+  { line: "Radiograph", ask: "Radiograph", film: true, options: [["OPT", "OPT, taken [date], attached"], ["Periapical", "periapical, taken [date], attached"]] },
+  { line: "Treatment requested", ask: "Asking for", options: [["Opinion", "opinion only"], ["Local anaesthetic", "removal under local anaesthetic"], ["Sedation", "removal with sedation"], ["General anaesthetic", "removal under general anaesthetic"]] },
+];
+const setLine = (text, line, words) => {
+  const at = new RegExp(`^${line}: .*$`, "m");
+  return at.test(text) ? text.replace(at, () => `${line}: ${words}`) : `${text}\n${line}: ${words}`;
+};
+const startReferral = (base, picks = {}) => {
+  let text = base;
+  REFERRAL_PICKS.forEach((p) => {
+    const chosen = p.options.find(([name]) => name === picks[p.line]);
+    if (chosen && !(p.film && /^Radiograph: none taken/m.test(base))) text = setLine(text, p.line, chosen[1]);
+  });
+  return { base, picks, made: text, text };
+};
+
+function ReferralPanel({ base, value, onChange }) {
+  const [said, setSaid] = useState("");
+  const edited = value.text !== value.made;
+  const stale = value.base !== base;
+  /* An answer changed since this was written. Unedited text is simply written again;
+     edited text is left alone, and the page says so. */
+  useEffect(() => {
+    if (stale && !edited) onChange(startReferral(base, value.picks));
+  }, [stale, edited, base]);
+  const noFilm = /^Radiograph: none taken/m.test(base);
+  const gaps = (value.text.match(/\[[^\]\n]+\]/g) || []).length;
+  const pick = (p, name, words) => {
+    setSaid("");
+    onChange({ ...value, picks: { ...value.picks, [p.line]: name }, text: setLine(value.text, p.line, words), made: setLine(value.made, p.line, words) });
+  };
+  return (
+    <section className="tma-noprint tma-referral" aria-label="Referral summary" style={{ marginTop: 18, background: surface, border: `1.5px solid ${tealDeep}`, borderRadius: 12, padding: "20px 20px 18px" }}>
+      <h3 style={{ fontFamily: serif, fontSize: 20, color: ink, margin: 0 }}>Referral summary</h3>
+      <p style={{ fontFamily: sans, fontSize: 14, color: inkSoft, lineHeight: 1.55, margin: "6px 0 0" }}>
+        For SCI Gateway, or your own referral form. Tap what applies, fill in the parts in [square brackets],
+        then copy it. It holds nothing that names the patient.
+      </p>
+      {REFERRAL_PICKS.filter((p) => !(p.film && noFilm)).map((p) => (
+        <div key={p.line} role="group" aria-label={p.ask} style={{ marginTop: 14 }}>
+          <div style={{ fontFamily: sans, fontSize: 13.5, fontWeight: 600, color: ink, marginBottom: 6 }}>{p.ask}</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {p.options.map(([name, words]) => {
+              const on = (value.picks[p.line] || (p.line === "Urgency" ? "Routine" : null)) === name;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pick(p, name, words)}
+                  style={{ fontFamily: sans, fontSize: 14, fontWeight: 600, padding: "10px 14px", minHeight: 44, borderRadius: 8, cursor: "pointer", border: `1.5px solid ${on ? tealDeep : border}`, background: on ? tealDeep : surface, color: on ? "#fff" : ink }}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {stale && edited && (
+        <div role="status" style={{ marginTop: 16, background: FINDING.amber.fill, border: `1.5px solid ${FINDING.amber.line}`, borderRadius: 8, padding: "12px 14px", fontFamily: sans, fontSize: 13.5, color: ink, lineHeight: 1.55 }}>
+          An answer has changed since you edited this text. Check the text against the summary below, or{" "}
+          <button type="button" onClick={() => onChange(startReferral(base, value.picks))} style={{ font: "inherit", fontWeight: 600, color: tealDeep, background: "transparent", border: "none", padding: 0, textDecoration: "underline", cursor: "pointer" }}>
+            write it again
+          </button>
+          , which removes what you typed.
+        </div>
+      )}
+      <label htmlFor="tma-referral-text" style={{ display: "block", fontFamily: sans, fontSize: 13.5, fontWeight: 600, color: ink, margin: "18px 0 6px" }}>
+        Text to copy
+      </label>
+      <textarea
+        id="tma-referral-text"
+        value={value.text}
+        onChange={(e) => { setSaid(""); onChange({ ...value, text: e.target.value }); }}
+        rows={20}
+        spellCheck
+        style={{ width: "100%", boxSizing: "border-box", fontFamily: sans, fontSize: 16 /* under 16 an iPhone zooms the page in */, lineHeight: 1.5, color: ink, background: "#FBFCFE", border: `1.5px solid ${border}`, borderRadius: 8, padding: "12px 14px", resize: "vertical" }}
+      />
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 14px", marginTop: 12 }}>
+        <button
+          type="button"
+          onClick={async () => {
+            const done = await copyText(value.text);
+            setSaid(!done ? "Copy failed. Select the text above and copy it by hand."
+              : gaps ? `Copied, with ${gaps} ${gaps === 1 ? "part" : "parts"} in [square brackets] still to fill in.` : "Copied. Paste it into the referral.");
+          }}
+          style={{ ...restartBtnStyle, marginTop: 0, color: "#fff", background: tealDeep }}
+        >
+          Copy the referral
+        </button>
+        <span style={{ fontFamily: sans, fontSize: 13.5, color: gaps ? amber : "#1D6B45" }} role="status">
+          {said || (gaps ? `${gaps} ${gaps === 1 ? "part" : "parts"} in [square brackets] still to fill in` : "Every part is filled in")}
+        </span>
+      </div>
+    </section>
+  );
+}
 
 function Shell({ children, wide, width, hideTitle, compact }) {
   /* One width for the title, the screen under it and the site's footer, so they
@@ -3862,7 +4144,9 @@ function Shell({ children, wide, width, hideTitle, compact }) {
             </h1>
           )}
           <div className="tma-byline" style={{ fontFamily: sans, fontSize: 13, color: inkSoft, marginTop: 4 }}>
-            Developed by Aiden McCann · v{APP_VERSION}
+            Developed by Aiden McCann
+            <br />
+            Guidance last checked {CHECKED}
           </div>
         </header>
         {children}

@@ -18,6 +18,8 @@ const { chromium } = require('playwright');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json',
@@ -70,7 +72,9 @@ const server = http.createServer((req, res) => {
 
     section('Overview');
     await page.goto(base + '/', { waitUntil: 'load' });
-    ok('the hub lists the six public tools and the leaflets', (await page.locator('main a[href="/third-molar/"], main a[href="/sedation/"], main a[href="/local-anaesthetic/"], main a[href="/asa-assessment/"], main a[href="/anticoagulants/"], main a[href="/mronj/"], main a[href="/aftercare/"]').count()) === 7);
+    const OPEN = ['third-molar', 'anticoagulants', 'mronj', 'endocarditis', 'asa-assessment', 'sedation', 'local-anaesthetic', 'extraction-problems', 'aftercare', 'videos'];
+    const listed = await page.$$eval('main a.tool', (a) => a.map((x) => x.getAttribute('href').replace(/\//g, '')));
+    ok('the hub lists the eight public tools, the leaflets and the videos, once each', JSON.stringify(listed.slice(0, OPEN.length)) === JSON.stringify(OPEN), listed.join());
     ok('and says how visits are counted', /Vercel Web Analytics/.test(await page.textContent('main')));
     ok('and that the public tools keep what is entered on the device', /The public tools keep what you enter on\s+your device/.test(await page.textContent('main')));
     ok('and lists the sign-in tools where every bar sends you', (await page.locator('#sign-in').count()) === 1 && (await page.locator('nav.ostb a[href="/#sign-in"]').count()) === 1);
@@ -79,31 +83,34 @@ const server = http.createServer((req, res) => {
        reached only from the hub and the foot of a page. The entry for the page
        you are on must be marked, and in sight, on a phone and on a tablet. */
     section('The bar');
-    for (const [name, href] of [['Leaflets', '/aftercare/'], ['Videos', '/videos/']]) {
+    for (const [name, href] of [['Endocarditis', '/endocarditis/'], ['Post-extraction', '/extraction-problems/'], ['Leaflets', '/aftercare/'], ['Videos', '/videos/']]) {
       await page.goto(base + '/', { waitUntil: 'load' });
       await page.locator(`nav.ostb a[href="${href}"]`).tap();
       await page.waitForURL(base + href);
       const at = await page.evaluate(() => { const a = document.querySelector('nav.ostb [aria-current]'); if (!a) return null; const r = a.getBoundingClientRect(); return { words: a.textContent, seen: r.left >= 0 && r.right <= innerWidth }; });
       ok(`"${name}" opens its page, marked and in sight`, !!at && at.words === name && at.seen, JSON.stringify(at));
     }
-    const wide = await browser.newContext({ viewport: { width: 1210, height: 834 }, isMobile: true, hasTouch: true });
-    const tablet = await wide.newPage();
-    await tablet.goto(base + '/', { waitUntil: 'load' });
-    ok('the whole bar fits on a tablet held sideways', await tablet.evaluate(async () => { await document.fonts.ready; const n = document.querySelector('nav.ostb'); return n.scrollWidth <= n.clientWidth; }));
-    await wide.close();
+    for (const [what, width, touch] of [['a tablet held sideways', 1180, true], ['a larger tablet held sideways', 1194, true], ['a laptop', 1280, false], ['a wider laptop', 1366, false], ['a computer', 1440, false]]) {
+      const wide = await browser.newContext({ viewport: { width, height: 834 }, isMobile: touch, hasTouch: touch });
+      const screen = await wide.newPage();
+      await screen.goto(base + '/', { waitUntil: 'load' });
+      const over = await screen.evaluate(async () => { await document.fonts.ready; const n = document.querySelector('nav.ostb'); return n.scrollWidth - n.clientWidth; });
+      ok(`the whole bar fits on ${what} (${width})`, over <= 0, `${over} px too wide`);
+      await wide.close();
+    }
 
     section('Local anaesthetic maximum dose');
     await page.goto(base + '/local-anaesthetic/', { waitUntil: 'load' });
     await page.fill('#weight', '70');
     await page.locator('#weight').dispatchEvent('input');
     await page.waitForTimeout(150);
-    const asked = (await page.textContent('#result')) || '';
+    const asked = (await page.textContent('#most')) || '';
     ok('a weight alone asks for the patient group and the cardiac answer', /choose Adult or Child and answer the cardiac question/.test(asked), asked.slice(0, 160));
     await page.click('[data-group="adult"]');
     await page.click('[data-cardiac="no"]');
     await page.waitForTimeout(150);
-    const result = (await page.textContent('#result')) || '';
-    ok('then gives a maximum dose', /\bmg\b/.test(result), result.slice(0, 160));
+    const result = (await page.textContent('#most')) || '';
+    ok('then gives the most the patient can have, in cartridges', /Most this patient can have/.test(result) && /cartridges/.test(result), result.slice(0, 160));
 
     section('ASA assessment');
     await page.goto(base + '/asa-assessment/', { waitUntil: 'load' });
@@ -128,6 +135,43 @@ const server = http.createServer((req, res) => {
     await page.waitForTimeout(100);
     ok('a bisphosphonate for cancer is higher risk', /Higher risk of MRONJ/.test((await page.textContent('#result')) || ''));
 
+    section('Endocarditis prophylaxis');
+    await page.goto(base + '/endocarditis/', { waitUntil: 'load' });
+    for (const s of ['[data-heart="valve"]', '[data-proc="ext"]', '[data-age="adult"]', '[data-allergy="no"]']) await page.locator(s).tap();
+    ok('four taps, for a replaced valve before an extraction: offer it, and what to prescribe', /Offer antibiotic prophylaxis/.test((await page.textContent('#result')) || '') && /Amoxicillin 2.g by mouth/.test((await page.textContent('#result')) || ''));
+    await page.waitForTimeout(150); // the pinned answer waits for the browser to say where the plan is
+    ok('the answer is on the screen at once, in the plan or pinned below it', await page.evaluate(() => { const seen = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1; }; return seen(document.querySelector('.peek')) || seen(document.querySelector('#result .res-head')); }));
+
+    section('Problems after an extraction');
+    await page.goto(base + '/extraction-problems/', { waitUntil: 'load' });
+    ok('all six problems are on the first screen of a phone', await page.evaluate(() => [...document.querySelectorAll('[data-problem]')].length === 6 && [...document.querySelectorAll('[data-problem]')].every((b) => b.getBoundingClientRect().bottom <= innerHeight)));
+    await page.locator('[data-problem="bleeding"]').tap();
+    ok('one tap gives a plan', /Pressure first, then find the source/.test((await page.textContent('#result')) || ''));
+    await page.locator('[data-tick="thinner"]').tap();
+    await page.locator('.plan-links a[href="/anticoagulants/"]').tap();
+    await page.waitForURL(base + '/anticoagulants/');
+    ok('and its links open the other tools', /Anticoagulants and Antiplatelets/.test(await page.textContent('h1')));
+
+    /* A plan longer than what was left of its page used to be moved whole to the next
+       one, which left the tool's title on a sheet by itself (until 30 December 2026). */
+    section('The plans, on paper');
+    for (const [what, taps, headline] of [
+      ['anticoagulants', ['[data-drug="apixaban"]', '[data-proc="flap"]'], 'Adjust the dose on the day'],
+      ['mronj', ['[data-drug="alendronate"]', '[data-reason="benign"]', '[data-bpyears="5plus"]', '[data-steroids="no"]', '[data-previous="no"]', '[data-stage="established"]'], 'Higher risk of MRONJ'],
+      ['endocarditis', ['[data-heart="valve"]', '[data-proc="ext"]', '[data-age="adult"]', '[data-allergy="yes"]', '[data-check="statin"]'], 'Offer antibiotic prophylaxis'],
+      ['extraction-problems', ['[data-problem="swelling"]', '[data-tick="face"]', '[data-tick="pen"]'], 'Drain it, and prescribe an antibiotic'],
+    ]) {
+      await page.goto(`${base}/${what}/`, { waitUntil: 'load' });
+      for (const s of taps) await page.locator(s).tap();
+      const file = path.join(os.tmpdir(), `plan-${process.pid}-${what}.pdf`);
+      await page.pdf({ path: file, format: 'A4', margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' }, printBackground: true });
+      const sheets = execFileSync('pdftotext', ['-raw', file, '-'], { encoding: 'utf8' }).split('\f').map((t) => t.replace(/[\s\u00a0]+/g, ' ').trim()).filter(Boolean);
+      fs.rmSync(file, { force: true });
+      const title = (await page.textContent('h1')).trim();
+      ok(`${what}: the plan starts under its title, on two sheets at most`, sheets.length <= 2 && sheets[0].includes(title) && sheets[0].includes(headline) && /Guidance last checked/.test(sheets[0]), `${sheets.length} sheets; the first: ${(sheets[0] || '').slice(0, 160)}`);
+      if (/endocarditis|extraction/.test(what)) ok(`${what}: and says what it rests on`, /(Heart history|Problem): /.test(sheets[0]));
+    }
+
     section('Patient leaflets');
     await page.goto(base + '/aftercare/', { waitUntil: 'load' });
     await page.fill('#p-phone', '0141 000 0000');
@@ -142,7 +186,8 @@ const server = http.createServer((req, res) => {
     }
     await page.goto(base + '/about/', { waitUntil: 'load' });
     ok('the about page covers every public tool, the leaflets and the videos',
-      (await page.locator('.tool-about').count()) === 8);
+      (await page.locator('.tool-about').count()) === 10);
+    ok('with dates, and no version numbers', !/\b\d+\.\d+\.\d+\b|[Vv]ersion \d+\.\d/.test((await page.textContent('.prose')).replace(/V1\.1\. 2020/g, '')) && (await page.locator('.tool-about .ver', { hasText: /(Updated|New on) \d+ December 2026/ }).count()) === 10);
 
     section('Contact about this website');
     /* The link is on every page, the leaflets and videos included, so a patient may

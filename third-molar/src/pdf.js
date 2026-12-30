@@ -8,7 +8,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 // provisional: { noRadiograph, incomplete, floor } - used only when there is no score.
-export async function buildAndDownloadPdf(score, findings, responseRows, radiographImage, assessor, assessedOn, provisional, version) {
+export async function buildAndDownloadPdf(score, findings, responseRows, radiographImage, assessor, assessedOn, provisional, dates) {
   const pageSize = [595.28, 841.89]; // A4 in points
   const margin = 50;
   const pdfDoc = await PDFDocument.create();
@@ -82,7 +82,9 @@ export async function buildAndDownloadPdf(score, findings, responseRows, radiogr
   }
 
   drawParagraph("Third Molar Assessment", { size: 18, bold: true, gapAfter: 2 });
-  drawParagraph(`Tool version ${version}`, { size: 9.5, color: inkSoftColor, gapAfter: 8 });
+  // The day the tool last changed and the day its guidance was last checked: a record
+  // has to say which edition of the tool wrote it.
+  drawParagraph(dates, { size: 9.5, color: inkSoftColor, gapAfter: 8 });
   const assessmentDate = new Date(assessedOn || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   drawParagraph(
     `Assessed by: ${assessor && assessor.trim() ? assessor.trim() : "\u2013"}     Date: ${assessmentDate}`,
