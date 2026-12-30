@@ -2,7 +2,7 @@
    Bump CACHE whenever index.html changes, or installed browsers keep serving
    the old copy. Only this tool's caches are removed on activate: the other
    tools share this origin and own their own. */
-const CACHE = "mronj-v0-3-2-e";
+const CACHE = "mronj-v0-3-2-f";
 const PAGE = "./";
 const EXTRAS = ["./apple-touch-icon.png", "./favicon-32.png"];
 

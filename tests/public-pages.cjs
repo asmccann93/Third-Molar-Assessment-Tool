@@ -71,6 +71,23 @@ const server = http.createServer((req, res) => {
     ok('and that the public tools keep what is entered on the device', /The public tools keep what you enter on\s+your device/.test(await page.textContent('main')));
     ok('and lists the sign-in tools where every bar sends you', (await page.locator('#sign-in').count()) === 1 && (await page.locator('nav.ostb a[href="/#sign-in"]').count()) === 1);
 
+    /* The videos had no entry in the bar until 30 December 2026: they could be
+       reached only from the hub and the foot of a page. The entry for the page
+       you are on must be marked, and in sight, on a phone and on a tablet. */
+    section('The bar');
+    for (const [name, href] of [['Leaflets', '/aftercare/'], ['Videos', '/videos/']]) {
+      await page.goto(base + '/', { waitUntil: 'load' });
+      await page.locator(`nav.ostb a[href="${href}"]`).tap();
+      await page.waitForURL(base + href);
+      const at = await page.evaluate(() => { const a = document.querySelector('nav.ostb [aria-current]'); if (!a) return null; const r = a.getBoundingClientRect(); return { words: a.textContent, seen: r.left >= 0 && r.right <= innerWidth }; });
+      ok(`"${name}" opens its page, marked and in sight`, !!at && at.words === name && at.seen, JSON.stringify(at));
+    }
+    const wide = await browser.newContext({ viewport: { width: 1210, height: 834 }, isMobile: true, hasTouch: true });
+    const tablet = await wide.newPage();
+    await tablet.goto(base + '/', { waitUntil: 'load' });
+    ok('the whole bar fits on a tablet held sideways', await tablet.evaluate(async () => { await document.fonts.ready; const n = document.querySelector('nav.ostb'); return n.scrollWidth <= n.clientWidth; }));
+    await wide.close();
+
     section('Local anaesthetic maximum dose');
     await page.goto(base + '/local-anaesthetic/', { waitUntil: 'load' });
     await page.fill('#weight', '70');

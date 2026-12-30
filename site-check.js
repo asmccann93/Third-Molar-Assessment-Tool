@@ -50,9 +50,10 @@ const TOOLS = [
   { name: "MRONJ Risk", dir: "mronj", href: "/mronj/" },
 ];
 
-/* Public pages that are not tools (22 December 2026): no switcher entry of
-   their own and no offline worker, but the same bar and footer as everywhere
-   else, listed in the sitemap, and covered by the public security headers. */
+/* Public pages that are not tools (22 December 2026): no offline worker, but the
+   same bar and footer as everywhere else, listed in the sitemap, and covered by
+   the public security headers. The leaflets and the videos have an entry in the
+   bar (the videos since 30 December 2026); the others do not. */
 const CONTENT = [
   { name: "Patient leaflets", dir: "aftercare", href: "/aftercare/" },
   { name: "Patient information videos", dir: "videos", href: "/videos/" },
@@ -105,13 +106,13 @@ const barCurrent = (bar) => {
 };
 
 /* The bar (23 December 2026): every page carries the same one. It lists the
-   public tools, the leaflets, and one "Sign-in tools" link to the hub's
+   public tools, the leaflets, the videos, and one "Sign-in tools" link to the hub's
    Sign-in required section, so a visitor is not offered three tools they
    cannot open and the bar fits on one line. The gated tools sit behind that
    link; on their own pages it is the link marked current. */
 const SIGN_IN = "/#sign-in";
 const BAR = TOOLS.map((t) => ({ name: t.name, href: t.href }))
-  .concat([{ name: "Leaflets", href: "/aftercare/" }, { name: "Sign-in tools", href: SIGN_IN }]);
+  .concat([{ name: "Leaflets", href: "/aftercare/" }, { name: "Videos", href: "/videos/" }, { name: "Sign-in tools", href: SIGN_IN }]);
 const GATED_HREFS = ["/ai-notes/", "/implant/", "/audit/"];
 function checkBar(name, bar, currentHref) {
   if (!bar) { problems.push(`${name}: the switcher bar is missing.`); return; }
@@ -650,7 +651,7 @@ const UTILITY = [
     if (!html) { problems.push(`${page.name}: no index.html at ${page.dir}/index.html`); continue; }
     const bar = navBar(html);
     if (!bar) { problems.push(`${page.name}: the switcher bar is missing.`); continue; }
-    checkBar(page.name, bar, page.href === "/aftercare/" ? "/aftercare/" : null);
+    checkBar(page.name, bar, BAR.some((b) => b.href === page.href) ? page.href : null);
     if (!/<footer class="osft">/.test(html)) problems.push(`${page.name}: has no site footer.`);
     if (sitemap && !sitemap.includes(`https://oralsurgeryassess.com${page.href}<`)) problems.push(`${page.name}: is not in sitemap.xml.`);
     if (!pub.some((src) => src.includes(page.dir))) problems.push(`${page.name}: no vercel.json header rule covers ${page.href}.`);
