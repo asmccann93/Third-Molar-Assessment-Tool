@@ -88,6 +88,13 @@
 
   .shell { min-height:100vh; padding:40px 24px; }
   .wrap-narrow { max-width:640px; margin:0 auto; }
+  /* The footer and the pinned answer keep to the same edges as the tool */
+  body .osft { padding-left:24px; padding-right:24px; }
+  body .osft-in { max-width:640px; }
+  .peek .peek-in { max-width:640px; }
+  /* All of it: two lines cut the drug's own name short ("Lidocaine 2%...") */
+  .peek .peek-v { -webkit-line-clamp:4; }
+  body.has-peek { padding-bottom:112px; }
 
   header.app { margin-bottom:34px; }
   .eyebrow-top { font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--accent); text-transform:uppercase; }
@@ -138,6 +145,7 @@
   .step-btn { font-size:20px; font-weight:600; width:44px; height:44px; border-radius:8px;
     border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
   .step-btn:hover { border-color:var(--navy); }
+  .step-btn[disabled] { opacity:0.38; border-color:var(--line); cursor:default; }
   .step-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .step-read { min-width:74px; text-align:center; }
   .step-read .n { font-family:var(--mono); font-size:24px; font-weight:600; color:var(--ink); line-height:1.1; }
@@ -167,7 +175,8 @@
   .med-row[aria-pressed="true"] .med-name { color:var(--navy); }
   .med-eg { display:block; font-size:12.5px; color:var(--soft); line-height:1.5; margin-top:2px; }
 
-  select.addagent { font-family:var(--sans); font-size:14px; font-weight:600; color:var(--ink);
+  /* 16px: under that an iPhone zooms the page in when it is tapped */
+  select.addagent { font-family:var(--sans); font-size:16px; font-weight:600; color:var(--ink);
     background:var(--surface); border:1.5px dashed var(--line); border-radius:8px; padding:11px 14px; width:100%; }
   select.addagent:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
@@ -540,7 +549,7 @@ function armTwice(btn, armedText, fn) {
   });
 }
 
-var APP_VERSION = "0.16.1";
+var APP_VERSION = "0.16.2";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ---------- */
@@ -1061,7 +1070,8 @@ function renderMix() {
           : "") +
       "</div>" +
       '<div class="stepper">' +
-        '<button type="button" class="step-btn" data-minus="' + i + '" aria-label="Remove half a cartridge">&minus;</button>' +
+        '<button type="button" class="step-btn" data-minus="' + i + '" aria-label="Remove half a cartridge"' +
+          (row.cartridges > 0 ? "" : " disabled") + '>&minus;</button>' +
         '<div class="step-read"><div class="n">' + row.cartridges.toFixed(1) + '</div><div class="l">cartridges</div></div>' +
         '<button type="button" class="step-btn" data-plus="' + i + '" aria-label="Add half a cartridge">+</button>' +
         (share ? '<div class="rowshare">' + share + "</div>" : "") +
@@ -1263,12 +1273,13 @@ function renderResult() {
   /* The pinned answer: the load, and what more of the last agent added can be given. */
   (function () {
     var last = agentById(state.mix[state.mix.length - 1].agentId);
+    var its = last.label.charAt(0).toLowerCase() + last.label.slice(1);   /* it comes mid-sentence here */
     var hp = headroomParts(last, weightKg, isChild, cardiac, load);
     var left = floorTo(hp.left, 1);
     var noKids = isChild && (last.childMgPerKg === null || last.childMgPerKg === undefined);
-    var more = noKids ? last.label + " is not for children"
-      : left <= 0 ? "no more " + last.label
-      : left.toFixed(1) + " more cartridge" + (left === 1 ? "" : "s") + " of " + last.label;
+    var more = noKids ? its + " is not for children"
+      : left <= 0 ? "no more " + its
+      : left.toFixed(1) + " more cartridge" + (left === 1 ? "" : "s") + " of " + its;
     Peek("result", "Combined load",
       prohibited ? (notForChild ? "Stop: an agent not for children has been counted" : "Stop: adrenaline should not have been used")
                  : Math.round(pct) + "% of this patient\u2019s maximum \u00b7 " + more, "See detail");
@@ -1389,6 +1400,14 @@ document.getElementById("mix").addEventListener("click", function (e) {
     return;
   }
   renderAll();
+  /* The row is drawn again, so put the keyboard back on the button just used.
+     At nought the minus is greyed out, so back to the plus beside it. */
+  if (minus || plus) {
+    var at = minus ? i : j, row = document.getElementById("mix");
+    var again = row.querySelector((minus ? "[data-minus='" : "[data-plus='") + at + "']");
+    if (again && again.disabled) again = row.querySelector("[data-plus='" + at + "']");
+    if (again) again.focus({ preventScroll: true });
+  }
 });
 
 document.getElementById("add-wrap").addEventListener("change", function (e) {

@@ -14,7 +14,10 @@
 <style>
   /* Self-hosted faces, copied from the suite. Same files, same paths, so they
      are already in the browser cache from the other tools. Only the weights
-     this page actually uses — no Source Serif, which this page does not set. */
+     this page actually uses. Source Serif is here for one thing, the site's name
+     in the bar and the footer, which showed in the device's own serif without it. */
+  @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:700;font-display:swap;
+    src:url("/fonts/source-serif-4-700.woff2") format("woff2");}
   @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;
     src:url("/fonts/ibm-plex-sans-400.woff2") format("woff2");}
   @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:500;font-display:swap;
@@ -292,6 +295,13 @@ button:disabled { opacity: .45; cursor: default; }
 .masthead { padding: 24px 0 20px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
 .masthead-row { display: flex; align-items: flex-start; gap: 16px; }
 .masthead-row > div { flex: 1; }
+/* An iPhone zooms in, and stays zoomed in, when somewhere to type with writing
+   under 16px is tapped, and every part of the note is somewhere to type. */
+@media (pointer: coarse), (max-width: 700px) {
+  html [contenteditable]:not([contenteditable="false"]), html select, #mic-picker, html textarea,
+  html input:not([type="checkbox"]):not([type="radio"]) { font-size: 1rem; }
+}
+.masthead-row > .who-lock { flex: none; }  /* as wide as it needs, so Lock sits at the edge */
 .masthead h1 { font-size: 1.375rem; }
 .masthead p { margin: 4px 0 0; font-size: .8125rem; color: var(--ink-faint); }
 .masthead #lock {
@@ -384,7 +394,8 @@ button:disabled { opacity: .45; cursor: default; }
   flex: 1; min-height: 64px; font-size: 1.0625rem; font-weight: 600;
   background: var(--accent); border-color: var(--accent); color: #fff;
 }
-.btn-record:disabled { background: var(--line-firm); border-color: var(--line-firm); color: #fff; }
+/* Readable while it waits: white on pale blue at half strength was not */
+.btn-record:disabled { background: #E6ECF7; border-color: #E6ECF7; color: #54678F; opacity: 1; }
 .btn-stop {
   flex: 1; min-height: 64px; font-size: 1.0625rem; font-weight: 600;
   background: var(--stop); border-color: var(--stop); color: #fff;
@@ -610,6 +621,11 @@ th.row-del-h { width: 2em; }
   border: 1px solid var(--line-firm); border-radius: var(--radius);
   background: var(--surface); color: var(--ink);
 }
+@media (max-width: 480px) {
+  /* The hint in this box was cut off half way beside the button */
+  #referral-box .ask-row { flex-wrap: wrap; }
+  #referral-box .ask-row input { flex: 1 1 100%; }
+}
 .ask-row input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ask-answer {
   margin: 12px 0 0; padding: 12px 14px;
@@ -753,6 +769,7 @@ label.pmpr input { margin-top: 4px; }
 /* ---- note fields ---- */
 .field { border-top: 1px solid var(--line); padding: 16px 0; }
 .field:first-of-type { border-top: 0; }
+.section-heading + .field { border-top: 0; }  /* the heading has its own line */
 .field-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
 .field-head h3 { font-size: .9375rem; flex: 1; }
 .field-head .copy {
@@ -1133,8 +1150,9 @@ label.pmpr input { margin-top: 4px; }
         </p>
       </div>
       <div class="record-row">
-        <button class="btn-record" id="start" disabled>Start recording</button>
+        <button class="btn-record" id="start" disabled aria-describedby="start-needs">Start recording</button>
       </div>
+      <p class="timer-note" id="start-needs" style="margin:12px 0 0">To start, tick that the patient has agreed and choose a consult type.</p>
       <p class="timer-note" style="margin:12px 0 0">
         Conversation only. Stop before you start treating.
       </p>
@@ -1175,7 +1193,7 @@ label.pmpr input { margin-top: 4px; }
            minute two used to mark the rest of the consultation as dictation
            and make things the patient WAS told read as dictated-only, with
            nothing on screen saying so and no way back. -->
-      <p class="timer-note" id="dictate-note"></p>
+      <p class="timer-note" id="dictate-note" style="margin-top:12px"></p>
       <!-- The floating recorder (13 December 2026): a small always-on-top
            window, so the timer, the level and Pause stay in sight while EXACT
            or SOE is in front. Chrome and Edge only; hidden where the browser
@@ -1259,7 +1277,7 @@ label.pmpr input { margin-top: 4px; }
           <button type="button" data-length="full">Full</button>
         </div>
       </div>
-      <p class="timer-note" id="template-hint" style="margin:2px 0 0"></p>
+      <p class="timer-note" id="template-hint" style="margin:10px 0 0"></p>
       <p class="timer-note" id="edit-hint">Every field can be edited here before you copy it.</p>
       <!-- Your phrases (13 December 2026). Shown to anyone on their own
            account. A tap adds the phrase to the note exactly as typing it
@@ -1306,7 +1324,7 @@ label.pmpr input { margin-top: 4px; }
         <button id="make-referral">Referral (SBAR)</button>
         <button id="make-postop">Post-op instructions</button>
       </div>
-      <div class="actions" id="stats-row" style="margin-top:4px">
+      <div class="actions" id="stats-row">
         <button type="button" id="copy-stats">Copy session line</button>
       </div>
       <div id="summary-box" class="hidden">
@@ -1333,7 +1351,7 @@ label.pmpr input { margin-top: 4px; }
         </p>
         <div class="ask-row" style="margin-bottom:10px">
           <input type="text" id="referral-context" maxlength="2000" autocomplete="off"
-                 placeholder="Anything not in the note (optional)"
+                 placeholder="Anything to add (optional)"
                  aria-label="Extra context for the referral">
           <button type="button" id="redraft-referral">Redraft</button>
         </div>
@@ -1482,7 +1500,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2026-12-13.1';
+  var BUILD = '2026-12-29.1';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -2848,6 +2866,23 @@ label.pmpr input { margin-top: 4px; }
   }
 
   var toastId = null;
+  // A Copy button with nothing to copy used to do nothing at all, which reads as
+  // a broken button (29 December 2026).
+  function nothingToCopy() { toast('There is nothing to copy here yet'); }
+
+  // The documents open one under another, so the one asked for could open below
+  // the screen: with the patient summary open, Referral seemed to do nothing.
+  // Bring its heading up, unless the clinician has moved on while it was drafted.
+  function openDoc(id, btn) {
+    var box = $(id), h = box.querySelector('h3');
+    box.classList.remove('hidden');
+    var b = btn.getBoundingClientRect(), t = h.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > window.innerHeight) { toast(h.textContent + ' is ready'); return; }
+    if (t.top >= 0 && t.top < window.innerHeight * 0.6) return;
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (h.scrollIntoView) h.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+  }
+
   function toast(message) {
     var existing = document.querySelector('.toast');
     if (existing) existing.remove();
@@ -3647,6 +3682,10 @@ label.pmpr input { margin-top: 4px; }
 
   function refreshStart() {
     $('start').disabled = !(S.consent && S.consultType);
+    // A greyed-out button with no reason given reads as a broken one.
+    var needs = [S.consent ? '' : 'tick that the patient has agreed', S.consultType ? '' : 'choose a consult type'].filter(Boolean);
+    $('start-needs').textContent = needs.length ? 'To start, ' + needs.join(' and ') + '.' : '';
+    $('start-needs').classList.toggle('hidden', !needs.length);
   }
 
   /* The checklist for the chosen consult type, shown while recording so the
@@ -5511,7 +5550,7 @@ label.pmpr input { margin-top: 4px; }
           var body = key === 'radiographicFindings' ? xrayText(S.note) : (hasText(S.note[key]) ? String(S.note[key]).trim() : '');
           // The PMPR tick goes with the treatment, as in the whole note.
           if (key === 'treatmentToday' && pmprOn()) body = [body, PMPR_LINE].filter(Boolean).join('\n');
-          if (!body) return;
+          if (!body) { nothingToCopy(); return; }
           writeClipboard(heading + (isDictated && noteDictation() ? ' (dictated)' : '') + '\n' + body, copy);
         });
         head.appendChild(copy);
@@ -6089,7 +6128,7 @@ label.pmpr input { margin-top: 4px; }
     copy.textContent = 'Copy';
     copy.addEventListener('click', function () {
       var t = bpeAsText(S.note && S.note.bpe);
-      if (t) writeClipboard('BPE: ' + t, copy);
+      if (t) writeClipboard('BPE: ' + t, copy); else nothingToCopy();
     });
     head.appendChild(copy);
     wrap.appendChild(head);
@@ -6339,7 +6378,7 @@ label.pmpr input { margin-top: 4px; }
     copy.textContent = 'Copy';
     copy.addEventListener('click', function () {
       var t = perioAsText(S.note);
-      if (t) writeClipboard('Periodontal diagnosis: ' + t, copy);
+      if (t) writeClipboard('Periodontal diagnosis: ' + t, copy); else nothingToCopy();
     });
     head.appendChild(copy);
     wrap.appendChild(head);
@@ -6549,7 +6588,7 @@ label.pmpr input { margin-top: 4px; }
 
   $('copy-todo').addEventListener('click', function () {
     var t = todoAsText();
-    if (t) writeClipboard(t, $('copy-todo'));
+    if (t) writeClipboard(t, $('copy-todo')); else nothingToCopy();
   });
 
   function hasText(v) { return !(v === null || v === undefined || String(v).trim() === ''); }
@@ -6757,7 +6796,7 @@ label.pmpr input { margin-top: 4px; }
     copy.type = 'button';
     copy.className = 'copy';
     copy.textContent = 'Copy';
-    copy.addEventListener('click', function () { if (pmprOn()) writeClipboard(PMPR_LINE, copy); });
+    copy.addEventListener('click', function () { if (pmprOn()) writeClipboard(PMPR_LINE, copy); else nothingToCopy(); });
     head.appendChild(copy);
     wrap.appendChild(head);
     var label = document.createElement('label');
@@ -7086,7 +7125,7 @@ label.pmpr input { margin-top: 4px; }
     copy.textContent = 'Copy';
     copy.addEventListener('click', function () {
       var t = laLogAsText(S.note);
-      if (t) writeClipboard('Local anaesthetic' + (noteDictation() ? ' (dictated)' : '') + '\n' + t, copy);
+      if (t) writeClipboard('Local anaesthetic' + (noteDictation() ? ' (dictated)' : '') + '\n' + t, copy); else nothingToCopy();
     });
     head.appendChild(copy);
     wrap.appendChild(head);
@@ -7427,7 +7466,7 @@ label.pmpr input { margin-top: 4px; }
     copy.textContent = 'Copy';
     copy.addEventListener('click', function () {
       var t = sedationAsText(S.note);
-      if (t) writeClipboard('Sedation given' + (noteDictation() ? ' (dictated)' : '') + '\n' + t, copy);
+      if (t) writeClipboard('Sedation given' + (noteDictation() ? ' (dictated)' : '') + '\n' + t, copy); else nothingToCopy();
     });
     head.appendChild(copy);
     wrap.appendChild(head);
@@ -7783,7 +7822,7 @@ label.pmpr input { margin-top: 4px; }
     copy.textContent = 'Copy';
     copy.addEventListener('click', function () {
       var t = itemListAsText(S.note, spec);
-      if (t) writeClipboard(spec.copyHead + '\n' + t, copy);
+      if (t) writeClipboard(spec.copyHead + '\n' + t, copy); else nothingToCopy();
     });
     head.appendChild(copy);
     wrap.appendChild(head);
@@ -8011,7 +8050,7 @@ label.pmpr input { margin-top: 4px; }
     copy.textContent = 'Copy';
     copy.addEventListener('click', function () {
       var t = implantLogAsText(implantRows(S.note));
-      if (t) writeClipboard('Implants placed' + (noteDictation() ? ' (dictated)' : '') + '\n' + t, copy);
+      if (t) writeClipboard('Implants placed' + (noteDictation() ? ' (dictated)' : '') + '\n' + t, copy); else nothingToCopy();
     });
     head.appendChild(copy);
     wrap.appendChild(head);
@@ -8736,7 +8775,7 @@ label.pmpr input { margin-top: 4px; }
     if (!hasTranscript() || S.busy) return;
     // Already drafted. Show what is there — including any corrections made to
     // it — rather than silently redrafting over them.
-    if (S.summary) { $('summary-box').classList.remove('hidden'); return; }
+    if (S.summary) { openDoc('summary-box', $('make-summary')); return; }
     var btn = $('make-summary');
     btn.disabled = true;
     btn.textContent = 'Drafting\u2026';
@@ -8762,12 +8801,12 @@ label.pmpr input { margin-top: 4px; }
       S.summary = data.summary;
       S.summaryText = summaryAsText(S.summary);
       $('summary-text').textContent = S.summaryText;
-      $('summary-box').classList.remove('hidden');
+      openDoc('summary-box', $('make-summary'));
     } catch (err) {
       if (stale()) return;
       S.summaryText = null;
       $('summary-text').textContent = 'Could not draft the summary: ' + requestError(err);
-      $('summary-box').classList.remove('hidden');
+      openDoc('summary-box', $('make-summary'));
     } finally {
       clearTimeout(timer);
       if (!stale()) { btn.disabled = false; btn.textContent = 'Patient summary'; }
@@ -8782,7 +8821,8 @@ label.pmpr input { margin-top: 4px; }
     // the label to put back, and put it back for good.
     if (btn.disabled) return;
     var q = $('ask-input').value.trim();
-    if (!q || S.busy) return;
+    if (!q) { $('ask-input').focus(); toast('Type your question first'); return; }
+    if (S.busy) return;
     S.asked = true;
     if (!hasTranscript()) {
       $('ask-answer').textContent = 'The transcript is no longer held, so there is nothing to check against.';
@@ -8853,7 +8893,7 @@ label.pmpr input { margin-top: 4px; }
   $('make-postop').addEventListener('click', async function () {
     resetIdle();
     if (!hasTranscript() || S.busy) return;
-    if (S.postop) { $('postop-box').classList.remove('hidden'); return; }
+    if (S.postop) { openDoc('postop-box', $('make-postop')); return; }
     var btn = $('make-postop');
     btn.disabled = true;
     btn.textContent = 'Writing\u2026';
@@ -8875,12 +8915,12 @@ label.pmpr input { margin-top: 4px; }
       S.postop = data.postop;
       S.postopText = postopAsText(S.postop);
       $('postop-text').textContent = S.postopText;
-      $('postop-box').classList.remove('hidden');
+      openDoc('postop-box', $('make-postop'));
     } catch (err) {
       if (stale()) return;
       S.postopText = null;
       $('postop-text').textContent = 'Could not write the instructions: ' + requestError(err);
-      $('postop-box').classList.remove('hidden');
+      openDoc('postop-box', $('make-postop'));
     } finally {
       clearTimeout(timer);
       if (!stale()) { btn.disabled = false; btn.textContent = 'Post-op instructions'; }
@@ -8891,7 +8931,7 @@ label.pmpr input { margin-top: 4px; }
     // Same guard as the summary and the referral: on failure the error text sits
     // in this editable box, and this sheet goes home in the patient's hands.
     var text = editableText($('postop-text')).trim();
-    if (!S.postop || !text) return;
+    if (!S.postop || !text) { nothingToCopy(); return; }
     writeClipboard(text, $('copy-postop'));
   });
 
@@ -8908,7 +8948,7 @@ label.pmpr input { margin-top: 4px; }
     if (!hasTranscript() || S.busy) return;
     // Already drafted. Show what is there — corrections included — rather than
     // silently redrafting over them. Redraft is a separate, deliberate button.
-    if (S.referral) { $('referral-box').classList.remove('hidden'); return; }
+    if (S.referral) { openDoc('referral-box', $('make-referral')); return; }
     var btn = $('make-referral');
     btn.disabled = true;
     btn.textContent = 'Drafting\u2026';
@@ -8932,13 +8972,13 @@ label.pmpr input { margin-top: 4px; }
       S.referralText = referralAsText(S.referral);
       $('referral-text').textContent = S.referralText;
       renderReferralFlags(S.referral.redFlags);
-      $('referral-box').classList.remove('hidden');
+      openDoc('referral-box', $('make-referral'));
     } catch (err) {
       if (stale()) return;
       S.referralText = null;
       $('referral-flags').classList.add('hidden');
       $('referral-text').textContent = 'Could not draft the referral: ' + requestError(err);
-      $('referral-box').classList.remove('hidden');
+      openDoc('referral-box', $('make-referral'));
     } finally {
       clearTimeout(timer);
       if (!stale()) { btn.disabled = false; btn.textContent = 'Referral (SBAR)'; }
@@ -8982,7 +9022,7 @@ label.pmpr input { margin-top: 4px; }
     // written into this editable box, and copying it would paste
     // "Could not draft the referral: ..." into a referral to another clinician.
     var text = editableText($('referral-text')).trim();
-    if (!S.referral || !text) return;
+    if (!S.referral || !text) { nothingToCopy(); return; }
     writeClipboard(text, $('copy-referral'));
   });
 
@@ -9079,7 +9119,7 @@ label.pmpr input { margin-top: 4px; }
     // "Could not draft the summary: ..." would be copied out as if it were the
     // summary. It is the one document that physically leaves with the patient.
     var text = editableText($('summary-text')).trim();
-    if (!S.summary || !text) return;
+    if (!S.summary || !text) { nothingToCopy(); return; }
     writeClipboard(text, $('copy-summary'));
   });
 
@@ -9109,7 +9149,7 @@ label.pmpr input { margin-top: 4px; }
   }
   function printOnly(which, box, doc) {
     resetIdle();
-    if (!doc || !editableText($(box)).trim()) return;
+    if (!doc || !editableText($(box)).trim()) { toast('There is nothing to print here yet'); return; }
     clearPrintOnly();
     document.body.classList.add('print-' + which);
     printingOne = true;
@@ -9166,7 +9206,7 @@ label.pmpr input { margin-top: 4px; }
     if (!S.note) return;
     $('consent-text').textContent = consentFormText(S.note);
     $('consent-style-note').classList.toggle('hidden', S.noteStyleUsed !== 'shorthand');
-    $('consent-box').classList.remove('hidden');
+    openDoc('consent-box', $('make-consent'));
   });
 
   // What is on screen, which is what the clinician read. It used to rebuild the

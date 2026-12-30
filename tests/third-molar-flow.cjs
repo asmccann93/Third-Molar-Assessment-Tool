@@ -199,8 +199,8 @@ server.listen(0, '127.0.0.1', async () => {
     ok('and can be taken off again', (await p.locator('#root img[src^="data:image"]').count()) === 0 && (await p.locator('input[type="file"]').count()) === 1);
 
     section('Nothing runs off the side of the screen');
-    /* The line that reads the last answer back does not wrap, and a long one
-       once pushed the whole question wider than the phone. */
+    /* The line that reads the last answer back: a long one once pushed the whole
+       question wider than the phone, and then was cut short to stop it. */
     const wide = [];
     for (const width of [320, 390, 701, 744, 820, 1280]) {
       await p.setViewportSize({ width, height: 700 }); await cover();
@@ -212,6 +212,18 @@ server.listen(0, '127.0.0.1', async () => {
       if (await over()) wide.push(`${width}: ${await recorded()}`);
     }
     ok('after the longest answers, from a small phone to a desktop', !wide.length, wide.join(' | '));
+    const cut = [];
+    for (const width of [320, 375, 390, 1280]) {
+      await p.setViewportSize({ width, height: 700 }); await cover();
+      await moves(btn('48 (lower right)')); await moves(yn('Yes')); await moves(yn('Yes')); await moves(btn('26 to 40'));
+      await yn('Yes').click(); await btn('Cancer treatment with bisphosphonates').click(); await moves(foot());
+      if ((await recorded()) !== 'Medical history: 1 recorded') cut.push(`${width}: ${await recorded()}`);
+      await yn('No', 0).click(); await moves(yn('No', 1)); await moves(yn('No'));
+      await btn('Heavily restored or structurally weakened crown').click(); await moves(foot());
+      const s = await p.evaluate(() => { const e = document.querySelector('.tma-recorded'), c = getComputedStyle(e); return { cut: c.textOverflow === 'ellipsis' || e.scrollWidth > e.clientWidth + 1, high: e.getBoundingClientRect().height }; });
+      if (s.cut || s.high > 60 || (await recorded()) !== 'Crown: Heavily restored or structurally weakened crown') cut.push(`${width}: ${await recorded()} ${JSON.stringify(s)}`);
+    }
+    ok('and the last answer is read back whole, on a line or two', !cut.length, cut.join(' | '));
     await p.setViewportSize({ width: 390, height: 664 });
     await cover(); await moves(btn('48 (lower right)')); await lowerTooth(); await moves(foot());
     await p.reload({ waitUntil: 'load' }); await btn('Resume').click(); await p.waitForTimeout(420);

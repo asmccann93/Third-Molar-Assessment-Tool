@@ -53,7 +53,7 @@ section('Nothing is answered for the clinician');
   ok('then only the cardiac question', /To calculate the maximum dose, answer the cardiac question\./.test(ui.result()), ui.result());
   $('[data-cardiac="no"]').click();
   ok('once both are answered the dose appears', /of this patient/.test(ui.result()));
-  ok('and the pinned answer carries the load and what is left', /% of this patient\u2019s maximum/.test($('.peek-v').textContent) && /more cartridges of Lidocaine/.test($('.peek-v').textContent), $('.peek-v').textContent);
+  ok('and the pinned answer carries the load and what is left', /% of this patient\u2019s maximum/.test($('.peek-v').textContent) && /more cartridges of lidocaine 2% with adrenaline 1:80,000$/.test($('.peek-v').textContent), $('.peek-v').textContent);
   $('#clear').click();
   ok('one tap on Clear only arms it', /of this patient/.test(ui.result()) && /Tap again/.test($('#clear').textContent));
   $('#clear').click();
@@ -82,7 +82,7 @@ section('The agents, as signed off on 19 December 2026');
   ok('articaine in children stops at the licence cap of 385 mg (a heavy 80 kg child would otherwise get 400)', lim('artic4adr100', 80, true).maxMg === 385 && lim('artic4adr200', 80, true).maxMg === 385);
   ok('and an adult of the same weight still gets the adult cap of 500 mg', lim('artic4adr100', 80, false).maxMg === 500);
   ok('the adrenaline ceilings are unchanged: 200 µg, and 40 µg with cardiac disease', win.adrenalineCeiling(false) === 200 && win.adrenalineCeiling(true) === 40);
-  ok('the page version is current (0.15.0 carried the 19 Dec figures; 0.16.0 is the 23 Dec ease-of-use change; 0.16.1 a wording change)', win.APP_VERSION === '0.16.1');
+  ok('the page version is current (0.15.0 carried the 19 Dec figures; 0.16.0 is the 23 Dec ease-of-use change; 0.16.1 a wording change; 0.16.2 the minus button)', win.APP_VERSION === '0.16.2');
 }
 
 section('Where each figure comes from, on screen');
@@ -158,6 +158,20 @@ section('Mepivacaine in children');
   ui.weight(20); ui.group('child'); ui.add('mepi3plain'); ui.plus(1, 2);
   ok('one cartridge (66 mg) in a 20 kg child is over the licence maximum of 60 mg', /Mepivacaine 3% plain 66 of 60 mg = 110%/.test(ui.result()));
   ok('and the under-four contraindication is shown', /contraindicated below four years of age \(about 20 kg\)/.test(ui.cautions()));
+}
+
+/* Pressed at nought, the minus did nothing and looked as if it should. */
+section('Plus and minus');
+{
+  const { ui, doc } = boot();
+  ui.weight(70);
+  const minus = () => doc.querySelector('[data-minus="0"]'), plus = () => doc.querySelector('[data-plus="0"]');
+  ok('with nothing given, the minus is greyed out', minus().disabled);
+  plus().focus(); plus().click();
+  ok('half a cartridge on, it can be pressed', !minus().disabled);
+  ok('and the keyboard is still on the plus, though the row was drawn again', doc.activeElement === plus());
+  minus().focus(); minus().click();
+  ok('taken off again, it is greyed out, and the keyboard moves to the plus', minus().disabled && doc.activeElement === plus());
 }
 
 console.log(`\n${'='.repeat(46)}\n  ${pass} passed, ${fail} failed\n${'='.repeat(46)}\n`);

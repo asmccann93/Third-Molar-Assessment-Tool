@@ -117,7 +117,7 @@ server.listen(0, '127.0.0.1', async () => {
        "Chronic factors periapical infection" on the first attempt. Asserting
        the value reads as one clean run is what catches that. */
     ok('and neither row label wraps into its own value',
-      /Tuberosity risk factors\s+Over-erupted or unopposed, Ankylosis or hypercementosis suspected, Chronic periapical infection/.test(flat) &&
+      /Tuberosity risk factors\s+Over-erupted or unopposed; Ankylosis or hypercementosis suspected; Chronic periapical infection/.test(flat) &&
       /Relationship to the second molar\s+Impacted against the distal root of the second molar/.test(flat),
       '');
     ok('and the maxillary band legend prints',

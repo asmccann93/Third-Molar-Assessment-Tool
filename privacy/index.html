@@ -244,6 +244,9 @@
     .ostb-label { display:none; }
     .ostb a { white-space:nowrap; }
   }
+  /* The footer's contact link can lead to a section already on the screen, where
+     pressing it showed nothing. Light it up on arrival. */
+  #contact:target { background:var(--tint); box-shadow:0 0 0 8px var(--tint); border-radius:2px; }
 </style>
 
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>

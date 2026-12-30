@@ -244,6 +244,17 @@ async function readSummary(page) {
       /18\.1% of non-surgical upper third molar extractions/.test(s.body), '');
     ok('and it carries no points: the score is still 3', s.score === '3', `score=${s.score}`);
 
+    /* 29 December 2026: every tooth used to be given the nerve. */
+    section('An upper tooth is told about the sinus, a lower one about the nerve');
+    ok('the note under an upper score names what was recorded for it', /additional factors below \(root morphology, sinus proximity, position, tuberosity risk factors, mouth opening/.test(s.body), (s.body.match(/additional factors below[^)]*/) || [''])[0]);
+    ok('and nothing on an upper summary mentions the inferior alveolar nerve', !/IAN\b|inferior alveolar/i.test(s.body), (s.body.match(/.{40}(?:IAN\b|inferior alveolar)/i) || [''])[0]);
+    for (const [tooth, says, not] of [['18 (upper right)', /relationship to the maxillary sinus/, /alveolar nerve|IAN\b/], ['48 (lower right)', /relationship of the tooth to the inferior alveolar nerve/, /maxillary sinus/]]) {
+      await begin(page, base); await clickText(page, tooth); await next(page); await ynNth(page, 0, 'Yes'); await next(page);
+      const asked = await page.locator('#root').innerText(); await ynNth(page, 0, 'No'); const advised = await page.locator('#root').innerText();
+      ok(`${tooth}: the radiograph question says what it is for`, says.test(asked) && !not.test(asked), asked.slice(0, 400));
+      ok(`${tooth}: so does the advice when there is none`, says.test(advised.slice(advised.indexOf('Consider taking'))) && !not.test(advised), advised.slice(-300));
+    }
+
     // Age and root morphology are reported risk factors recorded on their own
     // steps. The finding has to read them from there, or a 55-year-old with
     // curved roots and no box ticked gets no warning at all.

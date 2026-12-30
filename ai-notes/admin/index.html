@@ -51,7 +51,7 @@
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
   td.initials { font-weight: 700; letter-spacing: .06em; }
-  td.email { word-break: break-all; }
+  td.email { min-width: 11.5rem; overflow-wrap: anywhere; }  /* on one line unless it is very long */
   .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; background: var(--wash); color: var(--soft); }
   .tag.active { background: #E7F4EC; color: #1D6B3A; }
   .tag.disabled { background: var(--alert-bg); color: var(--clay); }
@@ -71,6 +71,17 @@
   input, select {
     width: 100%; min-height: var(--tap); padding: 8px 10px; font: inherit; font-size: 16px; color: inherit;
     border: 1px solid var(--chip-line); border-radius: var(--radius); background: #fff;
+  }
+  /* One person under another on a phone: five columns left the email two letters wide */
+  @media (max-width: 640px) {
+    thead { display: none; }
+    table, tbody, tr, td { display: block; }
+    tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    tr:last-child { border-bottom: 0; padding-bottom: 0; }
+    td, td.created { padding: 2px 0; border-bottom: 0; }
+    td:empty { display: none; }
+    td.email { min-width: 0; }
+    td .actions { margin-top: 8px; }
   }
   .link-box { border: 2px solid var(--accent); }
   .link { font-family: var(--mono); font-size: .8125rem; word-break: break-all; padding: 10px; background: var(--tint-soft); border-radius: var(--radius); border: 1px solid var(--line); margin: 8px 0 12px; }

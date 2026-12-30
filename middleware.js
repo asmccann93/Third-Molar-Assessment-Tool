@@ -173,7 +173,7 @@ export default async function middleware(request) {
         'cache-control': 'no-store',
         'x-robots-tag': 'noindex, nofollow',
         'referrer-policy': 'no-referrer',
-        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'",
         'x-content-type-options': 'nosniff'
       }
     });
@@ -200,13 +200,42 @@ export default async function middleware(request) {
       // script and a password field, would otherwise be the only page on the
       // origin with no CSP at all. Set it here.
       'content-security-policy':
-        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
+        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; " +
         "connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
       'x-content-type-options': 'nosniff',
       'permissions-policy': 'microphone=(), camera=(), geolocation=()'
     }
   });
 }
+
+/* How the two gate pages look: the site's own type, colours and mark, with a way
+   back to it. They were plain black on grey and a dead end (30 December 2026).
+   Nothing here decides who gets in. */
+const GATE_STYLE = `
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("/fonts/ibm-plex-sans-400.woff2") format("woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("/fonts/ibm-plex-sans-600.woff2") format("woff2"); }
+  @font-face { font-family: "Source Serif 4"; font-weight: 700; font-display: swap; src: url("/fonts/source-serif-4-700.woff2") format("woff2"); }
+  :root { color-scheme: light; }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100dvh; padding: 24px 16px;
+    display: grid; grid-template-columns: minmax(0, 380px); place-content: center; gap: 18px;
+    background: #F7F9FC; color: #0F2F63;
+    font: 400 16px/1.55 "IBM Plex Sans", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; width: max-content; color: #0F2F63; text-decoration: none;
+    font: 700 17px/1.2 "Source Serif 4", "Iowan Old Style", Georgia, serif; }
+  .brand svg { width: 30px; height: 30px; display: block; }
+  form, .card { width: 100%; margin: 0; background: #fff; border: 1px solid #D6DCE8; border-radius: 12px; padding: 24px 22px; }
+  form[hidden] { display: none; }
+  h1 { margin: 0 0 4px; font: 700 1.5rem/1.25 "Source Serif 4", "Iowan Old Style", Georgia, serif; }
+  p { margin: 0 0 18px; font-size: .9375rem; color: #3F5A8A; }
+  a { color: #1E4D9B; text-underline-offset: 2px; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid #1E4D9B; outline-offset: 2px; border-radius: 6px; }
+  .back { margin: 0; font-size: .875rem; }
+  .back a { display: inline-block; padding: 8px 0; }`;
+const GATE_BRAND = `<a class="brand" href="/" aria-label="Oral Surgery Assess, overview"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><g transform='translate(-2.5 -3) scale(1.05)'><path fill='#FFFFFF' fill-rule='evenodd' d='M36.33 19.73 34.18 20.90 32.62 22.46 31.45 24.22 30.47 27.15 30.47 31.64 32.23 35.74 33.20 37.30 35.35 39.65 35.94 40.82 35.94 45.12 35.55 46.88 35.74 58.40 36.72 67.58 37.70 72.85 38.87 77.15 39.65 78.91 40.62 80.27 41.21 80.66 41.80 80.66 43.55 77.15 44.92 65.43 45.31 64.26 45.31 62.89 45.70 61.72 47.07 52.93 49.02 47.46 50.00 46.68 51.17 48.24 52.73 52.93 54.10 61.72 54.49 62.89 54.49 64.26 54.88 65.43 56.25 77.15 57.62 80.27 58.01 80.66 58.59 80.66 59.77 79.49 60.94 77.15 62.70 69.92 63.48 64.84 63.48 62.89 64.06 58.40 64.06 55.47 64.26 55.27 64.26 46.88 63.87 45.12 63.87 40.82 64.45 39.65 66.60 37.30 67.58 35.74 69.34 31.64 69.34 27.15 68.75 25.20 67.19 22.46 65.62 20.90 63.48 19.73 61.52 19.14 59.77 18.95 58.40 19.14 54.30 21.09 50.98 21.88 48.83 21.88 45.51 21.09 41.99 19.34 40.43 18.95 38.28 19.14Z'/></g></svg><span>Oral Surgery Assess</span></a>`;
+const GATE_BACK = '<p class="back"><a href="/">Back to the other tools</a></p>';
 
 function deniedPage(toolName, why, blurb) {
   return `<!doctype html>
@@ -216,23 +245,20 @@ function deniedPage(toolName, why, blurb) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>${toolName}</title>
-<style>
-  :root { color-scheme: light; }
-  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px;
-    background: #f7f7f5; color: #1a1a1a; font: 400 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  div { width: 100%; max-width: 360px; background: #fff; border: 1px solid #e2e2dd; border-radius: 10px; padding: 28px 24px; }
-  h1 { margin: 0 0 8px; font-size: 1.05rem; }
-  p { margin: 0 0 8px; font-size: .875rem; color: #5c5c56; }
-  a { color: #1a1a1a; }
+<style>${GATE_STYLE}
+  .card h1 { margin-bottom: 8px; }
+  .card p { margin-bottom: 10px; }
+  .card p:last-child { margin-bottom: 0; }
 </style>
 </head>
 <body>
-<div>
+${GATE_BRAND}
+<div class="card">
   <h1>${toolName}</h1>
   <p>${why}</p>
   <p>${blurb}</p>
-  <p><a href="/">Back to the other tools</a></p>
 </div>
+${GATE_BACK}
 </body>
 </html>`;
 }
@@ -282,43 +308,28 @@ function challengePage(toolName, { accounts = false, passcodes = true } = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>${toolName}</title>
-<style>
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100dvh;
-    display: grid; place-items: center; padding: 24px;
-    background: #f7f7f5; color: #1a1a1a;
-    font: 400 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  form {
-    width: 100%; max-width: 340px;
-    background: #fff; border: 1px solid #e2e2dd; border-radius: 10px;
-    padding: 28px 24px;
-  }
-  form[hidden] { display: none; }
-  h1 { margin: 0 0 4px; font-size: 1.05rem; letter-spacing: .01em; }
-  p  { margin: 0 0 20px; font-size: .875rem; color: #5c5c56; }
-  label { display: block; font-size: .8125rem; font-weight: 600; margin-bottom: 6px; }
+<style>${GATE_STYLE}
+  label { display: block; font-size: .875rem; font-weight: 600; margin-bottom: 6px; }
   input {
-    width: 100%; padding: 12px; font-size: 16px; font-family: inherit;
-    border: 1px solid #c9c9c2; border-radius: 6px; background: #fff; color: inherit;
+    width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; font-size: 16px;
+    border: 1.5px solid #C9D9F0; border-radius: 8px; background: #fff; color: inherit;
   }
   input + label { margin-top: 14px; }
-  input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 2px; }
   button {
-    width: 100%; margin-top: 14px; padding: 12px; font: inherit; font-weight: 600;
-    border: 0; border-radius: 6px; background: #1a1a1a; color: #fff; cursor: pointer;
+    width: 100%; min-height: 48px; margin-top: 18px; padding: 10px 12px; font: inherit; font-weight: 600;
+    border: 0; border-radius: 8px; background: #0F2F63; color: #fff; cursor: pointer;
   }
   button:disabled { opacity: .55; cursor: default; }
-  .err { margin: 14px 0 0; font-size: .8125rem; color: #a3241c; min-height: 1.2em; }
-  .alt { margin: 10px 0 0; font-size: .8125rem; }
-  .alt a { color: #1a1a1a; }
+  .err { margin: 0; font-size: .875rem; color: #A11D2E; }
+  .err:not(:empty) { margin-top: 14px; }
+  .alt { margin: 14px 0 0; font-size: .875rem; }
 </style>
 </head>
 <body>
+${GATE_BRAND}
 ${accounts ? accountForm : ''}
 ${passcodes ? passcodeForm : ''}
+${GATE_BACK}
 <script>
   function $(id) { return document.getElementById(id); }
   function swap(show, hide) {

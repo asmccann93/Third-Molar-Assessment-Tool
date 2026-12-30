@@ -461,6 +461,14 @@ const PATIENT_STEPS = ["ageGroup", "medicalHistory", "socialHistory", "mouthOpen
 const archOfTooth = (tooth) =>
   tooth && (tooth.indexOf("18") === 0 || tooth.indexOf("28") === 0) ? "upper" : "lower";
 
+/* What a radiograph is wanted for. An upper wisdom tooth lies by the sinus, not
+   the inferior alveolar nerve; until 29 December 2026 every tooth was given the
+   nerve. */
+const radiographShows = (arch) =>
+  arch === "upper"
+    ? "the roots and their relationship to the maxillary sinus"
+    : "the relationship of the tooth to the inferior alveolar nerve";
+
 /* The four third molars, in chart order: the patient's right on the left, as on
    an OPT. */
 const TEETH = ["18 (upper right)", "28 (upper left)", "48 (lower right)", "38 (lower left)"];
@@ -700,7 +708,7 @@ const SM_IMPACTED = "smImpacted";
 
 
 
-const APP_VERSION = "1.12.0";
+const APP_VERSION = "1.12.1";
 
 /* The PDF maker (src/pdf.js) is fetched when a summary opens, not with the page.
    The version in the address keeps a page and its PDF maker from the same
@@ -734,7 +742,12 @@ const SHORT = {
   smClear: "Clear", smContact: "Contacting", smImpacted: "Impacted",
 };
 const shortAnswer = (ans, key) => {
-  const list = (items, ids) => (!ids.length ? "None" : ids.length === 1 ? labelFor(items, ids[0]) : `${ids.length} recorded`);
+  /* One finding by name if it is short enough to read at a glance: the longest,
+     on cancer drugs, would be four lines above the next question. */
+  const list = (items, ids) => {
+    const only = ids.length === 1 ? labelFor(items, ids[0]) : "";
+    return !ids.length ? "None" : only && only.length <= 48 ? only : `${ids.length} recorded`;
+  };
   const pick = (group) => SHORT[ans[group]] || optionLabel(group, ans[group]);
   switch (key) {
     case "tooth": return ["Tooth", ans.tooth];
@@ -1860,7 +1873,7 @@ function ThirdMolarAssessment() {
       findings.push({
         level: "amber",
         text:
-          "No radiograph was recorded. A periapical (PA) or an orthopantomogram (OPG/OPT) should be obtained to assess the relationship of the tooth to the inferior alveolar nerve before extraction proceeds.",
+          `No radiograph was recorded. A periapical (PA) or an orthopantomogram (OPG/OPT) should be obtained to assess ${radiographShows(arch)} before extraction proceeds.`,
       });
     }
 
@@ -2230,8 +2243,8 @@ function ThirdMolarAssessment() {
     const heading = { fontFamily: serif, fontSize: 20, color: ink, marginTop: 30, marginBottom: 12 };
     const groups = ["Guidance", "Primary literature"];
     return (
-      <Shell wide>
-        <div style={{ maxWidth: 720, margin: "0 auto" }}>
+      <Shell width={720}>
+        <div>
           <span style={{ fontFamily: mono, fontSize: 12, letterSpacing: "0.08em", color: tealDeep, textTransform: "uppercase" }}>
             Evidence and references
           </span>
@@ -2289,7 +2302,7 @@ function ThirdMolarAssessment() {
   if (!started) {
     return (
       <Shell hideTitle>
-        <div style={{ maxWidth: 620, margin: "0 auto" }}>
+        <div>
           <h1 style={{ fontFamily: serif, fontSize: 30, lineHeight: 1.25, color: ink, margin: "8px 0 0" }}>
             Third Molar Assessment
           </h1>
@@ -2359,7 +2372,7 @@ function ThirdMolarAssessment() {
             <button
               type="button"
               onClick={() => setShowReferences(true)}
-              style={{ fontFamily: sans, fontSize: 13.5, fontWeight: 600, color: tealDeep, background: "transparent", border: "none", padding: 0, cursor: "pointer" }}
+              style={{ fontFamily: sans, fontSize: 13.5, fontWeight: 600, color: tealDeep, background: "transparent", border: "none", padding: "12px 0", margin: "-12px 0", cursor: "pointer" }}
             >
               Evidence and references
             </button>
@@ -2385,8 +2398,7 @@ function ThirdMolarAssessment() {
             border: `1.5px solid ${clay}`,
             borderRadius: 12,
             padding: "34px 30px",
-            maxWidth: 560,
-            margin: "60px auto",
+            margin: "36px 0 60px",
           }}
         >
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -2426,7 +2438,7 @@ function ThirdMolarAssessment() {
         "Relevant medical history",
         answers.medicalHistory === "Yes"
           ? answers.medicalItems.length
-            ? answers.medicalItems.map((id) => labelFor(MEDICAL_ITEMS_ALL, id)).join(", ")
+            ? answers.medicalItems.map((id) => labelFor(MEDICAL_ITEMS_ALL, id)).join("; ")
             : "Yes (none specified)"
           : answers.medicalHistory,
         "medicalHistory",
@@ -2446,7 +2458,7 @@ function ThirdMolarAssessment() {
       [
         "Condition of the crown",
         answers.crownState.length
-          ? answers.crownState.map((id) => labelFor(CROWN_STATE, id)).join(", ")
+          ? answers.crownState.map((id) => labelFor(CROWN_STATE, id)).join("; ")
           : answers.crownStateUnasked
           ? "Not asked (recorded before this question existed)"
           : "None recorded",
@@ -2466,7 +2478,7 @@ function ThirdMolarAssessment() {
               answers.radiograph === "No"
                 ? "Not assessed (no radiograph)"
                 : answers.tuberosityRisk.length
-                  ? answers.tuberosityRisk.map((id) => labelFor(TUBEROSITY_RISKS, id)).join(", ")
+                  ? answers.tuberosityRisk.map((id) => labelFor(TUBEROSITY_RISKS, id)).join("; ")
                   : "None recorded",
         "tuberosityRisk",
             ],
@@ -2482,7 +2494,7 @@ function ThirdMolarAssessment() {
               answers.radiograph === "No"
                 ? "Not assessed (no radiograph)"
                 : answers.ianSigns.length
-                  ? answers.ianSigns.map((id) => labelFor(IAN_SIGNS, id)).join(", ")
+                  ? answers.ianSigns.map((id) => labelFor(IAN_SIGNS, id)).join("; ")
                   : "None recorded",
         "ianSigns",
             ],
@@ -2502,8 +2514,8 @@ function ThirdMolarAssessment() {
       }
     };
     return (
-      <Shell wide>
-        <div style={{ maxWidth: 680, margin: "0 auto" }}>
+      <Shell width={680}>
+        <div>
           {restoredBanner}
           <span style={{ fontFamily: mono, fontSize: 12, letterSpacing: "0.08em", color: tealDeep, textTransform: "uppercase" }}>
             Assessment summary
@@ -2628,7 +2640,9 @@ function ThirdMolarAssessment() {
                 {arch === "upper"
                   ? " The maxillary bands sit one point above the mandibular ones, because upper third molars are in general the easier extraction."
                   : ""}
-                {" This score reflects anticipated surgical difficulty only; the additional factors below (root morphology, IAN proximity, mouth opening, patient age, medical history) can further modify overall risk and complexity."}
+                {" This score reflects anticipated surgical difficulty only; the additional factors below ("}
+                {arch === "upper" ? "root morphology, sinus proximity, position, tuberosity risk factors" : "root morphology, IAN proximity"}
+                {", mouth opening, patient age, medical history) can further modify overall risk and complexity."}
               </p>
               <div
                 style={{
@@ -2756,7 +2770,7 @@ function ThirdMolarAssessment() {
               placeholder="Clinician name (optional)"
               style={{
                 fontFamily: sans,
-                fontSize: 14,
+                fontSize: 16 /* under 16 an iPhone zooms the page in when it is tapped */,
                 color: ink,
                 border: `1px solid ${border}`,
                 borderRadius: 8,
@@ -2864,7 +2878,7 @@ function ThirdMolarAssessment() {
               <span className="tma-step-count" style={{ fontFamily: mono, fontSize: 11.5, letterSpacing: "0.07em", color: inkSoft, textTransform: "uppercase", whiteSpace: "nowrap" }}>
                 Step {shownSteps.indexOf(step) + 1} of {shownSteps.length}
               </span>
-              <span className="tma-recorded" role="status" style={{ fontFamily: sans, fontSize: 13, color: inkSoft, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <span className="tma-recorded" role="status" style={{ fontFamily: sans, fontSize: 13, lineHeight: 1.4, color: inkSoft, minWidth: 0 }}>
                 {recorded && (
                   <>
                     {recorded[0]}: <strong style={{ color: ink, fontWeight: 600 }}>{recorded[1]}</strong>
@@ -3101,13 +3115,13 @@ function QuestionBody({ current, answers, choose, toggleInList, YesNo, SingleSel
           <h2 style={qStyle}>Do you have a radiograph available for assessment?</h2>
           <p style={helperStyle}>
             If no radiograph is available, obtain a periapical (PA) or an orthopantomogram (OPG/OPT) to
-            assess the relationship of the tooth to the inferior alveolar nerve before proceeding.
+            assess {radiographShows(arch)} before proceeding.
           </p>
           <YesNo value={answers.radiograph} onChange={(v) => choose("radiograph", v)} />
           {answers.radiograph === "No" && (
             <Advisory>
-              Consider taking a PA or OPT radiograph to assess the tooth's relationship to the
-              inferior alveolar nerve (IAN) before extraction proceeds.
+              Consider taking a PA or OPT radiograph to assess {radiographShows(arch)} before
+              extraction proceeds.
             </Advisory>
           )}
         </>
@@ -3597,7 +3611,10 @@ const restartBtnStyle = {
 
 const endBtnStyle = { ...restartBtnStyle, marginTop: 0 };
 
-function Shell({ children, wide, hideTitle, compact }) {
+function Shell({ children, wide, width, hideTitle, compact }) {
+  /* One width for the title, the screen under it and the site's footer, so they
+     share a left edge. The summary used to sit 110px in from its own title. */
+  const across = width || (wide ? 900 : 640);
   return (
     <div className="tma-shell"
       style={{
@@ -3707,6 +3724,12 @@ function Shell({ children, wide, hideTitle, compact }) {
           .tma-step-count {
             display: inline;
           }
+          /* The answer just given runs on to a second line if it has to. It used
+             to be cut short: "Crown: Carious or unrestorabl..." on a small phone. */
+          .tma-recorded {
+            text-align: right;
+            text-wrap: balance;
+          }
           .tma-step-bar {
             display: flex;
           }
@@ -3808,6 +3831,14 @@ function Shell({ children, wide, hideTitle, compact }) {
           display: none;
         }
 
+        body .osft {
+          padding-left: 24px;
+          padding-right: 24px;
+        }
+        body .osft-in {
+          max-width: ${across}px;
+        }
+
         @media print {
           .tma-noprint {
             display: none !important;
@@ -3820,7 +3851,7 @@ function Shell({ children, wide, hideTitle, compact }) {
           }
         }
       `}</style>
-      <div style={{ maxWidth: wide ? 900 : 640, margin: "0 auto" }}>
+      <div style={{ maxWidth: across, margin: "0 auto" }}>
         <header className={compact ? "tma-head tma-compact" : "tma-head"} style={{ marginBottom: 34 }}>
           <div className="tma-eyebrow" style={{ fontFamily: mono, fontSize: 11, letterSpacing: "0.08em", color: teal, textTransform: "uppercase" }}>
             Oral Surgery · Chairside support tool

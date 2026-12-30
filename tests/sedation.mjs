@@ -388,7 +388,7 @@ async function testFlags() {
     ['a severely raised blood pressure says do not sedate', /190\/125[^.]*(severely raised|Do not sedate)/i],
     ['an oxygen saturation under 95% is flagged', /92%[^.]*below 95/i],
     ['Mallampati IV is flagged as a difficult airway view', /Mallampati IV[^.]*difficult airway/i],
-    ['mouth opening under 2cm is flagged', /under 2cm/i],
+    ['mouth opening under 2 cm is flagged', /under 2 cm/i],
     ['sleep apnoea is flagged', /sleep apnoea[^.]*obstruction/i]
   ]) ok(what, re.test(txt), (txt.match(/.{0,80}(ASA IV|190\/125|92%|Mallampati|2cm|apnoea).{0,120}/i) || [''])[0]);
 
@@ -1331,6 +1331,102 @@ async function testEarlierVersion() {
     JSON.stringify({ technique: 'IV Midazolam', fasting: 'Light meal up to 2 hours before' }));
 }
 
+/* 29 December 2026. Every one of these was in the printed record and none was
+   caught by a test, because the tests asked whether a row was there and not how
+   it read. */
+async function testRecordReadsWell() {
+  section('The record reads as a person would write it');
+  const ctx = await boot();
+  await begin(ctx);
+  ctx.win.__a = JSON.stringify({ name: 'Test Patient', dob: '1958-03-09', date: '2026-11-16', treatmentDate: '2026-12-04', signDate: '2026-11-16',
+    asa: 'Unable', wtKg: '130', htCm: '165', smoking: 'Non', dentition: ['Crowns, veneers or bridges', 'Loose teeth'],
+    mdas_q1: 5, mdas_q2: 5, mdas_q3: 5, mdas_q4: 5, mdas_q5: 5, iosn1Override: 4, iosn2: 2, iosn3: 3 });
+  const show = async (more) => { ctx.win.__m = JSON.stringify(more || {}); ctx.win.eval('Object.assign(state.a, JSON.parse(window.__a), JSON.parse(window.__m)); navTo("summary", 7)'); await tick(30); return screen(ctx.doc); };
+  const rowOf = (label) => { const r = [...ctx.doc.querySelectorAll('.srow')].find((x) => x.querySelector('.skey').textContent === label); return r ? r.querySelector('.sval').textContent : null; };
+  let t = await show();
+  ok('dates are written in full', rowOf('Date of birth') === '9 March 1958' && rowOf('Assessment date') === '16 November 2026' && rowOf('Planned treatment date') === '4 December 2026' && rowOf('Date') === '16 November 2026', rowOf('Date of birth'));
+  ok('and none is left as it is stored', !/\d{4}-\d{2}-\d{2}/.test(t), (t.match(/.{20}\d{4}-\d{2}-\d{2}/) || [''])[0]);
+  ok('a patient who could not be graded is "Unable to grade", not "ASA Unable"', rowOf('ASA classification') === 'Unable to grade' && /ASA not graded/.test(t) && !/ASA Unable/.test(t), rowOf('ASA classification'));
+  ok('no assessor: it says so in words that make sense', /Assessor not recorded/.test(t) && !/Assessed by not recorded/.test(t));
+  ok('BMI keeps its class number', /\(obesity class III\)/.test(t) && !/class iii\b/.test(t));
+  ok('a high anxiety score is called the same thing everywhere, and is not a diagnosis of phobia', /severe dental anxiety/.test(t) && !/severe dental phobia/i.test(t) && !/Severe dental phobia/i.test(ctx.win.eval('mdasTotal.toString() + STEPS.map(String).join()')));
+  ok('things with commas in their names are kept apart', rowOf('Dentition') === 'Crowns, veneers or bridges; Loose teeth', rowOf('Dentition'));
+  ok('and so is the list of what is missing', /Breathing problem that limits daily life, or home oxygen \(step \d\);|Alternatives considered, and why this technique \(step \d\);/.test(t), (t.match(/Incomplete:.{0,200}/) || [''])[0]);
+  ok('smoking is a word, not half of one', rowOf('Smoking') === 'Non-smoker', rowOf('Smoking'));
+  ok('a direct score the same as the derived one is not called overridden', rowOf('IOSN Part 1 \u00b7 Anxiety') === '4', rowOf('IOSN Part 1 \u00b7 Anxiety'));
+  t = await show({ asa: 'II', assessedBy: 'Test Dentist', iosn1Override: 2 });
+  ok('and the ordinary cases still read as they did', rowOf('ASA classification') === 'ASA II' && /16 November 2026 \u00b7 Assessed by Test Dentist/.test(t) && rowOf('IOSN Part 1 \u00b7 Anxiety') === '2 (overridden; MDAS-derived 4)', rowOf('IOSN Part 1 \u00b7 Anxiety'));
+  await show(); ctx.win.eval('navTo("form", 4)'); await tick(30);
+  ok('the anxiety step uses the same words', /A score of 19 or above indicates severe dental anxiety/.test(screen(ctx.doc)) && !/severe dental phobia/i.test(screen(ctx.doc)));
+  ok('exports keep the stored form of a date, which sorts', /"assessment_date":"2026-11-16"|2026-11-16/.test(ctx.win.eval('JSON.stringify(auditRow ? auditRow() : {})')));
+}
+
+/* Pressed on an empty pad, Clear did nothing. */
+async function testClearNeedsSomething() {
+  section('Clear, under a signature');
+  const ctx = await boot();
+  await begin(ctx); await goStep(ctx, 'Declarations');
+  const clear = (role) => ctx.doc.querySelector(`[data-act="clearSig"][data-role="${role}"]`);
+  ok('is greyed out while there is nothing to clear', clear('patient').disabled && clear('clinician').disabled);
+  click(ctx.doc.querySelector('[data-act="signMode"][data-role="clinician"]')); await tick(20);
+  const box = ctx.doc.querySelector('[data-field="clinicianTypedName"]');
+  box.value = 'Test Dentist'; box.dispatchEvent(new ctx.win.Event('input', { bubbles: true })); await tick(20);
+  ok('wakes as soon as a name is typed, for that signature only', !clear('clinician').disabled && clear('patient').disabled);
+  click(clear('clinician')); await tick(20);
+  ok('and is greyed out again once cleared', clear('clinician').disabled);
+}
+
+/* Found by tests/every-button.cjs the day it was written. */
+async function testRemoveNeedsSomething() {
+  section('Remove, beside a medication');
+  const ctx = await boot();
+  await begin(ctx); await goStep(ctx, 'Medications');
+  radio(ctx.doc, 'medsStatus', 'Medications listed below'); await tick(20);
+  const bin = () => ctx.doc.querySelector('[data-act="rmMed"]');
+  ok('is greyed out while the only row is empty', bin().disabled);
+  const box = ctx.doc.querySelector('[data-med="0"][data-col="name"]');
+  box.value = 'Amlodipine'; box.dispatchEvent(new ctx.win.Event('input', { bubbles: true })); await tick(20);
+  ok('wakes when something is typed', !bin().disabled);
+  click(bin()); await tick(20);
+  ok('empties the row, and is greyed out again', bin().disabled && ctx.doc.querySelector('[data-med="0"][data-col="name"]').value === '');
+}
+
+/* Four sentences that said something other than what was meant (29 December 2026). */
+async function testSaysWhatItMeans() {
+  section('It says what it means');
+  const ctx = await boot(); const { doc, win } = ctx;
+  await begin(ctx);
+  const at = async (step, more) => { win.__m = JSON.stringify(more || {}); win.eval(`Object.assign(state.a, JSON.parse(window.__m)); navTo("form", ${step})`); await tick(30); return screen(doc); };
+  const summary = async (more) => { win.__m = JSON.stringify(more || {}); win.eval('Object.assign(state.a, JSON.parse(window.__m)); navTo("summary", 7)'); await tick(30); return screen(doc); };
+  const rowOf = (label) => { const r = [...doc.querySelectorAll('.srow')].find((x) => x.querySelector('.skey').textContent === label); return r ? r.querySelector('.sval').textContent : null; };
+  const calm = { mdas_q1: 1, mdas_q2: 1, mdas_q3: 1, mdas_q4: 1, mdas_q5: 1 };
+
+  let t = await at(4, { ...calm, iosn1Override: 4 });
+  ok('a score of your own is not "derived from" the MDAS', /scored directly; the MDAS of 5\/25 gives 1/.test(t) && !/derived from MDAS/.test(t) && /Use derived value \(1\)/.test(t), (t.match(/Part 1.{0,120}/) || [''])[0]);
+  t = await at(4, { iosn1Override: 1 });
+  ok('and one that agrees with it needs no way back', /derived from MDAS 5\/25/.test(t) && !/scored directly|Use derived value/.test(t));
+  t = await at(4, { mdas_q1: null, iosn1Override: 3 });
+  ok('without a full MDAS, yours is simply scored directly', /scored directly/.test(t) && !/not yet derived/.test(t));
+
+  t = await at(6, { technique: 'IV Midazolam', arrangements: [] });
+  ok('"All confirmed" counts what it is about to tick', /All confirmed \u00b7 7/.test(t), (t.match(/All confirmed.{0,6}/) || [''])[0]);
+  t = await summary({ arrangements: ['Responsible adult escort confirmed'] });
+  const left = rowOf('Outstanding') || '';
+  ok('what is outstanding is never written as if it were done', /^Escort staying for the rest of the day; Car or taxi home; Eating and drinking advice; Written instructions for the patient and any escort; 24-hour advice \(.*\); Care of dependants$/.test(left) && !/confirmed|arranged|given/.test(left), left);
+  ok('nor in the points to consider', /Arrangements outstanding: escort staying for the rest of the day; car or taxi home;/.test(t) && !/outstanding: [^.]*(confirmed|arranged|given)/i.test(t));
+  ok('and what is confirmed still says so', rowOf('Confirmed') === 'Responsible adult escort confirmed', rowOf('Confirmed'));
+  ok('every arrangement has its "still to do" wording', win.eval('ARRANGEMENTS.concat(ARRANGEMENTS_INHALATION).every(function (x) { return !!STILL_NEEDED[x]; })'));
+
+  await at(2, { mouthOpening: null });
+  radio(doc, 'mouthOpening', '>3cm'); await tick(20);
+  const said = [...doc.querySelectorAll('[data-key="mouthOpening"]')].map((b) => b.textContent.trim());
+  ok('measurements are written with a space, as elsewhere', said.join() === '>3 cm,2\u20133 cm,<2 cm,Not assessed', said.join());
+  ok('and are still kept the way saved records hold them', win.eval('get("mouthOpening")') === '>3cm');
+  await summary(); ok('on the record too', rowOf('Mouth opening') === '>3 cm', rowOf('Mouth opening'));
+  await at(3); const smoke = [...doc.querySelectorAll('[data-key="smoking"]')].map((b) => b.textContent.trim());
+  ok('smoking offers whole words', smoke.join() === 'Non-smoker,Ex-smoker,Current smoker', smoke.join());
+}
+
 async function run() {
   const t0 = Date.now();
   await testBoots();
@@ -1363,6 +1459,10 @@ async function run() {
   await testByTechnique();
   await testSavedRecordKeepsEverything();
   await testEarlierVersion();
+  await testRecordReadsWell();
+  await testClearNeedsSomething();
+  await testRemoveNeedsSomething();
+  await testSaysWhatItMeans();
   console.log('\n' + '='.repeat(60));
   console.log(`  ${pass} passed, ${fail} failed   (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   if (fail) { console.log('\nFailed:\n' + failures.map((f) => '  - ' + f).join('\n')); process.exit(1); }

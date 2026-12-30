@@ -73,6 +73,11 @@
   .shell { min-height:100vh; padding:40px 24px; }
   .wrap { max-width:900px; margin:0 auto; }
   .wrap-narrow { max-width:640px; margin:0 auto; }
+  /* The site's footer keeps to the same edges as the form above it */
+  body .osft { padding-left:24px; padding-right:24px; }
+  body .osft-in { max-width:640px; }
+  body:has(.cols) .osft-in { max-width:900px; }
+  @media (max-width:700px) { body .osft { padding-left:18px; padding-right:18px; } }
 
   header.app { margin-bottom:34px; }
   .eyebrow-top { font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--accent); text-transform:uppercase; }
@@ -100,6 +105,7 @@
   .btn-quiet { font-family:var(--sans); font-size:13px; font-weight:500; color:var(--soft); background:transparent;
     border:1px solid var(--line); border-radius:8px; padding:8px 14px; }
   .btn-quiet:hover { color:var(--navy); border-color:var(--navy); }
+  .btn-quiet[disabled] { color:var(--disabled); border-color:var(--line); cursor:default; }
 
   /* Choice controls — mirrors the app's SingleSelect / MultiSelect */
   .opts { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
@@ -124,8 +130,10 @@
   input:focus, textarea:focus { border-color:var(--navy); }
   input::placeholder, textarea::placeholder { color:var(--placeholder); opacity:1; }
   textarea { resize:vertical; min-height:92px; line-height:1.55; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+  /* No row gap: each field brings its own space above it. With both, fields in a
+     pair sat twice as far apart as the pairs did. */
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 16px; }
 
   /* Panels */
   .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-top:18px; }
@@ -155,6 +163,7 @@
   .rm { border:1.5px solid var(--line); background:var(--surface); border-radius:8px; height:44px; color:var(--soft);
     display:flex; align-items:center; justify-content:center; }
   .rm:hover { border-color:var(--amber); color:var(--amber); }
+  .rm[disabled] { opacity:0.35; cursor:default; }
 
   /* Rail */
   .cols { display:flex; gap:40px; flex-wrap:wrap; }
@@ -207,6 +216,8 @@
   .seekbtn:hover { border-color:var(--accent); }
   .stepdone { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--soft); white-space:nowrap; }
   .navbar .btn-back { min-height:44px; }
+  .navbar .btn-next { white-space:nowrap; }
+  @media (max-width:430px) { .navbar { gap:8px; } .navbar .btn-next { padding:11px 16px; } }
   /* A 320px phone has no room for all three at full size */
   @media (max-width:380px) {
     .navbar { gap:8px; }
@@ -226,7 +237,7 @@
   .srow:first-child { border-top:none; }
   .skey { font-size:13.5px; color:var(--soft); line-height:1.45; }
   .sval { font-size:13.5px; color:var(--ink); font-weight:600; text-align:right; max-width:52%; }
-  .sval.empty { color:var(--muted); font-weight:400; }
+  .sval.empty { color:var(--muted); font-weight:400; white-space:nowrap; }
   .flag { display:flex; gap:9px; padding:9px 0; font-size:13.5px; line-height:1.5; color:var(--ink); }
 
   a { color:var(--accent); }
@@ -246,7 +257,8 @@
     .rail.open .rail-item { margin-bottom:14px; }
     .body-col .stepno { display:none; }
     .navbar { margin-left:-18px; margin-right:-18px; padding-left:18px; padding-right:18px; }
-    .grid2, .grid3 { grid-template-columns:1fr; gap:14px; }
+    .grid2, .grid3 { grid-template-columns:1fr; gap:0; }
+    .field { margin-top:20px; }
     .medhead { display:none; }
     .medrow { grid-template-columns:1fr; gap:8px; background:var(--surface); border:1px solid var(--line);
       border-radius:8px; padding:12px; margin-top:12px; }
@@ -285,10 +297,10 @@
   /* Grid cells may shrink below a number box's natural width; without this
      two pairs side by side widened the page on a 320px phone. */
   .grid2 > *, .grid3 > *, .obsgrid > *, .grid2 input, .obsgrid input { min-width:0; }
-  .obsgrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .obsgrid { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
   @media (max-width:700px) {
-    .grid2.keep2 { grid-template-columns:1fr 1fr; gap:10px; }
-    .obsgrid { gap:14px 10px; }
+    .grid2.keep2 { grid-template-columns:1fr 1fr; gap:0 10px; }
+    .obsgrid { gap:0 10px; }
     .obsgrid .obs-bp { grid-column:1 / -1; }
   }
 
@@ -323,6 +335,13 @@
   .linkbtn { font-family:var(--sans); font-size:13px; font-weight:600; color:var(--accent);
     background:none; border:none; padding:4px 0; text-decoration:underline; text-underline-offset:2px; }
   @media (pointer:coarse) { .linkbtn { min-height:36px; } }
+
+  /* An iPhone zooms the page in when a box with writing under 16px is tapped, and
+     leaves it zoomed. Every other box on the site is 16px already. */
+  @media (pointer:coarse), (max-width:700px) {
+    input[type=text], input[type=date], input[type=tel], input[type=number], textarea { font-size:16px; }
+  }
+  .nowrap { white-space:nowrap; }
 
   /* While typing on a phone the keyboard already takes half the screen; the
      bar goes back into the page rather than sit over the field. */
@@ -381,7 +400,7 @@
   .draftbar { display:flex; align-items:flex-start; gap:12px; justify-content:space-between;
     border:1px solid var(--line); border-radius:8px; padding:13px 16px; margin-top:18px; flex-wrap:wrap; }
   .switch { display:inline-flex; align-items:center; gap:9px; font-size:14px; font-weight:600;
-    color:var(--ink); background:transparent; border:none; padding:0; }
+    color:var(--ink); background:transparent; border:none; padding:9px 0; margin:-9px 0 -5px; }
   .switch .box { width:19px; height:19px; border-radius:5px; border:1.5px solid var(--line);
     display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; }
   .switch[aria-pressed="true"] .box { background:var(--accent); border-color:var(--accent); }
@@ -749,7 +768,7 @@
    device or transmitted. Closing or reloading clears the form.
    ============================================================ */
 
-var VERSION = "0.5.0";
+var VERSION = "0.5.1";
 
 /* ---------- Icons (stroke set matching the parent app) ---------- */
 function svg(paths, size) {
@@ -787,6 +806,12 @@ var ASA = [
 ];
 var MALLAMPATI = ["I", "II", "III", "IV", "Unable to assess"];
 var MOUTH_OPENING = [">3cm", "2–3cm", "<2cm", "Not assessed"];
+/* Kept as they always were, so saved records and exports still match, and shown
+   the way they are written everywhere else on the site. */
+var SHOWN = { ">3cm": ">3 cm", "2–3cm": "2–3 cm", "<2cm": "<2 cm",
+              Non: "Non-smoker", Ex: "Ex-smoker", Current: "Current smoker" };
+function shown(v) { return Object.prototype.hasOwnProperty.call(SHOWN, v) ? SHOWN[v] : v; }
+function shownList(list) { return list.map(function (v) { return { id: v, label: shown(v) }; }); }
 var NECK = ["Normal", "Limited", "Immobile", "Not assessed"];
 var YESNO = ["Yes", "No"];
 var GAG = ["None", "Mild", "Moderate", "Severe"];
@@ -919,6 +944,21 @@ var ARRANGEMENTS_INHALATION = [
   "Written instructions given, to the patient and any escort",
   "Advised not to drive, cycle or use machinery until recovered, up to 2 hours"
 ];
+/* What is still to be done. The tick boxes say it is done, so listing them under
+   "Outstanding" read "Responsible adult escort confirmed" (29 December 2026). */
+var STILL_NEEDED = {
+  "Responsible adult escort confirmed": "Responsible adult escort",
+  "Escort able to stay for the rest of the day": "Escort staying for the rest of the day",
+  "Car or taxi home arranged": "Car or taxi home",
+  "Eating and drinking advice given": "Eating and drinking advice",
+  "Written instructions given, to the patient and any escort": "Written instructions for the patient and any escort",
+  "24-hour advice given: no driving, machinery, alcohol or signing legal documents":
+    "24-hour advice (no driving, machinery, alcohol or signing legal documents)",
+  "Care of dependants arranged": "Care of dependants",
+  "Advised not to drive, cycle or use machinery until recovered, up to 2 hours":
+    "Advice not to drive, cycle or use machinery until recovered, up to 2 hours"
+};
+function stillNeeded(list) { return list.map(function (x) { return STILL_NEEDED[x] || x; }); }
 function arrangementsFor() { return techniqueIsInhalation() ? ARRANGEMENTS_INHALATION : ARRANGEMENTS; }
 /* Every technique but nitrous oxide in an adult, not only an intravenous one */
 function escortNeeded() { return !!get("technique") && !techniqueIsInhalation(); }
@@ -1646,8 +1686,8 @@ function clinicalFlags() {
 
   if (get("mallampati") === "III" || get("mallampati") === "IV")
     f.push("Mallampati " + get("mallampati") + " — anticipated difficult airway view.");
-  if (get("mouthOpening") === "<2cm") f.push("Mouth opening under 2cm — significant access and airway limitation.");
-  else if (get("mouthOpening") === "2–3cm") f.push("Reduced mouth opening (2–3cm) — anticipate restricted access.");
+  if (get("mouthOpening") === "<2cm") f.push("Mouth opening under 2 cm — significant access and airway limitation.");
+  else if (get("mouthOpening") === "2–3cm") f.push("Reduced mouth opening (2–3 cm) — anticipate restricted access.");
   if (get("neck") === "Immobile") f.push("Neck immobile — airway positioning will be limited.");
   else if (get("neck") === "Limited") f.push("Limited neck mobility — airway positioning may be restricted.");
   if (get("facialAbn") === "Yes") f.push("Facial or jaw abnormality recorded — review airway management plan.");
@@ -1695,7 +1735,7 @@ function clinicalFlags() {
   if (escortNeeded() && pending.indexOf(ESCORT_CONFIRMED) >= 0)
     f.push("No escort confirmed — the patient cannot go home alone after sedation. Do not go ahead without one.");
   if (pending.length)
-    f.push("Arrangements outstanding: " + pending.join("; ").toLowerCase() + ".");
+    f.push("Arrangements outstanding: " + stillNeeded(pending).join("; ").toLowerCase() + ".");
   var asp = aspirationRisk();
   if (asp.length && (get("fastingPolicy") === FASTING[0] || get("fastingPolicy") === FASTING[1]) && !(get("fastingReason") || "").trim())
     f.push("Fasting not advised, but the history includes " + listWords(asp) + " — aspiration is more likely. Decide whether this patient should fast, and record why.");
@@ -2343,9 +2383,11 @@ function normalButton(block) {
   if (!spec) return "";
   var pending = normalPending(block);
   if (!pending.length) return "";
+  /* The arrangements are one answer and several ticks: say how many ticks. */
+  var n = block === "arrangements" ? normalValues(block).arrangements.length : pending.length;
   return '<div class="normbar spa-noprint">' +
     '<button type="button" class="btn-quiet norm" data-act="normal" data-block="' + esc(block) + '">' +
-      esc(spec.label) + ' · ' + pending.length + "</button>" +
+      esc(spec.label) + ' · ' + n + "</button>" +
     '<span class="hint norm-says">' + esc(spec.says) + "</span>" +
   "</div>";
 }
@@ -2357,6 +2399,38 @@ function fmtSigned(iso) {
   var d = new Date(iso);
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) +
          " at " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+/* Dates are kept as 2026-12-29 and read as 29 December 2026 (29 December 2026:
+   until then the record printed them as they are kept). Built from its parts, so
+   the reader's time zone cannot move it a day. Exports and the file name keep
+   the stored form, which sorts. */
+function ukDate(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : (iso || "");
+}
+/* "Unable" is the stored answer for "Unable to grade": "ASA Unable" is not a grade. */
+function asaWords() {
+  var a = get("asa");
+  return !a ? "" : a === "Unable" ? "Unable to grade" : "ASA " + a;
+}
+
+/* Clear is greyed out until there is something to clear: pressed on an empty pad
+   it did nothing. Signing and typing do not redraw the step, so they call this. */
+function syncClear(role) {
+  var b = root.querySelector('[data-act="clearSig"][data-role="' + role + '"]');
+  if (b) b.disabled = !attested(role);
+}
+
+/* The same for the bin beside the only medication row, while it is empty:
+   removing it put an identical one back. */
+function loneEmptyMed() {
+  var m = state.meds[0];
+  return state.meds.length === 1 && !(m.name || m.dose || m.freq || m.reason);
+}
+function syncRemove() {
+  var b = root.querySelector('[data-act="rmMed"]');
+  if (b) b.disabled = loneEmptyMed();
 }
 
 /* Interactive pad, used on the declarations step */
@@ -2396,8 +2470,9 @@ function sigPad(role, name) {
       "</div>" +
       '<div style="display:flex;gap:8px;">' +
         '<button type="button" class="btn-quiet spa-noprint" data-act="signMode" data-role="' + role + '">' +
-          (typedMode ? "Draw instead" : "Can’t draw? Type name") + "</button>" +
-        '<button type="button" class="btn-quiet spa-noprint" data-act="clearSig" data-role="' + role + '">Clear</button>' +
+          (typedMode ? "Draw instead" : "Type instead") + "</button>" +
+        '<button type="button" class="btn-quiet spa-noprint" data-act="clearSig" data-role="' + role + '"' +
+          (signed || typed ? "" : " disabled") + ">Clear</button>" +
       "</div>" +
     "</div></div>";
 }
@@ -2543,6 +2618,7 @@ function bindSig(canvas, role) {
       cap.textContent = "Signed " + fmtSigned(store.signedAt);
       cap.setAttribute("data-signed", "true");
     }
+    syncClear(role);
     refreshProgress();
   }
   canvas.addEventListener("pointerup", finish);
@@ -2758,7 +2834,7 @@ var STEPS = [
         (has("diabetes")
           ? '<div class="grid2" style="margin-top:8px;">' +
               textField("diabetesType", "Diabetes type", { placeholder: "Type 1 / Type 2" }) +
-              textField("diabetesControl", "Control", { placeholder: "Diet / oral / insulin · recent HbA1c" }) +
+              textField("diabetesControl", "Control", { placeholder: "Diet, tablets, insulin; HbA1c" }) +
             "</div>" : "") +
         (has("anticoagulant")
           ? '<div class="grid2" style="margin-top:8px;">' +
@@ -2815,7 +2891,7 @@ var STEPS = [
         '<p class="lede">Findings that predict difficulty with airway management.</p>' +
         subLabel("Mallampati class") + radioList("mallampati", MALLAMPATI, { row: true, compact: true }) +
         normalButton("airway") +
-        subLabel("Mouth opening") + radioList("mouthOpening", MOUTH_OPENING, { row: true, compact: true }) +
+        subLabel("Mouth opening") + radioList("mouthOpening", shownList(MOUTH_OPENING), { row: true, compact: true }) +
         subLabel("Neck mobility") + radioList("neck", NECK, { row: true, compact: true }) +
         subLabel("Facial / jaw abnormality") + radioList("facialAbn", YESNO, { row: true, compact: true }) +
         subLabel("Obstructive sleep apnoea or heavy snoring") +
@@ -2828,7 +2904,7 @@ var STEPS = [
 
         subLabel("Gag reflex") + radioList("gag", GAG, { row: true, compact: true }) +
         (get("gag") === "Moderate" || get("gag") === "Severe"
-          ? textField("gagTrigger", "Triggered by", { placeholder: "e.g. impressions, posterior instrumentation" }) : "") +
+          ? textField("gagTrigger", "Triggered by", { placeholder: "e.g. impressions, back teeth" }) : "") +
 
         '<h3 class="block">Dentition</h3>' +
         '<p class="lede">Loose or restored teeth carry an aspiration and damage risk worth recording before treatment.</p>' +
@@ -2846,7 +2922,7 @@ var STEPS = [
           '<input type="text" data-med="' + i + '" data-col="dose" placeholder="Dose" aria-label="Dose" />' +
           '<input type="text" data-med="' + i + '" data-col="freq" placeholder="Frequency" aria-label="Frequency" />' +
           '<input type="text" data-med="' + i + '" data-col="reason" placeholder="Reason" aria-label="Reason" />' +
-          '<button type="button" class="rm" data-act="rmMed" data-idx="' + i + '" aria-label="Remove row ' + (i + 1) + '">' + I.trash + "</button>" +
+          '<button type="button" class="rm" data-act="rmMed" data-idx="' + i + '" aria-label="Remove row ' + (i + 1) + '"' + (loneEmptyMed() ? " disabled" : "") + ">" + I.trash + "</button>" +
         "</div>";
       }).join("");
 
@@ -2885,7 +2961,7 @@ var STEPS = [
             "</div>"
           : "") +
         textField("alcohol", "Alcohol (units per week)", { type: "number", numeric: true, step: "0.5", min: 0, max: 200, placeholder: "e.g. 10" }) +
-        subLabel("Smoking") + radioList("smoking", SMOKING, { row: true, compact: true });
+        subLabel("Smoking") + radioList("smoking", shownList(SMOKING), { row: true, compact: true });
     }
   },
   {
@@ -2918,25 +2994,29 @@ var STEPS = [
             '<span class="eyebrow-soft">Total MDAS score</span>' +
             '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap;row-gap:6px;">' +
               '<span class="bignum">' + t.sum + '</span><span class="bigunit">/ 25</span>' +
-              (t.sum >= 19 ? '<span class="chip" style="margin-left:auto;color:var(--clay);background:var(--alert-bg);border-color:#C43A3255;">Severe dental phobia</span>' : "") +
+              (t.sum >= 19 ? '<span class="chip" style="margin-left:auto;color:var(--clay);background:var(--alert-bg);border-color:#C43A3255;">Severe dental anxiety</span>' : "") +
             "</div>" +
             '<p class="lede">' + (t.sum >= 19
-              ? "A score of 19 or above indicates severe dental phobia."
-              : "Below the threshold of 19 for severe dental phobia.") + "</p></div>"
+              ? "A score of 19 or above indicates severe dental anxiety."
+              : "Below the threshold of 19 for severe dental anxiety.") + "</p></div>"
         : '<div class="hintbox">' + t.answered + " of 5 items scored, or score the anxiety part directly below.</div>";
 
+      /* A score the clinician chose is only "derived from" the MDAS when it is the
+         same one. Choosing 4 beside an MDAS of 5 used to read "4, derived from
+         MDAS 5/25" (29 December 2026). */
+      var own = p.overridden && p.p1 !== p.derived;
       var part1 = '<div class="panel">' +
         '<span class="eyebrow-soft">Part 1 · Anxiety</span>' +
         '<div style="display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap;row-gap:6px;">' +
           '<span style="font-family:var(--serif);font-size:26px;font-weight:600;color:var(--ink);">' +
             (p.p1 == null ? "—" : p.p1) + "</span>" +
           '<span style="font-size:13px;color:var(--soft);">' +
-            (t.complete ? "derived from MDAS " + t.sum + "/25" : "not yet derived — score it directly") + "</span>" +
-          (p.overridden ? '<span class="chip" style="margin-left:auto;">Scored directly</span>' : "") +
+            (own ? "scored directly" + (p.derived != null ? "; the MDAS of " + t.sum + "/25 gives " + p.derived : "")
+             : t.complete ? "derived from MDAS " + t.sum + "/25" : "not yet derived — score it directly") + "</span>" +
         "</div>" +
         '<div class="hint">Published banding: MDAS 5–9 (minimal) → 1 · 10–12 (moderate) → 2 · 13–17 (high) → 3 · 18–25 (very high) → 4. Confirm the derived value reflects your clinical impression, and override it if not.</div>' +
         '<div style="margin-top:10px;">' + numScale("iosn1Override", 1, 4) + "</div>" +
-        (p.overridden && p.derived != null
+        (own && p.derived != null
           ? '<button type="button" class="btn-quiet" style="margin-top:12px;" data-act="clearOverride">Use derived value (' + p.derived + ")</button>"
           : "") +
         "</div>";
@@ -2987,7 +3067,7 @@ var STEPS = [
           (techniqueIsIV()
             ? subLabel("Venous access") + radioList("venousAccess", VENOUS, { row: true, compact: true }) +
               (get("venousAccess") === "Difficult"
-                ? textField("venousNote", "Note", { placeholder: "Previous difficulty, usable site, who to involve" }) : "")
+                ? textField("venousNote", "Note", { placeholder: "e.g. usable site, who to involve" }) : "")
             : "")
         : get("technique") === "Other"
           ? textField("techniqueOther", "Which technique", { placeholder: "Drug and route" }) +
@@ -2996,7 +3076,7 @@ var STEPS = [
 
       return '<h2 class="step" tabindex="-1">Technique &amp; justification</h2>' +
         '<p class="lede">What is planned, how the patient will be sedated, and why.</p>' +
-        textField("plannedTreatment", "Planned treatment", { placeholder: "e.g. surgical removal of lower left wisdom tooth" }) +
+        textField("plannedTreatment", "Planned treatment", { placeholder: "e.g. surgical removal of 38" }) +
         subLabel("Sedation technique") + radioList("technique", TECHNIQUE, { row: true, compact: true }) +
         rememberHTML("technique") +
         contra +
@@ -3052,7 +3132,7 @@ var STEPS = [
         radioList("fastingPolicy", FASTING, {}) +
         rememberHTML("fasting") +
         (get("fastingPolicy") === FASTING[FASTING.length - 1]
-          ? textField("fastingInstruction", "Advice given", { placeholder: "As written, in the words given to the patient" }) : "") +
+          ? textField("fastingInstruction", "Advice given", { placeholder: "In the words given to the patient" }) : "") +
         (fastingReasonAsked()
           ? textField("fastingReason", "Reason for this advice", { placeholder: "e.g. practice policy; reflux well controlled" }) : "");
     }
@@ -3460,7 +3540,8 @@ function dependentHidden(k) {
 function row(k, v, key) {
   if (dependentHidden(key)) return "";
   var empty = v == null || v === "" || (Array.isArray(v) && !v.length);
-  var val = Array.isArray(v) ? v.join(", ") : v;
+  /* Semicolons, because the items have commas of their own ("Crowns, veneers or bridges"). */
+  var val = Array.isArray(v) ? v.join("; ") : v;
   return '<div class="srow"><span class="skey">' + esc(k) + "</span>" +
     '<span class="sval' + (empty ? " empty" : "") + '">' + esc(empty ? "Not recorded" : val) + "</span></div>";
 }
@@ -3500,9 +3581,9 @@ function summaryView() {
         '<span class="bignum">' + it + '</span><span class="bigunit">/ 12</span>' +
         '<span class="chip" style="margin-left:auto;">' + esc(band.label) + " need</span>" +
       "</div>" +
-      '<p class="lede">' + (mt.complete ? "MDAS " + mt.sum + "/25" + (mt.sum >= 19 ? " (severe dental phobia)" : "") + " \u00B7 " : "") +
-        (b ? "BMI " + b.bmi.toFixed(1) + " (" + bmiCategory(b.bmi).label.toLowerCase() + ") \u00B7 " : "") +
-        (get("asa") ? "ASA " + get("asa") : "ASA not recorded") + "</p></div>";
+      '<p class="lede">' + (mt.complete ? "MDAS " + mt.sum + "/25" + (mt.sum >= 19 ? " (severe dental anxiety)" : "") + " \u00B7 " : "") +
+        (b ? "BMI " + b.bmi.toFixed(1) + " (" + bmiCategory(b.bmi).label.replace(/^./, function (c) { return c.toLowerCase(); }) + ") \u00B7 " : "") +
+        (get("asa") === "Unable" ? "ASA not graded" : asaWords() || "ASA not recorded") + "</p></div>";
   }
 
   var flagsHTML = flags.length
@@ -3523,7 +3604,7 @@ function summaryView() {
     ? '<div class="alertbox"><span style="color:var(--amber);flex-shrink:0;">' + I.alert + "</span><div>" +
         "<strong>Incomplete:</strong> " + missing.map(function (m, i) {
           return '<button type="button" class="gostep" data-act="goto" data-idx="' + m.step + '">' + esc(m.label) +
-            '<span class="spa-noprint"> (step ' + (m.step + 1) + ")</span>" + (i < missing.length - 1 ? "," : ".") + "</button>";
+            '<span class="spa-noprint"> (step ' + (m.step + 1) + ")</span>" + (i < missing.length - 1 ? ";" : ".") + "</button>";
         }).join(" ") +
         '<span class="spa-noprint"> Select an item to go to its step, and complete these before signing.</span></div></div>'
     : "";
@@ -3555,22 +3636,22 @@ function summaryView() {
     headerHTML("Sedation Pre-Assessment") +
     '<span class="eyebrow">Assessment summary</span>' +
     '<h2 class="summary">' + esc(get("name") || "Patient record") + "</h2>" +
-    '<div class="byline">' + esc(get("date") || "Date not recorded") + " \u00B7 Assessed by " +
-      esc(get("assessedBy") || "not recorded") + " \u00B7 " + esc(state.recordId || "") + "</div>" +
+    '<div class="byline">' + esc(ukDate(get("date")) || "Date not recorded") + " \u00B7 " +
+      esc(get("assessedBy") ? "Assessed by " + get("assessedBy") : "Assessor not recorded") + ' \u00B7 <span class="nowrap">' + esc(state.recordId || "") + "</span></div>" +
     allergyBanner({ warn: true }) +
     voidHTML + headline + flagsHTML + missingHTML +
 
     sumHead("Patient", "patient") + '<div class="panel">' +
       row("Name", get("name")) +
-      row("Date of birth", get("dob")) +
+      row("Date of birth", ukDate(get("dob"))) +
       row("Age at assessment", computeAge() != null ? computeAge() + " years" : "") +
       row("Sex", get("sex")) + row("Phone", get("phone")) +
-      row("Assessment date", get("date")) +
-      row("Planned treatment date", get("treatmentDate")) +
+      row("Assessment date", ukDate(get("date"))) +
+      row("Planned treatment date", ukDate(get("treatmentDate"))) +
     "</div>" +
 
     sumHead("Physical status", "patient") + '<div class="panel">' +
-      row("ASA classification", get("asa") ? "ASA " + get("asa") : "") +
+      row("ASA classification", asaWords()) +
       row("BMI", b ? b.bmi.toFixed(1) + " kg/m² · " + bmiCategory(b.bmi).label : "") +
       row("Blood pressure", (get("bpSys") && get("bpDia")) ? get("bpSys") + "/" + get("bpDia") + " mmHg" : "") +
       row("Pulse", get("pulse") ? get("pulse") + " bpm" : "") +
@@ -3602,7 +3683,7 @@ function summaryView() {
     "</div>" +
 
     sumHead("Airway", "airway") + '<div class="panel">' +
-      row("Mallampati class", get("mallampati")) + row("Mouth opening", get("mouthOpening")) +
+      row("Mallampati class", get("mallampati")) + row("Mouth opening", shown(get("mouthOpening"))) +
       row("Neck mobility", get("neck")) +
       row("Facial / jaw abnormality", get("facialAbn")) +
       row("Beard / facial hair", get("beard")) +
@@ -3624,12 +3705,12 @@ function summaryView() {
     sumHead("Gag reflex &amp; social history", "meds") + '<div class="panel">' +
       row("Gag reflex severity", get("gag")) + row("Triggered by", get("gagTrigger"), "gagTrigger") +
       row("Recreational drugs", get("drugs")) + row("Frequency", get("drugFreq"), "drugFreq") + row("Last used", get("drugLast"), "drugLast") +
-      row("Alcohol (units/week)", get("alcohol")) + row("Smoking", get("smoking")) +
+      row("Alcohol (units/week)", get("alcohol")) + row("Smoking", shown(get("smoking"))) +
     "</div>" +
 
     sumHead("Anxiety &amp; sedation need", "iosn") + '<div class="panel">' +
-      row("MDAS total", mt.complete ? mt.sum + " / 25" + (mt.sum >= 19 ? " · severe dental phobia" : "") : "") +
-      row("IOSN Part 1 · Anxiety", iosnParts().overridden && iosnParts().derived != null
+      row("MDAS total", mt.complete ? mt.sum + " / 25" + (mt.sum >= 19 ? " · severe dental anxiety" : "") : "") +
+      row("IOSN Part 1 · Anxiety", iosnParts().overridden && iosnParts().derived != null && iosnParts().p1 !== iosnParts().derived
         ? iosnParts().p1 + " (overridden; MDAS-derived " + iosnParts().derived + ")"
         : iosnParts().p1) +
       row("IOSN Part 2 · Medical factors", iosnParts().p2) +
@@ -3645,7 +3726,7 @@ function summaryView() {
 
     sumHead("Plan", "plan") + '<div class="panel">' +
       row("Fit for sedation", get("fit")) + row("Reason", get("unfitReason"), "unfitReason") +
-      row("Clinician", get("clinician")) + row("Date", get("signDate")) +
+      row("Clinician", get("clinician")) + row("Date", ukDate(get("signDate"))) +
     "</div>" +
 
     sumHead("Escort, eating &amp; discharge", "plan") + '<div class="panel">' +
@@ -3656,7 +3737,7 @@ function summaryView() {
         var left = arrangementsLeft();
         /* Nothing outstanding is a fact worth stating plainly; "Not recorded"
            would read as a question nobody got to. */
-        return row("Outstanding", left.length ? left : "None \u2014 all confirmed");
+        return row("Outstanding", left.length ? stillNeeded(left) : "None \u2014 all confirmed");
       })() +
       row("Eating and drinking advice", get("fastingPolicy") === FASTING[FASTING.length - 1]
         ? get("fastingInstruction") : get("fastingPolicy")) +
@@ -3931,11 +4012,14 @@ root.addEventListener("input", function (e) {
     return;
   }
   if (t.hasAttribute && t.hasAttribute("data-field")) {
-    if (set(t.getAttribute("data-field"), t.value)) renderAfterVoid(t);
+    var k = t.getAttribute("data-field");
+    if (set(k, t.value)) renderAfterVoid(t);
+    if (/TypedName$/.test(k)) syncClear(k.replace("TypedName", ""));
   } else if (t.hasAttribute && t.hasAttribute("data-med")) {
     var i = parseInt(t.getAttribute("data-med"), 10);
     if (state.meds[i]) {
       state.meds[i][t.getAttribute("data-col")] = t.value;
+      syncRemove();
       if (touchRecord()) renderAfterVoid(t);
     }
   }

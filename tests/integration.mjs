@@ -1388,7 +1388,11 @@ async function testMiddleware() {
 
   let r = await middleware(req('/ai-notes/'));
   ok('unauthenticated page gets 401', r?.status === 401, `got ${r?.status}`);
-  ok('401 body is a passcode form', (await r.text()).includes('Passcode'));
+  const gatePage = await r.text();
+  ok('401 body is a passcode form', gatePage.includes('Passcode'));
+  /* It was plain black on grey with no way out (30 December 2026). */
+  ok('with the site\'s name on it, and a way back to it', /class="brand" href="\/"/.test(gatePage) && /Back to the other tools/.test(gatePage));
+  ok('and it loads nothing from anywhere else', !/https?:\/\/(?!www\.w3\.org)/.test(gatePage.replace(/<script>[\s\S]*<\/script>/, '')) && /font-src 'self'/.test(r.headers.get('content-security-policy')));
 
   r = await middleware(req('/api/transcribe', { accept: 'application/json' }));
   ok('unauthenticated API gets 401 JSON', r?.status === 401 && r.headers.get('content-type').includes('json'));

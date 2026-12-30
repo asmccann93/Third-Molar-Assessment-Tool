@@ -163,6 +163,7 @@ jobs:
       # install keeps it. Locally, with Playwright installed, the same commands
       # run against its own Chromium (no $CHROME needed):
       #
+      #   node -r ./tests/browser-shim.cjs tests/every-button.cjs
       #   node -r ./tests/browser-shim.cjs tests/public-pages.cjs
       #   node -r ./tests/browser-shim.cjs tests/leaflets.cjs
       #   node -r ./tests/browser-shim.cjs tests/videos.cjs
@@ -202,7 +203,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils >/dev/null
           npm install jsdom@30.1.3 playwright-core@1.66.1 --no-save --silent
           export CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
-          for t in public-pages leaflets videos third-molar third-molar-flow third-molar-mobile third-molar-pdf sedation-print print-check; do
+          for t in every-button public-pages leaflets videos third-molar third-molar-flow third-molar-mobile third-molar-pdf sedation-print print-check; do
             echo "== $t"
             node -r ./tests/browser-shim.cjs "tests/$t.cjs"
           done
@@ -335,13 +336,9 @@ jobs:
           # sends it, and whether Vercel's matcher decodes %-escapes or folds
           # case is not documented. Anything but 200 is fine here (404 is the
           # likely answer); a 200 means the gate can be walked round.
-          # A six-week-old copy of the AI Notes page sits at api/ai-notes/index.html
-          # (build 2026-09-17.1, last touched 27 September). Nothing references
-          # it and it is the only non-function file under api/. The middleware
-          # matcher covers /api/:path*, so it should be gated or absent — but
-          # nothing has ever checked, and a stale clinical tool that answers 200
-          # is a worse page than the live one: an older prompt, an older gate,
-          # and none of the record fields added since. Anything but 200 is fine.
+          # An old copy of the AI Notes page (build 2026-09-17.1) used to sit at
+          # api/ai-notes/index.html, behind the gate and linked from nowhere. It
+          # was removed on 30 December 2026; anything but 200 is fine here.
           for p in "/%69mplant/" "/IMPLANT/" "/Implant/viewer.js" "/ai-notes/%61dmin/" "/ai-notes//admin/" "/%61i-notes/" "/api/ai-notes/" "/api/ai-notes/index.html" "/%61udit/" "/AUDIT/"; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$p")
             if [ "$code" = "200" ]; then

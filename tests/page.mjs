@@ -276,6 +276,9 @@ async function testConsentGate() {
   const types = $(doc, 'types');
 
   ok('Start is disabled on load', start.disabled);
+  /* Greyed out with no reason given, it read as a broken button (29 December 2026). */
+  const why = () => { const n = $(doc, 'start-needs'); return n.classList.contains('hidden') ? '' : n.textContent.trim(); };
+  ok('and says what it is waiting for', why() === 'To start, tick that the patient has agreed and choose a consult type.', why());
   /* Counted as BUTTONS, not children: since 30 October 2026 #types holds four
      group boxes, each with a row of buttons inside. Counting children said
      "4". */
@@ -303,11 +306,13 @@ async function testConsentGate() {
   click(typeBtns().find((b) => /^Restorative$/.test(b.textContent)));
   await tick();
   ok('type alone does not enable Start', start.disabled);
+  ok('and it now asks only for the agreement', why() === 'To start, tick that the patient has agreed.', why());
 
   consent.checked = true;
   consent.dispatchEvent(new doc.defaultView.Event('change', { bubbles: true }));
   await tick();
   ok('consent + type enables Start', !start.disabled);
+  ok('with nothing left to ask for', why() === '', why());
 
   consent.checked = false;
   consent.dispatchEvent(new doc.defaultView.Event('change', { bubbles: true }));
@@ -3658,6 +3663,7 @@ await testNoteStyle();
 await testPedal();
 await testFloatingRecorder();
 await testSweepDec13();
+await testNothingSilent();
 
 console.log(`\n${'='.repeat(46)}\n  ${pass} passed, ${fail} failed\n${'='.repeat(46)}\n`);
 process.exit(fail ? 1 : 0);
@@ -9871,4 +9877,33 @@ async function testSweepDec13() {
   section('Sweep: the card over the documents counts them right');
   ok('it no longer says two documents over four buttons',
     !/Two documents/.test($(c2.doc, 'derived').textContent) && $(c2.doc, 'derived').querySelectorAll('.actions button[id^="make-"]').length === 4);
+}
+
+/* 29 December 2026. Found by pressing every control in a real browser: these did
+   nothing at all, or did it below the screen, which looks the same. */
+async function testNothingSilent() {
+  section('No button is silent');
+  const ctx = await boot({ onFetch: async (e) => {
+    if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns: longTurns() });
+    if (e.url.includes('/api/extract')) return json200({ status: 'done', note: note27({ costs: null }) });
+  } });
+  await toDraft(ctx);
+  const { doc, win } = ctx, toast = () => (doc.querySelector('.toast') || { textContent: '' }).textContent;
+  const costs = [...doc.querySelectorAll('.field')].find((f) => /^Costs/.test((f.querySelector('h3') || { textContent: '' }).textContent));
+  ok('(the note has a part with nothing in it)', !!costs && !/\d/.test(costs.textContent), costs && costs.textContent.slice(0, 200));
+  click([...costs.querySelectorAll('button')].find((b) => b.textContent === 'Copy')); await tick(20);
+  ok('copying it says there is nothing to copy', toast() === 'There is nothing to copy here yet', toast());
+  $(doc, 'ask-input').value = ''; click($(doc, 'ask-go')); await tick(20);
+  ok('Ask with no question asks for one, and puts the cursor there', toast() === 'Type your question first' && doc.activeElement === $(doc, 'ask-input'), toast());
+
+  // Where things are on screen, which jsdom does not work out.
+  const moved = [], at = { button: 100, heading: 2000 };
+  win.HTMLElement.prototype.getBoundingClientRect = function () { const y = this.tagName === 'H3' ? at.heading : at.button; return { top: y, bottom: y + 30, left: 0, right: 100, width: 100, height: 30 }; };
+  win.HTMLElement.prototype.scrollIntoView = function () { moved.push(this.textContent); };
+  click($(doc, 'make-consent')); await tick(20);
+  ok('a document that opens below the screen is brought up', moved.join() === 'Consent form text', moved.join());
+  moved.length = 0; at.heading = 200; click($(doc, 'make-consent')); await tick(20);
+  ok('one already in view is left where it is', !moved.length);
+  at.button = -400; at.heading = 2000; click($(doc, 'make-consent')); await tick(20);
+  ok('and if the clinician has moved on, the page stays put and a message says it is ready', !moved.length && toast() === 'Consent form text is ready', toast());
 }

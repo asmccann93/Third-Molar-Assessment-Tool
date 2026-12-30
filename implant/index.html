@@ -335,6 +335,7 @@
   .shot figcaption{background:var(--surface);font-size:13px;line-height:1.5;color:var(--ink);padding:8px 10px;}
   .letter-shots{display:none;}
   .plantext{width:100%;font-family:var(--mono);font-size:13px;line-height:1.5;border:1.5px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);}
+  @media (pointer:coarse),(max-width:700px){.plantext{font-size:16px;}}  /* under 16px an iPhone zooms in when it is tapped */
   /* referral letter: folded away on screen; printed alone when asked for */
   details.letter{margin:24px 0 8px;border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;}
   details.letter summary{cursor:pointer;font-weight:600;}
@@ -540,7 +541,7 @@ var SECTIONS = [
     qs: [
       { id: "growth", label: "Is jaw growth complete?", opts: [
           { v: "yes", t: "Yes" },
-          { v: "no", t: "No, or uncertain", hard: true,
+          { v: "no", t: "No, or uncertain", hard: true, say: "Jaw growth not complete, or uncertain",
             adv: { risk: "An implant does not move with continuing growth, and ends up out of line with the teeth around it.",
                    action: "Defer implant placement until growth is complete; consider an interim replacement." } } ] },
       { id: "smoking", label: "Smoking", opts: [
@@ -562,7 +563,7 @@ var SECTIONS = [
           { v: "osteo", t: "For osteoporosis", pts: 2,
             adv: { risk: "Antiresorptive drugs carry a small risk of medication-related osteonecrosis of the jaw after implant surgery; it is higher with longer use or alongside steroids, and can appear late.",
                    action: "Assess the individual risk, and cover it and early or late implant failure in the consent discussion; arrange long-term recall. Do not stop denosumab without the prescriber, as stopping can cause rebound vertebral fractures." } },
-          { v: "cancer", t: "For cancer, or high dose", hard: true,
+          { v: "cancer", t: "For cancer, or high dose", hard: true, say: "Antiresorptive or antiangiogenic drug for cancer, or at a high dose",
             adv: { risk: "At these doses the risk of osteonecrosis of the jaw after implant surgery is high.",
                    action: "Do not place in primary care. Refer for specialist assessment." } } ] },
       { id: "rt", label: "Radiotherapy to the head and neck", opts: [
@@ -570,7 +571,7 @@ var SECTIONS = [
           { v: "notjaw", t: "Yes, field did not include the jaws", pts: 1,
             adv: { risk: "The exact radiation field matters, and is not always as the patient remembers it.",
                    action: "Confirm the field with the treating oncology team before planning." } },
-          { v: "jaw", t: "Yes, including the jaws, or field unknown", hard: true,
+          { v: "jaw", t: "Yes, including the jaws, or field unknown", hard: true, say: "Radiotherapy to the jaws, or field unknown",
             adv: { risk: "Surgery in irradiated bone carries a risk of osteoradionecrosis.",
                    action: "Do not place in primary care. Refer for specialist assessment." } } ] },
       { id: "immuno", label: "Immunosuppression (drugs or condition)", opts: [
@@ -642,7 +643,7 @@ var SECTIONS = [
           { v: "thick", t: "Mucosal thickening",
             adv: { risk: "Sinus pathology complicates any procedure near the sinus floor.",
                    action: "Assess the sinus before any augmentation, and consider ENT opinion if there are symptoms." } },
-          { v: "opaque", t: "Opacified, or fluid level", hard: true,
+          { v: "opaque", t: "Opacified, or fluid level", hard: true, say: "Sinus opacified, or with a fluid level",
             adv: { risk: "An opacified sinus suggests active disease.",
                    action: "Investigate and treat the sinus before planning surgery near it." } } ] },
       { id: "prevfail", label: "Has an implant failed at this site before?", opts: [
@@ -796,7 +797,8 @@ function evaluate(a) {
       if (!o) return;
       if (o.unknown) out.unknown.push(q.label);
       if (o.pts) { out.score += o.pts; out.reasons.push({ pts: o.pts, text: qa(q.label, o.t), group: GROUP[q.id] }); }
-      if (o.hard) out.hard.push({ q: q.label, t: o.t, adv: o.adv });
+      /* `say` is the finding in full: on the plan, "No, or uncertain" has lost its question */
+      if (o.hard) out.hard.push({ q: q.label, t: o.t, say: o.say || o.t, adv: o.adv });
       else if (o.adv) out.advisories.push({ q: q.label, t: o.t, adv: o.adv });
     });
   });
@@ -1720,7 +1722,8 @@ function letterText(r) {
   L.push("Dear colleague,");
   L.push("");
   L.push(r.site
-    ? "I would be grateful if you would assess this patient for a single-tooth implant to replace " + r.site.tooth + " (" + siteLine(r.site).replace(/\.$/, "") + ")."
+    ? "I would be grateful if you would assess this patient for a single-tooth implant to replace " + r.site.tooth +
+      ". The site is " + siteLine(r.site).replace(/^./, function (c) { return c.toLowerCase(); })
     : "I would be grateful if you would assess this patient for a single-tooth implant.");
   L.push("");
   var reason = referralReason(r);
@@ -1906,7 +1909,7 @@ function resultHTML() {
 
   if (r.hard.length) {
     out += '<div class="card alert"><p class="grade">Outside routine placement</p><div class="gradesub">One or more findings mean this case should not go ahead as a routine placement. What each one needs:</div><ul class="because">';
-    r.hard.forEach(function (x) { out += '<li><strong>' + esc(x.t) + '.</strong> ' + esc(x.adv.action) + '</li>'; });
+    r.hard.forEach(function (x) { out += '<li><strong>' + esc(x.say) + '.</strong> ' + esc(x.adv.action) + '</li>'; });
     out += '</ul></div>';
   } else if (r.rating === INCOMPLETE) {
     out += '<div class="card warn"><p class="grade">' + esc(INCOMPLETE) + '</p><div class="gradesub">An implant was entered, but ' +

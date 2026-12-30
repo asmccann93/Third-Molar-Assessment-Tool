@@ -255,6 +255,8 @@
   .stat-row { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
   .stat { flex:1 1 90px; min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px 12px; }
   .stat .k { display:block; font-family:var(--mono); font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+  /* On a phone "APPOINTMENTS" ran past the edge of its own box */
+  @media (max-width:430px) { .stat { padding:12px 9px; } .stat .k { font-size:11px; letter-spacing:.01em; } }
   .stat .v { display:block; font-family:var(--serif); font-size:26px; font-weight:700; color:var(--navy); margin-top:2px; }
   .notice { border:1.5px solid var(--amber-line); background:var(--amber-bg); border-radius:8px; padding:11px 14px;
     font-size:14px; line-height:1.55; color:var(--ink); margin-bottom:14px; }
@@ -325,17 +327,21 @@
   .verdict.above { color:var(--clay); border-color:#E3A9B1; background:var(--alert-bg); }
   .verdict.unsure { color:var(--amber); border-color:var(--amber-line); background:var(--amber-bg); }
   .period select, .bench-row input { font:inherit; }
-  .period select { font-size:15px; padding:9px 12px; border-radius:8px; border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
+  /* 16px: under that an iPhone zooms the page in when a box is tapped */
+  .period select { flex:0 1 auto; min-width:0; font-size:16px; padding:9px 12px; border-radius:8px; border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
   .bench-row { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center; border-top:1px solid var(--line); padding:9px 0; }
   .bench-row span { font-size:14px; line-height:1.4; }
   .bench-row label { font-size:13px; color:var(--soft); white-space:nowrap; }
-  input.bench { font-family:var(--mono); font-size:15px; width:96px; padding:7px 9px; border-radius:8px; border:1.5px solid var(--line); }
+  input.bench { font-family:var(--mono); font-size:16px; width:96px; padding:7px 9px; border-radius:8px; border:1.5px solid var(--line); }
   .backup-msg { font-size:14px; color:var(--ok); min-height:20px; margin-top:10px; }
   .backup-msg.bad { color:var(--clay); }
   input[type="file"].hidden-file { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
   @media print {
     .tabs, .bar-actions, .filters, .form-actions, #view .noprint { display:none !important; }
   }
+  .period + .copy-msg { min-height:0; margin:-4px 0 14px; }
+  .period + .copy-msg:empty { margin:0; }
+  .btn-quiet[disabled] { opacity:0.45; border-color:var(--line); cursor:default; }
 </style>
 <script>
   // Service workers need http/https. Opening this file straight from disk
@@ -1142,7 +1148,7 @@ function renderForm(focusSel) {
       SED.map(function (s) { return check("sed", null, s.id, F.sedEvents[s.id], s.label); }).join("") + '</div></section>';
   }
 
-  h += '<div class="form-actions"><button type="button" class="btn-primary" id="save">Save</button>' +
+  h += '<div class="form-actions" style="margin-bottom:24px"><button type="button" class="btn-primary" id="save">Save</button>' +
     '<a class="btn-quiet" href="#cases" style="text-decoration:none">Cancel</a>' +
     (editing ? '<button type="button" class="btn-danger' + (deleteArmed ? " armed" : "") + '" id="delete">' +
       (deleteArmed ? "Tap again to delete" : "Delete appointment") + '</button>' : '') + '</div>';
@@ -1217,10 +1223,12 @@ function renderRates() {
   var R = computeRates(visits, period);
   var h = '<div class="bar-actions period"><label class="field-label" for="period">Period</label><select id="period">' +
     periods().map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === period ? " selected" : "") + '>' + esc(p[1]) + '</option>'; }).join("") +
-    '</select><button type="button" class="btn-quiet" id="copy-rates">Copy</button><button type="button" class="btn-quiet" id="print-rates">Print</button></div>';
+    '</select><button type="button" class="btn-quiet" id="copy-rates">Copy</button><button type="button" class="btn-quiet" id="print-rates">Print</button></div>' +
+    /* Beside the buttons: at the foot of a page of rates, "Rates copied" was out of sight. */
+    '<div id="copy-msg" class="copy-msg" role="status"></div>';
   if (!R.procs.length && !R.sedation) {
     h += '<section class="card empty">No appointments' + (period === "all" ? "" : " in this period") + ' yet.</section>';
-    view.innerHTML = h + '<div id="copy-msg" class="copy-msg" role="status"></div>'; return;
+    view.innerHTML = h; return;
   }
   h += '<p class="field-hint" style="margin:0 0 12px">Each rate shows the range it probably lies in (95% confidence). With few cases the range is wide, so a rate is only called below or above the figure you quote when the whole range is.</p>' +
     '<p class="field-hint" style="margin:0 0 12px">Every appointment counts, but a complication only counts once it is added here. Add any that a patient or their dentist reports later: one that never comes back to you makes the rate look lower than it is.</p>';
@@ -1232,7 +1240,7 @@ function renderRates() {
     h += '<section class="card rate-sec"><h3>IV sedation</h3><p class="n">' + R.sedation.n + (R.sedation.n === 1 ? " appointment" : " appointments") +
       ' under sedation</p>' + R.sedation.rows.map(rateHTML).join("") + '</section>';
   }
-  view.innerHTML = h + '<div id="copy-msg" class="copy-msg" role="status"></div>';
+  view.innerHTML = h;
 }
 
 function ratesText() {
@@ -1300,7 +1308,7 @@ function renderBackup() {
       return '<div class="bench-row"><span>' + esc(r[1]) + '</span><label>1 in <input class="bench" inputmode="numeric" data-bench="' + esc(r[0]) +
         '" value="' + (v ? v : "") + '" aria-label="' + esc(r[1]) + ', 1 in" /></label></div>';
     }).join("") +
-    '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn-quiet" id="reset-bench">Restore the consent form figures</button></div></section>';
+    '<div class="form-actions" style="margin-top:12px"><button type="button" class="btn-quiet" id="reset-bench"' + (Object.keys(bench).length ? "" : " disabled") + '>Restore the consent form figures</button></div></section>';
 
   h += '<section class="card"><h2 class="block">Delete everything</h2><p class="lede">Removes every appointment from this browser and, once it is set up, from your account. Save a backup first if you may want them back.</p>' +
     '<button type="button" class="btn-danger' + (wipeArmed ? " armed" : "") + '" id="wipe" style="margin-left:0">' +
@@ -1423,7 +1431,7 @@ document.addEventListener("click", function (e) {
   }
   if (b.id === "export-csv") { download("complication-audit-" + today() + ".csv", toCSV(), "text/csv"); return; }
   if (b.id === "import-json") { document.getElementById("import-file").click(); return; }
-  if (b.id === "sync-now") { syncNow(); return; }
+  if (b.id === "sync-now") { if (!syncing && sync.state !== "unconfigured") setSync("checking"); syncNow(); return; }
   if (b.id === "reset-bench") { bench = {}; save(BENCH_KEY, bench); renderBackup(); return; }
   if (b.id === "wipe") {
     if (!wipeArmed) { wipeArmed = true; renderBackup(); return; }
@@ -1442,6 +1450,7 @@ document.addEventListener("input", function (e) {
       if (raw === "") bench[t.dataset.bench] = null;
       else bench[t.dataset.bench] = Math.min(1e6, Math.max(1, parseInt(raw, 10)));
       save(BENCH_KEY, bench);
+      var reset = document.getElementById("reset-bench"); if (reset) reset.disabled = false;
     }
     return;
   }

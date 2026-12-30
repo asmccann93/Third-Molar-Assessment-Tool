@@ -249,7 +249,7 @@
     border-top:1px solid #D6DCE8; box-shadow:0 -6px 18px rgba(15,47,99,.08);
     padding:10px clamp(12px,4vw,24px) calc(10px + env(safe-area-inset-bottom)); }
   .peek[hidden] { display:none; }
-  .peek-in { max-width:720px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  .peek-in { max-width:660px; margin:0 auto; display:flex; align-items:center; gap:12px; }
   .peek-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
   .peek-k { font-family:var(--mono); font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:#5A6B86; }
   .peek-v { font-weight:600; color:#0F2F63; font-size:15px; line-height:1.3; overflow:hidden;
@@ -260,6 +260,11 @@
   body.has-peek { padding-bottom:88px; }
   @media print { .peek { display:none !important; } }
   .btn-quiet.armed { color:#A3253A; border-color:#E3A9B1; background:#FBEFF1; }
+  /* Room for the whole hint: at 120px "e.g. 2.5" showed as "e.g. 2." */
+  input.weight.short { width:140px; }
+  /* A finger-sized target, taking no more room on the page */
+  details.ranges summary { padding:10px 0; margin:-10px 0; }
+  details.ranges[open] summary { margin-bottom:0; }
 </style>
 <script>
   // Service workers need http/https. Opening this file straight from disk
@@ -564,7 +569,7 @@ function armTwice(btn, armedText, fn) {
 
 "use strict";
 
-var APP_VERSION = "0.3.1";
+var APP_VERSION = "0.3.2";
 document.getElementById("ver").textContent = APP_VERSION;
 
 /* ---------- clinical content ----------
@@ -633,7 +638,7 @@ var PATIENT = [
   { id: "renal", grp: "cond", name: "Chronic kidney failure", says: "has chronic kidney failure" },
   { id: "liver", grp: "cond", name: "Liver disease", says: "has liver disease" },
   { id: "haemmalig", grp: "cond", name: "Blood cancer or myelodysplastic disorder", says: "has a blood cancer or myelodysplastic disorder" },
-  { id: "chemo", grp: "cond", name: "Recent or current chemotherapy or radiotherapy", says: "is having, or has recently had, chemotherapy or radiotherapy", eg: "chemotherapy in the last 3 months, or total body irradiation in the last 6 months" },
+  { id: "chemo", grp: "cond", name: "Recent or current chemotherapy or radiotherapy", says: "is having or has recently had chemotherapy or radiotherapy", eg: "chemotherapy in the last 3 months, or total body irradiation in the last 6 months" },
   { id: "hf", grp: "cond", name: "Advanced heart failure", says: "has advanced heart failure" },
   { id: "coag", grp: "cond", name: "Inherited bleeding disorder", says: "has an inherited bleeding disorder", eg: "haemophilia, von Willebrand disease" },
   { id: "platelet", grp: "cond", name: "Platelet disorder, inherited or acquired", says: "has a platelet disorder", eg: "immune thrombocytopenia" },
@@ -1007,7 +1012,7 @@ function renderResult() {
     Peek("result", "", null);
     return;
   }
-  var drugs = chosen(DRUGS, S.drugs).map(function (d) { return d.name; });
+  var drugs = chosen(DRUGS, S.drugs).map(function (d, i) { return i ? d.name.toLowerCase() : d.name; });
   var h = '<section class="card accented result level-' + p.level + '">' +
     '<div class="res-eyebrow">Plan</div>' +
     '<h2 class="res-head">' + esc(p.headline) + "</h2>" +

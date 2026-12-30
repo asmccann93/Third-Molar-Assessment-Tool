@@ -413,7 +413,12 @@ TM_ARCH=upper node tests/third-molar-print.cjs    # 13 — A4 print, upper arch
 node tests/third-molar-pdf.cjs                    # 10 — the downloaded PDF
 node tests/third-molar-mobile.cjs                 #  2 — summary at 390px
 node tests/phrases-browser.cjs                    # 31 — phrases, F8, style, float, treatment, SOAP
+node -r ./tests/browser-shim.cjs tests/every-button.cjs  # presses everything on every public page
 ```
+
+`tests/every-button.cjs` presses every button and link on every public page, and on
+every step of every tool, and fails if a press shows nothing. A button with nothing
+to do should be greyed out; a copy button has to say it copied.
 
 They were written against the deployed bundle, then used to establish that a
 build of `third-molar/src/bundle_entry.jsx` behaved identically before that

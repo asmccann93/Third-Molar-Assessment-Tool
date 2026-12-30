@@ -148,6 +148,9 @@ section('Rating');
   const hard = L.evaluate({ tooth: 36, antires: 'cancer' });
   ok('a hard stop takes the case outside routine placement whatever the score', hard.score === 0 && hard.rating === 'Outside routine placement');
   ok('and it carries its own action (refer, here)', /Refer/.test(hard.hard[0].adv.action));
+  /* On the plan the finding stands alone, so "No, or uncertain." had lost its question (29 December 2026). */
+  const alone = L.SECTIONS.flatMap((s) => s.qs).flatMap((q) => (q.opts || []).filter((o) => o.hard).map((o) => o.say || o.t));
+  ok('each reason a case is outside routine placement makes sense on its own', alone.length === 5 && alone.every((t) => /growth|drug|Radiotherapy|periodontitis|Sinus/.test(t) && !/^(Yes|No|None)\b/.test(t)), alone.join(' | '));
   ok('while growth still to complete says defer, not refer', /Defer/.test(L.evaluate({ tooth: 11, growth: 'no' }).hard[0].adv.action));
   const stale = L.evaluate({ tooth: 36, sinus: 'opaque' });
   ok('a finding that does not apply to the site is ignored by the assessment', !stale.advisories.some((x) => /sinus/i.test(x.q)) && stale.score === 0);
@@ -589,7 +592,7 @@ section('Referral letter');
   ok('the patient name, date of birth, CHI and address are blank lines: the tool takes none',
     /\nPatient name: _{20,}\n/.test(t) && /\nDate of birth: _{10,} {3}CHI: _{10,}\n/.test(t) && /\nAddress: _{20,}\n/.test(t));
   ok('it is dated today, in UK form', /\nDate: \d{1,2} [A-Z][a-z]+ \d{4}\n/.test(t), (t.match(/Date: .*/) || [''])[0]);
-  ok('it names the tooth and the site', /replace 46 \(Lower posterior\. Height is limited by the inferior alveolar canal\)\./.test(t), (t.match(/I would be grateful.*/) || [''])[0]);
+  ok('it names the tooth and the site', /replace 46\. The site is lower posterior\. Height is limited by the inferior alveolar canal\./.test(t), (t.match(/I would be grateful.*/) || [''])[0]);
   ok('the reason for referral is filled in from the plan, with a line left for anything further',
     /\nReason for referral: A single-tooth implant to replace 46\.\nAnything further: _{20,}\n/.test(t), (t.match(/Reason for referral: .*/) || [''])[0]);
   ok('with no tooth chosen, the reason is left as a line to fill in', /\nReason for referral: _{20,}\n/.test(L.letterText(L.evaluate({}))));
