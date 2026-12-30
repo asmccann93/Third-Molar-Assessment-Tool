@@ -62,7 +62,11 @@ const server = http.createServer((req, res) => {
     page.on('console', (m) => {
       if (m.type() === 'error' && !/_vercel\/insights|Failed to load resource/.test(m.text())) errors.push(m.text());
     });
-    page.on('requestfailed', (r) => { if (!/_vercel\/insights/.test(r.url())) errors.push('failed ' + r.url()); });
+    /* An icon cut off is not an icon missing. A page's icon is the last thing it
+       fetches, and the browser drops it if the test has already moved on: on
+       30 December 2026 that failed a run on GitHub's slower machine. */
+    const cutOff = (r) => /\/favicon-32\.png$/.test(r.url()) && (r.failure() || {}).errorText === 'net::ERR_ABORTED';
+    page.on('requestfailed', (r) => { if (!/_vercel\/insights/.test(r.url()) && !cutOff(r)) errors.push('failed ' + r.url()); });
 
     section('Overview');
     await page.goto(base + '/', { waitUntil: 'load' });
