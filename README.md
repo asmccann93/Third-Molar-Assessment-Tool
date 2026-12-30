@@ -55,6 +55,11 @@ create directories. To add a file to a new folder, use **Add file → Create new
 file** and type the path with a slash (`api/example.mjs`) — that creates the
 folder — then upload the rest to `/upload/main/<folder>`.
 
+**The copy on GitHub.** GitHub Pages is on for this repository, so GitHub also
+publishes every push at github.io, with no sign-in in front of anything.
+`_config.yml` leaves every file out of that copy, so it is empty. Keep the file
+for as long as Pages is on. Vercel takes no notice of it.
+
 **Ordering matters.** `vercel.json` declares a `functions` block naming specific
 files. Vercel fails the build when a `functions` pattern matches nothing, so
 config and the files it references must land together or config must land last.

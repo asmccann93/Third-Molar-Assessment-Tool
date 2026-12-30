@@ -1,0 +1,12 @@
+# Only GitHub reads this file. It has no effect on oralsurgeryassess.com, which
+# Vercel builds and serves.
+#
+# GitHub Pages is switched on for this repository, so GitHub publishes its own
+# copy of whatever is here on every push. That copy has none of the sign-in that
+# middleware.js puts in front of AI Notes, the implant preview and the audit, so
+# it must hold nothing at all. "*" leaves every file out of it.
+#
+# Keep this file for as long as Pages is on (Settings, Pages, Branch).
+# site-check.js fails without it, and the daily canary asks GitHub's copy for the
+# signed-in pages and fails if any of them opens.
+exclude: ["*"]

@@ -698,6 +698,21 @@ const UTILITY = [
   notes.push("Content pages (patient leaflets, patient information videos, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
 }
 
+/* --- the copy GitHub publishes ------------------------------------------------
+   GitHub Pages is on for this repository, so every push is also published at
+   github.io, by GitHub, with none of the sign-in that middleware.js provides on
+   Vercel. _config.yml leaves every file out of that copy; until it was added,
+   anyone with the address could open the implant preview there. The exact line
+   is wanted: a shorter list would publish whatever it forgot. */
+{
+  const conf = read(path.join(root, "_config.yml"));
+  const lines = (conf || "").split("\n").map((l) => l.replace(/#.*$/, "").trim()).filter(Boolean);
+  if (!conf) problems.push('GitHub copy: _config.yml is missing. GitHub would publish the whole site again at github.io, with no sign-in in front of AI Notes, the implant preview and the audit.');
+  else if (lines.length !== 1 || lines[0] !== 'exclude: ["*"]') problems.push('GitHub copy: _config.yml must hold the one setting exclude: ["*"] and nothing else. Anything it lets through is published at github.io with no sign-in.');
+  else notes.push("GitHub copy: _config.yml keeps every file out of it");
+  if (fs.existsSync(path.join(root, ".nojekyll"))) problems.push("GitHub copy: a .nojekyll file makes GitHub ignore _config.yml and publish everything at github.io, with no sign-in. Delete it.");
+}
+
 /* --- report --- */
 checkHubWorker().then(report, (err) => {
   problems.push(`Hub sw.js check crashed: ${err && err.stack}`);

@@ -415,6 +415,26 @@ jobs:
           fi
           exit $fail
 
+      # GitHub publishes its own copy of this repository, with no sign-in, for as
+      # long as Pages is on. _config.yml keeps it empty. This asks GitHub's copy
+      # for the signed-in pages, the home page and a public tool: all must be
+      # missing. The address is built from the repository's own name.
+      - name: The copy GitHub publishes must be empty
+        run: |
+          fail=0
+          COPY="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          for p in "/implant/" "/implant/viewer.js" "/ai-notes/" "/ai-notes/admin/" "/audit/" "/" "/sedation/"; do
+            code=$(curl -s -L --max-redirs 5 -o /dev/null -w "%{http_code}" "$COPY$p")
+            if [ "$code" = "404" ]; then
+              echo "ok    $p  404"
+            else
+              echo "FAIL  $p  $code  - expected 404 from GitHub's copy."
+              [ "$code" = "200" ] && echo "      That page is public there, with no sign-in. Treat as urgent."
+              fail=1
+            fi
+          done
+          exit $fail
+
       # The audit's database is a free one, which Upstash deletes after about 30
       # days without a request. Vercel calls /api/keepalive once a day (see
       # vercel.json); this calls it too, so there are two, and it is the one
