@@ -323,11 +323,11 @@ jobs:
         run: |
           # Safari asks for a video a piece at a time (206), and plays nothing if
           # the server sends the whole file instead (200).
-          files=$(curl -s "$SITE/videos/" | grep -oE 'src="[^"/]+\.mp4"' | sed -E 's/^src="(.*)"$/\1/')
+          files=$(curl -s "$SITE/videos/" | grep -oE 'src="/videos/[^"/]+\.mp4"' | sed -E 's/^src="(.*)"$/\1/')
           fail=0; n=0
           for f in $files; do
             n=$((n+1))
-            code=$(curl -s -o /dev/null -w "%{http_code}" -H "Range: bytes=0-1" "$SITE/videos/$f")
+            code=$(curl -s -o /dev/null -w "%{http_code}" -H "Range: bytes=0-1" "$SITE$f")
             if [ "$code" = "206" ]; then
               echo "ok    $f  $code"
             else

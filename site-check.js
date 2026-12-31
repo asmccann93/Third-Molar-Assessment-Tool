@@ -683,7 +683,11 @@ const UTILITY = [
   {
     const dir = path.join(root, "videos"), html = read(path.join(dir, "index.html")) || "";
     const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(mp4|jpg)$/.test(f)) : [];
-    const used = new Set([...html.matchAll(/(?:src|poster)="([^"]+\.(?:mp4|jpg))"/g)].map((m) => m[1]));
+    /* Full addresses: the site also answers /videos without the last slash, and there a file
+       looked for beside the page is not found (every video was blank until 31 December 2026). */
+    const asked = [...html.matchAll(/(?:src|poster)="([^"]+\.(?:mp4|jpg))"/g)].map((m) => m[1]);
+    for (const a of asked) if (!a.startsWith("/videos/")) problems.push(`Patient information videos: ${a} must be written /videos/${a}, or it is not found when somebody types the address without its last slash.`);
+    const used = new Set(asked.map((a) => a.replace("/videos/", "")));
     for (const f of files) if (!used.has(f)) problems.push(`Patient information videos: ${f} is in videos/ but no video on the page uses it.`);
     for (const u of used) if (!files.includes(u)) problems.push(`Patient information videos: the page asks for ${u}, which is not in videos/.`);
     if (!files.some((f) => f.endsWith(".mp4"))) problems.push("Patient information videos: there are no videos in videos/.");
@@ -704,7 +708,7 @@ const UTILITY = [
     for (const d of own) if (!cards.some((c) => c[1] === d)) problems.push(`Patient information videos: /videos/${d}/ has no video on /videos/. Leaflets on paper and links already sent open /videos/#${d}.`);
     for (const [card, id] of cards) {
       const name = `Video page /videos/${id}/`, page = read(path.join(dir, id, "index.html"));
-      const plays = (s) => (s.match(/<video src="(?:\/videos\/)?([^"]+)" poster="(?:\/videos\/)?([^"]+)"/) || []).slice(1).join(" ");
+      const plays = (s) => (s.match(/<video src="([^"]+)" poster="([^"]+)"/) || []).slice(1).join(" ");
       if (!page) { problems.push(`${name}: is missing.`); continue; }
       if (!card.includes(`href="/videos/${id}/"`)) problems.push(`${name}: /videos/ has no link to it.`);
       checkBar(name, navBar(page), "/videos/");

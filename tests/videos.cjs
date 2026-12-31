@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
   const u = decodeURIComponent(req.url.split('?')[0]);
   let f = path.join(ROOT, u);
   if (!f.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
-  if (u.endsWith('/')) f = path.join(f, 'index.html');
+  if (u.endsWith('/') || (fs.existsSync(f) && fs.statSync(f).isDirectory())) f = path.join(f, 'index.html');   // the live site answers /videos as well as /videos/
   asked.push(u);
   if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('not found'); }
   const size = fs.statSync(f).size, type = TYPES[path.extname(f)] || 'application/octet-stream';
@@ -140,7 +140,7 @@ const server = http.createServer((req, res) => {
        page, at the video, and that is what the codes on paper leaflets hold: both must work.
        Patients have been sent these, so never change one. */
     const ENDS = ['iv-sedation', 'escort', 'wisdom-tooth-options', 'wisdom-tooth-day', 'implant-options', 'implant-day', 'implant-care'];
-    const SITE = 'https://oralsurgeryassess.com/videos/', OWN = (id) => `${SITE}${id}/`;
+    const HOST = 'https://oralsurgeryassess.com', OWN = (id) => `${HOST}/videos/${id}/`;
     ok('the seven addresses have not changed', videos.map((f) => f.id).join() === ENDS.join(), videos.map((f) => f.id).join());
     const device = async (options, sheet, clipboard, at = '/videos/') => {
       const c = await browser.newContext(options), p = await c.newPage();
@@ -227,17 +227,19 @@ const server = http.createServer((req, res) => {
           first: r.top >= q('nav.ostb').getBoundingClientRect().bottom && r.bottom <= innerHeight && r.width > innerWidth * .9, words: all('.words p', (e) => e.textContent), read: q('.words p').offsetHeight > 0 && !q('.words').closest('details'),
           parts: all('.part', (b) => ({ name: flat(b.querySelector('.name')), at: flat(b.querySelector('.at')), from: +b.dataset.from, high: b.getBoundingClientRect().height })), heads: all('.words h3', flat),
           told: JSON.parse(q('#page-data').textContent)['@graph'].filter((d) => d['@type'] === 'VideoObject'), desc: q('meta[name="description"]').content, picture: q('meta[property="og:image"]').content,
+          note: flat(q('.video-note')), about: flat(q('.about-videos')),
           bar: flat(q('nav.ostb [aria-current]')), more: all('.more a', (a) => a.getAttribute('href')), back: q('.back a').getAttribute('href'), leaflet: (q('.video-links a') || { getAttribute() {} }).getAttribute('href'),
           small: all('.video-links a, .video-links button, .part, .back a, .more a', (e) => e).filter((e) => e.offsetHeight && e.getBoundingClientRect().height < 44).map(flat) };
       });
       const m = /(\d+) minutes? (\d+) seconds?/.exec(got.said) || [0, 0, 0], seconds = +m[1] * 60 + +m[2], clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
-      ok(`${f.title}: has a page of its own, with the same video, length, leaflet and words`, resp.status() === 200 && got.h1 === flat(f.title) && got.n === 1 && got.src === `/videos/${f.src}` && got.poster === `/videos/${f.poster}` && flat(got.said) === flat(f.said) && got.leaflet === f.link && JSON.stringify(got.words) === JSON.stringify(f.words), JSON.stringify({ ...got, words: got.words.length, told: 0 }));
+      ok(`${f.title}: has a page of its own, with the same video, length, leaflet and words`, resp.status() === 200 && got.h1 === flat(f.title) && got.n === 1 && got.src === f.src && got.poster === f.poster && flat(got.said) === flat(f.said) && got.leaflet === f.link && JSON.stringify(got.words) === JSON.stringify(f.words), JSON.stringify({ ...got, words: got.words.length, told: 0 }));
       ok(`${f.title}: the whole video is on a phone's first screen, with nothing over it but the play button`, got.first && !got.over.length && got.inline && !got.auto, got.over.join(' | '));
       ok(`${f.title}: nothing downloads until somebody presses play`, got.preload === 'none' && !asked.slice(before).some((u) => u.endsWith('.mp4')));
       ok(`${f.title}: its words can be read without pressing anything, and everything to press is big enough`, got.read && !got.small.length, got.small.join(', '));
+      ok(`${f.title}: it says who "we" and "us" are, for somebody who found it with a search engine`, /\u201cwe\u201d and \u201cus\u201d mean your own dental team\./i.test(got.note) && /111[^.]*\. The same number works in England and Wales\./.test(got.about), got.note);
       ok(`${f.title}: it sits under Videos, and leads to the other six and to the page of all seven`, got.bar === 'Videos' && got.back === '/videos/' && [...got.more].sort().join() === videos.filter((o) => o !== f).map((o) => `/videos/${o.id}/`).sort().join(), got.more.join(' '));
       const d = got.told[0] || {};
-      ok(`${f.title}: a search engine is told what the page says`, got.told.length === 1 && d.name === got.h1 && d.description === got.desc && d.contentUrl === SITE + f.src && d.thumbnailUrl.join() === SITE + f.poster && got.picture === SITE + f.poster && d.duration === `PT${m[1]}M${m[2]}S` && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+\d\d:\d\d$/.test(d.uploadDate) && d.creator.name === 'Aiden McCann', JSON.stringify(d).slice(0, 380));
+      ok(`${f.title}: a search engine is told what the page says`, got.told.length === 1 && d.name === got.h1 && d.description === got.desc && d.contentUrl === HOST + f.src && d.thumbnailUrl.join() === HOST + f.poster && got.picture === HOST + f.poster && d.duration === `PT${m[1]}M${m[2]}S` && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+\d\d:\d\d$/.test(d.uploadDate) && d.creator.name === 'Aiden McCann', JSON.stringify(d).slice(0, 380));
       ok(`${f.title}: and where each part starts`, got.parts.length > 3 && JSON.stringify(got.parts.map((x) => x.name)) === JSON.stringify(got.heads) && got.parts.every((x, i) => x.at === clock(x.from) && d.hasPart[i].name === x.name && d.hasPart[i].startOffset === x.from && d.hasPart[i].endOffset === (got.parts[i + 1] ? got.parts[i + 1].from : seconds) && d.hasPart[i].url === `${OWN(f.id)}?t=${x.from}`), JSON.stringify(d.hasPart));
       const missed = [];
       for (const [i, part] of got.parts.entries()) {
@@ -288,6 +290,20 @@ const server = http.createServer((req, res) => {
       const n = await browser.newContext({ ...PHONE, javaScriptEnabled: false }), q = await n.newPage(); await q.goto(`${base}/videos/escort/`, { waitUntil: 'load' });
       ok('without the page\'s script, the browser\'s own controls and the words are there, and no button that would do nothing', (await q.locator('video[controls]').count()) === 1 && (await q.locator('.words p').first().isVisible()) && (await q.locator('main button:visible').count()) === 0);
       await n.close();
+    }
+
+    /* People leave the last slash off when they type an address, and the live site answers it.
+       Until 31 December 2026 every video at /videos was blank, because its files were looked
+       for beside the page. */
+    section('An address typed without its last slash');
+    for (const at of ['/videos', '/videos/escort']) {
+      const c = await browser.newContext(PHONE), p = await c.newPage(), lost = [];
+      p.on('response', (r) => { if (r.status() === 404 && !/_vercel\/insights/.test(r.url())) lost.push(new URL(r.url()).pathname); });
+      const picture = p.waitForResponse((r) => r.url().endsWith('.jpg'), { timeout: 8000 }).catch(() => null);
+      await p.goto(base + at, { waitUntil: 'load' }); const pic = await picture;
+      await p.locator('#escort .play').tap(); await p.waitForFunction(() => document.querySelector('#escort video').currentTime > .5, null, { timeout: 20000 }).catch(() => {});
+      ok(`${at}: the pictures are there, and the video plays`, !!pic && pic.status() === 200 && !lost.length && await p.evaluate(() => document.querySelector('#escort video').currentTime > .5), `${lost.join(' ')} ${pic && pic.url()}`);
+      await c.close();
     }
 
     section('Around it');
