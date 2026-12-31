@@ -327,21 +327,30 @@
   .watch .play svg { display:block; width:100%; }
   .watch video:not([controls]) { cursor:pointer; }
   .below { margin-top:22px; }
-  .parts { padding:18px 20px 10px; margin-bottom:26px; }
+  .parts { padding:18px 20px 10px; }
+  .watch .about-videos { padding:18px 20px; }
   .parts[hidden] { display:none; }
   .parts ol { list-style:none; margin:10px 0 0; padding:0; }
   .parts li { border-top:1px solid var(--line); }
   .part { display:flex; align-items:baseline; gap:12px; width:calc(100% + 16px); min-height:46px; margin:0 -8px; padding:12px 8px; border:0; border-radius:8px; background:none;
     text-align:left; font-size:15px; line-height:1.4; font-weight:600; color:var(--ink); }
   .part .at { flex:none; min-width:2.7em; font-family:var(--mono); font-size:14px; font-weight:500; color:var(--accent); }
-  .part:hover { background:var(--tint-soft); }
   .part[aria-current="true"] { background:var(--tint); }
   .part:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
-  .watch .words h2.block { font-size:21px; }
+  /* The words, in a box that opens. The arrow points down, and up when it is open. */
+  .watch details.words { padding:0; margin-top:0; border-top:1px solid var(--line); }
+  .watch details.words summary { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:62px; padding:16px 20px; list-style:none; color:var(--ink); border-radius:12px; }
+  .watch details.words summary::-webkit-details-marker { display:none; }
+  .watch details.words summary::after { content:""; flex:none; width:10px; height:10px; margin:-5px 4px 0 0; border:solid var(--accent); border-width:0 2.5px 2.5px 0; transform:rotate(45deg); transition:transform .15s ease; }
+  .watch details.words[open] summary::after { margin-top:5px; transform:rotate(225deg); }
+  .watch details.words summary:focus-visible { outline-offset:-3px; border-radius:12px; }
+  .watch .words h2.block { margin:0; font-size:19px; line-height:1.3; }
+  .watch .words > div { padding:0 20px 18px; }
   .watch .words p { max-width:62ch; margin-bottom:8px; }
   .watch .words h3 { margin:20px 0 6px; }
+  .watch .words h3:first-child { margin-top:2px; }
   .watch .words .last { margin-top:20px; }
-  .about-videos { margin-top:30px; }
+  @media (hover:hover) { .part:not([aria-current]):hover, .watch details.words summary:hover { background:var(--tint-soft); } }   /* a phone keeps "hover" after a tap */
   .more { margin:30px 0 8px; }
   .more h2.block { font-size:21px; }
   .more ul { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:12px; }
@@ -359,9 +368,11 @@
     .more .txt { padding:11px 14px 14px; }
   }
   @media (min-width:800px) {
-    .below { display:grid; grid-template-columns:minmax(0, 1fr) 290px; gap:36px; align-items:start; margin-top:26px; }
-    .below .parts { grid-column:2; grid-row:1; margin:0; position:sticky; top:72px; }
-    .below .words { grid-column:1; grid-row:1; }
+    .below { display:grid; grid-template-columns:minmax(0, 1fr) 290px; gap:18px; align-items:start; margin-top:26px; }
+    .below > * { margin:0; }
+    .below .parts { grid-column:2; grid-row:1 / span 2; position:sticky; top:72px; }
+    .watch .below .words { grid-column:1; grid-row:1; margin:0; }
+    .below .about-videos { grid-column:1; grid-row:2; }
   }
   @media (max-width:600px) {
     .watch h1.app { font-size:24px; }                     /* a long title in two lines, so that the video is on the first screen */
@@ -369,7 +380,8 @@
     .watch .play:focus-visible { outline-offset:3px; }
     .watch .video-links a { flex:0 0 100%; }
   }
-  @media print { .back, .video-from, .parts, .more { display:none; } .below { display:block; } }
+  @media (prefers-reduced-motion: reduce) { .watch details.words summary::after { transition:none; } }
+  @media print { .back, .video-from, .parts, .more { display:none; } .below { display:block; } .watch details.words summary::after { display:none; } }
   /* Codes to scan (30 Dec 2026): see codes.js. */
   .btn-code { display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:600; color:var(--navy); background:var(--surface);
     border:1.5px solid var(--chip-line); border-radius:8px; min-height:44px; padding:0 16px; }
@@ -588,8 +600,9 @@
         <li><button type="button" class="part" data-from="194"><span class="at">3:14</span><span class="name">When to phone us</span></button></li>
         </ol>
       </section>
-      <section class="words">
-        <h2 class="block">The words of this video</h2>
+      <details class="card words">
+        <summary><h2 class="block">Read the words of this video</h2></summary>
+        <div>
         <h3>On the day</h3>
         <p>Before the day, tell us about your medicines, especially blood thinners.</p>
         <p>We usually give you one dose of antibiotics before we start. Tell us about any allergies.</p>
@@ -630,19 +643,19 @@
         <p>Your leaflet has the full advice.</p>
         <p class="last">This video gives general advice. Your dental team will tell you if anything is different for you.</p>
         <p>Created by Aiden McCann, dentist with a special interest in oral surgery.</p>
+        </div>
+      </details>
+      <section class="card about-videos">
+        <h2 class="block">About this video</h2>
+        <p>It does not list every risk. If your own dental team has told you something different, follow their advice.</p>
+        <p>It is written for Scotland, where NHS 24 is on 111 when your practice is closed. The same number works in England and
+          Wales. Anywhere else, ask your dental team who to phone.</p>
+        <p><strong>For dental teams:</strong> check that it suits the patient, and that the risks it shows match the ones you quote.</p>
+        <p>This video was last changed on 30 December 2026. See <a href="/about/#videos">what the videos are based on</a>, and
+          <a href="/about/#author">who made them</a>.</p>
       </section>
     </div>
   </article>
-
-  <section class="card about-videos">
-    <h2 class="block">About this video</h2>
-    <p>It does not list every risk. If your own dental team has told you something different, follow their advice.</p>
-    <p>It is written for Scotland, where NHS 24 is on 111 when your practice is closed. The same number works in England and
-      Wales. Anywhere else, ask your dental team who to phone.</p>
-    <p><strong>For dental teams:</strong> check that it suits the patient, and that the risks it shows match the ones you quote.</p>
-    <p>This video was last changed on 30 December 2026. See <a href="/about/#videos">what the videos are based on</a>, and
-      <a href="/about/#author">who made them</a>.</p>
-  </section>
 
   <section class="more" aria-labelledby="more-t">
     <h2 class="block" id="more-t">More patient videos</h2>
@@ -744,6 +757,11 @@
         goTo(+b.getAttribute('data-from'));
         start();
         box.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+        // The list is below the video. If the page has not moved at all, and the video is off the top, go there at once.
+        var was = window.pageYOffset;
+        setTimeout(function () {
+          if (window.pageYOffset === was && box.getBoundingClientRect().top < 50) box.scrollIntoView({ block: 'nearest' });
+        }, 500);
       });
     });
     var asked = /[?&]t=(\d{1,4})(?:&|$)/.exec(location.search), t = asked ? +asked[1] : 0;
@@ -754,6 +772,15 @@
       from.hidden = false;
     }
   });
+})();
+
+/* On paper, the words of a video's own page are what there is to read, so their box is
+   opened to print, and left as it was afterwards. */
+(function () {
+  var box = document.querySelector('.watch details.words'), was = false;
+  if (!box) return;
+  window.addEventListener('beforeprint', function () { was = box.open; box.open = true; });
+  window.addEventListener('afterprint', function () { box.open = was; });
 })();
 
 /* Sharing one video (29 December 2026). "Link to this video" was only a jump link:

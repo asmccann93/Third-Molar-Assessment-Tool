@@ -1000,6 +1000,11 @@
         goTo(+b.getAttribute('data-from'));
         start();
         box.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+        // The list is below the video. If the page has not moved at all, and the video is off the top, go there at once.
+        var was = window.pageYOffset;
+        setTimeout(function () {
+          if (window.pageYOffset === was && box.getBoundingClientRect().top < 50) box.scrollIntoView({ block: 'nearest' });
+        }, 500);
       });
     });
     var asked = /[?&]t=(\d{1,4})(?:&|$)/.exec(location.search), t = asked ? +asked[1] : 0;
@@ -1010,6 +1015,15 @@
       from.hidden = false;
     }
   });
+})();
+
+/* On paper, the words of a video's own page are what there is to read, so their box is
+   opened to print, and left as it was afterwards. */
+(function () {
+  var box = document.querySelector('.watch details.words'), was = false;
+  if (!box) return;
+  window.addEventListener('beforeprint', function () { was = box.open; box.open = true; });
+  window.addEventListener('afterprint', function () { box.open = was; });
 })();
 
 /* Sharing one video (29 December 2026). "Link to this video" was only a jump link:

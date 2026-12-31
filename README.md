@@ -96,9 +96,10 @@ outside this repository; only the finished files are here.
 - The words of each video are written out on the page. Change them when a video changes.
 - Each video also has a page of its own, `/videos/<id>/`, added on 31 December 2026 because
   Google shows a video only from a page that is there for that video. On it the video is near
-  the top, with nothing over it but the play button, and its words can be read without pressing
-  anything. "Jump to a part" plays from there, and so does an address ending in `?t=` and a
-  number of seconds, which is how Google links to a part.
+  the top, with nothing over it but the play button. "Jump to a part" plays from there, and so
+  does an address ending in `?t=` and a number of seconds, which is how Google links to a part.
+  Its words are in a box that opens when it is pressed. They are in the page either way, so a
+  search engine reads them, and the box opens by itself to print.
 - The title, description, picture, length, date and parts of each video are told to search
   engines twice: in its page (`#page-data`) and in `sitemap.xml`. `tests/search.mjs` fails if
   the two differ, and `tests/videos.cjs` if the page says something else. When a video changes,
@@ -398,12 +399,12 @@ the intended behaviour if a device is lost.
 
 ### Two things that look like bugs and are not
 
-**Every switcher has seven entries. The sixth is the implant tool (a preview, passcode-gated and open only to the names in `IMPLANT_USERS`), and the seventh, AI Notes, also leads to a passcode prompt.**
-AI Notes has been linked from every public bar since 2 September 2026. A
-visitor who taps it sees a 401 sign-in page and nothing else; the gate, not
-the link's absence, is the control. `site-check.js` now asserts the link is
-present on every public page, so it cannot vanish from one bar only. The tool
-is still kept out of `sitemap.xml`, and that is still enforced.
+**No public page mentions AI Notes.** It is its owner's own tool, and on 31 December
+2026 he asked for its card and every mention of it to go. Open it by its address,
+`/ai-notes/`. The gate is the control, not the missing link. `site-check.js` fails
+if a public page names it or links to it, except the privacy page, which says what
+happens to a recording. It is still kept out of `sitemap.xml`. The audit and the
+implant preview keep their cards in the hub's Sign-in required section.
 
 **`ai-notes/sw.js` has no `CACHE` constant and caches nothing.** Every other
 service worker here is offline-first. This one is network-only, and

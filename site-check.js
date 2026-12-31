@@ -16,12 +16,11 @@
  *
  * This checks for both across the hub and all four tools.
  *
- * AI Notes is the sixth entry in every switcher since 2 September 2026 (a
- * discoverability decision; the passcode gate is the control and is unchanged).
- * It is still checked separately rather than being added to TOOLS, because the
- * other rules do not apply to it: it has no cache and must have none, and it
- * must stay out of the sitemap. Checks 4 and 4a assert the link is present on every
- * public page, so it cannot vanish from one bar only.
+ * AI Notes is its owner's own tool. Since 31 December 2026 no public page names it
+ * or links to it, at his request (check 4b); he opens it by its address. It is
+ * checked separately rather than being added to TOOLS, because the other rules do
+ * not apply to it: it has no cache and must have none, and it must stay out of the
+ * sitemap.
  */
 const fs = require("fs");
 const path = require("path");
@@ -433,11 +432,14 @@ const notFoundBar = navBar(notFound);
 if (notFound && !notFoundBar) problems.push(`404.html: the switcher bar is missing.`);
 if (notFoundBar) checkBar("404.html", notFoundBar, null);
 
-/* --- 4b. both extra tools have a card on the hub ------------------------------
-   The bar is easy to miss on a phone, where it scrolls. Since 20 September 2026
-   the hub lists AI Notes and the preview tool as cards too, at the clinical
-   lead's request. A card is a promise about what the tool is: the preview one
-   must say so on its face. */
+/* --- 4b. the sign-in tools' cards on the hub, and AI Notes on no public page ---
+   The preview tool and the audit have a card in the hub's Sign-in required
+   section, where every bar's Sign-in tools link lands. A card is a promise about
+   what the tool is: the preview one must say so on its face.
+   AI Notes had one from 20 September to 31 December 2026, when its owner asked for
+   every mention of it to go: it is for his own use. The privacy page is the
+   exception. A recording is still sent away when he uses it, and that is the page
+   that says so. */
 const hub = read(path.join(root, "index.html"));
 // HTML comments removed first, as check 5 does for the robots tag: a card that
 // has been commented out is not a card, and commenting a block out is the
@@ -447,8 +449,15 @@ function hubCard(href) {
   const m = hubLive && hubLive.match(new RegExp(`<a class="tool" href="${href}"[\\s\\S]*?<\\/a>`));
   return m ? m[0] : null;
 }
-if (hub && !hubCard(GATED.href)) {
-  problems.push(`${GATED.name}: has no card on the hub. It is in the bar only, which scrolls out of sight on a phone.`);
+{
+  const videoPages = path.join(root, "videos");
+  const own = fs.existsSync(videoPages) ? fs.readdirSync(videoPages).filter((d) => fs.existsSync(path.join(videoPages, d, "index.html"))) : [];
+  const pages = TOOLS.concat(CONTENT).filter((p) => p.dir !== "privacy").map((p) => [p.name, path.join(root, p.dir, "index.html")])
+    .concat(own.map((d) => [`Video page /videos/${d}/`, path.join(videoPages, d, "index.html")]), [["404.html", path.join(root, "404.html")]]);
+  for (const [name, file] of pages) {
+    const live = stripComments((read(file) || "").replace(/<!--[\s\S]*?-->/g, ""));
+    if (/ai[\s-]*notes/i.test(live)) problems.push(`${name}: mentions ${GATED.name}. It is its owner's own tool, and he asked for no public page to name it or link to it. The privacy page is the only exception.`);
+  }
 }
 
 /* --- 5. tools in preview ----------------------------------------------------
@@ -765,6 +774,6 @@ function report() {
     process.exit(1);
   }
 
-  console.log("\n  Site check passed: hub and eight public tools, one bar on every page, caches in step, content pages wired,\n  the sign-in tools listed on the hub and reached through every bar, gated and storing nothing.\n");
+  console.log("\n  Site check passed: hub and eight public tools, one bar on every page, caches in step, content pages wired,\n  the audit and the implant preview listed on the hub, AI Notes on no public page, and all three gated.\n");
   process.exit(0);
 }

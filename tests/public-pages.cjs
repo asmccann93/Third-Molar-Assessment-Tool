@@ -77,6 +77,7 @@ const server = http.createServer((req, res) => {
     ok('the hub lists the eight public tools, the leaflets and the videos, once each', JSON.stringify(listed.slice(0, OPEN.length)) === JSON.stringify(OPEN), listed.join());
     ok('and says how visits are counted', /Vercel Web Analytics/.test(await page.textContent('main')));
     ok('and that the public tools keep what is entered on the device', /The public tools keep what you enter on\s+your device/.test(await page.textContent('main')));
+    ok('the audit and the implant preview are the only sign-in tools listed, and AI Notes is not mentioned (its owner asked, 31 December 2026)', JSON.stringify(listed.slice(OPEN.length)) === JSON.stringify(['audit', 'implant']) && !/AI Notes/i.test(await page.innerText('body')), listed.join());
     ok('and lists the sign-in tools where every bar sends you', (await page.locator('#sign-in').count()) === 1 && (await page.locator('nav.ostb a[href="/#sign-in"]').count()) === 1);
 
     /* The videos had no entry in the bar until 30 December 2026: they could be
@@ -185,6 +186,7 @@ const server = http.createServer((req, res) => {
       ok(`${href} opens with its title`, resp.status() === 200 && (await page.textContent('h1')).trim() === title);
     }
     await page.goto(base + '/about/', { waitUntil: 'load' });
+    ok('the about page does not mention AI Notes either', !/AI Notes/i.test(await page.innerText('body')) && /Both are under/.test(await page.innerText('body')));
     ok('the about page covers every public tool, the leaflets and the videos',
       (await page.locator('.tool-about').count()) === 10);
     ok('with dates, and no version numbers', !/\b\d+\.\d+\.\d+\b|[Vv]ersion \d+\.\d/.test((await page.textContent('.prose')).replace(/V1\.1\. 2020/g, '')) && (await page.locator('.tool-about .ver', { hasText: /(Updated|New on) \d+ December 2026/ }).count()) === 10);

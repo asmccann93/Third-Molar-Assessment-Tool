@@ -28,6 +28,8 @@ const { chromium } = require('playwright');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg',
@@ -224,18 +226,21 @@ const server = http.createServer((req, res) => {
           if (e !== v && !(x === .5 && y === .5 && e && e.closest('.play'))) over.push(`${x},${y} ${e && e.outerHTML.slice(0, 60)}`);
         }
         return { h1: flat(q('h1')), said: flat(q('.len')), n: document.querySelectorAll('video').length, src: v.getAttribute('src'), poster: v.getAttribute('poster'), preload: v.preload, auto: v.autoplay, inline: v.playsInline, over,
-          first: r.top >= q('nav.ostb').getBoundingClientRect().bottom && r.bottom <= innerHeight && r.width > innerWidth * .9, words: all('.words p', (e) => e.textContent), read: q('.words p').offsetHeight > 0 && !q('.words').closest('details'),
+          first: r.top >= q('nav.ostb').getBoundingClientRect().bottom && r.bottom <= innerHeight && r.width > innerWidth * .9, words: all('.words p', (e) => e.textContent), box: q('.watch details.words').open,
           parts: all('.part', (b) => ({ name: flat(b.querySelector('.name')), at: flat(b.querySelector('.at')), from: +b.dataset.from, high: b.getBoundingClientRect().height })), heads: all('.words h3', flat),
           told: JSON.parse(q('#page-data').textContent)['@graph'].filter((d) => d['@type'] === 'VideoObject'), desc: q('meta[name="description"]').content, picture: q('meta[property="og:image"]').content,
           note: flat(q('.video-note')), about: flat(q('.about-videos')),
           bar: flat(q('nav.ostb [aria-current]')), more: all('.more a', (a) => a.getAttribute('href')), back: q('.back a').getAttribute('href'), leaflet: (q('.video-links a') || { getAttribute() {} }).getAttribute('href'),
-          small: all('.video-links a, .video-links button, .part, .back a, .more a', (e) => e).filter((e) => e.offsetHeight && e.getBoundingClientRect().height < 44).map(flat) };
+          small: all('.video-links a, .video-links button, .part, .back a, .more a, .words summary', (e) => e).filter((e) => e.offsetHeight && e.getBoundingClientRect().height < 44).map(flat) };
       });
       const m = /(\d+) minutes? (\d+) seconds?/.exec(got.said) || [0, 0, 0], seconds = +m[1] * 60 + +m[2], clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
       ok(`${f.title}: has a page of its own, with the same video, length, leaflet and words`, resp.status() === 200 && got.h1 === flat(f.title) && got.n === 1 && got.src === f.src && got.poster === f.poster && flat(got.said) === flat(f.said) && got.leaflet === f.link && JSON.stringify(got.words) === JSON.stringify(f.words), JSON.stringify({ ...got, words: got.words.length, told: 0 }));
       ok(`${f.title}: the whole video is on a phone's first screen, with nothing over it but the play button`, got.first && !got.over.length && got.inline && !got.auto, got.over.join(' | '));
       ok(`${f.title}: nothing downloads until somebody presses play`, got.preload === 'none' && !asked.slice(before).some((u) => u.endsWith('.mp4')));
-      ok(`${f.title}: its words can be read without pressing anything, and everything to press is big enough`, got.read && !got.small.length, got.small.join(', '));
+      const words = p.locator('.words p').first(), closed = !got.box && !(await words.isVisible());
+      await p.locator('.words summary').tap(); const opened = await words.isVisible();
+      await p.locator('.words summary').tap(); await p.evaluate(() => scrollTo(0, 0));
+      ok(`${f.title}: its words are in a box, which opens and closes when it is pressed, and everything to press is big enough`, closed && opened && !(await words.isVisible()) && !got.small.length, `${closed} ${opened} ${got.small.join(', ')}`);
       ok(`${f.title}: it says who "we" and "us" are, for somebody who found it with a search engine`, /\u201cwe\u201d and \u201cus\u201d mean your own dental team\./i.test(got.note) && /111[^.]*\. The same number works in England and Wales\./.test(got.about), got.note);
       ok(`${f.title}: it sits under Videos, and leads to the other six and to the page of all seven`, got.bar === 'Videos' && got.back === '/videos/' && [...got.more].sort().join() === videos.filter((o) => o !== f).map((o) => `/videos/${o.id}/`).sort().join(), got.more.join(' '));
       const d = got.told[0] || {};
@@ -287,8 +292,16 @@ const server = http.createServer((req, res) => {
       ok('if the connection drops, it says so, and then plays from the part that was pressed', said && at > 161 && at < 166 && !(await p.isVisible('.video-sorry')), `${said} ${at}`);
       for (const t of ['0', '99999', 'abc', '209']) { await p.goto(`${base}/videos/wisdom-tooth-day/?t=${t}`, { waitUntil: 'load' }); if (await p.isVisible('.video-from')) errors.push(`?t=${t} was taken as a part`); }
       await c.close();
+      // on paper the words are all there is, so their box is opened to print
+      const desk = await browser.newContext(COMPUTER), sheet = await desk.newPage(), file = path.join(os.tmpdir(), `video-${process.pid}.pdf`);
+      await sheet.goto(`${base}/videos/implant-care/`, { waitUntil: 'load' }); await sheet.pdf({ path: file, format: 'A4' }); await desk.close(); const paper = flat(execFileSync('pdftotext', ['-raw', file, '-'], { encoding: 'utf8' })); fs.rmSync(file, { force: true });
+      ok('printed, the page has the title and every word', paper.includes('Looking after your implants') && videos.find((f) => f.id === 'implant-care').words.every((w) => paper.includes(flat(w))) && !/Jump to a part|More patient videos/.test(paper), paper.slice(0, 300));
+      const slow = await browser.newContext(PHONE), still = await slow.newPage();   // a phone that will not glide to the video
+      await still.addInitScript(() => { const go = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (o) { if (!o || o.behavior !== 'smooth') go.call(this, o); }; });
+      await still.goto(`${base}/videos/escort/`, { waitUntil: 'load' }); await still.evaluate(() => document.querySelector('.parts').scrollIntoView()); await still.locator('.part').nth(2).tap(); await still.waitForTimeout(1100);
+      ok('pressing a part brings the video back into view even on a phone that does not glide there', await still.evaluate(() => { const r = document.querySelector('video').getBoundingClientRect(); return r.top >= document.querySelector('nav.ostb').getBoundingClientRect().bottom - 1 && r.bottom <= innerHeight; })); await slow.close();
       const n = await browser.newContext({ ...PHONE, javaScriptEnabled: false }), q = await n.newPage(); await q.goto(`${base}/videos/escort/`, { waitUntil: 'load' });
-      ok('without the page\'s script, the browser\'s own controls and the words are there, and no button that would do nothing', (await q.locator('video[controls]').count()) === 1 && (await q.locator('.words p').first().isVisible()) && (await q.locator('main button:visible').count()) === 0);
+      ok('without the page\'s script, the browser\'s own controls and the words are there, and no button that would do nothing', (await q.locator('video[controls]').count()) === 1 && await (async () => { await q.locator('.words summary').click(); return q.locator('.words p').first().isVisible(); })() && (await q.locator('main button:visible').count()) === 0);
       await n.close();
     }
 
