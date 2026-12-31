@@ -55,6 +55,9 @@ jobs:
       # The suites used to run only on someone's laptop, so a green tick here
       # said nothing about them. Every one of these is offline: no network, no
       # credentials, nothing to configure.
+      - name: What search engines read
+        run: node tests/search.mjs
+
       - name: API handlers
         run: node tests/integration.mjs
 

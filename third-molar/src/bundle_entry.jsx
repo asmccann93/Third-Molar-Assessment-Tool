@@ -758,7 +758,7 @@ const SM_IMPACTED = "smImpacted";
 /* Used only to keep the page and its PDF maker from the same release. It is no longer
    shown (30 December 2026): what a clinician needs to know is when the guidance was
    last checked, and a record needs the day the tool last changed. */
-const APP_VERSION = "1.13.0";
+const APP_VERSION = "1.13.1";
 /* The day the UK guidance below was last read against this tool. Change it only when
    that has been done again. */
 const CHECKED = "30 December 2026";
@@ -4113,7 +4113,7 @@ function Shell({ children, wide, width, hideTitle, compact }) {
           display: none;
         }
 
-        body .osft {
+        body .osft, body .abt {
           padding-left: 24px;
           padding-right: 24px;
         }

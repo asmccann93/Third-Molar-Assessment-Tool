@@ -4,19 +4,19 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0F2F63" />
-<title>Third Molar Assessment</title>
-<meta name="description" content="Structured chairside assessment for third molar extraction, giving a surgical difficulty score, clinical findings and the recommended level of clinician." />
+<title>Third Molar (Wisdom Tooth) Difficulty Assessment Tool &middot; Oral Surgery Assess</title>
+<meta name="description" content="Scores the surgical difficulty of taking out an upper or lower wisdom tooth, lists the risks to act on, suggests who should do it, and writes the referral." />
 <link rel="canonical" href="https://oralsurgeryassess.com/third-molar/" />
 <meta name="author" content="Aiden McCann" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Oral Surgery Assess" />
 <meta property="og:title" content="Third Molar Assessment" />
-<meta property="og:description" content="Structured chairside assessment for third molar extraction, adults." />
+<meta property="og:description" content="Scores the surgical difficulty of taking out an upper or lower wisdom tooth, lists the risks to act on, suggests who should do it, and writes the referral." />
 <meta property="og:url" content="https://oralsurgeryassess.com/third-molar/" />
 <meta property="og:image" content="https://oralsurgeryassess.com/share-card.png" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Third Molar Assessment" />
-<meta name="twitter:description" content="Structured chairside assessment for third molar extraction, adults." />
+<meta name="twitter:description" content="Scores the surgical difficulty of taking out an upper or lower wisdom tooth, lists the risks to act on, suggests who should do it, and writes the referral." />
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 <style>
   /* Self-hosted fonts, added 21 Aug 2026. Previously these came from Google's
@@ -232,6 +232,7 @@
   /* Twelve entries still fit a tablet held sideways (1180) with a little less between them */
   @media (max-width: 1250px) { .ostb a:not(.ostb-brand) { padding-left:8px; padding-right:8px; } }
 </style>
+<script type="application/ld+json" id="page-data">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://oralsurgeryassess.com/third-molar/#webpage", "url": "https://oralsurgeryassess.com/third-molar/", "name": "Third Molar (Wisdom Tooth) Difficulty Assessment Tool", "description": "Scores the surgical difficulty of taking out an upper or lower wisdom tooth, lists the risks to act on, suggests who should do it, and writes the referral.", "inLanguage": "en-GB", "isPartOf": {"@type": "WebSite", "@id": "https://oralsurgeryassess.com/#website", "name": "Oral Surgery Assess", "url": "https://oralsurgeryassess.com/"}, "author": {"@type": "Person", "@id": "https://oralsurgeryassess.com/about/#author", "name": "Aiden McCann", "jobTitle": "Dentist with special interest in oral surgery", "url": "https://oralsurgeryassess.com/about/#author"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Oral Surgery Assess", "item": "https://oralsurgeryassess.com/"}, {"@type": "ListItem", "position": 2, "name": "Third Molar Assessment", "item": "https://oralsurgeryassess.com/third-molar/"}]}]}</script>
 </head>
 <body>
 <style>
@@ -259,8 +260,21 @@
   .osft-links a:hover{text-decoration:underline;text-underline-offset:2px;}
   .osft-links a:focus-visible, .osft a.osft-brand:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:4px;}
   @media print{ .osft{display:none !important;} }
+  .abt{padding:0 clamp(16px,4vw,32px);}
+  .abt details{border:1px solid #D6DCE8;border-radius:12px;background:#FFFFFF;}
+  .abt summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 16px;cursor:pointer;list-style:none;
+    font:600 15px/1.4 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif;color:#0F2F63;}
+  .abt summary::-webkit-details-marker{display:none;}
+  .abt summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;border:solid #1E4D9B;border-width:0 2px 2px 0;transform:rotate(45deg);}
+  .abt details[open] summary::after{margin-top:4px;transform:rotate(225deg);}
+  .abt summary:focus-visible, .abt a:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:12px;}
+  .abt p{margin:0;padding:0 16px 12px;font:400 14.5px/1.6 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif;color:#2C4470;}
+  .abt a{color:#1E4D9B;font-weight:500;text-underline-offset:2px;}
+  @media print{ .abt{display:none !important;} }
   .osft-links.osft-site{margin-top:0;}
   .osft-links.osft-site a{color:#3F5A8A;font-weight:500;}
+  .osft p a{color:#1E4D9B;font-weight:500;text-decoration:underline;text-underline-offset:2px;}
+  .osft p a:focus-visible{outline:2px solid #1E4D9B;outline-offset:2px;border-radius:4px;}
 </style>
 <style>
   /* The third molar app paints its own pale page; carry it on under the footer

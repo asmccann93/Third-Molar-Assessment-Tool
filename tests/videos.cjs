@@ -207,7 +207,7 @@ const server = http.createServer((req, res) => {
       const [p, id] = f.link.split('#'); const l = await ctx.newPage(); await l.goto(base + p, { waitUntil: 'load' });
       ok(`${f.title}: its leaflet link lands on a leaflet`, (await l.locator('article.leaflet#' + id).count()) === 1, f.link); await l.close();
     }
-    const data = JSON.parse(await page.textContent('script[type="application/ld+json"]'));
+    const data = JSON.parse(await page.textContent('script[type="application/ld+json"]:not(#page-data)'));
     ok('search engines are told about the same seven videos', data.length === 7 && data.every((d, i) => d['@type'] === 'VideoObject' && d.contentUrl.endsWith('/videos/' + videos[i].src) && d.thumbnailUrl.endsWith('/videos/' + videos[i].poster)));
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 700 });

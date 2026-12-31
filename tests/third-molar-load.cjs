@@ -38,7 +38,7 @@ const server = http.createServer((q, r) => {
   const answer = () => {
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     let body = fs.readFileSync(f);
-    if (edited && u === '/third-molar/') body = Buffer.from(body.toString().replace('<title>Third Molar Assessment</title>', '<title>Newer release</title>'));
+    if (edited && u === '/third-molar/') body = Buffer.from(body.toString().replace(/<title>[^<]*<\/title>/, '<title>Newer release</title>'));
     log.push({ u: q.url, bytes: body.length });
     r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=0, must-revalidate', ...(u.startsWith('/third-molar/') ? HEADERS : {}) });
     r.end(body);
@@ -120,7 +120,7 @@ server.listen(0, '127.0.0.1', async () => {
   r = await open(); await r.p.waitForTimeout(300); await r.p.close();
   edited = true; network('slow');
   r = await open();
-  ok('on a slow one the saved copy opens first', (await r.p.title()) === 'Third Molar Assessment' && r.ms < 4000, `${await r.p.title()}, ${r.ms} ms`);
+  ok('on a slow one the saved copy opens first', /^Third Molar \(Wisdom Tooth\)/.test(await r.p.title()) && r.ms < 4000, `${await r.p.title()}, ${r.ms} ms`);
   await r.p.waitForTimeout(3500); await r.p.close(); network('silent');
   r = await open();
   ok('and the late answer is kept for the next visit', (await r.p.title()) === 'Newer release', await r.p.title());
