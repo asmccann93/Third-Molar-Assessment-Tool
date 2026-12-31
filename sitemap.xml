@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url>
     <loc>https://oralsurgeryassess.com/</loc>
     <lastmod>2026-12-31</lastmod>
@@ -43,6 +43,90 @@
   <url>
     <loc>https://oralsurgeryassess.com/videos/</loc>
     <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://oralsurgeryassess.com/videos/iv-sedation/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://oralsurgeryassess.com/videos/having-iv-sedation.426ec14e.jpg</video:thumbnail_loc>
+      <video:title>Having IV sedation</video:title>
+      <video:description>What IV sedation at the dentist feels like, how to get ready, and what not to do for 24 hours afterwards. A short video with captions, for patients.</video:description>
+      <video:content_loc>https://oralsurgeryassess.com/videos/having-iv-sedation.94261065.mp4</video:content_loc>
+      <video:duration>168</video:duration>
+      <video:publication_date>2026-12-27T21:05:00+00:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://oralsurgeryassess.com/videos/escort/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://oralsurgeryassess.com/videos/sedation-escort.19a2cc23.jpg</video:thumbnail_loc>
+      <video:title>Being a sedation escort</video:title>
+      <video:description>How to look after someone who has had IV sedation at the dentist: taking them home, the first 24 hours, and when to phone. A short video with captions.</video:description>
+      <video:content_loc>https://oralsurgeryassess.com/videos/sedation-escort.79510b31.mp4</video:content_loc>
+      <video:duration>161</video:duration>
+      <video:publication_date>2026-12-27T21:05:00+00:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://oralsurgeryassess.com/videos/wisdom-tooth-options/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://oralsurgeryassess.com/videos/wisdom-tooth-options-and-risks.ad6102ab.jpg</video:thumbnail_loc>
+      <video:title>Lower wisdom tooth surgery: your options, and the risks</video:title>
+      <video:description>Leaving a lower wisdom tooth alone, taking it out, or a coronectomy: how common dry socket, infection and nerve injury are. A video with captions, for patients.</video:description>
+      <video:content_loc>https://oralsurgeryassess.com/videos/wisdom-tooth-options-and-risks.3b3586c6.mp4</video:content_loc>
+      <video:duration>204</video:duration>
+      <video:publication_date>2026-12-27T21:05:00+00:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://oralsurgeryassess.com/videos/wisdom-tooth-day/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://oralsurgeryassess.com/videos/wisdom-tooth-day-and-recovery.265c30fc.jpg</video:thumbnail_loc>
+      <video:title>Lower wisdom tooth surgery: the day, and your recovery</video:title>
+      <video:description>What happens when a lower wisdom tooth is taken out, what to do if it bleeds, how long the swelling lasts, and when to phone. A video with captions, for patients.</video:description>
+      <video:content_loc>https://oralsurgeryassess.com/videos/wisdom-tooth-day-and-recovery.baa70bc9.mp4</video:content_loc>
+      <video:duration>209</video:duration>
+      <video:publication_date>2026-12-27T21:05:00+00:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://oralsurgeryassess.com/videos/implant-options/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://oralsurgeryassess.com/videos/dental-implants-options-and-risks.f105ddbb.jpg</video:thumbnail_loc>
+      <video:title>Dental implants: your options, and the risks</video:title>
+      <video:description>Leaving the gap, a denture, a bridge or a dental implant: what each one means, how many implants are lost, and the other risks. A video with captions, for patients.</video:description>
+      <video:content_loc>https://oralsurgeryassess.com/videos/dental-implants-options-and-risks.69362c35.mp4</video:content_loc>
+      <video:duration>236</video:duration>
+      <video:publication_date>2026-12-28T14:14:00+00:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://oralsurgeryassess.com/videos/implant-day/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://oralsurgeryassess.com/videos/dental-implants-day-and-recovery.b3fff354.jpg</video:thumbnail_loc>
+      <video:title>Dental implants: the day, and your recovery</video:title>
+      <video:description>What happens when a dental implant is placed, the first two weeks, how long the bone takes to heal, and when to phone. A video with captions, for patients.</video:description>
+      <video:content_loc>https://oralsurgeryassess.com/videos/dental-implants-day-and-recovery.677f8f9f.mp4</video:content_loc>
+      <video:duration>245</video:duration>
+      <video:publication_date>2026-12-28T14:14:00+00:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://oralsurgeryassess.com/videos/implant-care/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://oralsurgeryassess.com/videos/looking-after-your-implants.5ec41fe2.jpg</video:thumbnail_loc>
+      <video:title>Looking after your implants</video:title>
+      <video:description>How to clean around a dental implant, how often to have it checked, and the warning signs of a problem with the gum or bone. A video with captions, for patients.</video:description>
+      <video:content_loc>https://oralsurgeryassess.com/videos/looking-after-your-implants.53f60653.mp4</video:content_loc>
+      <video:duration>199</video:duration>
+      <video:publication_date>2026-12-28T14:14:00+00:00</video:publication_date>
+    </video:video>
   </url>
   <url>
     <loc>https://oralsurgeryassess.com/about/</loc>

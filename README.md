@@ -21,6 +21,7 @@ Developed by Aiden McCann.
 /extraction-problems/   Problems after an extraction  index.html + sw.js
 /aftercare/             Patient leaflets        index.html
 /videos/                Patient information videos  index.html + seven .mp4 and .jpg files
+/videos/<id>/           One video on a page of its own (seven)  index.html
 /implant/               Implant Case Assessment — PREVIEW, passcode-gated, author only
 /ai-notes/              AI Notes  — PRIVATE, sign-in gated
 /ai-notes/admin/        Staff accounts — admins only (add, new setup link, disable, delete)
@@ -93,9 +94,19 @@ outside this repository; only the finished files are here.
   100 MB on the free hosting plan. `site-check.js` checks all of this.
 - Each has a watermark, the tooth and oralsurgeryassess.com, and ends with who made it.
 - The words of each video are written out on the page. Change them when a video changes.
+- Each video also has a page of its own, `/videos/<id>/`, added on 31 December 2026 because
+  Google shows a video only from a page that is there for that video. On it the video is near
+  the top, with nothing over it but the play button, and its words can be read without pressing
+  anything. "Jump to a part" plays from there, and so does an address ending in `?t=` and a
+  number of seconds, which is how Google links to a part.
+- The title, description, picture, length, date and parts of each video are told to search
+  engines twice: in its page (`#page-data`) and in `sitemap.xml`. `tests/search.mjs` fails if
+  the two differ, and `tests/videos.cjs` if the page says something else. When a video changes,
+  change all three. The parts' start times come from the video's timing list.
 - "Share this video" opens the share sheet on a phone or tablet, and copies the address on a
-  computer. The address ends in the video's id (`/videos/#escort`). Patients may have been
-  sent these, so never change an id.
+  computer. It gives the video's own page, and so does "Code to scan". The codes printed on
+  leaflets, and links sent before 31 December 2026, open `/videos/#<id>` instead. Both have
+  been given to patients, so never change an id, and never take a video off `/videos/`.
 - The videos follow the patient leaflets, and the risk figures on the developer's consent
   forms. The implant figures come from the reviews listed on the About page. If one of
   those changes, check the video.
@@ -106,7 +117,7 @@ outside this repository; only the finished files are here.
 
 Overview and the eight public tools each keep a copy of themselves on the device,
 through the `sw.js` beside their `index.html`. The hub's worker also looks after
-the leaflets, the videos page, About, Terms and Privacy. It never saves a video: they need a
+the leaflets, the videos' pages, About, Terms and Privacy. It never saves a video: they need a
 connection to play.
 
 A page always tries the network first, so a working connection gets the latest

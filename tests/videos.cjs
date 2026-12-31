@@ -12,6 +12,8 @@
  *     and does the address it gives open at that video?
  *   - does each code scan, on a phone's screen and a computer's?
  *   - does the page fit a small phone?
+ *   - does each video's own page play it, start at any part that is pressed, and tell a
+ *     search engine the same as it tells the reader?
  *   - do the words keep to what the owner decided in December 2026: lingual nerve
  *     and not "tongue nerve", NHS 24 out of hours, no 999 and no practice's name?
  *     Do not change these without asking him.
@@ -134,11 +136,13 @@ const server = http.createServer((req, res) => {
        tapping it changed nothing you could see. So each case here asks for
        something visible: the share sheet, or words under the button. */
     section('Sharing one');
-    // The ends of the addresses. Patients may have been sent these, so never change one.
+    /* What is shared is the video's own page, since 31 December 2026. Before that it was this
+       page, at the video, and that is what the codes on paper leaflets hold: both must work.
+       Patients have been sent these, so never change one. */
     const ENDS = ['iv-sedation', 'escort', 'wisdom-tooth-options', 'wisdom-tooth-day', 'implant-options', 'implant-day', 'implant-care'];
-    const SITE = 'https://oralsurgeryassess.com/videos/#';
+    const SITE = 'https://oralsurgeryassess.com/videos/', OWN = (id) => `${SITE}${id}/`;
     ok('the seven addresses have not changed', videos.map((f) => f.id).join() === ENDS.join(), videos.map((f) => f.id).join());
-    const device = async (options, sheet, clipboard) => {
+    const device = async (options, sheet, clipboard, at = '/videos/') => {
       const c = await browser.newContext(options), p = await c.newPage();
       p.on('pageerror', (e) => errors.push(e.message));
       await p.addInitScript(([sheet, clipboard]) => {
@@ -149,7 +153,7 @@ const server = http.createServer((req, res) => {
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboard === 'none' ? undefined
           : { writeText: (t) => { if (clipboard !== 'works') return refuse(clipboard); window.copied.push(t); return Promise.resolve(); } } });
       }, [sheet, clipboard]);
-      await p.goto(base + '/videos/', { waitUntil: 'load' });
+      await p.goto(base + at, { waitUntil: 'load' });
       const press = async (id) => { await p.click(`#${id} .share`); await p.waitForTimeout(60); return p.evaluate((id) => ({ shared: window.shared, copied: window.copied, said: document.querySelector(`#${id} .share-said`).textContent, others: [...document.querySelectorAll('.share-said')].filter((e) => e.textContent).length }), id); };
       return { p, press, close: () => c.close() };
     };
@@ -158,22 +162,22 @@ const server = http.createServer((req, res) => {
     let d = await device(PHONE, 'opens', 'works');
     ok('every video has the button, and the old link is gone', (await d.p.locator('.share:visible').count()) === 7 && !/Link to this video/.test(await d.p.innerText('body')));
     let r; for (const id of ENDS) r = await d.press(id);
-    ok('on a phone it opens the phone\'s own share sheet, with that video\'s name and address', r.shared.length === 7 && r.shared.every((s, i) => s.url === SITE + ENDS[i] && s.title === videos[i].title && Object.keys(s).length === 2) && !r.copied.length, JSON.stringify(r.shared));
+    ok('on a phone it opens the phone\'s own share sheet, with that video\'s name and address', r.shared.length === 7 && r.shared.every((s, i) => s.url === OWN(ENDS[i]) && s.title === videos[i].title && Object.keys(s).length === 2) && !r.copied.length, JSON.stringify(r.shared));
     await d.close();
     d = await device(PHONE, 'AbortError', 'works'); r = await d.press('escort');
     ok('closing the sheet without choosing is left alone', r.shared.length === 1 && !r.copied.length && !r.said, r.said); await d.close();
     d = await device(PHONE, 'NotAllowedError', 'works'); r = await d.press('escort');
-    ok('if the sheet will not open, it copies the address and says so', r.copied[0] === SITE + 'escort' && /^Link copied\./.test(r.said), r.said); await d.close();
+    ok('if the sheet will not open, it copies the address and says so', r.copied[0] === OWN('escort') && /^Link copied\./.test(r.said), r.said); await d.close();
     d = await device(PHONE, 'none', 'works'); r = await d.press('escort');
-    ok('a phone with no share sheet copies it and says so', r.copied[0] === SITE + 'escort' && /^Link copied\./.test(r.said), r.said); await d.close();
+    ok('a phone with no share sheet copies it and says so', r.copied[0] === OWN('escort') && /^Link copied\./.test(r.said), r.said); await d.close();
     for (const clipboard of ['NotAllowedError', 'none']) {
       d = await device(PHONE, 'NotAllowedError', clipboard); r = await d.press('escort');
-      ok(`if it cannot copy either (${clipboard === 'none' ? 'an old browser' : 'refused'}), it shows the address`, r.said === 'Copy this address: ' + SITE + 'escort', r.said);
+      ok(`if it cannot copy either (${clipboard === 'none' ? 'an old browser' : 'refused'}), it shows the address`, r.said === 'Copy this address: ' + OWN('escort'), r.said);
       if (clipboard === 'none') ok('and that still fits the phone', await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await d.close();
     }
     d = await device(COMPUTER, 'opens', 'works'); await d.press('escort'); r = await d.press('implant-care');
-    ok('a computer copies it and says so, under that video only', r.copied.join() === [SITE + 'escort', SITE + 'implant-care'].join() && !r.shared.length && /^Link copied\./.test(r.said) && r.others === 1, JSON.stringify(r)); await d.close();
+    ok('a computer copies it and says so, under that video only', r.copied.join() === [OWN('escort'), OWN('implant-care')].join() && !r.shared.length && /^Link copied\./.test(r.said) && r.others === 1, JSON.stringify(r)); await d.close();
     d = await device({ ...PHONE, javaScriptEnabled: false }, 'opens', 'works');
     ok('without the page\'s script, the plain link is there instead, and no button that would do nothing', (await d.p.locator('.share-link:visible').count()) === 7 && (await d.p.locator('.share:visible').count()) === 0 && (await d.p.locator('[data-code]:visible').count()) === 0); await d.close();
     const landed = [];
@@ -183,7 +187,7 @@ const server = http.createServer((req, res) => {
       if (at.hidden || at.far > 80 || !at.seen) landed.push(`${id} ${JSON.stringify(at)}`);
       await l.close();
     }
-    ok('each address opens with its video on screen, clear of the bar at the top', !landed.length, landed.join(' | '));
+    ok('each address on paper, and each sent before, opens here with its video on screen, clear of the bar at the top', !landed.length, landed.join(' | '));
 
     /* The patient's own phone, pointed at the dentist's screen (30 December 2026). */
     section('Codes to scan');
@@ -198,8 +202,92 @@ const server = http.createServer((req, res) => {
         read.push(`${await scan(await box.screenshot())} ${flat(await box.locator('h2').textContent()) === flat(f.title) ? 'named' : 'not named'}`);
         await box.getByRole('button', { name: 'Close' }).click();
       }
-      ok(`shown on ${name}, all seven scan, each to its own video`, read.join() === videos.map((f) => `${SITE}${f.id} named`).join(), read.join(' | '));
+      ok(`shown on ${name}, all seven scan, each to its video's own page`, read.join() === videos.map((f) => `${OWN(f.id)} named`).join(), read.join(' | '));
       await c.close();
+    }
+
+    /* Google shows a video only from a page that is there for that video, with the video near
+       the top and nothing over it, and the same facts in the page, in its data and in the site
+       map (tests/search.mjs compares the last two). A part of a video has an address too, which
+       ends in ?t= and a number of seconds. */
+    section('Each video\'s own page');
+    for (const f of videos) {
+      const c = await browser.newContext(PHONE), p = await c.newPage(), before = asked.length;
+      p.on('pageerror', (e) => errors.push(e.message));
+      p.on('console', (m) => { if (m.type() === 'error' && !/_vercel\/insights|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+      const resp = await p.goto(`${base}/videos/${f.id}/`, { waitUntil: 'load' }); await p.waitForTimeout(400);
+      const got = await p.evaluate(() => {
+        const q = (s) => document.querySelector(s), all = (s, g) => [...document.querySelectorAll(s)].map(g), flat = (e) => e.textContent.replace(/\s+/g, ' ').trim();
+        const v = q('video'), r = v.getBoundingClientRect(), over = [];
+        for (const x of [.04, .5, .96]) for (const y of [.06, .5, .94]) {
+          const e = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+          if (e !== v && !(x === .5 && y === .5 && e && e.closest('.play'))) over.push(`${x},${y} ${e && e.outerHTML.slice(0, 60)}`);
+        }
+        return { h1: flat(q('h1')), said: flat(q('.len')), n: document.querySelectorAll('video').length, src: v.getAttribute('src'), poster: v.getAttribute('poster'), preload: v.preload, auto: v.autoplay, inline: v.playsInline, over,
+          first: r.top >= q('nav.ostb').getBoundingClientRect().bottom && r.bottom <= innerHeight && r.width > innerWidth * .9, words: all('.words p', (e) => e.textContent), read: q('.words p').offsetHeight > 0 && !q('.words').closest('details'),
+          parts: all('.part', (b) => ({ name: flat(b.querySelector('.name')), at: flat(b.querySelector('.at')), from: +b.dataset.from, high: b.getBoundingClientRect().height })), heads: all('.words h3', flat),
+          told: JSON.parse(q('#page-data').textContent)['@graph'].filter((d) => d['@type'] === 'VideoObject'), desc: q('meta[name="description"]').content, picture: q('meta[property="og:image"]').content,
+          bar: flat(q('nav.ostb [aria-current]')), more: all('.more a', (a) => a.getAttribute('href')), back: q('.back a').getAttribute('href'), leaflet: (q('.video-links a') || { getAttribute() {} }).getAttribute('href'),
+          small: all('.video-links a, .video-links button, .part, .back a, .more a', (e) => e).filter((e) => e.offsetHeight && e.getBoundingClientRect().height < 44).map(flat) };
+      });
+      const m = /(\d+) minutes? (\d+) seconds?/.exec(got.said) || [0, 0, 0], seconds = +m[1] * 60 + +m[2], clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+      ok(`${f.title}: has a page of its own, with the same video, length, leaflet and words`, resp.status() === 200 && got.h1 === flat(f.title) && got.n === 1 && got.src === `/videos/${f.src}` && got.poster === `/videos/${f.poster}` && flat(got.said) === flat(f.said) && got.leaflet === f.link && JSON.stringify(got.words) === JSON.stringify(f.words), JSON.stringify({ ...got, words: got.words.length, told: 0 }));
+      ok(`${f.title}: the whole video is on a phone's first screen, with nothing over it but the play button`, got.first && !got.over.length && got.inline && !got.auto, got.over.join(' | '));
+      ok(`${f.title}: nothing downloads until somebody presses play`, got.preload === 'none' && !asked.slice(before).some((u) => u.endsWith('.mp4')));
+      ok(`${f.title}: its words can be read without pressing anything, and everything to press is big enough`, got.read && !got.small.length, got.small.join(', '));
+      ok(`${f.title}: it sits under Videos, and leads to the other six and to the page of all seven`, got.bar === 'Videos' && got.back === '/videos/' && [...got.more].sort().join() === videos.filter((o) => o !== f).map((o) => `/videos/${o.id}/`).sort().join(), got.more.join(' '));
+      const d = got.told[0] || {};
+      ok(`${f.title}: a search engine is told what the page says`, got.told.length === 1 && d.name === got.h1 && d.description === got.desc && d.contentUrl === SITE + f.src && d.thumbnailUrl.join() === SITE + f.poster && got.picture === SITE + f.poster && d.duration === `PT${m[1]}M${m[2]}S` && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+\d\d:\d\d$/.test(d.uploadDate) && d.creator.name === 'Aiden McCann', JSON.stringify(d).slice(0, 380));
+      ok(`${f.title}: and where each part starts`, got.parts.length > 3 && JSON.stringify(got.parts.map((x) => x.name)) === JSON.stringify(got.heads) && got.parts.every((x, i) => x.at === clock(x.from) && d.hasPart[i].name === x.name && d.hasPart[i].startOffset === x.from && d.hasPart[i].endOffset === (got.parts[i + 1] ? got.parts[i + 1].from : seconds) && d.hasPart[i].url === `${OWN(f.id)}?t=${x.from}`), JSON.stringify(d.hasPart));
+      const missed = [];
+      for (const [i, part] of got.parts.entries()) {
+        await p.locator('.part').nth(i).tap();
+        const at = await p.evaluate(async (from) => {
+          const v = document.querySelector('video'), wait = (test, ms) => new Promise((r) => { const t0 = Date.now(), t = setInterval(() => { if (test() || Date.now() - t0 > ms) { clearInterval(t); r(); } }, 40); });
+          const seen = () => { const r = v.getBoundingClientRect(); return r.top >= document.querySelector('nav.ostb').getBoundingClientRect().bottom - 1 && r.bottom <= innerHeight + 1; };
+          await wait(() => !v.paused && !v.seeking && v.readyState > 2 && v.currentTime > from && v.currentTime < from + 5, 20000);
+          const started = v.currentTime, playing = !v.paused, marked = [...document.querySelectorAll('.part[aria-current]')].map((b) => b.querySelector('.name').textContent).join();
+          await wait(seen, 3000); const inView = seen();
+          v.pause(); await new Promise((r) => { v.addEventListener('seeked', r, { once: true }); v.currentTime = from + .7; setTimeout(r, 8000); }); await new Promise((r) => setTimeout(r, 120));
+          // each part opens on a navy card with its name: more than three quarters of the picture is navy
+          const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 64; c.height = 36; x.drawImage(v, 0, 0, 64, 36);
+          const px = x.getImageData(0, 0, 64, 36).data; let navy = 0; for (let k = 0; k < px.length; k += 4) if (px[k] < 50 && px[k + 1] < 80 && px[k + 2] > 70 && px[k + 2] < 140) navy++;
+          return { started, playing, marked, inView, navy: navy / 64 / 36 };
+        }, part.from);
+        if (!(at.playing && at.started > part.from && at.started < part.from + 5 && at.marked === part.name && at.inView && at.navy > .75)) missed.push(`${part.name} ${JSON.stringify(at)}`);
+      }
+      ok(`${f.title}: pressing any of its ${got.parts.length} parts plays from that part's title, marks it, and brings the video into view`, !missed.length, missed.join(' | '));
+      const part = got.parts[2];
+      await p.goto(`${base}/videos/${f.id}/?t=${part.from}`, { waitUntil: 'load' });
+      const line = p.locator('.video-from'), told = (await line.isVisible()) && flat(await line.textContent());
+      await p.locator('.play').tap();
+      const t = await p.evaluate(async (from) => { const v = document.querySelector('video'); for (let i = 0; i < 400 && !(v.currentTime > from + .3); i++) await new Promise((r) => setTimeout(r, 50)); return v.currentTime; }, part.from);
+      ok(`${f.title}: an address for a part says so, and play starts there`, told === `Press play to start from \u201c${part.name}\u201d, at ${part.at}.` && t > part.from && t < part.from + 5 && !(await line.isVisible()), `${told} then ${t}`);
+      await c.close();
+      const s = await device(PHONE, 'opens', 'works', `/videos/${f.id}/`), sent = await s.press(f.id);
+      await s.p.click('[data-code]'); const read = await scan(await s.p.locator('#code-box').screenshot());
+      ok(`${f.title}: sharing it, and its code, both give this page`, sent.shared.length === 1 && sent.shared[0].url === OWN(f.id) && sent.shared[0].title === f.title && read === OWN(f.id), `${JSON.stringify(sent.shared)} ${read}`);
+      await s.close();
+    }
+    {
+      const c = await browser.newContext(COMPUTER), p = await c.newPage(); await p.goto(`${base}/videos/wisdom-tooth-day/`, { waitUntil: 'load' });
+      const r = await p.locator('video').boundingBox(), playing = () => p.evaluate(async () => { const v = document.querySelector('video'); for (let i = 0; i < 200 && !(v.currentTime > .4); i++) await new Promise((x) => setTimeout(x, 50)); await new Promise((x) => setTimeout(x, 400)); return !v.paused && v.currentTime > .4 && v.controls; });
+      ok('on a computer the video is large, and all of it is on the first screen', r.width >= 800 && r.y + r.height <= 800, JSON.stringify(r));
+      await p.mouse.click(r.x + r.width * .1, r.y + r.height * .15);
+      ok('pressing the picture beside the button plays it too', await playing());
+      await p.reload({ waitUntil: 'load' }); await p.focus('.play'); await p.keyboard.press('Enter');
+      ok('and so does the keyboard, which moves on to the video', (await playing()) && await p.evaluate(() => document.activeElement.tagName === 'VIDEO'));
+      // a lost connection: the part that was pressed is not forgotten
+      let down = true; await p.reload({ waitUntil: 'load' }); await p.route('**/*.mp4', (q) => (down ? q.abort() : q.fallback()));
+      await p.locator('.part', { hasText: 'When to phone us' }).click(); await p.locator('.video-sorry').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+      const said = await p.isVisible('.video-sorry') && await p.isVisible('.play'); down = false; await p.click('.play');
+      const at = await p.evaluate(async () => { const v = document.querySelector('video'); for (let i = 0; i < 400 && !(v.currentTime > 161.3); i++) await new Promise((x) => setTimeout(x, 50)); return v.currentTime; });
+      ok('if the connection drops, it says so, and then plays from the part that was pressed', said && at > 161 && at < 166 && !(await p.isVisible('.video-sorry')), `${said} ${at}`);
+      for (const t of ['0', '99999', 'abc', '209']) { await p.goto(`${base}/videos/wisdom-tooth-day/?t=${t}`, { waitUntil: 'load' }); if (await p.isVisible('.video-from')) errors.push(`?t=${t} was taken as a part`); }
+      await c.close();
+      const n = await browser.newContext({ ...PHONE, javaScriptEnabled: false }), q = await n.newPage(); await q.goto(`${base}/videos/escort/`, { waitUntil: 'load' });
+      ok('without the page\'s script, the browser\'s own controls and the words are there, and no button that would do nothing', (await q.locator('video[controls]').count()) === 1 && (await q.locator('.words p').first().isVisible()) && (await q.locator('main button:visible').count()) === 0);
+      await n.close();
     }
 
     section('Around it');
@@ -207,12 +295,15 @@ const server = http.createServer((req, res) => {
       const [p, id] = f.link.split('#'); const l = await ctx.newPage(); await l.goto(base + p, { waitUntil: 'load' });
       ok(`${f.title}: its leaflet link lands on a leaflet`, (await l.locator('article.leaflet#' + id).count()) === 1, f.link); await l.close();
     }
-    const data = JSON.parse(await page.textContent('script[type="application/ld+json"]:not(#page-data)'));
-    ok('search engines are told about the same seven videos', data.length === 7 && data.every((d, i) => d['@type'] === 'VideoObject' && d.contentUrl.endsWith('/videos/' + videos[i].src) && d.thumbnailUrl.endsWith('/videos/' + videos[i].poster)));
+    ok('each title opens that video\'s own page', JSON.stringify(await page.$$eval('section.video h2 a', (a) => a.map((x) => x.getAttribute('href')))) === JSON.stringify(videos.map((f) => `/videos/${f.id}/`)));
+    ok('a search engine is sent to those, and not told about seven videos here', !/VideoObject/.test(fs.readFileSync(path.join(ROOT, 'videos/index.html'), 'utf8')));
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 700 });
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       ok(`it fits a phone ${width} wide`, over <= 0, `${over} too wide`);
+      const wide = [], own = await ctx.newPage(); await own.setViewportSize({ width, height: 700 });
+      for (const f of videos) { await own.goto(`${base}/videos/${f.id}/`, { waitUntil: 'load' }); const o = await own.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); if (o > 0) wide.push(`${f.id} ${o}`); }
+      ok(`and so does each video's own page`, !wide.length, wide.join(', ')); await own.close();
     }
     const small = await page.$$eval('section.video summary, .video-links a, .video-links button', (all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent));
     ok('everything to press is big enough for a thumb', !small.length, small.join(', '));

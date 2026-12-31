@@ -696,9 +696,27 @@ const UTILITY = [
       // the index must come before the pictures, or a phone downloads the whole video before it starts
       if (f.endsWith(".mp4") && !(b.indexOf("moov") > 0 && b.indexOf("moov") < b.indexOf("mdat"))) problems.push(`Patient information videos: ${f} will not start until it has all downloaded (make it with -movflags +faststart).`);
     }
+    /* Each video's own page (31 December 2026): Google shows a video only from a page
+       like this. It is under the bar's Videos entry, and plays what /videos/ plays. */
+    const cards = [...html.matchAll(/<section class="card video" id="([a-z-]+)"[\s\S]*?<\/section>/g)];
+    const own = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => fs.statSync(path.join(dir, f)).isDirectory()) : [];
+    if (!cards.length) problems.push("Patient information videos: no video cards found on /videos/.");
+    for (const d of own) if (!cards.some((c) => c[1] === d)) problems.push(`Patient information videos: /videos/${d}/ has no video on /videos/. Leaflets on paper and links already sent open /videos/#${d}.`);
+    for (const [card, id] of cards) {
+      const name = `Video page /videos/${id}/`, page = read(path.join(dir, id, "index.html"));
+      const plays = (s) => (s.match(/<video src="(?:\/videos\/)?([^"]+)" poster="(?:\/videos\/)?([^"]+)"/) || []).slice(1).join(" ");
+      if (!page) { problems.push(`${name}: is missing.`); continue; }
+      if (!card.includes(`href="/videos/${id}/"`)) problems.push(`${name}: /videos/ has no link to it.`);
+      checkBar(name, navBar(page), "/videos/");
+      if (!/<footer class="osft">/.test(page)) problems.push(`${name}: has no site footer.`);
+      if (sitemap && !sitemap.includes(`https://oralsurgeryassess.com/videos/${id}/<`)) problems.push(`${name}: is not in sitemap.xml.`);
+      if (/serviceWorker\s*\.\s*register/.test(stripComments(page))) problems.push(`${name}: registers a service worker; content pages have none.`);
+      if ((page.match(/<video /g) || []).length !== 1 || !plays(card) || plays(page) !== plays(card)) problems.push(`${name}: must play one video, the same file as /videos/ plays.`);
+      if (/mailto:|contact@oralsurgeryassess\.com/i.test(page)) problems.push(`${name}: gives the email address. Link to /privacy/#contact instead, where patients are told to phone first.`);
+    }
     if (total > 80e6) problems.push(`Patient information videos: the folder holds ${(total / 1e6).toFixed(0)} MB. Keep it under 80 MB: the free hosting plan allows 100 MB for the whole site.`);
   }
-  notes.push("Content pages (patient leaflets, patient information videos, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
+  notes.push("Content pages (patient leaflets, patient information videos and the page for each, about, terms, privacy): full bar, footer, sitemap, headers, no worker");
 }
 
 /* --- the copy GitHub publishes ------------------------------------------------

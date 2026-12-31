@@ -303,7 +303,9 @@ jobs:
         run: |
           fail=0
           for p in "/" "/googleabf8fb40dfe1f89e.html" "/third-molar/" "/sedation/" "/local-anaesthetic/" "/asa-assessment/" \
-                   "/anticoagulants/" "/mronj/" "/endocarditis/" "/extraction-problems/" "/aftercare/" "/videos/" "/about/" "/terms/" "/privacy/"; do
+                   "/anticoagulants/" "/mronj/" "/endocarditis/" "/extraction-problems/" "/aftercare/" "/videos/" \
+                   "/videos/iv-sedation/" "/videos/escort/" "/videos/wisdom-tooth-options/" "/videos/wisdom-tooth-day/" \
+                   "/videos/implant-options/" "/videos/implant-day/" "/videos/implant-care/" "/about/" "/terms/" "/privacy/"; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$p")
             if [ "$code" = "200" ]; then
               echo "ok    $p  $code"
