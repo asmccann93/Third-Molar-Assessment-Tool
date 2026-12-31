@@ -57,6 +57,11 @@ for (const p of PUBLIC) {
 ok('the About page has a section on the author', /<section class="about-author" id="author">[\s\S]*?Bachelor of Dental Surgery/.test(read('about/index.html')));
 for (const f of PRIVATE) { const s = read(f); ok(`${f}: kept out of search results`, /<meta name="robots" content="noindex, nofollow"/.test(s) && !s.includes('id="page-data"')); }
 
+// Google checks from time to time that this file is still there. Without it, Aiden loses
+// the site's page in Google Search Console, and nothing on the site shows that he has.
+const PROOF = 'googleabf8fb40dfe1f89e.html';
+ok('the file that proves to Google whose site this is', read(PROOF) === `google-site-verification: ${PROOF}`);
+
 // The four tools whose pages are drawn by script say what they are in the page itself.
 for (const t of ['third-molar', 'sedation', 'local-anaesthetic', 'asa-assessment']) {
   const s = read(`${t}/index.html`), b = (/<section class="abt"[\s\S]*?<\/section>/.exec(s) || [''])[0], words = b.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length;
