@@ -212,6 +212,19 @@ const server = http.createServer((req, res) => {
     ok('dental teams are asked not to send patient details', /please do not send anything that identifies a patient/.test(await page.textContent('body')));
     ok('it says what emails are used for and how long they are kept', /Emails are used only to answer you, and kept only as long as that takes\./.test(await page.textContent('body')));
 
+    /* 31 December 2026. Edge checks spelling online by default, and Chrome does if
+       asked, so what is typed goes to Microsoft or Google. Asked of the browser, not
+       of the page's text: this is the answer it acts on. */
+    section('What is typed stays in the browser');
+    for (const [name, where] of [['sedation', '/sedation/'], ['third molar', '/third-molar/']]) {
+      await page.goto(base + where);
+      const said = await page.evaluate(() => {
+        const make = (tag, more) => { const e = Object.assign(document.createElement(tag), more || {}); document.body.append(e); const r = [e.spellcheck, 'writingSuggestions' in e ? e.writingSuggestions : 'false']; e.remove(); return r.join(); };
+        return [make('textarea'), make('input', { type: 'text' }), make('div', { contentEditable: 'true' })].join(' ');
+      });
+      ok(`${name}: the browser will not send typed words to be checked`, said === 'false,false false,false false,false', said);
+    }
+
     section('Not found');
     const nf = await page.goto(base + '/no-such-page/', { waitUntil: 'load' });
     ok('a missing page gets the branded 404', nf.status() === 404 && /That page isn.t here/.test(await page.textContent('body')));

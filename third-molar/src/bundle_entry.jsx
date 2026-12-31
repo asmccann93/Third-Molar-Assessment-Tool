@@ -758,7 +758,7 @@ const SM_IMPACTED = "smImpacted";
 /* Used only to keep the page and its PDF maker from the same release. It is no longer
    shown (30 December 2026): what a clinician needs to know is when the guidance was
    last checked, and a record needs the day the tool last changed. */
-const APP_VERSION = "1.13.1";
+const APP_VERSION = "1.13.2";
 /* The day the UK guidance below was last read against this tool. Change it only when
    that has been done again. */
 const CHECKED = "30 December 2026";
@@ -3870,7 +3870,7 @@ function ReferralPanel({ base, value, onChange }) {
         value={value.text}
         onChange={(e) => { setSaid(""); onChange({ ...value, text: e.target.value }); }}
         rows={20}
-        spellCheck
+        spellCheck={false}
         style={{ width: "100%", boxSizing: "border-box", fontFamily: sans, fontSize: 16 /* under 16 an iPhone zooms the page in */, lineHeight: 1.5, color: ink, background: "#FBFCFE", border: `1.5px solid ${border}`, borderRadius: 8, padding: "12px 14px", resize: "vertical" }}
       />
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 14px", marginTop: 12 }}>

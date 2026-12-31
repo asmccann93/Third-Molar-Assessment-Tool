@@ -747,6 +747,22 @@ const UTILITY = [
   if (fs.existsSync(path.join(root, ".nojekyll"))) problems.push("GitHub copy: a .nojekyll file makes GitHub ignore _config.yml and publish everything at github.io, with no sign-in. Delete it.");
 }
 
+/* --- 7. what is typed about a patient stays in the browser ------------------
+   Since 31 December 2026. Microsoft Edge checks spelling online by default, and
+   Chrome does if asked: whatever is typed is sent to Microsoft or Google. Edge's
+   text prediction sends it too. These pages say that nothing entered is sent to
+   anyone, so they ask the browser for neither, on the opening tag, which every
+   box on the page follows. A box may not turn it back on. */
+for (const [name, dir] of [["Sedation", "sedation"], ["Third Molar", "third-molar"], [GATED.name, "ai-notes"], ["Staff accounts", "ai-notes/admin"]]) {
+  const page = read(path.join(root, dir, "index.html"));
+  if (!page) { notes.push(`${name}: not present in this tree, spell-check setting skipped`); continue; }
+  const tag = (page.match(/<html[^>]*>/) || [""])[0];
+  for (const want of ['spellcheck="false"', 'writingsuggestions="false"']) {
+    if (!tag.includes(want)) problems.push(`${name}: the opening html tag has no ${want}, so a browser may send what is typed about a patient to an online spell checker.`);
+  }
+  if (/spellcheck\s*=\s*["']?true|spellCheck:\s*(!0|true)|\.spellcheck\s*=\s*true/.test(page)) problems.push(`${name}: a box turns the browser's spell check back on.`);
+}
+
 /* --- report --- */
 checkHubWorker().then(report, (err) => {
   problems.push(`Hub sw.js check crashed: ${err && err.stack}`);

@@ -149,6 +149,11 @@ let PREFS = { style: 'shorthand', phrases: [
     await page.waitForSelector('#draft:not(.hidden)', { timeout: 60000 });
     await page.waitForTimeout(500);
     ok('a genuinely encoded recording drafts', await page.$eval('#fields', (e) => e.textContent.includes('Surgical removal')));
+    /* 31 December 2026. Edge checks spelling online by default: what is typed goes to
+       Microsoft. Asked of the browser, for every part of a real note that can be typed in. */
+    const typed = await page.$$eval('#fields [contenteditable], #fields input, #fields textarea, #ask-input, #referral-context',
+      (all) => all.filter((e) => e.isContentEditable || 'value' in e).map((e) => [e.spellcheck, e.writingSuggestions].join()));
+    ok('nothing typed into the note is sent to an online spell checker', typed.length > 10 && typed.every((t) => t === 'false,false'), typed.length + ' ' + [...new Set(typed)].join(' | '));
     ok('asking for shorthand', extracts.length === 1 && extracts[0].style === 'shorthand', JSON.stringify(extracts.map((x) => x.style)));
     ok('with the F8 pause reported to the drafting prompt, as a pause from the button is',
       Array.isArray(extracts[0].pauses) && extracts[0].pauses.length === 1 && extracts[0].pauses[0].forS >= 1 || /"pauses":\[\{/.test(JSON.stringify(extracts[0])),

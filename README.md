@@ -148,7 +148,7 @@ connection, tool by tool.
 
 ## The checks
 
-`site-check.js` exists because three failure modes here are silent — the site
+`site-check.js` exists because four failure modes here are silent — the site
 looks fine and the damage appears later on someone else's device.
 
 1. **`index.html` changed, cache name didn't.** Installed browsers keep serving
@@ -157,6 +157,12 @@ looks fine and the damage appears later on someone else's device.
    that page only.
 3. **AI Notes leaking into a public switcher, or starting to persist data.**
    Checked in the inverse direction from the others — see below.
+4. **What is typed about a patient going to an online spell checker.** Microsoft
+   Edge sends typed text to Microsoft by default, and Chrome sends it to Google if
+   asked. AI Notes, its accounts page, Sedation and Third Molar switch this off on
+   the opening `<html>` tag (`spellcheck="false" writingsuggestions="false"`), which
+   every box on the page follows. Give any new page that takes patient details the
+   same tag, and add it to the list in check 7.
 
 CI runs the same script on every push, plus a git-history cache comparison. A
 daily canary job hits production and asserts the five public tools return 200 and
