@@ -129,7 +129,8 @@ section('Numbness');
   ui.one('when', 'late'); ui.one('back', 'yes'); ok('a month or more, even if improving: refer now', ui.head() === 'Refer to a specialist unit now', ui.head());
   ok('the nerves by name', /inferior alveolar nerve/.test(ui.result()) && /lingual nerve/.test(ui.result()) && !/tongue nerve|dental nerve/i.test(ui.result()));
   ok('tests, and the other side', /Test light touch, sharp and blunt, and two-point discrimination, and compare the other side/.test(ui.sec('Examine and record')));
-  ok('open with the patient, and sorry', /that you are sorry/.test(ui.sec('Tell the patient')));
+  // Aiden asked on 31 December 2026 for this line to say only that. Do not add to it without asking him.
+  ok('tell the patient what has happened, and no more than that', /what has happened/.test(ui.sec('Tell the patient')) && !/sorry|what will happen next|Record what you said/i.test(ui.result()));
   ui.one('when', 'early'); ui.tick('burn'); ok('burning or painful: refer now, whatever else', ui.head() === 'Refer to a specialist unit now');
   ui.tick('press'); ok('a root on the nerve: urgently, by phone', ui.head() === 'Refer urgently, by phone' && ui.level() === 'stop' && /A root or a piece of bone/.test(ui.sec('Why it cannot wait')) && !/has been cut/.test(ui.result()));
   ui.tick('cut'); ok('a cut nerve too', /cut may need to be repaired/.test(ui.sec('Why it cannot wait')));
