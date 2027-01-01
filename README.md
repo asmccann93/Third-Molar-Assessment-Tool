@@ -23,11 +23,16 @@ Developed by Aiden McCann.
 /videos/                Patient information videos  index.html + seven .mp4 and .jpg files
 /videos/<id>/           One video on a page of its own (seven)  index.html
 /implant/               Implant Case Assessment — PREVIEW, passcode-gated, author only
+/audit/                 Complication Audit — sign-in gated, admins only
 /ai-notes/              AI Notes  — PRIVATE, sign-in gated
 /ai-notes/admin/        Staff accounts — admins only (add, new setup link, disable, delete)
 /ai-notes/setup/        One-time account setup from a setup link — open, no session
-/api/                   Serverless routes, AI Notes only (auth, account, users,
-                        transcribe, extract; _-prefixed files are helpers)
+/api/                   Serverless routes on Vercel: sign-in, accounts and settings
+                        (_-prefixed files are helpers). Nothing about a patient is
+                        sent to any of them
+/aws/                   The server on AWS, in London: AI Notes' recordings, transcripts
+                        and notes, and the audit's cases, go there and nowhere else.
+                        See aws/README.md
 /fonts/                 Self-hosted IBM Plex + Source Serif
 middleware.js           Edge gate for /ai-notes/, /implant/ and /api/
 vercel.json             Headers and function limits, path-scoped
@@ -193,7 +198,7 @@ Not linked from anywhere. Passcode-gated. Governed by `DPIA-AI-Notes.md`.
 - **Checklist while recording.** The recording screen lists the topics the
   checklist will look for, from `/api/checklist`.
 - **Record more.** Up to three recordings per consultation (`CFG.MAX_PARTS`).
-  `/api/extract` accepts `{ parts: [...] }`; later recordings get speaker labels
+  `/extract` accepts `{ parts: [...] }`; later recordings get speaker labels
   `R2-S1`, `R3-S1`… and a `[SEPARATE RECORDING n of m]` line so dictation and
   speaker identity never carry across. A failed extra recording can be retried
   or dropped without losing the existing note.
@@ -266,7 +271,7 @@ Not linked from anywhere. Passcode-gated. Governed by `DPIA-AI-Notes.md`.
   a CHI/NHS-shaped number or a full date (dental periods such as 3/12 are
   fine). Nothing about a phrase is sent to the model.
 - **Note style.** `sentences` (the prompt exactly as before, byte for byte) or
-  `shorthand` (C/O, O/E, MH, LA …), per clinician. `/api/extract` takes
+  `shorthand` (C/O, O/E, MH, LA …), per clinician. `/extract` takes
   `style`; anything unknown drafts in sentences. Shorthand replaces one line
   of the STYLE section and states that it changes wording, never content: no
   dropped negatives, NAD only where said, patient questions verbatim. Patient
@@ -316,24 +321,39 @@ Not linked from anywhere. Passcode-gated. Governed by `DPIA-AI-Notes.md`.
 
 ### Routes
 
-| Route | Runtime | Purpose |
+Recordings, transcripts, notes and the audit's cases go to the server on AWS
+(`aws/README.md`), whose agreement covers health data. None of it may be sent to Vercel.
+The two pages show the server a pass, which they get from `/api/pass` and which lasts ten
+minutes. `site-check.js` fails if either asks this site for anything outside a short list,
+or if any of the work comes back to `api/`.
+
+| On AWS | Purpose |
+|---|---|
+| `/transcribe` | Speechmatics batch proxy, diarised. Submits, polls, returns turns, deletes the job. |
+| `/extract` | Bedrock, signed by hand. Transcript in, structured note out. |
+| `/forget` | Deletes a job at Speechmatics as the page closes. |
+| `/audit` | The complication audit's cases, for an admin: reads them and saves them. |
+| `/health` | Which version is running, and whether AWS is keeping copies. |
+
+| On Vercel | Runtime | Purpose |
 |---|---|---|
 | `/api/auth` | Node | Email + password (or, while `APP_USERS` is set, a passcode) in, signed session cookie out. **Ungated** — otherwise there is no way to log in. Same-origin JSON only. |
 | `/api/account` | Node | Account setup from a one-time setup link. **Ungated**; the invite token is the key. |
 | `/api/users` | Node | The admin page's API: list, add, new setup link, disable, enable, role, delete. Admins only. |
-| `/api/transcribe` | Node | Speechmatics batch proxy, diarised. Submits, polls, returns turns, deletes the job. |
-| `/api/extract` | Node | AWS Bedrock invocation, SigV4 signed by hand. Transcript in, structured note out. |
+| `/api/pass` | Node | GET: the public key passes are checked with (**ungated**, not a secret). POST: a ten-minute pass for whoever is signed in. |
+| `/api/audit`, `/api/keepalive` | Node | The audit's old store, read only, and what keeps it from being deleted. Both go when it is closed: `aws/README.md`. |
 | `/api/checklist` | Node | GET only. The "not said" checklist topics for a consult type, shown on screen while recording. No patient data in or out. |
 | `/api/layouts` | Node | POST only. Saves one note layout for one consult type onto the signed-in clinician's account. Read back with `/api/auth`. |
 | `/api/prefs` | Node | POST only. Saves the clinician's phrases, note style and floating-recorder setting onto their account. Read back with `/api/auth`. |
 | `api/_session.mjs` | shared | HMAC session tokens. Underscore prefix keeps it off the route table. |
 | `api/_store.mjs` | shared | Staff accounts, read side (Edge-safe): the store, its cache, and `resolveSession`, the one "is this session still good?" check. |
 | `api/_accounts.mjs` | Node | Passwords (scrypt), epochs, invites, in-memory throttles, store writes. |
-| `api/_prompt.mjs` | shared | The extraction prompt. The file that gets iterated. |
+| `api/_pass.mjs` | shared | Makes and checks passes. Packed with the AWS server too. |
+| `api/_prompt.mjs` | shared | The extraction prompt. The file that gets iterated. Packed with the AWS server too. |
 
 `middleware.js` gates `/ai-notes/` and `/api/` and nothing else. It returns 401
 with an inline passcode form for navigations and 401 JSON for API requests.
-`/api/auth` and `/ai-notes/sw.js` are explicitly open.
+`/api/auth`, `/api/pass` and `/ai-notes/sw.js` are explicitly open.
 
 ### Staff accounts
 
@@ -382,11 +402,13 @@ otherwise runs the same code against the same keys on a URL nobody is watching.
 | `APP_USERS` | Per-user passcodes as `AM:passcode,SM:passcode,NOC:passcode`. The initials are how the tool identifies who is signed in. Each passcode a passphrase, not four digits — the throttle is per warm instance and will not stop a determined guesser. |
 | `IMPLANT_USERS` | Who may open `/implant/`, on top of a valid passcode: initials from `APP_USERS`, commas between (`AM`). **Unset means closed to everyone.** Anyone else signed in gets a 403 page saying it is not available to them. |
 | `APP_PASSCODE` | **Do not set.** The old shared code. No longer honoured by `api/auth.mjs` (since 19 September 2026); if it is set, it is ignored and the function log says so. Deleted from Vercel on 17 September 2026. |
-| `SESSION_SECRET` | Signs the session cookie. `openssl rand -hex 32`. |
-| `SPEECHMATICS_API_KEY` | |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | IAM user scoped to `bedrock:InvokeModel` only. |
-| `AWS_REGION` | `eu-west-2`. |
-| `BEDROCK_MODEL_ID` | A leading `eu.` is a cross-region inference profile — EU-wide, not London-only. That changes the data residency claim in the DPIA. |
+| `SESSION_SECRET` | Signs the session cookie, and makes the key that signs passes. `openssl rand -hex 32`. |
+
+The Speechmatics key is on AWS, not here, and there are no AWS keys anywhere: the
+server is given its own by AWS (`aws/README.md`). `SPEECHMATICS_API_KEY`,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `BEDROCK_MODEL_ID` and
+`DATA_RESIDENCY` are not used here any more, and should be deleted if they are still in
+Vercel.
 
 `.env.example` lists these with no values. **This repo is public**, so never put
 a real `.env` in an upload folder — `.gitignore` protects `git add`, not the web
@@ -399,6 +421,8 @@ uploader.
 3. Redeploy — environment changes do not take effect until the next deployment.
 4. Confirm `/ai-notes/` still unlocks and a test recording still completes.
 5. Only then revoke the old key.
+
+The Speechmatics key is changed in AWS instead: see `aws/README.md`.
 
 Rotating `SESSION_SECRET` invalidates every live session immediately, which is
 the intended behaviour if a device is lost.
@@ -423,9 +447,14 @@ adding it there would fail every time the page is edited.
 ### Testing
 
 ```
-node tests/integration.mjs      # 94 assertions — API handlers
-node tests/page.mjs             # 88 assertions — the page (needs: npm i jsdom)
-node tests/build-eval.mjs       # 13 assertions — rebuilds the prompt evaluator
+node tests/integration.mjs      # the handlers: sign-in, transcription, drafting
+node tests/aws.mjs              # the server on AWS: passes, tickets, its set-up file
+node tests/audit-api.mjs        # where the audit's cases are kept
+node tests/page.mjs             # the page (needs: npm i jsdom)
+node tests/build-eval.mjs       # rebuilds the prompt evaluator
+node tests/aws-browser.cjs      # a whole appointment, and the audit, in Chrome, with
+                                # stand-ins for Vercel and AWS; asks whether anything
+                                # about a patient reached Vercel
 ```
 
 The third molar tool is checked separately, and by browser rather than jsdom,

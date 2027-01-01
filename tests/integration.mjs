@@ -44,10 +44,27 @@ function mockReq({ method = 'POST', url = '/api/x', headers = {}, body = null } 
   return req;
 }
 
+// The server on AWS asks two questions before it works: the site, for the key that
+// passes are checked with, and AWS, whether it is keeping copies. Answered here for
+// every test, honestly, and kept out of what a test counts. tests/aws.mjs asks what
+// happens when either goes wrong.
+async function askedByAws(url) {
+  if (url === 'https://oralsurgeryassess.com/api/pass') {
+    const { default: passRoute } = await import('../api/pass.mjs');
+    const r = mockRes();
+    await passRoute(mockReq({ method: 'GET', url: '/api/pass' }), r);
+    return { status: r.statusCode, body: r.body };
+  }
+  if (url === 'https://bedrock.eu-west-2.amazonaws.com/logging/modelinvocations') return { status: 200, body: {} };
+  return null;
+}
+
 // Records every call so we can assert on what was NOT called as well as what was.
 function stubFetch(handler) {
   const calls = [];
   globalThis.fetch = async (url, opts = {}) => {
+    const known = await askedByAws(String(url));
+    if (known) return { ok: known.status === 200, status: known.status, json: async () => known.body, text: async () => JSON.stringify(known.body) };
     const entry = { url: String(url), method: (opts.method || 'GET').toUpperCase() };
     calls.push(entry);
     const res = await handler(entry, opts);
@@ -90,10 +107,10 @@ async function testTranscribe() {
   // A job now belongs to the session that submitted it, proved by a signed
   // ticket rather than anything stored. Requests without one are refused.
   process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'secret-for-tests';
-  const { mintJobTicket } = await import('../api/_session.mjs');
-  const ticketFor = async (id) => mintJobTicket(process.env.SESSION_SECRET, id, null);
   process.env.SPEECHMATICS_API_KEY = 'test-key';
-  const { default: handler } = await import('../api/transcribe.mjs');
+  const { mintTicket } = await import('../aws/_ticket.mjs');
+  const ticketFor = async (id) => mintTicket(id, null);
+  const { default: handler } = await import('../aws/transcribe.mjs');
 
   // --- happy path ---
   let calls = stubFetch(async (c) => {
@@ -211,7 +228,7 @@ async function testTranscribe() {
     await handler(mockReq({ headers: { 'content-type': 'audio/webm' }, body: M4A(5000) }), res);
     Date.now = realNow; console.warn = quiet;
     ok('a status check that keeps failing transiently hands the job back as pending',
-      res.statusCode === 202 && res.body?.jobId === 'jobB' && /^[a-f0-9]{64}$/.test(res.body?.ticket || ''),
+      res.statusCode === 202 && res.body?.jobId === 'jobB' && /^-\.[a-f0-9]{64}$/.test(res.body?.ticket || ''),
       `${res.statusCode} ${JSON.stringify(res.body).slice(0, 80)}`);
     ok('and does NOT delete it: the client is coming back for it',
       !calls.some((c) => c.method === 'DELETE'));
@@ -239,9 +256,8 @@ async function testTranscribe() {
     ok('after a 40 s upload and submit, the job is handed back as pending at once',
       res.statusCode === 202 && res.body?.jobId === 'jobSlow' && checks === 1 && realNow() - t0 < 2000,
       `${res.statusCode}, ${checks} checks, ${realNow() - t0} ms`);
-    const { config: tconfig } = await import('../api/transcribe.mjs');
-    ok('and the function\'s ceiling leaves room above the budget for the upload itself',
-      tconfig.maxDuration >= 120, String(tconfig.maxDuration));
+    const allowed = Number((/^      Timeout: (\d+)$/m.exec(readFileSync(new URL('../aws/template.yaml', import.meta.url), 'utf8')) || [])[1]);
+    ok('and the function\'s ceiling leaves room above the budget for the upload itself', allowed >= 120, String(allowed));
   }
 
   // A permanent answer is still final, and still cleaned up.
@@ -424,8 +440,6 @@ async function testTranscribe() {
   ok('missing key fails closed, no payload logged', res.statusCode === 500 && res.body?.error === 'server_misconfigured');
   process.env.SPEECHMATICS_API_KEY = saved;
 
-  ok('no-store set on every response', res.headers['cache-control']?.includes('no-store'));
-
   // --- region: the hostname IS the DPIA (§2.7 records EU1) -------------------
   calls = stubFetch(async (c) => {
     if (c.method === 'POST' && c.url.endsWith('/jobs')) return { status: 201, body: { id: 'jobR' } };
@@ -441,7 +455,7 @@ async function testTranscribe() {
     calls.map((c) => c.url).join(' '));
 
   process.env.SPEECHMATICS_API_BASE = 'https://asr.api.speechmatics.com/v2';   // the old unregioned host
-  const { default: nonEu } = await import('../api/transcribe.mjs?base=legacy');
+  const { default: nonEu } = await import('../aws/transcribe.mjs?base=legacy');
   calls = stubFetch(async () => ({ status: 201, body: { id: 'mustnot' } }));
   res = mockRes();
   await nonEu(mockReq({ headers: { 'content-type': 'audio/ogg' }, body: OGG(5000) }), res);
@@ -550,16 +564,10 @@ async function testTranscribe() {
   ok('the prompt tells the model not to itemise checklist items in its own gaps',
     /Do not itemise individual missing risks or alternatives here/.test(sysNoDup));
 
-  // This used to pin 60 as "the Hobby plan cap". Vercel's limits have since
-  // risen (300 s with Fluid compute), and api/extract.mjs has deployed at 120
-  // on this very project throughout. The invariant worth pinning is that the
-  // transcription ceiling never exceeds one already proven to deploy here — a
-  // value the plan refused would fail the build and silently block every later
-  // deploy.
-  const { config: fnConfig } = await import('../api/transcribe.mjs');
-  const { config: exConfig } = await import('../api/extract.mjs');
-  ok('the transcription ceiling is no higher than drafting\'s, which is known to deploy on this plan',
-    fnConfig?.maxDuration <= exConfig?.maxDuration, `${fnConfig?.maxDuration} vs ${exConfig?.maxDuration}`);
+  // A long consultation on the Full length can take more than two minutes to draft,
+  // and extract.mjs starts no retry after 120 s, so that one has time to finish.
+  const allowed = Number((/^      Timeout: (\d+)$/m.exec(readFileSync(new URL('../aws/template.yaml', import.meta.url), 'utf8')) || [])[1]);
+  ok('the server is given 300 seconds', allowed === 300, String(allowed));
 }
 
 /* ================================================================
@@ -572,7 +580,7 @@ async function testExtract() {
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
   process.env.AWS_REGION = 'eu-west-2';
-  const { default: handler } = await import('../api/extract.mjs');
+  const { default: handler } = await import('../aws/extract.mjs');
   const { FIELDS } = await import('../api/_prompt.mjs');
 
   const goodNote = Object.fromEntries(FIELDS.map(([k]) => [k, 'Recorded.']));
@@ -1101,7 +1109,7 @@ async function testExtract() {
   // a path that fetch then normalises before sending, and the signature fails.
   const savedModel2 = process.env.BEDROCK_MODEL_ID;
   process.env.BEDROCK_MODEL_ID = 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0';
-  const { default: datedHandler } = await import('../api/extract.mjs?dated=1');
+  const { default: datedHandler } = await import('../aws/extract.mjs?dated=1');
   calls = bedrockReturning(JSON.stringify(goodNote));
   res = mockRes();
   await datedHandler(mockReq({ body: { turns } }), res);
@@ -1161,7 +1169,7 @@ async function testExtract() {
 
   // --- a busy or briefly unavailable service is retried (21 September 2026) ---
   {
-    const ex = await import('../api/extract.mjs');
+    const ex = await import('../aws/extract.mjs');
     ex._retry.sleepMs = 0;
     const seq = (codes) => { let i = 0; return stubFetch(async () => {
       const c = codes[Math.min(i++, codes.length - 1)];
@@ -1236,7 +1244,6 @@ async function testExtract() {
       }
     }
     ex._retry.sleepMs = null;
-    ok('the function has room for a long draft and its retries (300 s)', ex.config.maxDuration === 300, String(ex.config.maxDuration));
   }
 
   // --- truncated at max_tokens ---
@@ -1338,7 +1345,7 @@ async function testExtract() {
   ok('GET refused', res.statusCode === 405);
 
   // --- residency guard ---
-  const { checkResidency } = await import('../api/extract.mjs');
+  const { checkResidency } = await import('../aws/extract.mjs');
   const R = (m, r, p) => checkResidency(m, r, p);
 
   t2('eu policy accepts an eu. profile', R('eu.anthropic.claude-sonnet-4-5-20250929-v1:0', 'eu-west-2', 'eu') === null);
@@ -1353,7 +1360,7 @@ async function testExtract() {
   process.env.DATA_RESIDENCY = 'eu';
   const savedModel = process.env.BEDROCK_MODEL_ID;
   process.env.BEDROCK_MODEL_ID = 'us.anthropic.claude-opus-4-6-v1';
-  const { default: freshHandler } = await import('../api/extract.mjs?residency=1');
+  const { default: freshHandler } = await import('../aws/extract.mjs?residency=1');
   calls = stubFetch(async () => ({ status: 200, body: { content: [{ type: 'text', text: '{}' }] } }));
   res = mockRes();
   await freshHandler(mockReq({ body: { turns } }), res);
@@ -1516,7 +1523,8 @@ async function testMultiUser() {
   section('Per-user passcodes and job ownership');
   process.env.SESSION_SECRET = 'secret-for-tests';
   const S = process.env.SESSION_SECRET;
-  const { mintToken, readToken, verifyToken, mintJobTicket, verifyJobTicket } = await import('../api/_session.mjs');
+  const { mintToken, readToken, verifyToken } = await import('../api/_session.mjs');
+  const { mintTicket, ticketOwner } = await import('../aws/_ticket.mjs');
   const { parseUsers } = await import('../api/auth.mjs');
 
   // Identity in the token.
@@ -1532,21 +1540,20 @@ async function testMultiUser() {
   ok('it simply has no identity', (await readToken(S, legacy)).who === null);
 
   // Job ownership.
-  const mine = await mintJobTicket(S, 'job-1', 'AM');
-  ok('a job ticket proves the job is this session\'s', await verifyJobTicket(S, 'job-1', 'AM', mine));
-  ok('a colleague cannot use it', !(await verifyJobTicket(S, 'job-1', 'MM', mine)));
-  ok('nor can it be reused for another job', !(await verifyJobTicket(S, 'job-2', 'AM', mine)));
-  ok('and a missing ticket is refused, not waved through',
-    !(await verifyJobTicket(S, 'job-1', 'AM', null)));
-
-  // The route itself.
   process.env.SPEECHMATICS_API_KEY = 'k';
+  const mine = mintTicket('job-1', 'AM');
+  ok('a job ticket proves the job is this person\'s', ticketOwner('job-1', mine) === 'AM');
+  ok('a colleague cannot make it theirs', ticketOwner('job-1', mine.replace('AM.', 'MM.')) === null);
+  ok('nor can it be reused for another job', ticketOwner('job-2', mine) === null);
+  ok('and a missing ticket is refused, not waved through', ticketOwner('job-1', null) === null);
+
+  // The route itself. Who is asking was settled before it: req.who.
   process.env.SPEECHMATICS_API_BASE = 'https://eu1.asr.api.speechmatics.com/v2';
-  const { default: transcribe } = await import('../api/transcribe.mjs');
-  const theirs = await mintJobTicket(S, 'job-9', 'MM');
+  const { default: transcribe } = await import('../aws/transcribe.mjs');
+  const theirs = mintTicket('job-9', 'MM');
+  const as = (who, r) => Object.assign(r, { who });
   let res = mockRes();
-  await transcribe(mockReq({ method: 'GET', url: '/api/transcribe?jobId=job-9&ticket=' + theirs,
-    headers: { cookie: 'ai_notes_session=' + (await mintToken(S, 3600, 'AM')) } }), res);
+  await transcribe(as('AM', mockReq({ method: 'GET', url: '/transcribe?jobId=job-9&ticket=' + theirs })), res);
   ok('one clinician cannot poll another\'s transcript',
     res.statusCode === 403 && res.body?.error === 'job_not_yours', `${res.statusCode} ${JSON.stringify(res.body)}`);
 
@@ -1554,37 +1561,35 @@ async function testMultiUser() {
   // now signed in as someone else must still be deletable, or it sits at
   // Speechmatics for a week. The ticket must still be one this server signed.
   {
-    const savedUsers = process.env.APP_USERS;
-    process.env.APP_USERS = 'AM:longenough1,MM:alsolongenough';
-    const asAM = { cookie: 'ai_notes_session=' + (await mintToken(S, 3600, 'AM')) };
     let calls = stubFetch(async () => ({ status: 200, body: {} }));
     res = mockRes();
-    await transcribe(mockReq({ method: 'DELETE', url: '/api/transcribe?jobId=job-9&ticket=' + theirs, headers: asAM }), res);
+    await transcribe(as('AM', mockReq({ method: 'DELETE', url: '/transcribe?jobId=job-9&ticket=' + theirs })), res);
     ok('a colleague\'s signed ticket can delete the job',
       res.statusCode === 200 && calls.some((c) => c.method === 'DELETE' && c.url.includes('job-9')), `${res.statusCode} ${JSON.stringify(res.body)}`);
-    const legacyTicket = await mintJobTicket(S, 'job-8', null);
+    const legacyTicket = mintTicket('job-8', null);
     calls = stubFetch(async () => ({ status: 200, body: {} }));
     res = mockRes();
-    await transcribe(mockReq({ method: 'DELETE', url: '/api/transcribe?jobId=job-8&ticket=' + legacyTicket, headers: asAM }), res);
+    await transcribe(as('AM', mockReq({ method: 'DELETE', url: '/transcribe?jobId=job-8&ticket=' + legacyTicket })), res);
     ok('so can a ticket from a pre-multi-user session',
       res.statusCode === 200 && calls.some((c) => c.method === 'DELETE' && c.url.includes('job-8')), `${res.statusCode}`);
     res = mockRes();
-    await transcribe(mockReq({ method: 'GET', url: '/api/transcribe?jobId=job-9&ticket=' + theirs, headers: asAM }), res);
+    await transcribe(as('AM', mockReq({ method: 'GET', url: '/transcribe?jobId=job-9&ticket=' + theirs })), res);
     ok('but that ticket still cannot fetch the colleague\'s transcript', res.statusCode === 403, `${res.statusCode}`);
-    for (const [label, bad] of [['a forged ticket', 'f'.repeat(64)],
-                                ['a ticket signed with another secret', await mintJobTicket('a-different-secret', 'job-9', 'MM')],
-                                ['a ticket for another job', await mintJobTicket(S, 'job-7', 'MM')]]) {
+    process.env.SPEECHMATICS_API_KEY = 'another-key';
+    const elsewhere = mintTicket('job-9', 'MM');
+    process.env.SPEECHMATICS_API_KEY = 'k';
+    for (const [label, bad] of [['a forged ticket', 'MM.' + 'f'.repeat(64)],
+                                ['a ticket signed with another key', elsewhere],
+                                ['a ticket for another job', mintTicket('job-7', 'MM')]]) {
       calls = stubFetch(async () => ({ status: 200, body: {} }));
       res = mockRes();
-      await transcribe(mockReq({ method: 'DELETE', url: '/api/transcribe?jobId=job-9&ticket=' + bad, headers: asAM }), res);
+      await transcribe(as('AM', mockReq({ method: 'DELETE', url: '/transcribe?jobId=job-9&ticket=' + bad })), res);
       ok(`${label} still cannot delete a job`, res.statusCode === 403 && !calls.some((c) => c.method === 'DELETE'), `${res.statusCode}`);
     }
-    if (savedUsers === undefined) delete process.env.APP_USERS; else process.env.APP_USERS = savedUsers;
   }
 
   res = mockRes();
-  await transcribe(mockReq({ method: 'GET', url: '/api/transcribe?jobId=job-9',
-    headers: { cookie: 'ai_notes_session=' + (await mintToken(S, 3600, 'AM')) } }), res);
+  await transcribe(as('AM', mockReq({ method: 'GET', url: '/transcribe?jobId=job-9' })), res);
   ok('and a request with no ticket at all is refused', res.statusCode === 403, String(res.statusCode));
 
   // The page has to be able to SEE whose session it is, or the initials exist
@@ -1749,8 +1754,8 @@ async function testSweep2() {
   process.env.SPEECHMATICS_API_KEY = 'test-key';
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
-  const { default: transcribe } = await import('../api/transcribe.mjs');
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: transcribe } = await import('../aws/transcribe.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const pm = await import('../api/_prompt.mjs');
   const { checklistGaps } = await import('../api/_checklists.mjs');
   const { FIELDS } = pm;
@@ -2144,8 +2149,8 @@ async function testAccountFlows() {
   process.env.SPEECHMATICS_API_KEY = 'k';
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
-  const { default: transcribe } = await import('../api/transcribe.mjs');
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: transcribe } = await import('../aws/transcribe.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const quietWarn = console.warn, quietErr = console.error, quietLog = console.log;
   // The handlers log what they do (who changed what, a failed read); keep that
   // out of the report, but not the PASS/FAIL lines themselves.
@@ -2190,16 +2195,27 @@ async function testAccountFlows() {
     return r;
   };
   const setup = async (body, ip = '198.51.100.50') => { const r = mockRes(); await account(mockReq({ body, headers: { 'x-real-ip': ip } }), r); return r; };
-  // Transcribe and extract, stubbed behind the store: enough to see whether
-  // the handler got past its session check.
+  // Transcribing and drafting as the page does it: a pass from the site, then the
+  // front door on AWS. Speechmatics is stubbed behind the store, enough to see
+  // whether the request got in.
+  const { default: passRoute } = await import('../api/pass.mjs');
+  const { handler: door } = await import('../aws/index.mjs');
+  const viaPass = async (cookie, path, type, body) => {
+    const p = mockRes();
+    await passRoute(mockReq({ method: 'POST', url: '/api/pass', headers: { cookie } }), p);
+    if (p.statusCode !== 200) return p.statusCode;
+    const out = await door({ rawPath: path, rawQueryString: '', headers: { authorization: `Bearer ${p.body.pass}`, 'content-type': type },
+      requestContext: { http: { method: 'POST', path } }, body: body.toString('base64'), isBase64Encoded: true });
+    return out.statusCode;
+  };
   const speechmatics = async (c) => {
     if (c.method === 'POST' && c.url.endsWith('/jobs')) return { status: 201, body: { id: 'jobACC' } };
     if (c.method === 'GET' && c.url.endsWith('/jobs/jobACC')) return { status: 200, body: { job: { status: 'done' } } };
     if (c.method === 'GET' && c.url.includes('/transcript')) return { status: 200, body: TURNS_PAYLOAD };
     return { status: 200, body: {} };
   };
-  const transcribeAs = async (cookie) => { const r = mockRes(); await transcribe(mockReq({ headers: { 'content-type': 'audio/ogg', cookie }, body: OGG(5000) }), r); return r.statusCode; };
-  const extractAs = async (cookie) => { const r = mockRes(); await extract(mockReq({ headers: { cookie }, body: { turns: [] } }), r); return r.statusCode; };
+  const transcribeAs = (cookie) => viaPass(cookie, '/transcribe', 'audio/ogg', OGG(5000));
+  const extractAs = (cookie) => viaPass(cookie, '/extract', 'application/json', Buffer.from(JSON.stringify({ turns: [] })));
 
   try {
     /* ---------- sign-in ---------- */
@@ -2312,7 +2328,7 @@ async function testAccountFlows() {
     let amCookie = await cookieFor('AM', 1);
     const mmCookie = await cookieFor('MM', 1);
     ok('a v3 session opens AI Notes', (await gate('/ai-notes/', { cookie: amCookie })) === undefined);
-    ok('and the API', (await gate('/api/transcribe', { cookie: amCookie, accept: 'application/json' })) === undefined);
+    ok('and the API', (await gate('/api/checklist', { cookie: amCookie, accept: 'application/json' })) === undefined);
     ok('the session check reports who, and that AM is an admin',
       JSON.stringify(await status(amCookie)).includes('"authenticated":true,"who":"AM","admin":true'), JSON.stringify(await status(amCookie)));
     /* And that this one could save a note layout (4 November 2026). `layouts`
@@ -2418,8 +2434,8 @@ async function testAccountFlows() {
           (await gate('/ai-notes/', { cookie: mmCookie })) === undefined);
         shift = St.CACHE_MS + 1000;
         ok('after it, the gate refuses the disabled colleague\'s live session', (await gate('/ai-notes/', { cookie: mmCookie }))?.status === 401);
-        ok('transcribe refuses it', (await transcribeAs(mmCookie)) === 401);
-        ok('extract refuses it', (await extractAs(mmCookie)) === 401);
+        ok('no pass is given, so nothing can be transcribed', (await transcribeAs(mmCookie)) === 401);
+        ok('or drafted', (await extractAs(mmCookie)) === 401);
         ok('the session check reports it signed out', (await status(mmCookie))?.authenticated === false);
         ok('while the admin\'s session is untouched', (await gate('/ai-notes/', { cookie: amCookie })) === undefined && (await transcribeAs(amCookie)) === 200);
       } finally { Date.now = realNow; }
@@ -2724,29 +2740,19 @@ async function testAccountFlows() {
     delete store.items.user_QQ;
     configure();
 
-    // Job tickets: a colleague's ticket can still delete their job, for any
-    // store account, whatever its status.
+    // Clearing a job works for a page whose session has just ended, disabled from
+    // the admin page included: the ticket is enough, and only this server makes one.
     resetAll();
     {
-      const zz = await Se.mintJobTicket(S, 'jobZZ', 'DD');
-      const calls = stubWithStore(store, async () => ({ status: 200, body: {} }));
-      const res = mockRes();
-      await transcribe(mockReq({ method: 'DELETE', url: '/api/transcribe?jobId=jobZZ&ticket=' + zz, headers: { cookie: amCookie } }), res);
-      ok('a disabled account\'s job ticket still lets a colleague delete that job', res.statusCode === 200 && calls.some((c) => c.method === 'DELETE' && c.url.includes('jobZZ')), String(res.statusCode));
-      // And the disabled colleague's own page can still clear its job: the
-      // gate lets a ticketed DELETE through, and the handler checks the ticket.
-      const ddCookie = await cookieFor('DD', 1);
-      ok('a ticketed DELETE passes the gate without a live session',
-        (await middleware(new Request('https://oralsurgeryassess.com/api/transcribe?jobId=jobZZ&ticket=' + zz, { method: 'DELETE', headers: { accept: '*/*', cookie: ddCookie } }))) === undefined);
-      ok('an unticketed one does not', (await middleware(new Request('https://oralsurgeryassess.com/api/transcribe?jobId=jobZZ', { method: 'DELETE', headers: { accept: '*/*', cookie: ddCookie } })))?.status === 401);
-      ok('nor does a GET with a ticket', (await middleware(new Request('https://oralsurgeryassess.com/api/transcribe?jobId=jobZZ&ticket=' + zz, { headers: { accept: '*/*', cookie: ddCookie } })))?.status === 401);
-      const res2 = mockRes();
-      const calls2 = stubWithStore(store, async () => ({ status: 200, body: {} }));
-      await transcribe(mockReq({ method: 'DELETE', url: '/api/transcribe?jobId=jobZZ&ticket=' + zz, headers: { cookie: ddCookie } }), res2);
-      ok('so a disabled colleague\'s page can still delete its own job (zero retention holds)', res2.statusCode === 200 && calls2.some((c) => c.method === 'DELETE' && c.url.includes('jobZZ')), String(res2.statusCode));
-      const res3 = mockRes();
-      await transcribe(mockReq({ method: 'DELETE', url: '/api/transcribe?jobId=jobZZ&ticket=' + 'f'.repeat(64), headers: { cookie: ddCookie } }), res3);
-      ok('but a forged ticket still cannot', res3.statusCode === 403);
+      const { mintTicket } = await import('../aws/_ticket.mjs');
+      const forget = (ticket) => door({ rawPath: '/forget', rawQueryString: 'jobId=jobZZ&ticket=' + ticket, headers: {}, requestContext: { http: { method: 'POST' } } });
+      let calls = stubWithStore(store, async () => ({ status: 200, body: {} }));
+      let out = await forget(mintTicket('jobZZ', 'DD'));
+      ok('a disabled colleague\'s page can still delete its own job (zero retention holds)', out.statusCode === 200 && calls.some((c) => c.method === 'DELETE' && c.url.includes('jobZZ')), String(out.statusCode));
+      calls = stubWithStore(store, async () => ({ status: 200, body: {} }));
+      out = await forget('DD.' + 'f'.repeat(64));
+      ok('but not with a forged ticket', out.statusCode === 403 && !calls.some((c) => c.method === 'DELETE'), String(out.statusCode));
+      ok('and this site has no such door left', (await gate('/api/transcribe?jobId=jobZZ&ticket=' + 'f'.repeat(64), { accept: '*/*' }))?.status === 401);
       stubWithStore(store, speechmatics);
     }
 
@@ -2769,7 +2775,8 @@ async function testAccountFlows() {
     delete process.env.APP_USERS;
     ok('no store: and even with APP_USERS unset, as before', (await gate('/ai-notes/', { cookie: v2am })) === undefined);
     ok('no store: a v3 session means nothing', (await gate('/ai-notes/', { cookie: amCookie }))?.status === 401);
-    ok('no store: transcribe does not second-guess the gate', (await transcribeAs('')) === 200);
+    ok('no store: that session can still transcribe', (await transcribeAs(v2am)) === 200);
+    ok('no store: and nobody can without one', (await transcribeAs('')) === 401);
     ok('no store: account setup is unavailable', (await setup({ token: inviteToken }, '198.51.100.121')).statusCode === 503);
     r = await signIn({ email: 'am@practice.example', password: 'x' }, '192.0.2.99');
     ok('no store: an account sign-in is a configuration error, not a wrong password', r.statusCode === 500);
@@ -3082,7 +3089,7 @@ async function testSept27() {
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
   process.env.AWS_REGION = 'eu-west-2';
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const { default: checklist } = await import('../api/checklist.mjs');
   const pm = await import('../api/_prompt.mjs');
   const cl = await import('../api/_checklists.mjs');
@@ -3246,7 +3253,7 @@ async function testSept27b() {
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
   process.env.AWS_REGION = 'eu-west-2';
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const pm = await import('../api/_prompt.mjs');
   const cl = await import('../api/_checklists.mjs');
 
@@ -3916,7 +3923,7 @@ async function testSept27b() {
      This is the invariant, not the list: anything the tool has a field for is
      a word it expects to hear. */
   {
-    const tr = await import('../api/transcribe.mjs');
+    const tr = await import('../aws/transcribe.mjs');
     const vocab = tr.ADDITIONAL_VOCAB;
     const words = new Set(vocab.map((e) => String(e.content).toLowerCase()));
 
@@ -4096,7 +4103,7 @@ async function testTreatmentTodayServer() {
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
   process.env.AWS_REGION = 'eu-west-2';
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const pm = await import('../api/_prompt.mjs');
   const sys = pm.buildSystemPrompt('extraction-surgery', 'standard');
   /* Since 13 December 2026, at Aiden's word, from the conversation as well —
@@ -4226,7 +4233,7 @@ async function testSedationServer() {
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
   process.env.AWS_REGION = 'eu-west-2';
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const pm = await import('../api/_prompt.mjs');
 
   const sys = pm.buildSystemPrompt('sedation', 'standard');
@@ -4555,7 +4562,7 @@ async function testPerioDiagnosisServer() {
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
   process.env.AWS_REGION = 'eu-west-2';
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const DIAG = { disease: 'periodontitis', extent: 'generalised', stage: 'III', grade: 'B',
     stability: 'unstable', riskFactors: 'current smoker 15 a day' };
   const withDiag = { ...base, gaps: [], checklist: {}, perioDiagnosis: DIAG };
@@ -4615,7 +4622,7 @@ async function testRadiographsServer() {
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
   process.env.AWS_REGION = 'eu-west-2';
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const pm = await import('../api/_prompt.mjs');
   const sys = pm.buildSystemPrompt('exam-recall', 'standard');
   ok('the prompt asks for the report from the dictation only', /## RADIOGRAPH REPORT/.test(sys) && /taken ONLY from the dictation/.test(sys));
@@ -4819,7 +4826,7 @@ async function testPrefsServer() {
   section('Note style — the drafting request');
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest';
   process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
-  const { default: extract } = await import('../api/extract.mjs');
+  const { default: extract } = await import('../aws/extract.mjs');
   const NOTE = { reasonForAttendance: 'Pain LL8.', gaps: [], checklist: {} };
   const systems = [];
   stubFetch(async (c, opts) => {

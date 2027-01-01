@@ -18,7 +18,10 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const html = readFileSync(join(here, '..', 'audit', 'index.html'), 'utf8');
+const AWS = 'https://testtesttesttest.lambda-url.eu-west-2.on.aws';
+const asIs = readFileSync(join(here, '..', 'audit', 'index.html'), 'utf8');
+// The address on AWS is filled in when it is known (aws/connect.mjs); a made-up one here.
+const html = asIs.replace(/var SERVER = '[^']*';/, `var SERVER = '${AWS}';`);
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = '') => { cond ? pass++ : fail++; console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${label}${!cond && detail ? '  — ' + detail : ''}`); };
 const section = (t) => console.log(`\n${t}`);
@@ -27,7 +30,7 @@ const near = (a, b, tol = 0.0005) => Math.abs(a - b) < tol;
 
 function boot(seed, server, opts = {}) {
   const errors = [];
-  const dom = new JSDOM(html, {
+  const dom = new JSDOM(opts.html || html, {
     runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://oralsurgeryassess.com/audit/',
     beforeParse(win) {
       win.scrollTo = () => {}; win.print = () => {};
@@ -197,96 +200,117 @@ section('Backup, restore and CSV');
   ok('with a fixed header and no identifiers', lines[0].startsWith('appointment,date,iv_sedation') && !/Jane|Smith|0101011234/.test(csv));
 }
 
-/* A fake /api/audit: keeps the newer copy of each entry, as the server does. */
-function fakeAccount({ configured = true, status = 200 } = {}) {
+/* This site and the server on AWS, as far as the page can tell. `store` is what AWS has,
+   and it keeps the later copy of each entry, as the real one does. `old` is what was
+   saved through this site before. `log` is every request, in order. */
+function fakeAccount({ configured = true, status = 200, signedIn = true, old = null, oldStatus = 200, perRead = 1000 } = {}) {
   const store = new Map();
   const log = [];
+  const me = { store, log, configured, status, signedIn, old, oldStatus, refuse: 0, onSave: null, thenStatus: null };
   const res = (code, body) => ({ ok: code >= 200 && code < 300, status: code, json: async () => body });
-  const me = {
-    store, log, onSave: null, thenStatus: null,
-    fetch: async (url, o = {}) => {
-      const method = (o.method || 'GET').toUpperCase();
-      log.push(method + ' ' + url);
-      if (url !== '/api/audit') return res(404, {});
-      if (status !== 200) return res(status, { error: 'x' });
-      if (!configured) return res(200, { configured: false });
-      if (method === 'GET') return res(200, { configured: true, visits: [...store.values()] });
-      const body = JSON.parse(o.body);
-      if (me.onSave) { const f = me.onSave; me.onSave = null; await f(); }
-      for (const v of body.visits) { const have = store.get(v.id); if (!have || have.updated < v.updated) store.set(v.id, v); }
-      if (me.thenStatus) { status = me.thenStatus; me.thenStatus = null; }
-      return res(200, { configured: true, written: body.visits.length });
+  let passes = 0;
+  me.fetch = async (url, o = {}) => {
+    const method = (o.method || 'GET').toUpperCase(), h = o.headers || {};
+    log.push({ method, url, body: o.body, pass: h.authorization, credentials: o.credentials });
+    if (url === '/api/pass') return me.signedIn && method === 'POST' ? res(200, { pass: 'p1.made-up-' + (++passes), seconds: 600 }) : res(401, { error: 'unauthenticated' });
+    if (url === '/api/audit') {
+      if (method !== 'GET') return res(405, {});
+      if (!me.signedIn) return res(401, {});
+      if (me.oldStatus !== 200) return res(me.oldStatus, {});
+      return res(200, me.old ? { configured: true, visits: me.old } : { configured: false });
     }
+    if (!url.startsWith(AWS + '/audit')) return res(404, {});
+    if (!/^Bearer p1\.made-up-\d+$/.test(h.authorization || '')) return res(401, { error: 'pass_refused' });
+    if (me.refuse > 0) { me.refuse--; return res(401, { error: 'pass_refused' }); }
+    if (me.status !== 200) return res(me.status, { error: 'x' });
+    if (!me.configured) return res(200, { configured: false });
+    if (method === 'GET') {
+      const after = new URL(url).searchParams.get('after') || '';
+      const rest = [...store.values()].filter((v) => v.id > after).sort((a, b) => (a.id < b.id ? -1 : 1));
+      return res(200, { configured: true, visits: rest.slice(0, perRead), next: rest.length > perRead ? rest[perRead - 1].id : null });
+    }
+    const body = JSON.parse(o.body);
+    if (me.onSave) { const f = me.onSave; me.onSave = null; await f(); }
+    let written = 0;
+    for (const v of body.visits) { const have = store.get(v.id); if (!have || have.updated < v.updated) { store.set(v.id, v); written++; } }
+    if (me.thenStatus) { me.status = me.thenStatus; me.thenStatus = null; }
+    return res(200, { configured: true, written });
   };
   return me;
 }
 const longId = (n) => 'audit' + String(n).padStart(6, '0');
-const T0 = 1766400000000;  // 22 Dec 2026
+const T0 = 1766400000000;  // 22 Dec 2025
 const sv = (id, over = {}) => ({ id, date: '2026-11-02', sedation: false, sedEvents: {}, reviewed: '2026-11-12', updated: T0,
   items: [{ id: id + 'i', proc: 'ltm', tooth: '48', ianRisk: 'standard', lingRisk: 'standard', smoker: false, comps: {} }], ...over });
+const MOVED = { storage: { 'osa.audit.moved.v1': JSON.stringify({ at: T0, count: 0 }) } };   // a device that has already been through it
+const settle = (t) => (async () => { for (let i = 0; i < 80 && ['idle', 'checking'].includes(t.A.sync().state); i++) await tick(5); await tick(10); })();
 
 section('Saving to the account');
 {
   const acct = fakeAccount({ configured: false });
-  const t = boot([sv(longId(1))], acct);
-  await tick(30);
-  ok('no database yet: says it is saving on this device only', t.A.sync().state === 'unconfigured' &&
+  const t = boot([sv(longId(1))], acct, MOVED);
+  await settle(t);
+  ok('no table on AWS yet: says it is saving on this device only', t.A.sync().state === 'unconfigured' &&
     /Saving to your account has not been set up yet/.test(t.text()), t.A.sync().state);
 }
 {
   const acct = fakeAccount();
   acct.store.set(longId(2), sv(longId(2), { date: '2026-10-05' }));
-  const t = boot([sv(longId(1))], acct);
-  await tick(40);
+  const t = boot([sv(longId(1))], acct, MOVED);
+  await settle(t);
   ok('a case only on this device goes up to the account', acct.store.has(longId(1)) && Object.keys(t.A.pending()).length === 0, JSON.stringify([...acct.store.keys()]));
   ok('a case only in the account comes down to this device', t.A.visits().some((v) => v.id === longId(2)));
   ok('and the page says it is saved to the account', t.A.sync().state === 'ok' && /Saved to your account/.test(t.text()));
   ok('without also warning that the cases exist only in this browser', !/exist only in this browser/.test(t.text()) && !t.$('#backup-nag'));
   ok('and the intro does not say "this device only"', !/device only/.test(t.$('.intro').textContent));
+  const aws = acct.log.filter((r) => r.url.startsWith(AWS)), here = acct.log.filter((r) => !r.url.startsWith(AWS));
+  ok('AWS is shown the pass, and not the sign-in cookie', aws.length === 2 && aws.every((r) => /^Bearer p1\./.test(r.pass) && r.credentials === 'omit'), JSON.stringify(aws));
+  ok('this site is asked for a pass and nothing else, and is told nothing', here.length === 1 && here[0].method === 'POST' && here[0].url === '/api/pass' && here[0].body === undefined, JSON.stringify(here));
 }
 {
   // newer wins, both ways
   const acct = fakeAccount();
   acct.store.set(longId(3), sv(longId(3), { updated: T0 + 5000, reviewed: '2026-11-20' }));
   acct.store.set(longId(4), sv(longId(4), { updated: T0 }));
-  const t = boot([sv(longId(3), { updated: T0 }), sv(longId(4), { updated: T0 + 9000, reviewed: '2026-12-01' })], acct);
-  await tick(40);
+  const t = boot([sv(longId(3), { updated: T0 }), sv(longId(4), { updated: T0 + 9000, reviewed: '2026-12-01' })], acct, MOVED);
+  await settle(t);
   ok('a newer copy in the account replaces this device\'s', t.A.visits().find((v) => v.id === longId(3)).reviewed === '2026-11-20');
   ok('a newer copy here replaces the account\'s', acct.store.get(longId(4)).reviewed === '2026-12-01');
 }
 {
   // a deletion travels, and is not undone by the other device
   const acct = fakeAccount();
-  const a = boot([sv(longId(5)), sv(longId(6))], acct);
-  await tick(40);
+  const a = boot([sv(longId(5)), sv(longId(6))], acct, MOVED);
+  await settle(a);
   await a.go('#edit/' + longId(5));
   a.$('#delete').click(); a.$('#delete').click(); await tick(40);
   ok('deleting here sends a tombstone to the account', acct.store.get(longId(5))?.deleted === true, JSON.stringify(acct.store.get(longId(5))));
-  const b = boot([sv(longId(5)), sv(longId(6))], acct);   // another device still holding it
-  await tick(40);
+  const b = boot([sv(longId(5)), sv(longId(6))], acct, MOVED);   // another device still holding it
+  await settle(b);
   ok('another device drops it instead of putting it back', !b.A.visits().some((v) => v.id === longId(5)) && b.A.visits().some((v) => v.id === longId(6)));
   ok('and does not resend it', acct.store.get(longId(5)).deleted === true);
 }
 {
-  const acct = fakeAccount({ status: 401 });
-  const t = boot([sv(longId(7))], acct);
-  await tick(30);
+  const acct = fakeAccount({ signedIn: false });
+  const t = boot([sv(longId(7))], acct, MOVED);
+  await settle(t);
   ok('signed out: asks to sign in again, keeps the case here', t.A.sync().state === 'signedout' && t.A.visits().length === 1);
+  ok('and AWS is not asked', !acct.log.some((r) => r.url.startsWith(AWS)));
 }
 {
   let online = false;
   const acct = fakeAccount();
-  const t = boot([sv(longId(8))], acct, { offline: true, online: () => online });
+  const t = boot([sv(longId(8))], acct, { ...MOVED, offline: true, online: () => online });
   await tick(30);
   ok('offline: saved here and waiting', t.A.sync().state === 'offline' && !acct.store.size, t.A.sync().state);
-  online = true; t.win.dispatchEvent(new t.win.Event('online')); await tick(40);
+  online = true; t.win.dispatchEvent(new t.win.Event('online')); await settle(t); await tick(20);
   ok('back online: it catches up by itself', acct.store.has(longId(8)) && t.A.sync().state === 'ok', t.A.sync().state);
 }
 {
   // a case saved in the form goes up straight away
   const acct = fakeAccount();
-  const t = boot(null, acct);
-  await tick(30);
+  const t = boot(null, acct, MOVED);
+  await settle(t);
   await t.go('#new');
   t.btn('sedation', null, null, 'no'); t.btn('proc', 0, null, 'simple');
   const tooth = t.$('#tooth-0'); tooth.value = '24'; tooth.dispatchEvent(new t.win.Event('input', { bubbles: true })); await tick();
@@ -295,20 +319,92 @@ section('Saving to the account');
   ok('a new case reaches the account when it is saved', acct.store.has(id) && acct.store.get(id).items[0].tooth === '24');
   ok('its id is one the server accepts', /^[A-Za-z0-9_-]{4,40}$/.test(id) && /^[A-Za-z0-9_-]{4,40}$/.test(t.A.visits()[0].items[0].id));
 }
-
+{
+  // more than AWS gives out at once
+  const acct = fakeAccount({ perRead: 40 });
+  for (let i = 0; i < 95; i++) acct.store.set(longId(i), sv(longId(i)));
+  const t = boot(null, acct, MOVED);
+  await settle(t);
+  ok('a long list is read to the end', t.A.visits().length === 95 && acct.log.filter((r) => r.method === 'GET' && r.url.startsWith(AWS)).length === 3, String(t.A.visits().length));
+}
+{
+  // a pass that AWS will not have
+  const acct = fakeAccount(); acct.refuse = 1;
+  let t = boot([sv(longId(1))], acct, MOVED);
+  await settle(t);
+  ok('a pass that is refused: a new one is fetched, once', t.A.sync().state === 'ok' && acct.store.has(longId(1)) && acct.log.filter((r) => r.url === '/api/pass').length === 2);
+  const again = fakeAccount(); again.refuse = 99;
+  t = boot([sv(longId(1))], again, MOVED);
+  await settle(t);
+  ok('refused again: not taken for a sign-in that has ended, and tried again later', t.A.sync().state === 'error' && again.log.filter((r) => r.url.startsWith(AWS)).length === 2, t.A.sync().state);
+}
 {
   // changed again while the first change was on its way
   const acct = fakeAccount();
-  const t = boot([sv(longId(1))], acct);
-  await tick(40);
+  const t = boot([sv(longId(1))], acct, MOVED);
+  await settle(t);
   const edit = async (date) => { await t.go('#edit/' + longId(1)); const d = t.$('#f-date'); d.value = date; d.dispatchEvent(new t.win.Event('input', { bubbles: true })); await tick(3); t.$('#save').click(); };
   acct.onSave = async () => { await edit('2026-10-20'); await tick(3); };
   await edit('2026-10-10'); await tick(120);
   ok('a case changed again while it was being saved: the last change is what the account has', acct.store.get(longId(1)).date === '2026-10-20' && !Object.keys(t.A.pending()).length, acct.store.get(longId(1)).date);
-  // The same, and the account stops answering before the second change can go.
+  // The same, and AWS stops answering before the second change can go.
   acct.onSave = async () => { await edit('2026-10-25'); await tick(3); acct.thenStatus = 502; };
   await edit('2026-10-22'); await tick(120);
-  ok('and if the account stops answering in between, it is still down as waiting', acct.store.get(longId(1)).date === '2026-10-22' && Object.keys(t.A.pending()).join() === longId(1) && t.A.sync().state === 'error', `${acct.store.get(longId(1)).date} ${JSON.stringify(t.A.pending())} ${t.A.sync().state}`);
+  ok('and if AWS stops answering in between, it is still down as waiting', acct.store.get(longId(1)).date === '2026-10-22' && Object.keys(t.A.pending()).join() === longId(1) && t.A.sync().state === 'error', `${acct.store.get(longId(1)).date} ${JSON.stringify(t.A.pending())} ${t.A.sync().state}`);
+}
+
+section('Bringing the cases over from the old store');
+{
+  // On this device: 1 (same as the old store), 2 (changed here since), 5 (never sent).
+  // Only in the old store: 3, and 4, which was deleted.
+  const old = [sv(longId(1)), sv(longId(2)), sv(longId(3), { date: '2026-10-05' }), { id: longId(4), deleted: true, updated: T0 }];
+  const acct = fakeAccount({ old });
+  const t = boot([sv(longId(1)), sv(longId(2), { updated: T0 + 9, reviewed: '2026-12-02' }), sv(longId(5))], acct);
+  await settle(t);
+  ok('everything ends up on AWS: what was here, what was only there, and what was deleted', [...acct.store.keys()].sort().join() === [1, 2, 3, 4, 5].map(longId).join() && acct.store.get(longId(4)).deleted === true, [...acct.store.keys()].join());
+  ok('the later copy of each', acct.store.get(longId(2)).reviewed === '2026-12-02' && acct.store.get(longId(3)).date === '2026-10-05');
+  ok('and is on this device too', t.A.visits().map((v) => v.id).sort().join() === [1, 2, 3, 5].map(longId).join());
+  const olds = acct.log.filter((r) => r.url === '/api/audit');
+  ok('the old store was read once, and told nothing', olds.length === 1 && olds[0].method === 'GET' && olds[0].body === undefined, JSON.stringify(olds));
+  await t.go('#backup');
+  ok('the page says how many came over, and when', /Brought over from the old store on \d{1,2} \w+ \d{4}: 3 appointments\./.test(t.text()), t.text().slice(0, 400));
+  await t.A.syncNow(); await tick(10);
+  ok('and does not ask it again', acct.log.filter((r) => r.url === '/api/audit').length === 1);
+}
+{
+  const acct = fakeAccount({ old: [sv(longId(1))], oldStatus: 502 });
+  const t = boot([sv(longId(2))], acct);
+  await settle(t);
+  ok('the old store does not answer: the rest is saved as usual, and nothing is said to have come over', t.A.sync().state === 'ok' && acct.store.has(longId(2)) && !t.win.localStorage.getItem('osa.audit.moved.v1'));
+  acct.oldStatus = 200; await t.A.syncNow(); await tick(10);
+  ok('it is asked again next time', acct.store.has(longId(1)) && JSON.parse(t.win.localStorage.getItem('osa.audit.moved.v1')).count === 1);
+}
+{
+  const acct = fakeAccount({ old: [sv(longId(1))], status: 502 });
+  const t = boot(null, acct);
+  await settle(t);
+  ok('AWS does not answer: the cases are on this device, and not said to have come over', t.A.sync().state === 'error' && t.A.visits().length === 1 && !t.win.localStorage.getItem('osa.audit.moved.v1'), t.A.sync().state);
+  acct.status = 200; await t.A.syncNow(); await tick(10);
+  ok('and go up when it does', acct.store.has(longId(1)) && !!t.win.localStorage.getItem('osa.audit.moved.v1'));
+}
+{
+  // deleted here after it was last saved there
+  const acct = fakeAccount({ old: [sv(longId(1))] });
+  const t = boot([], acct, { storage: { 'osa.audit.tomb.v1': JSON.stringify({ [longId(1)]: T0 + 50 }) } });
+  await settle(t);
+  ok('a case deleted on this device is not brought back', !t.A.visits().length && acct.store.get(longId(1)).deleted === true, JSON.stringify([...acct.store]));
+}
+{
+  const acct = fakeAccount({ oldStatus: 404 });
+  const t = boot([sv(longId(1))], acct);
+  await settle(t);
+  ok('the old store has been closed: carries on, and does not ask again', t.A.sync().state === 'ok' && acct.store.has(longId(1)) && !!t.win.localStorage.getItem('osa.audit.moved.v1'));
+}
+{
+  const acct = fakeAccount({ old: [] });
+  const t = boot([sv(longId(1))], acct, { html: asIs.replace(/var SERVER = '[^']*';/, "var SERVER = '';") });
+  await settle(t);
+  ok('no address filled in: nothing is sent to this site in its place', t.A.sync().state === 'unconfigured' && acct.log.every((r) => r.method === 'GET' && r.url === '/api/audit'), JSON.stringify(acct.log));
 }
 
 section('Page');
@@ -316,9 +412,9 @@ section('Page');
   const t = boot();
   ok('no script errors', t.errors.length === 0, t.errors.join(' | '));
   const app = html.slice(html.lastIndexOf('"use strict";'), html.indexOf('<footer class="osft">'));
-  const calls = app.match(/fetch\(\s*"[^"]*"/g) || [];
-  ok('the audit script talks only to its own endpoint', app.length > 1000 && calls.length >= 2 &&
-    calls.every((c) => /fetch\(\s*"\/api\/audit"/.test(c)) && !/XMLHttpRequest|sendBeacon|WebSocket/.test(app), calls.join(' '));
+  const calls = app.match(/fetch\([^,)]*/g) || [];
+  ok('the audit script asks this site for a pass and for the old cases, and AWS for everything else', app.length > 1000 &&
+    calls.join(' ') === 'fetch("/api/pass" fetch(SERVER + "/audit" + query fetch("/api/audit"' && !/XMLHttpRequest|sendBeacon|WebSocket/.test(app), calls.join(' '));
 }
 
 console.log(`\n==============================================\n  ${pass} passed, ${fail} failed\n==============================================`);

@@ -1,12 +1,13 @@
-// api/transcribe.mjs
+// aws/transcribe.mjs
 //
-// Audio in, diarised transcript out. The browser never touches Speechmatics —
-// the key stays here and the site keeps its property of making zero third-party
-// requests from the client.
+// Audio in, diarised transcript out. The browser never touches Speechmatics: the
+// key stays here.
 //
-//   POST   /api/transcribe            raw audio body -> submits, polls briefly, returns turns or a job id
-//   GET    /api/transcribe?jobId=...  one status check; returns turns when done, 202 otherwise
-//   DELETE /api/transcribe?jobId=...  best-effort cleanup, called by the Clear button
+//   POST   /transcribe                   raw audio body -> submits, polls briefly, returns turns or a job id
+//   GET    /transcribe?jobId=&ticket=    one status check; returns turns when done, 202 otherwise
+//   DELETE /transcribe?jobId=&ticket=    best-effort cleanup (reached as POST /forget: see index.mjs)
+//
+// Who is asking is settled in index.mjs before anything here runs: req.who.
 //
 // Retention: Speechmatics keeps a completed job (audio + transcript) on their
 // side until it is deleted or ages out at 7 days. That is squarely against the
@@ -20,18 +21,6 @@
 // that is not an EU endpoint, so an environment-variable slip cannot quietly
 // move patient audio to another jurisdiction.
 
-export const config = {
-  // 120, the same as api/extract.mjs, which already deploys on this plan. It
-  // was 60. Vercel kills a function that overruns with a 504, and its docs do
-  // not say whether receiving the request body counts against the limit. A 4 MB
-  // recording on a slow surgery upload, then resubmitted to Speechmatics, then
-  // 35 s of polling, could pass 60 — and a killed POST loses the recording AND
-  // orphans the job it had already created, since its id never reached the page.
-  // POST_BUDGET_MS is now measured from when the request arrived, so the handler
-  // hands a long job back as pending well inside this ceiling either way.
-  maxDuration: 120
-};
-
 const API_BASE = process.env.SPEECHMATICS_API_BASE || 'https://eu1.asr.api.speechmatics.com/v2';
 const EU_HOSTS = ['eu1.asr.api.speechmatics.com', 'eu2.asr.api.speechmatics.com'];
 
@@ -44,6 +33,9 @@ const EU_HOSTS = ['eu1.asr.api.speechmatics.com', 'eu2.asr.api.speechmatics.com'
 const DOMAIN = process.env.SPEECHMATICS_DOMAIN === '' ? null : (process.env.SPEECHMATICS_DOMAIN || 'medical');
 
 const POST_BUDGET_MS = 35_000;  // short recordings finish inside this; long ones go to GET
+// AWS takes up to 6 MB, counted after the recording has been written out as text
+// (base64), which makes it a third bigger. 4.4 MB is the most that fits. The page
+// stops recording before that.
 const MAX_BYTES = 4.4 * 1024 * 1024;
 const MIN_BYTES = 2000;        // matches the client-side floor; below this there
                                // is no recording, only container headers
@@ -250,68 +242,15 @@ export const ADDITIONAL_VOCAB = [
   { content: 'molar incisor' }
 ];
 
-import { readCookie, readToken, mintJobTicket, verifyJobTicket } from './_session.mjs';
-import { sessionStillGood, storeState, loadUsers } from './_store.mjs';
-
-/* Who is asking, and does this job belong to them?
-
-   There is nowhere to record which session submitted a job — nothing is stored
-   — so the binding travels with the client as a signed ticket. Without it, any
-   valid cookie fetches any transcript given its id. With one clinician that is
-   invisible; with a team it is one patient's consent discussion handed to the
-   wrong colleague.
-
-   A v1 cookie has no identity, so its tickets bind to "-". Those sessions are
-   no worse off than before and expire within the day. */
-async function holder(req) {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) return { secret: null, who: null };
-  const claims = await readToken(secret, readCookie(req.headers.cookie));
-  return { secret, who: (claims && claims.who) || null };
-}
-
-// The ticket is an HMAC over the job id AND its owner, and nothing records
-// who that owner was. So try every owner it could be: the caller, a
-// pre-multi-user session ("-"), each clinician named in APP_USERS, and every
-// account in the store whatever its status (someone disabled mid-job still
-// owns a job that needs deleting). The APP_USERS initials are read without
-// touching the passcodes; only the part before each colon matters.
-async function ticketSignedForAnyone(secret, jobId, who, ticket) {
-  const owners = new Set([who, null]);
-  for (const part of String(process.env.APP_USERS || '').split(',')) {
-    const i = part.indexOf(':');
-    if (i > 0) owners.add(part.slice(0, i).trim());
-  }
-  if (storeState() === 'ok') {
-    try { for (const initials of (await loadUsers()).keys()) owners.add(initials); } catch { /* the others still count */ }
-  }
-  for (const owner of owners) {
-    if (await verifyJobTicket(secret, jobId, owner, ticket)) return true;
-  }
-  return false;
-}
+import { mintTicket, ticketOwner } from './_ticket.mjs';
+import { ask } from './_ask.mjs';
 
 function ticketFrom(req) {
-  const url = new URL(req.url, 'https://placeholder.local');
-  const t = url.searchParams.get('ticket');
-  return t && /^[a-f0-9]{64}$/.test(t) ? t : null;
+  return new URL(req.url, 'https://placeholder.local').searchParams.get('ticket');
 }
 
 export default async function handler(req, res) {
   const arrivedAt = Date.now();
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-
-  // The gate let this request in, perhaps on a copy of the staff list older
-  // than this one. A colleague disabled from the admin page must stop here,
-  // not at the end of their next consultation. (No-op without an account store.)
-  // DELETE is the exception, deliberately: it needs a signed ticket instead,
-  // and a page whose session has just ended must still be able to remove its
-  // job from Speechmatics (see middleware.js).
-  if (req.method !== 'DELETE' && !(await sessionStillGood(req))) {
-    return res.status(401).json({ error: 'unauthenticated' });
-  }
-
   const key = process.env.SPEECHMATICS_API_KEY;
   if (!key) {
     console.error('transcribe: SPEECHMATICS_API_KEY not set');
@@ -328,7 +267,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { secret: sessionSecret, who } = await holder(req);
+    const who = req.who || null;
 
     if (req.method === 'DELETE') {
       const jobId = jobIdFrom(req);
@@ -339,7 +278,7 @@ export default async function handler(req, res) {
       // Speechmatics for a week. The ticket must still be one this server
       // signed, so an id guessed or copied from a log cannot delete a
       // colleague's job while it is still running.
-      if (jobId && !(await ticketSignedForAnyone(sessionSecret, jobId, who, ticketFrom(req)))) {
+      if (jobId && ticketOwner(jobId, ticketFrom(req)) === null) {
         return res.status(403).json({ error: 'job_not_yours' });
       }
       if (!jobId) {
@@ -357,9 +296,9 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const jobId = jobIdFrom(req);
       if (!jobId) return res.status(400).json({ error: 'missing_job_id' });
-      // The gate proves they are a clinician here. This proves the transcript
+      // The pass proves they are a clinician here. This proves the transcript
       // is theirs.
-      if (!(await verifyJobTicket(sessionSecret, jobId, who, ticketFrom(req)))) {
+      if (ticketOwner(jobId, ticketFrom(req)) !== (who || '-')) {
         return res.status(403).json({ error: 'job_not_yours' });
       }
       // One check per request: the client paces itself, and no invocation
@@ -426,7 +365,7 @@ export default async function handler(req, res) {
     // is not reliably accepted. The extension on the filename is what matters.
     const contentType = contentTypeRaw.split(';')[0].trim() || 'audio/webm';
     const jobId = await submitJob(key, audio, contentType, via);
-    const ticket = await mintJobTicket(sessionSecret, jobId, who);
+    const ticket = mintTicket(jobId, who);
     // The budget runs from when the request arrived, not from here: the upload
     // and the resubmission to Speechmatics have already spent some of it.
     const budget = Math.max(0, POST_BUDGET_MS - (Date.now() - arrivedAt));
@@ -494,7 +433,7 @@ async function submitJob(key, audio, contentType, via, domain = DOMAIN) {
     `consult${extensionFor(contentType)}`
   );
 
-  const r = await fetch(`${API_BASE}/jobs`, {
+  const r = await ask(`${API_BASE}/jobs`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}` },
     body: form
@@ -563,7 +502,7 @@ async function pollToCompletion(key, jobId, res, budgetMs, ticket) {
     // asks again, and deletes the job itself if it finally gives up.
     let r = null;
     try {
-      r = await fetch(`${API_BASE}/jobs/${jobId}`, {
+      r = await ask(`${API_BASE}/jobs/${jobId}`, {
         headers: { Authorization: `Bearer ${key}` }
       });
     } catch (err) {
@@ -582,8 +521,8 @@ async function pollToCompletion(key, jobId, res, budgetMs, ticket) {
       // blip, a 500 from the provider — the job is still deleted, or the audio
       // and transcript would sit on their side indefinitely. The delete must
       // also finish before the response goes: this used to answer first and
-      // delete in a `finally`, and Vercel may freeze the function as soon as
-      // the response is sent, leaving the delete never made.
+      // delete in a `finally`, and a function may be frozen as soon as its
+      // answer is sent, leaving the delete never made.
       let turns;
       try {
         turns = await fetchTranscript(key, jobId);
@@ -623,7 +562,7 @@ async function fetchTranscript(key, jobId) {
     if (attempt) await sleep(1000);
     let r;
     try {
-      r = await fetch(`${API_BASE}/jobs/${jobId}/transcript?format=json-v2`, {
+      r = await ask(`${API_BASE}/jobs/${jobId}/transcript?format=json-v2`, {
         headers: { Authorization: `Bearer ${key}` }
       });
     } catch (err) {
@@ -645,7 +584,7 @@ async function deleteJob(key, jobId) {
   // used to pass as a successful delete: nothing logged, and the Clear route
   // reporting ok. 404 is success — the job is already gone.
   try {
-    const r = await fetch(`${API_BASE}/jobs/${jobId}?force=true`, {
+    const r = await ask(`${API_BASE}/jobs/${jobId}?force=true`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${key}` }
     });

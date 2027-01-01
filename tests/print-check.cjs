@@ -129,11 +129,15 @@ async function text(page) {
     await page.route('**/api/auth*', (r) => r.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ authenticated: true, who: 'AM', expiresIn: 40000, canSaveLayouts: false, layouts: null }) }));
     await page.route('**/api/checklist*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"items":[]}' }));
-    await page.route('**/api/transcribe*', (r) => r.fulfill({ status: 200, contentType: 'application/json',
+    // The server on AWS, wherever aws/address.json says it is (tests/aws-browser.cjs uses the real one).
+    const reply = (body) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    await page.route('**/api/pass', reply({ pass: 'p1.made-up', seconds: 600 }));
+    await page.route('**/health', reply({ ok: true, copiesKeptByAws: 'off' }));
+    await page.route('**/transcribe', (r) => r.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ status: 'done', turns: [
         { speaker: 'S1', text: 'The lower left wisdom tooth needs to come out.' },
         { speaker: 'S2', text: 'Will I be numb forever?' }] }) }));
-    await page.route('**/api/extract*', async (r) => {
+    await page.route('**/extract', async (r) => {
       let kind = '';
       try { kind = JSON.parse(r.request().postData() || '{}').kind || ''; } catch {}
       const body = kind === 'summary' ? { status: 'done', summary: SUMMARY }

@@ -19,7 +19,10 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const html = readFileSync(join(here, '../ai-notes/index.html'), 'utf8');
+// The server on AWS, at an address made up for the tests (31 December 2026). The page
+// sends recordings and notes there and nowhere else, with a pass from the site.
+const AWS = 'https://testtesttesttest.lambda-url.eu-west-2.on.aws';
+const html = readFileSync(join(here, '../ai-notes/index.html'), 'utf8').replace(/var SERVER = '[^']*';/, `var SERVER = '${AWS}';`);
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = '') => {
@@ -32,8 +35,9 @@ const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 /* ---------- boot the page with the browser bits stubbed ---------- */
 // `hook` runs last in beforeParse, so a test can replace a stub or add a browser
 // feature jsdom lacks before the page's script sees the window.
-async function boot({ session = { authenticated: true, expiresIn: 40000 }, onFetch, hook, search = '' } = {}) {
-  const calls = [];
+async function boot({ session = { authenticated: true, expiresIn: 40000 }, onFetch, onAsk, hook, search = '' } = {}) {
+  const calls = [], seen = [];
+  let signedOut = false;
   const dom = new JSDOM(html, {
     runScripts: 'dangerously',
     // search: the page reads ?type= and ?audio= from its own URL at load.
@@ -42,8 +46,34 @@ async function boot({ session = { authenticated: true, expiresIn: 40000 }, onFet
     beforeParse(win) {
       win.fetch = async (url, opts = {}) => {
         const entry = { url: String(url), method: (opts.method || 'GET').toUpperCase() };
+        seen.push({ url: String(url), method: entry.method, headers: opts.headers || {}, body: opts.body, keepalive: !!opts.keepalive, credentials: opts.credentials });
+        // Asked for the pass, and whether the server is there: answered, and kept
+        // out of what a test counts. `onAsk` lets a test answer for itself.
+        const asked = entry.url === '/api/pass' ? 'pass' : entry.url === AWS + '/health' ? 'health' : null;
+        if (asked) {
+          const own = onAsk && await onAsk(asked, entry, opts);
+          if (own) return own;
+          if (asked === 'pass' && signedOut) { signedOut = false; return { ok: false, status: 401, json: async () => ({ error: 'unauthenticated' }) }; }
+          return { ok: true, status: 200, json: async () => (asked === 'pass' ? { pass: 'p1.test-pass', seconds: 600 } : { ok: true, copiesKeptByAws: 'off' }) };
+        }
+        // What goes to AWS is named the way these tests have always named it, so each
+        // still says what it means: /api/transcribe, /api/extract. Where it REALLY
+        // went is kept beside it, and tests below look at that.
+        if (entry.url.startsWith(AWS + '/')) {
+          entry.sentTo = entry.url;
+          entry.pass = (opts.headers || {}).Authorization || null;
+          const path = entry.url.slice(AWS.length);
+          if (path.startsWith('/forget?')) { entry.method = 'DELETE'; entry.url = '/api/transcribe' + path.slice('/forget'.length); }
+          else entry.url = '/api' + path;
+        }
         calls.push(entry);
-        if (onFetch) { const r = await onFetch(entry, opts); if (r) return r; }
+        if (onFetch) {
+          const r = await onFetch(entry, opts);
+          // A test that answers 401 means the sign-in has ended: AWS refuses the
+          // pass, the page asks the site for another, and the site will not give one.
+          if (r && r.status === 401 && entry.pass) signedOut = true;
+          if (r) return r;
+        }
         if (entry.url.includes('/api/auth') && entry.method === 'GET') {
           return { ok: true, status: 200, json: async () => session };
         }
@@ -141,7 +171,7 @@ async function boot({ session = { authenticated: true, expiresIn: 40000 }, onFet
     }
   });
   await tick(60);
-  return { dom, win: dom.window, doc: dom.window.document, calls };
+  return { seen, dom, win: dom.window, doc: dom.window.document, calls };
 }
 
 const $ = (doc, id) => doc.getElementById(id);
@@ -3663,6 +3693,9 @@ await testNoteStyle();
 await testPedal();
 await testFloatingRecorder();
 await testSweepDec13();
+await testNothingGoesToTheSite();
+await testThePass();
+await testServerReached();
 await testNothingSilent();
 
 console.log(`\n${'='.repeat(46)}\n  ${pass} passed, ${fail} failed\n${'='.repeat(46)}\n`);
@@ -9877,6 +9910,160 @@ async function testSweepDec13() {
   section('Sweep: the card over the documents counts them right');
   ok('it no longer says two documents over four buttons',
     !/Two documents/.test($(c2.doc, 'derived').textContent) && $(c2.doc, 'derived').querySelectorAll('.actions button[id^="make-"]').length === 4);
+}
+
+/* Nothing from an appointment may go to this site's own server: not the recording, the
+   transcript, the note, nor anything made from them. All of it goes to AWS. This follows
+   one whole appointment and looks at every request the page made. */
+async function testNothingGoesToTheSite() {
+  section('Nothing from an appointment goes to this site\'s own server');
+  const ctx = await boot({ onFetch: async (e, o) => {
+    if (e.url.includes('/api/transcribe') && e.method === 'POST') return { ok: false, status: 202, json: async () => ({ status: 'pending', jobId: 'job1234', ticket: 'AM.' + 'a'.repeat(64) }) };
+    if (e.url.includes('/api/transcribe') && e.method === 'GET') return json200({ status: 'done', turns: longTurns() });
+    if (e.url.includes('/api/extract')) {
+      const kind = JSON.parse(o.body).kind;
+      if (kind === 'summary') return json200({ status: 'done', summary: { what: 'SECRET summary' } });
+      if (kind === 'postop') return json200({ status: 'done', postop: { expect: 'SECRET sheet' } });
+      if (kind === 'referral') return json200({ status: 'done', referral: { situation: 'SECRET referral', redFlags: [] } });
+      if (kind === 'ask') return json200({ status: 'done', answer: 'SECRET answer' });
+      return json200({ status: 'done', note: note27({ risks: 'SECRET risks' }) });
+    }
+  }, hook: (win) => { win.setTimeout = ((real) => (fn, ms, ...a) => real(fn, ms === 5000 ? 5 : ms, ...a))(win.setTimeout); } });
+  const { doc, win, seen } = ctx;
+  await toDraft(ctx);
+  ok('(a whole appointment: recorded, waited for, drafted)', /SECRET risks/.test($(doc, 'fields').textContent), $(doc, 'error-body').textContent);
+  for (const id of ['make-summary', 'make-postop', 'make-referral']) { click($(doc, id)); await tick(80); }
+  click($(doc, 'referral-draft') || $(doc, 'make-referral')); await tick(80);
+  $(doc, 'ask-input').value = 'SECRET question'; click($(doc, 'ask-go')); await tick(80);
+  const kinds = seen.filter((r) => r.url === AWS + '/extract').map((r) => JSON.parse(r.body).kind || 'note');
+  ok('(with a summary, a post-op sheet, a referral and a question)', ['note', 'summary', 'postop', 'referral', 'ask'].every((k) => kinds.includes(k)), kinds.join());
+
+  const site = seen.filter((r) => !r.url.startsWith(AWS + '/'));
+  const addresses = [...new Set(site.map((r) => r.method + ' ' + r.url.split('?')[0]))].sort();
+  ok('the site is asked who is signed in, for a pass, and for the checklist, and nothing else',
+    addresses.every((a) => ['GET /api/auth', 'POST /api/pass', 'GET /api/checklist'].includes(a)), addresses.join(', '));
+  ok('and nothing at all is sent with any of those', site.every((r) => r.body === undefined || r.body === null), JSON.stringify(site.filter((r) => r.body)));
+  ok('the checklist is asked for by the type of appointment alone', site.filter((r) => r.url.startsWith('/api/checklist')).every((r) => /^\/api\/checklist\?type=[a-z-]+$/.test(r.url)));
+  const aws = seen.filter((r) => r.url.startsWith(AWS + '/') && r.url !== AWS + '/health');
+  ok('everything else goes to AWS, with a pass', aws.length >= 7 && aws.every((r) => r.headers.Authorization === 'Bearer p1.test-pass'), aws.map((r) => r.url.slice(AWS.length, AWS.length + 14)).join());
+  ok('and without this site\'s cookie', aws.every((r) => r.credentials === 'omit'));
+  ok('one pass does for all of it', seen.filter((r) => r.url === '/api/pass').length === 1, String(seen.filter((r) => r.url === '/api/pass').length));
+  ok('and is kept nowhere but in the page', !/p1\.test-pass/.test(JSON.stringify({ ...win.localStorage }) + JSON.stringify({ ...win.sessionStorage }) + doc.cookie + doc.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '')));
+
+  section('Clearing a job as the page closes');
+  const c2 = await boot({ onFetch: async (e) => {
+    if (e.url.includes('/api/transcribe') && e.method === 'POST') return { ok: false, status: 202, json: async () => ({ status: 'pending', jobId: 'job5678', ticket: 'AM.' + 'b'.repeat(64) }) };
+  } });
+  armStart(c2.doc, c2.win); await tick(); click($(c2.doc, 'start')); await tick(60); click($(c2.doc, 'stop')); await tick(200);
+  click($(c2.doc, 'clear') ); await tick(40);
+  const gone = c2.seen.find((r) => r.url.startsWith(AWS + '/forget'));
+  ok('the job is deleted by its number and ticket', !!gone && gone.url === AWS + '/forget?jobId=job5678&ticket=AM.' + 'b'.repeat(64), gone && gone.url);
+  ok('as a plain request, which a browser sends even as the page goes: no headers of its own, no body, kept alive',
+    !!gone && gone.method === 'POST' && !Object.keys(gone.headers).length && !gone.body && gone.keepalive === true, JSON.stringify(gone));
+}
+
+async function testThePass() {
+  section('The pass: renewed, refused, and not to be had');
+  const answers = async (e) => {
+    if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns: longTurns() });
+    if (e.url.includes('/api/extract')) return json200({ status: 'done', note: note27(), answer: 'yes' });
+  };
+  const askOne = async (ctx) => { $(ctx.doc, 'ask-input').value = 'Q'; click($(ctx.doc, 'ask-go')); await tick(60); };
+
+  let given = 0, refuse = 0;
+  let ctx = await boot({
+    onAsk: async (what) => (what === 'pass' ? json200({ pass: 'p1.pass-' + (++given), seconds: 600 }) : null),
+    onFetch: async (e) => (e.pass && refuse > 0 ? (refuse--, { ok: false, status: 401, json: async () => ({ error: 'pass_refused' }) }) : answers(e))
+  });
+  await toDraft(ctx);
+  ok('(one pass so far)', given === 1);
+  const realNow = ctx.win.Date.now; ctx.win.Date.now = () => realNow() + 6 * 60 * 1000;
+  await askOne(ctx);
+  ok('six minutes on, the same one is still used', given === 1, String(given));
+  ctx.win.Date.now = () => realNow() + 7.5 * 60 * 1000;
+  await askOne(ctx);
+  ok('with less than three minutes left on it, a new one is asked for first', given === 2 && ctx.calls.filter((c) => c.pass).pop().pass === 'Bearer p1.pass-2', String(given));
+  ctx.win.Date.now = realNow;
+
+  ctx = await boot({ onAsk: async (what) => (what === 'pass' ? json200({ pass: 'p1.pass-' + (++given), seconds: 600 }) : null), onFetch: async (e) => {
+    if (e.pass && refuse > 0) { refuse--; return { ok: false, status: 401, json: async () => ({ error: 'pass_refused' }) }; }
+    return answers(e);
+  } });
+  await toDraft(ctx);
+  given = 0; refuse = 1;
+  await askOne(ctx);
+  ok('one refusal is put right with a new pass, and the clinician never knows', given === 1 && $(ctx.doc, 'ask-answer').textContent === 'yes', $(ctx.doc, 'ask-answer').textContent);
+  refuse = 2;
+  await askOne(ctx);
+  ok('refused twice, it does not blame the sign-in, or say to sign in again', /did not accept your sign-in, though the site did/.test($(ctx.doc, 'ask-answer').textContent) && !/expired|sign in again/i.test($(ctx.doc, 'ask-answer').textContent), $(ctx.doc, 'ask-answer').textContent);
+
+  const bodies = [];
+  let site = 'broken';
+  ctx = await boot({
+    onAsk: async (what) => (what === 'pass' && site === 'broken' ? { ok: false, status: 500, json: async () => ({ error: 'server_misconfigured' }) } : null),
+    onFetch: async (e, o) => { if (e.url.includes('/api/transcribe') && e.method === 'POST') bodies.push(o.body); return answers(e); }
+  });
+  await toDraft(ctx);
+  ok('with no pass to be had, the recording is not sent, is still held, and can be tried again',
+    !bodies.length && /could not be checked/.test($(ctx.doc, 'error-body').textContent) && /still held/.test($(ctx.doc, 'error-body').textContent) && !$(ctx.doc, 'error-actions').classList.contains('hidden'), $(ctx.doc, 'error-body').textContent);
+  site = 'mended';
+  click($(ctx.doc, 'retry')); await tick(300);
+  ok('and then it goes', bodies.length === 1 && bodies[0].size > 0 && !$(ctx.doc, 'draft').classList.contains('hidden'));
+
+  // A job being waited for is not given up because the sign-in could not be checked.
+  let polls = 0;
+  ctx = await boot({ onFetch: async (e) => {
+    if (e.url.includes('/api/transcribe') && e.method === 'POST') return { ok: false, status: 202, json: async () => ({ status: 'pending', jobId: 'job9012', ticket: 'AM.' + 'c'.repeat(64) }) };
+    if (e.url.includes('/api/transcribe') && e.method === 'GET') return ++polls === 1 ? { ok: false, status: 503, json: async () => ({ error: 'sign_in_not_checked', retry: true }) } : json200({ status: 'done', turns: longTurns() });
+    return answers(e);
+  }, hook: (win) => { win.setTimeout = ((real) => (fn, ms, ...a) => real(fn, ms === 5000 ? 5 : ms, ...a))(win.setTimeout); } });
+  await toDraft(ctx);
+  ok('a job in progress survives the sign-in not being checked for a moment', polls === 2 && !$(ctx.doc, 'draft').classList.contains('hidden'), `${polls} ${$(ctx.doc, 'error-body').textContent}`);
+}
+
+async function testServerReached() {
+  section('Before a recording: can this computer reach the server?');
+  const note = (d) => $(d, 'session-note').textContent;
+  let there = async () => { throw new TypeError('Failed to fetch'); };
+  const asked = [];
+  let say = true;
+  const ctx = await boot({ onAsk: async (what) => (what === 'health' ? there() : null), hook: (win) => { win.confirm = (t) => { asked.push(t); return say; }; } });
+  const { doc, win } = ctx;
+  await tick(40);
+  ok('a computer that cannot reach it says so as the page opens', /cannot reach the server/.test(note(doc)) && /network may be blocking it/.test(note(doc)) && $(doc, 'session-note').classList.contains('warn'), note(doc));
+  armStart(doc, win); await tick();
+  say = false; click($(doc, 'start')); await tick(80);
+  ok('and asks before recording', asked.length === 1 && /cannot reach the server/.test(asked[0]) && /Cancel = do not record/.test(asked[0]), JSON.stringify(asked));
+  ok('Cancel means no recording, and the microphone is never opened', $(doc, 'recording').classList.contains('hidden') && win.__mic.constraints.length === 0);
+  say = true; click($(doc, 'start')); await tick(80);
+  ok('OK records anyway', !$(doc, 'recording').classList.contains('hidden'));
+
+  let back = false;
+  there = async () => (back ? json200({ ok: true, copiesKeptByAws: 'off' }) : json200({ ok: false }));
+  const c2 = await boot({ onAsk: async (what) => (what === 'health' ? there() : null) });
+  await tick(40);
+  ok('a server that is there but not working says that instead', /is not working at the moment/.test(note(c2.doc)), note(c2.doc));
+  back = true; c2.win.dispatchEvent(new c2.win.Event('online')); await tick(40);
+  ok('and the warning goes when it is back', note(c2.doc) === '' && !$(c2.doc, 'session-note').classList.contains('warn'), note(c2.doc));
+
+  // Pressing Start must not wait long for a server that says nothing at all.
+  const asks = [];
+  const c5 = await boot({ onAsk: async (what) => (what === 'health' ? new Promise(() => {}) : null), hook: (w) => { w.confirm = (t) => { asks.push(t); return true; }; } });
+  armStart(c5.doc, c5.win); await tick();
+  const pressed = Date.now();
+  click($(c5.doc, 'start'));
+  await tick(1200);
+  ok('Start waits a moment for the server', $(c5.doc, 'recording').classList.contains('hidden'));
+  for (let i = 0; i < 40 && $(c5.doc, 'recording').classList.contains('hidden'); i++) await tick(100);
+  ok('and then records without it, asking nothing, when nothing is known to be wrong', !$(c5.doc, 'recording').classList.contains('hidden') && Date.now() - pressed < 4500 && !asks.length, `${Date.now() - pressed} ms ${JSON.stringify(asks)}`);
+
+  const c3 = await boot({ onAsk: async (what) => (what === 'health' ? json200({ ok: true, copiesKeptByAws: 'on' }) : null) });
+  await tick(40);
+  ok('if AWS is set to keep copies, the page says so before anything is recorded', /keep a copy of every transcript/.test(note(c3.doc)) && /model invocation logging/.test(note(c3.doc)), note(c3.doc));
+  const c4 = await boot({ session: { authenticated: false, expiresIn: 0 }, onAsk: async (what) => (what === 'health' ? json200({ ok: false }) : null) });
+  await tick(40);
+  ok('an ended sign-in is said first: it is the one the clinician can mend', /Session expired/.test(note(c4.doc)), note(c4.doc));
+  ok('and with nothing wrong, nothing is said', await (async () => { const c = await boot(); await tick(40); return note(c.doc) === ''; })());
 }
 
 /* 29 December 2026. Found by pressing every control in a real browser: these did

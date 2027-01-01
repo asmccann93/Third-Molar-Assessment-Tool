@@ -1,4 +1,4 @@
-// api/extract.mjs
+// aws/extract.mjs
 //
 // Diarised transcript in, structured draft note out.
 //
@@ -8,9 +8,11 @@
 // caught into a partial note: a visible failure is safer than a note with fields
 // quietly missing.
 //
-// SigV4 is signed by hand with Web Crypto rather than pulling in the AWS SDK. The
-// repo has no package.json and no build step; adding one to a working static
-// deploy is a bigger change than sixty lines of signing code.
+// Who is asking is settled in index.mjs before anything here runs.
+//
+// Requests to AWS are signed by hand (_sign.mjs) rather than pulling in the AWS
+// SDK. The repo has no package.json and no build step, and the files in it are
+// exactly the files that run.
 //
 // DATA RESIDENCY — enforced, not documented.
 //
@@ -36,18 +38,18 @@ import { buildSystemPrompt, buildUserMessage, parseNote, FIELDS, DICTATED_FIELDS
          PLAN_ITEM_FIELDS, OPTION_ITEM_FIELDS, PLAN_ITEM_LABELS, OPTION_ITEM_LABELS,
          DIAG_ITEM_FIELDS, DIAG_ITEM_LABELS, itemAsText,
          cleanDiagnoses, cleanPlanItems, cleanOptionItems,
-         cleanPerioDiagnosis, perioDiagnosisAny, perioDiagnosisAsText } from './_prompt.mjs';
-import { checklistGaps, checklistIsDraft } from './_checklists.mjs';
-import { sessionStillGood } from './_store.mjs';
+         cleanPerioDiagnosis, perioDiagnosisAny, perioDiagnosisAsText } from '../api/_prompt.mjs';
+import { checklistGaps, checklistIsDraft } from '../api/_checklists.mjs';
+import { ask } from './_ask.mjs';
+import { signRequest } from './_sign.mjs';
+import { copiesKept } from './_logging.mjs';
 
-// 300 s, raised from 120 on 21 September 2026: a long implant or treatment-plan
-// consultation on the Full length can take longer than two minutes to draft,
-// and the retries below need room. 300 s is the maximum on every Vercel plan
-// under Fluid compute, which is the default.
-export const config = { maxDuration: 300 };
+// The function may run for 300 s (Timeout in template.yaml). It was 120 until 21
+// September 2026: a long implant or treatment-plan consultation on the Full length
+// can take longer than two minutes to draft, and the retries below need room.
 
-const REGION = process.env.AWS_REGION || 'eu-west-2';
-const MODEL_ID = process.env.BEDROCK_MODEL_ID || 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0';
+export const REGION = process.env.AWS_REGION || 'eu-west-2';
+export const MODEL_ID = process.env.BEDROCK_MODEL_ID || 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0';
 const SERVICE = 'bedrock';
 const MAX_TURNS = 4000;
 // Recordings in one consultation (27 September 2026): the first, and up to two
@@ -98,21 +100,14 @@ export function checkResidency(modelId, region, policy) {
 export default async function handler(req, res) {
   // When the request arrived, so a retry can tell how much of the 300 s is left.
   const arrivedAt = Date.now();
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'method_not_allowed' });
   }
 
-  // Same as transcribe.mjs: the gate may have let this in on an older copy of
-  // the staff list. A disabled colleague's session stops here. (No-op without
-  // an account store.)
-  if (!(await sessionStillGood(req))) {
-    return res.status(401).json({ error: 'unauthenticated' });
-  }
-
+  // Given to the function by AWS, and changed by AWS every few hours. There are no
+  // AWS keys to store or to lose.
   const creds = {
     accessKeyId: process.env.AWS_ACCESS_KEY_ID,
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
@@ -129,6 +124,17 @@ export default async function handler(req, res) {
     // territory because a configuration value was changed without the DPIA.
     console.error('extract: residency policy violation —', residencyProblem);
     return res.status(500).json({ error: 'residency_policy_violation', detail: residencyProblem });
+  }
+
+  // The DPIA says AWS keeps nothing. One setting in the AWS account would make that
+  // untrue: with model invocation logging on, every transcript and note is copied
+  // into the account. So look before sending (31 December 2026).
+  if (await copiesKept() === 'on') {
+    console.error('extract: model invocation logging is on in this AWS account; nothing was sent');
+    return res.status(503).json({
+      error: 'aws_is_keeping_copies',
+      detail: 'Nothing was sent. AWS is set to keep a copy of every transcript and note ("model invocation logging"), which AI Notes promises patients does not happen. Turn it off in the AWS console under Amazon Bedrock, Settings, then try drafting again. Your transcript is still here.'
+    });
   }
 
   try {
@@ -662,7 +668,7 @@ async function invokeModel(payload, creds, arrivedAt = Date.now()) {
   // way. Each attempt is signed afresh, because the signature carries the time.
   //
   // But only while there is time for the retry to finish. A long draft that
-  // failed at 250 s used to be retried anyway; Vercel killed the function at
+  // failed at 250 s used to be retried anyway; the function was stopped at
   // 300 s, and the page got a bare 504 with no JSON in place of the real error.
   // After RETRY_CUTOFF_MS the first failure is reported as it is: a full draft
   // can take a couple of minutes, and 120 s plus a wait still leaves that.
@@ -678,7 +684,7 @@ async function invokeModel(payload, creds, arrivedAt = Date.now()) {
       extraHeaders: { 'content-type': 'application/json', accept: 'application/json' }
     });
     try {
-      r = await fetch(`https://${host}${wirePath}`, { method: 'POST', headers: h, body: bodyText });
+      r = await ask(`https://${host}${wirePath}`, { method: 'POST', headers: h, body: bodyText });
     } catch (e) {
       if (timeToRetry(attempt)) { await sleep(waits[attempt]); continue; }
       throw new Error('Could not reach the drafting service: ' + String((e && e.message) || e).slice(0, 200));
@@ -712,74 +718,6 @@ export function redactCredentials(text) {
     .replace(/(Credential=)[^\s'",;&]+/gi, '$1[redacted]')
     .replace(/(Signature=)[^\s'",;&]+/gi, '$1[redacted]')
     .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{12,}\b/g, '[redacted]');
-}
-
-/* ---------- SigV4 ---------- */
-
-const encoder = new TextEncoder();
-
-async function sha256Hex(input) {
-  const data = typeof input === 'string' ? encoder.encode(input) : input;
-  return hex(await crypto.subtle.digest('SHA-256', data));
-}
-
-async function hmac(keyBytes, message) {
-  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(message)));
-}
-
-function hex(buffer) {
-  return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function signRequest({ method, host, path, body, region, service, creds, extraHeaders }) {
-  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, ''); // YYYYMMDDTHHMMSSZ
-  const dateStamp = amzDate.slice(0, 8);
-  const payloadHash = await sha256Hex(body);
-
-  const headers = {
-    ...extraHeaders,
-    host,
-    'x-amz-content-sha256': payloadHash,
-    'x-amz-date': amzDate
-  };
-  if (creds.sessionToken) headers['x-amz-security-token'] = creds.sessionToken;
-
-  const signedKeys = Object.keys(headers).map((k) => k.toLowerCase()).sort();
-  const canonicalHeaders = signedKeys
-    .map((k) => `${k}:${String(headers[k]).trim().replace(/\s+/g, ' ')}\n`)
-    .join('');
-  const signedHeaders = signedKeys.join(';');
-
-  const canonicalRequest = [
-    method,
-    path,             // the ESCAPED form of the path being sent — see invokeModel
-    '',               // no query string
-    canonicalHeaders,
-    signedHeaders,
-    payloadHash
-  ].join('\n');
-
-  const scope = `${dateStamp}/${region}/${service}/aws4_request`;
-  const stringToSign = [
-    'AWS4-HMAC-SHA256',
-    amzDate,
-    scope,
-    await sha256Hex(canonicalRequest)
-  ].join('\n');
-
-  const kDate = await hmac(encoder.encode(`AWS4${creds.secretAccessKey}`), dateStamp);
-  const kRegion = await hmac(kDate, region);
-  const kService = await hmac(kRegion, service);
-  const kSigning = await hmac(kService, 'aws4_request');
-  const signature = hex(await hmac(kSigning, stringToSign));
-
-  headers.authorization =
-    `AWS4-HMAC-SHA256 Credential=${creds.accessKeyId}/${scope}, ` +
-    `SignedHeaders=${signedHeaders}, Signature=${signature}`;
-
-  delete headers.host; // fetch sets this itself and rejects an explicit one
-  return headers;
 }
 
 /* ---------- helpers ---------- */

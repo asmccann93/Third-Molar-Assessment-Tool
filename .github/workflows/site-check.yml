@@ -61,6 +61,9 @@ jobs:
       - name: API handlers
         run: node tests/integration.mjs
 
+      - name: The server on AWS
+        run: node tests/aws.mjs
+
       # tests/prompt-eval.paste.js IS committed — the comment here said it was
       # not, and said this step could not check a file that does not exist. It
       # does exist, it has been tracked since 2 November 2026, and it is what
@@ -158,7 +161,7 @@ jobs:
       - name: Complication audit, in jsdom
         run: node tests/audit.mjs
 
-      - name: Complication audit account storage (/api/audit)
+      - name: Complication audit, where its cases are kept
         run: node tests/audit-api.mjs
 
       # The browser suites. Until 21 Dec 2026 these were run by hand only, on
@@ -228,6 +231,10 @@ jobs:
           node tests/third-molar-load.cjs
           echo "== offline"
           node tests/offline.cjs
+          # AI Notes from the microphone to the note, and the audit. It brings its own
+          # stand-ins for Vercel and AWS, which send the headers, so no shim here either.
+          echo "== aws-browser"
+          node tests/aws-browser.cjs
 
       - name: Cache names must move when a tool changes
         env:
@@ -410,12 +417,11 @@ jobs:
 
           # The API must be gated too. /api/auth is deliberately open (there is
           # otherwise no way to log in) so it is checked separately below.
-          code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/transcribe")
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/checklist?type=endo")
           if [ "$code" = "401" ]; then
-            echo "ok    /api/transcribe  401"
+            echo "ok    /api/checklist  401"
           else
-            echo "FAIL  /api/transcribe  $code  - expected 401. This route proxies a paid"
-            echo "      transcription account and must never answer unauthenticated."
+            echo "FAIL  /api/checklist  $code  - expected 401 without a sign-in."
             fail=1
           fi
 
@@ -426,6 +432,30 @@ jobs:
           else
             echo "warn  /api/auth  $code  - expected 405."
           fi
+          exit $fail
+
+      # Recordings, notes and the audit's cases go to AWS, not to this site. Nobody
+      # without a sign-in may use that server, and AWS must not be keeping copies of the
+      # notes it drafts: that is one setting in the AWS account, and the patients' notice
+      # says it is off. The audit's table has to be answering.
+      - uses: actions/checkout@v4
+      - name: The server on AWS
+        run: |
+          fail=0
+          SERVER=$(jq -r .server aws/address.json)
+          if [ -z "$SERVER" ]; then echo "Not set up yet: aws/address.json is empty."; exit 0; fi
+          said=$(curl -sS --max-time 20 "$SERVER/health?audit" || true)
+          echo "      $said"
+          for want in '.ok == true' '.region == "eu-west-2"' '.copiesKeptByAws != "on"' '.audit == "ok"'; do
+            if [ "$(jq -r "$want" <<< "$said" 2>/dev/null || true)" = "true" ]; then echo "ok    $want"; else echo "FAIL  $want"; fail=1; fi
+          done
+          if [ "$(jq -r .copiesKeptByAws <<< "$said" 2>/dev/null || true)" = "unknown" ]; then echo "warn  AWS did not say whether it is keeping copies. Look in Amazon Bedrock, Settings."; fi
+          for p in "/extract" "/transcribe" "/audit"; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{}' "$SERVER$p")
+            if [ "$code" = "401" ]; then echo "ok    $p without a pass  401"; else echo "FAIL  $p without a pass  $code  - expected 401. Treat as urgent."; fail=1; fi
+          done
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SITE/api/pass")
+          if [ "$code" = "401" ]; then echo "ok    no pass without a sign-in  401"; else echo "FAIL  /api/pass gave $code without a sign-in. Treat as urgent."; fail=1; fi
           exit $fail
 
       # GitHub publishes its own copy of this repository, with no sign-in, for as
@@ -448,13 +478,15 @@ jobs:
           done
           exit $fail
 
-      # The audit's database is a free one, which Upstash deletes after about 30
+      # UNTIL THE OLD STORE IS CLOSED (aws/README.md). The audit's cases are kept on AWS
+      # now. This is the database they were in before, which they are brought over from.
+      # It is a free one, which Upstash deletes after about 30
       # days without a request. Vercel calls /api/keepalive once a day (see
       # vercel.json); this calls it too, so there are two, and it is the one
       # that says so if the database stops answering. Anything but ok here means
       # the audit is saving on the device only: check Storage in Vercel, and the
       # email Upstash sends before it deletes a database, within the month.
-      - name: The audit's database must be answering
+      - name: The audit's old database must be answering
         run: |
           # Three tries, so that a passing fault does not send a failure email.
           # 40 seconds apart, because the page repeats a failure from memory for

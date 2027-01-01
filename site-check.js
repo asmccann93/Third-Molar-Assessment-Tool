@@ -302,7 +302,7 @@ const SIGNED_IN = [{ name: "Complication Audit", dir: "audit", href: "/audit/" }
 
    This used to be a text search for startsWith("/ai-notes/"), which passed
    while the bare path "/ai-notes" and every /api/ request (a GET /api/auth
-   session record, /api/transcribe polls) were still being cached. It now RUNS
+   session record among them) were still being cached. It now RUNS
    the worker in a sandbox with fake caches and a fake network, fires fetch
    events at it, and asserts on what it actually does. */
 const ORIGIN = "https://oralsurgeryassess.com";
@@ -372,7 +372,7 @@ async function checkHubWorker() {
     hands_off.push(bare, gated.href, gated.href + "index.html", gated.href + "icon.png", bare + "?x=1");
   }
   hands_off.push("/ai-notes/setup/", "/ai-notes/admin/");
-  hands_off.push("/api", "/api/", "/api/auth", "/api/account", "/api/users", "/api/transcribe?jobId=J1", "/api/x.png");
+  hands_off.push("/api", "/api/", "/api/auth", "/api/account", "/api/users", "/api/pass", "/api/checklist?type=endo", "/api/x.png");
   // a video: a player asks for it in pieces, and it must never be saved as a page
   hands_off.push("/videos/any.mp4");
   const handled = [];
@@ -540,7 +540,6 @@ for (const tool of SIGNED_IN) {
   const index = read(path.join(root, tool.dir, "index.html"));
   if (!index) { notes.push(`${tool.name}: not present in this tree, skipped`); continue; }
   const live = index.replace(/<!--[\s\S]*?-->/g, "");
-  if (live.includes("/_vercel/")) problems.push(`${tool.name}: loads the visit counter, a script from outside this project that could read every case on the page.`);
   if (!/<meta name="robots" content="noindex/.test(live)) problems.push(`${tool.name}: is gated but has no noindex meta tag.`);
   if (sitemap && sitemap.includes(tool.href)) problems.push(`${tool.name}: is gated but listed in sitemap.xml.`);
   const robots = read(path.join(root, "robots.txt")) || "";
@@ -762,6 +761,55 @@ for (const [name, dir] of [["Sedation", "sedation"], ["Third Molar", "third-mola
     if (!tag.includes(want)) problems.push(`${name}: the opening html tag has no ${want}, so a browser may send what is typed about a patient to an online spell checker.`);
   }
   if (/spellcheck\s*=\s*["']?true|spellCheck:\s*(!0|true)|\.spellcheck\s*=\s*true/.test(page)) problems.push(`${name}: a box turns the browser's spell check back on.`);
+}
+
+/* --- 8. nothing about a patient goes through Vercel --------------------------
+   AI Notes' recordings, transcripts and notes, and the complication audit's cases, go
+   from the page straight to AWS in London (aws/), whose agreement covers health data.
+   Vercel serves this site and may not be sent any of it. This holds that in place:
+     - the steps that handle them are not among Vercel's functions, and the one left
+       from before (the audit's old store) can only be read
+     - each page asks this site only for the things on its short list below, none of
+       which carries anything about a patient (tests/page.mjs follows a whole
+       appointment and looks at every request; tests/aws-browser.cjs does both in Chrome)
+     - neither page loads Vercel's visit counter, which could read all of it
+     - each page, its security header and aws/address.json name the same server, in
+       London, and the header lets the page reach nowhere else */
+{
+  const PAGES = [
+    { name: "AI Notes", dir: "ai-notes", may: ["/api/auth", "/api/pass", "/api/checklist", "/api/prefs", "/api/layouts"], without: "nothing could be transcribed" },
+    // /api/audit: read once by each device, to bring over what was saved there before
+    { name: "Complication Audit", dir: "audit", may: ["/api/pass", "/api/audit"], without: "cases would be saved on the device only" },
+  ];
+  for (const f of ["transcribe.mjs", "extract.mjs"]) {
+    if (fs.existsSync(path.join(root, "api", f))) problems.push(`api/${f} exists, so Vercel would run it. Recordings and notes may only be handled in aws/.`);
+  }
+  const routes = fs.existsSync(path.join(root, "api")) ? fs.readdirSync(path.join(root, "api")).filter((f) => f.endsWith(".mjs")) : [];
+  for (const f of routes) {
+    if (/["'`]H?M?SET(?:NX)?["'`]\s*,\s*keyFor/.test(stripComments(read(path.join(root, "api", f))))) problems.push(`api/${f} saves the audit's cases through Vercel. They may only be saved by aws/audit.mjs.`);
+  }
+  let address = {}, headers = [];
+  try { address = JSON.parse(read(path.join(root, "aws", "address.json")) || "{}"); } catch { problems.push("aws/address.json is not valid JSON."); }
+  try { headers = JSON.parse(read(path.join(root, "vercel.json")) || "{}").headers || []; } catch { /* reported above */ }
+  for (const { name, dir, may, without } of PAGES) {
+    const page = read(path.join(root, dir, "index.html"));
+    if (!page) { notes.push(`${name}: not present in this tree, the AWS checks skipped`); continue; }
+    for (const m of stripComments(page).matchAll(/["'`](\/api\/[a-z-]+)/g)) {
+      if (!may.includes(m[1])) problems.push(`${name}: the page uses ${m[1]} on this site. Vercel may not be sent anything about a patient; if this carries nothing of the kind, add it to the list in check 8.`);
+    }
+    if (page.includes("/_vercel/")) problems.push(`${name}: loads a script from Vercel, which could read everything on the page.`);
+    const server = (page.match(/var SERVER = '([^']*)';/) || [])[1];
+    const block = headers.find((h) => h.source === `/${dir}/:path*`);
+    const policy = ((block && block.headers.find((h) => h.key === "Content-Security-Policy")) || {}).value || "";
+    const reach = ((policy.match(/connect-src ([^;]*);/) || [])[1] || "").trim();
+    if (server === undefined) problems.push(`${name}: could not find SERVER, the address on AWS that the page uses.`);
+    else if (!server) problems.push(`${name}: the address of the server on AWS has not been filled in, so ${without}. Set it up (aws/README.md), then run node aws/connect.mjs.`);
+    else {
+      if (!/^https:\/\/[a-z0-9]+\.lambda-url\.eu-west-2\.on\.aws$/.test(server)) problems.push(`${name}: SERVER is ${server}, which is not a function address in London (eu-west-2).`);
+      if (server !== address.server) problems.push(`${name}: SERVER on the page and in aws/address.json are different. Run node aws/connect.mjs.`);
+      if (reach !== `'self' ${server}`) problems.push(`${name}: the page's security header lets it reach "${reach}". It should be exactly 'self' and ${server}. Run node aws/connect.mjs.`);
+    }
+  }
 }
 
 /* --- report --- */

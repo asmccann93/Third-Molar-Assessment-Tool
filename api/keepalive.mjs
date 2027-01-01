@@ -22,7 +22,7 @@
 // Repeat calls are answered from memory, so it cannot be used to run through
 // the database's monthly allowance.
 
-import { redisConfig, touch } from './_audit.mjs';
+import { redisConfig, touch } from './_oldstore.mjs';
 
 const KEEP_OK_MS = 10 * 60_000;   // after a success, answer from memory for ten minutes
 const KEEP_BAD_MS = 30_000;       // after a failure, look again after half a minute

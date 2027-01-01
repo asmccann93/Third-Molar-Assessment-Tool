@@ -131,21 +131,6 @@ export async function readToken(secret, token) {
   return null;
 }
 
-/* A transcription job belongs to the session that submitted it.
-   There is nowhere to record that — nothing is stored — so the binding is
-   signed instead: the job ticket is an HMAC over the job id and the holder.
-   Without it any valid cookie can fetch any transcript given its id, which
-   with one user is invisible and with a team is a consent discussion handed
-   to the wrong clinician. */
-export async function mintJobTicket(secret, jobId, who) {
-  return sign(secret, `job.${jobId}.${who || '-'}`);
-}
-
-export async function verifyJobTicket(secret, jobId, who, ticket) {
-  if (!secret || !jobId || !ticket) return false;
-  return safeEqual(String(ticket), await mintJobTicket(secret, jobId, who));
-}
-
 // Seconds remaining on a token, or 0 if absent, malformed or expired. Does NOT
 // verify the signature — call verifyToken for that. This is only for telling the
 // clinician how long they have left.

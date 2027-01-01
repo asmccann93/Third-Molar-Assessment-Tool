@@ -1505,7 +1505,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2026-12-31.1';
+  var BUILD = '2026-12-31.2';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -1534,20 +1534,22 @@ label.pmpr input { margin-top: 4px; }
                                      // the figure, amend it to match.
 
     // The recording is encoded IN THE BROWSER as Opus in an Ogg container, by
-    // the encoder at ENCODER_PATH (opus-recorder's libopus build, self-hosted,
-    // so the page still makes no third-party request). MediaRecorder is not
-    // used any more: Safari ignores audioBitsPerSecond and encodes AAC at about
-    // 157 kbps, which hit Vercel's 4.5 MB body limit at three and a half
-    // minutes. Opus at 24 kbps, 16 kHz mono, voice-tuned, measures 2.3-3.0 KB/s
-    // on speech, so 4.2 MB holds 23-30 minutes. Speechmatics accepts Ogg.
+    // the encoder at ENCODER_PATH (opus-recorder's libopus build, self-hosted).
+    // MediaRecorder is not used any more: Safari ignores audioBitsPerSecond and
+    // encodes AAC at about 157 kbps, which met the limit on one request at three
+    // and a half minutes. Opus at 24 kbps, 16 kHz mono, voice-tuned, measures
+    // 2.3-3.0 KB/s on speech, so 4.2 MB holds 23-30 minutes. AWS takes 6 MB a
+    // request, counted after the recording has been written as text a third
+    // longer, so 4.4 MB is the most there could be. Speechmatics accepts Ogg.
     OPUS_BPS:      24000,
     OPUS_RATE:     16000,            // encoder sample rate; wideband speech
     ENCODER_PATH:  '/ai-notes/encoder.js',
     ENCODER_READY_MS: 8000,          // wasm compile + worklet load, before refusing to start
     ENCODER_DONE_MS:  15000,         // final flush at stop; pages so far are kept if it lapses
     STALL_MS:      8000,             // no encoded page for this long -> warn
-    // Matches maxDuration on /api/extract (300s since 21 September 2026, when
-    // the server began retrying a busy service). At 60s the page gave up while
+    SERVER_WAIT_MS: 2500,            // pressing Start waits no longer than this for the server on AWS
+    // Matches the time the server on AWS is given (300 s since 21 September 2026,
+    // when it began retrying a busy service: Timeout in aws/template.yaml). At 60s the page gave up while
     // the server was still working, and reported it as "signal is aborted
     // without reason" — which reads like a bug in the tool, not a slow model.
     SUMMARY_TIMEOUT_MS: 300000,      // summary / post-op / referral / ask; frees the button
@@ -3730,12 +3732,92 @@ label.pmpr input { margin-top: 4px; }
   }
 
   /* ==================================================================
+     WHERE RECORDINGS AND NOTES GO
+     Straight to AWS, in London, and never to this site's own server. Every
+     recording, transcript and note leaves this page through toServer() and
+     nowhere else. site-check.js fails if one is sent any other way.
+
+     AWS cannot see who is signed in, because the sign-in is a cookie for this
+     site. So the page asks the site for a pass (POST /api/pass), a signed note
+     of who is signed in that lasts ten minutes, and shows that. Nothing about
+     the appointment goes with the asking.
+     ================================================================== */
+  var SERVER = '';          // set by aws/connect.mjs, in vercel.json as well
+  var PASS_SPARE_MS = 3 * 60 * 1000;   // time left for a slow upload to finish in
+  var pass = null;          // { text, until }: in memory, like everything else
+
+  // An answer the callers already know how to read.
+  function said(status, body) {
+    return { ok: false, status: status, json: function () { return Promise.resolve(body); } };
+  }
+
+  // The pass, or null when nobody is signed in.
+  async function getPass(signal, fresh) {
+    if (!fresh && pass && Date.now() < pass.until - PASS_SPARE_MS) return pass.text;
+    pass = null;
+    var r = await fetch('/api/pass', { method: 'POST', cache: 'no-store', signal: signal });
+    if (r.status === 401) return null;
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok || typeof d.pass !== 'string') throw new Error('Your sign-in could not be checked just now. Nothing has been lost. Wait a moment and try again.');
+    pass = { text: d.pass, until: Date.now() + (Number(d.seconds) || 0) * 1000 };
+    return pass.text;
+  }
+
+  // With no address filled in, SERVER + path would be a path on this site.
+  var NOT_SET_UP = 'The server that writes the notes has not been set up yet.';
+
+  async function toServer(path, init) {
+    if (!SERVER) throw new Error(NOT_SET_UP);
+    init = init || {};
+    for (var attempt = 0; attempt < 2; attempt++) {
+      var text = await getPass(init.signal, attempt > 0);
+      if (!text) return said(401, { error: 'unauthenticated' });
+      var headers = { Authorization: 'Bearer ' + text };
+      Object.keys(init.headers || {}).forEach(function (k) { headers[k] = init.headers[k]; });
+      var r = await fetch(SERVER + path, {
+        method: init.method || 'GET', headers: headers, body: init.body, signal: init.signal,
+        cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'
+      });
+      // The site's key was changed, or this computer's clock is out: once more, with
+      // a new pass. Twice refused is not something signing in again would put right.
+      if (r.status !== 401) return r;
+    }
+    return said(502, { error: 'pass_refused', retry: true, detail: 'The server did not accept your sign-in, though the site did. Nothing has been lost. Wait a minute and try again.' });
+  }
+
+  /* ==================================================================
      SESSION
      A twelve-hour session can lapse between pressing Stop and the
      transcript returning, and the audio exists only in memory. Rather
      than discover that afterwards, check before starting.
      ================================================================== */
   var sessionSeconds = null;
+
+  // Can this computer reach the server on AWS? Asked when the page opens and again
+  // before each recording. A practice network that blocks it would otherwise be
+  // found out after the patient had gone, with a recording nothing could be done
+  // with. The answer holds no patient detail, and neither does the question.
+  var serverTrouble = null;   // null: none known. Otherwise, what to say.
+
+  async function checkServer() {
+    if (!SERVER) { serverTrouble = NOT_SET_UP; renderSession(); return serverTrouble; }
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
+    try {
+      var r = await fetch(SERVER + '/health', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctrl ? ctrl.signal : undefined });
+      var d = await r.json();
+      serverTrouble = !r.ok || !d || !d.ok
+        ? 'The server that writes the notes is not working at the moment, so a recording made now could not be used.'
+        : d.copiesKeptByAws === 'on'
+          ? 'AWS is set to keep a copy of every transcript and note, so AI Notes will not draft anything. Turn off "model invocation logging" in Amazon Bedrock first.'
+          : null;
+    } catch (err) {
+      serverTrouble = 'This computer cannot reach the server that writes the notes, so a recording made now could not be used. Check the connection. If it is working, the practice\u2019s network may be blocking it.';
+    }
+    clearTimeout(timer);
+    renderSession();
+    return serverTrouble;
+  }
 
   async function checkSession() {
     try {
@@ -3764,6 +3846,12 @@ label.pmpr input { margin-top: 4px; }
 
   function renderSession() {
     var el = $('session-note');
+    // An ended session comes first: signing in is what the clinician can do about it.
+    if (serverTrouble && !(sessionSeconds !== null && sessionSeconds <= 0)) {
+      el.textContent = serverTrouble;
+      el.classList.add('warn');
+      return;
+    }
     if (sessionSeconds === null) { el.textContent = ''; el.classList.remove('warn'); return; }
     if (sessionSeconds <= 0) {
       // Reloading destroys everything on screen, so that advice is only safe
@@ -3816,8 +3904,8 @@ label.pmpr input { margin-top: 4px; }
   // unload guard and wipe() are unchanged.
   //
   // Why not MediaRecorder: Safari ignores audioBitsPerSecond and produces AAC
-  // at ~157 kbps, so a consultation hit Vercel's 4.5 MB request limit at three
-  // and a half minutes. There is no way to make Safari's recorder smaller; the
+  // at ~157 kbps, so a consultation met the limit on one request at three and a
+  // half minutes. There is no way to make Safari's recorder smaller; the
   // only way to a longer recording without sending audio somewhere new is to
   // encode it ourselves. libopus in WebAssembly does that at a real, honoured
   // bitrate, and Ogg is on Speechmatics' accepted list. WebM is not, so this
@@ -3974,7 +4062,12 @@ label.pmpr input { margin-top: 4px; }
       return fail('Cannot record', 'The browser refused to create an audio context.');
     }
 
-    var left = await checkSession();
+    // The server is given a short time to answer. The patient is waiting, and one
+    // that hangs was found out when the page opened: what is known by then will do.
+    var before = await Promise.all([checkSession(), Promise.race([checkServer(), new Promise(function (done) {
+      setTimeout(function () { done(serverTrouble); }, CFG.SERVER_WAIT_MS);
+    })])]);
+    var left = before[0];
     if (left !== null && left <= 0) {
       stopTracks();
       // Same rule as the header: a recording kept for a retry is still on this
@@ -3990,6 +4083,11 @@ label.pmpr input { margin-top: 4px; }
         stopTracks();
         return;
       }
+    }
+
+    if (before[1] && !confirm(before[1] + '\n\nOK = record anyway, Cancel = do not record.')) {
+      stopTracks();
+      return;
     }
 
     // The previous consultation is over. Everything still in flight for it — a
@@ -4935,7 +5033,7 @@ label.pmpr input { margin-top: 4px; }
     resetIdle();
 
     try {
-      var res = await fetch('/api/extract', {
+      var res = await toServer('/extract', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(withTranscript({ consultType: S.consultType, length: S.noteLength, style: styleSent, features: ['treatment', 'radiographs', 'sedation', 'items', 'diagnoses', 'periodiag'],
@@ -5114,7 +5212,7 @@ label.pmpr input { margin-top: 4px; }
     // polling stopped at an expired sign-in, say — is deleted before a new one
     // is made, so a retry cannot leave the first copy on Speechmatics.
     abandonJob();
-    var res = await fetch('/api/transcribe', {
+    var res = await toServer('/transcribe', {
       method: 'POST',
       headers: { 'Content-Type': blob.type || 'application/octet-stream' },
       body: blob
@@ -5148,7 +5246,7 @@ label.pmpr input { margin-top: 4px; }
         // running on Speechmatics with nothing left to delete it.
         var pr = null, pd = {};
         try {
-          pr = await fetch('/api/transcribe?jobId=' + encodeURIComponent(data.jobId) +
+          pr = await toServer('/transcribe?jobId=' + encodeURIComponent(data.jobId) +
                            (S.jobTicket ? '&ticket=' + encodeURIComponent(S.jobTicket) : ''));
           pd = await pr.json().catch(function () { return {}; });
         } catch (e) {
@@ -5162,11 +5260,12 @@ label.pmpr input { margin-top: 4px; }
           continue;
         }
         if (pr && pr.status === 401) throw new Error('Your sign-in expired. Do not reload this page \u2014 that would destroy the recording. Open AI Notes in a new tab, sign in there, then come back to this tab and press Try transcribing again.');
-        // Transient: no answer at all, a rate limit, or a 5xx that did not come
-        // from our handler (Vercel's own error page carries no JSON). A 5xx WITH
-        // an error from our handler is its verdict, and final — it has already
-        // deleted the job.
-        if (!pr || pr.status === 429 || (pr.status >= 500 && !pd.error)) {
+        // Transient: no answer at all, a rate limit, a 5xx that did not come from
+        // our handler (AWS's own error carries no JSON), or one from before the
+        // job was looked at (`retry`: the sign-in could not be checked). Any other
+        // 5xx WITH an error is the verdict on this job, and final — the server has
+        // already deleted it.
+        if (!pr || pr.status === 429 || (pr.status >= 500 && (!pd.error || pd.retry))) {
           $('working-text').textContent = 'Connection interrupted \u2014 still trying. The recording is safe on the server for now.';
           continue;
         }
@@ -8789,7 +8888,7 @@ label.pmpr input { margin-top: 4px; }
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, CFG.SUMMARY_TIMEOUT_MS);
     try {
-      var res = await fetch('/api/extract', {
+      var res = await toServer('/extract', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: ctrl ? ctrl.signal : undefined,
@@ -8843,7 +8942,7 @@ label.pmpr input { margin-top: 4px; }
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, CFG.SUMMARY_TIMEOUT_MS);
     try {
-      var res = await fetch('/api/extract', {
+      var res = await toServer('/extract', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: ctrl ? ctrl.signal : undefined,
@@ -8907,7 +9006,7 @@ label.pmpr input { margin-top: 4px; }
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, CFG.SUMMARY_TIMEOUT_MS);
     try {
-      var res = await fetch('/api/extract', {
+      var res = await toServer('/extract', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: ctrl ? ctrl.signal : undefined,
@@ -8962,7 +9061,7 @@ label.pmpr input { margin-top: 4px; }
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, CFG.SUMMARY_TIMEOUT_MS);
     try {
-      var res = await fetch('/api/extract', {
+      var res = await toServer('/extract', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: ctrl ? ctrl.signal : undefined,
@@ -9530,10 +9629,13 @@ label.pmpr input { margin-top: 4px; }
       };
       var keep = function () { job.sending = false; };
       try {
-        fetch('/api/transcribe?jobId=' + encodeURIComponent(job.id) +
+        // A plain POST, with the job's ticket and no pass: it often goes as the page
+        // is closing, when a request that has to ask permission first may never be
+        // sent, and it has to work after the sign-in has ended.
+        fetch(SERVER + '/forget?jobId=' + encodeURIComponent(job.id) +
               (job.ticket ? '&ticket=' + encodeURIComponent(job.ticket) : ''), {
-          method: 'DELETE',
-          keepalive: true
+          method: 'POST',
+          keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer'
         }).then(function (r) {
           if (r && (r.ok || r.status === 404)) gone(); else keep();
         }, keep);
@@ -9660,6 +9762,10 @@ label.pmpr input { margin-top: 4px; }
   refreshStart();
   show('setup');
   checkSession();
+  checkServer();
+  window.addEventListener('online', checkServer);
+  // The trouble may be over by the time the clinician comes back to the page.
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && serverTrouble) checkServer(); });
   setInterval(function () {
     if (sessionSeconds === null) return;
     if (sessionSeconds > 0) sessionSeconds -= 60;

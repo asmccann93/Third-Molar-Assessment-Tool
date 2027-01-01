@@ -64,9 +64,8 @@ self.addEventListener("fetch", (e) => {
   // key and opened offline without the passcode.
   //
   // /api/ is never touched either. Those responses are per-session and live:
-  // GET /api/auth is a session record, and /api/transcribe?jobId= is polled until
-  // it finishes. Cached here, the first would leave a "signed in" record on a
-  // device promised to keep nothing, and the second would never complete.
+  // GET /api/auth is a session record. Cached here, it would leave a "signed in"
+  // record on a device promised to keep nothing.
   const url = new URL(e.request.url);
   const path = url.pathname;
   if (skipped(path)) return;

@@ -1,0 +1,96 @@
+name: Server on AWS
+
+# Puts the server for AI Notes and the complication audit on AWS: the files in aws/ and
+# four from api/, unchanged. Vercel serves the rest of the site and updates itself; it has
+# no part in this.
+#
+# How GitHub gets in. When aws/template.yaml was set up in AWS it made a role that
+# trusts this project's main branch and may do one thing: replace the code of the
+# function called oral-surgery-assess. Each run asks GitHub for a signed note saying which
+# project and branch it is, shows that to AWS, and is let in for the length of the
+# run. There is no key, here or in GitHub's settings.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'aws/**'
+      - 'api/_pass.mjs'
+      - 'api/_prompt.mjs'
+      - 'api/_checklists.mjs'
+      - 'api/_audit.mjs'
+      - '.github/workflows/aws.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: server-on-aws
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # A version that fails these never reaches AWS.
+      - name: Its own tests
+        run: |
+          node tests/aws.mjs
+          node tests/audit-api.mjs
+          node tests/integration.mjs
+
+      - name: Where it is
+        id: where
+        run: |
+          echo "server=$(jq -r .server aws/address.json)" >> "$GITHUB_OUTPUT"
+          echo "role=$(jq -r .role aws/address.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Not set up yet
+        if: steps.where.outputs.role == ''
+        run: echo "aws/address.json is empty, so there is nothing to update. See aws/README.md."
+
+      - name: Put this version on AWS
+        if: steps.where.outputs.role != ''
+        env:
+          AWS_ROLE_ARN: ${{ steps.where.outputs.role }}
+          AWS_REGION: eu-west-2
+        run: |
+          set -euo pipefail
+          aws/pack.sh "$RUNNER_TEMP/server.zip" "$GITHUB_SHA"
+          curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value > "$RUNNER_TEMP/note-from-github"
+          export AWS_WEB_IDENTITY_TOKEN_FILE="$RUNNER_TEMP/note-from-github"
+          export AWS_ROLE_SESSION_NAME="github-$GITHUB_RUN_ID"
+          # --query is not tidiness. AWS answers this with every setting the function
+          # has, the Speechmatics key among them, and this log is public. Only the
+          # fingerprint of the code may be printed.
+          aws lambda update-function-code --function-name oral-surgery-assess \
+            --zip-file "fileb://$RUNNER_TEMP/server.zip" --query CodeSha256 --output text
+
+      - name: Is this version running?
+        if: steps.where.outputs.role != ''
+        env:
+          SERVER: ${{ steps.where.outputs.server }}
+        run: |
+          for i in $(seq 1 30); do
+            said=$(curl -sS --max-time 15 "$SERVER/health?audit" || true)
+            if [ "$(jq -r '.version // empty' <<< "$said" 2>/dev/null || true)" = "$GITHUB_SHA" ]; then
+              echo "ok    $said"
+              [ "$(jq -r .ok <<< "$said")" = "true" ] || { echo "FAIL  it has no Speechmatics key."; exit 1; }
+              [ "$(jq -r .copiesKeptByAws <<< "$said")" != "on" ] || { echo "FAIL  AWS is set to keep copies. Turn off model invocation logging in Amazon Bedrock."; exit 1; }
+              [ "$(jq -r .audit <<< "$said")" = "ok" ] || { echo "FAIL  it cannot read the audit's table. Is the set-up in AWS from the current aws/template.yaml?"; exit 1; }
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "FAIL  after two minutes the server still answers: $said"
+          exit 1

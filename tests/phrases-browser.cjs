@@ -57,9 +57,13 @@ let PREFS = { style: 'shorthand', phrases: [
     await page.route('**/api/auth*', (r) => r.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ authenticated: true, who: 'AM', expiresIn: 40000, canSaveLayouts: true, layouts: null, prefs: PREFS }) }));
     await page.route('**/api/checklist*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"items":[]}' }));
-    await page.route('**/api/transcribe*', (r) => r.fulfill({ status: 200, contentType: 'application/json',
+    // The server on AWS, wherever aws/address.json says it is (tests/aws-browser.cjs uses the real one).
+    const reply = (body) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    await page.route('**/api/pass', reply({ pass: 'p1.made-up', seconds: 600 }));
+    await page.route('**/health', reply({ ok: true, copiesKeptByAws: 'off' }));
+    await page.route('**/transcribe', (r) => r.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ status: 'done', turns: [{ speaker: 'S1', text: 'The lower left wisdom tooth needs to come out.' }] }) }));
-    await page.route('**/api/extract*', (r) => {
+    await page.route('**/extract', (r) => {
       extracts.push(JSON.parse(r.request().postData() || '{}'));
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'done', note: NOTE }) });
     });

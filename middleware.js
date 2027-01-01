@@ -88,6 +88,9 @@ const OPEN_PATHS = new Set([
   '/api/auth',            // otherwise there is no way to ever log in
   '/api/account',         // account setup: the invite token is the key, and it
                           // is checked there (throttled, enumeration-safe)
+  '/api/pass',            // AWS asks it for the public key that passes are checked
+                          // with, and has no session. A pass itself is given only
+                          // to someone signed in, which the handler checks
   '/api/keepalive',       // called daily by Vercel's scheduler and the canary,
                           // neither of which has a session; reveals nothing
                           // (see api/keepalive.mjs)
@@ -138,16 +141,6 @@ export default async function middleware(request) {
   if (norm === null || ((underGuard(norm) || underGuard(pathname.toLowerCase())) && SUSPECT.test(pathname))) {
     return new Response(JSON.stringify({ error: 'bad_path' }), { status: 400, headers: JSON_HEADERS });
   }
-
-  // Deleting a transcription job must work even for a page whose session has
-  // just ended: expired, or disabled from the admin page mid-consultation.
-  // Otherwise the page's Clear cannot remove the job and the audio sits at
-  // Speechmatics for a week, against the zero-retention claim. It needs the
-  // job's ticket, which only this server can sign and which transcribe.mjs
-  // checks; a ticket deletes a job and hands nobody anything.
-  if (pathname === '/api/transcribe' && request.method === 'DELETE' &&
-      /^[A-Za-z0-9_-]{4,64}$/.test(url.searchParams.get('jobId') || '') &&
-      /^[a-f0-9]{64}$/.test(url.searchParams.get('ticket') || '')) return;
 
   const token = readCookie(request.headers.get('cookie'));
   const secret = process.env.SESSION_SECRET;

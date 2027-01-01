@@ -1,0 +1,225 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  The server for oralsurgeryassess.com, in London. It handles AI Notes' recordings and
+  notes and keeps the complication audit's cases, so that none of it passes through
+  Vercel, which serves the rest of the site.
+
+# Uploaded once, by hand, in the AWS console (CloudFormation, London). It makes:
+#
+#   Server         the function that does the work. This file holds only a stand-in;
+#                  GitHub puts the real code in (.github/workflows/aws.yml), from the
+#                  same public files that are tested
+#   ServerRole     what that function may do in this AWS account: ask two named AI
+#                  models to draft, in Europe only; read the audit's cases and save
+#                  them; and write its own errors down
+#   AuditCases     the table the complication audit's cases are kept in
+#   Address        the web address the two pages call. Browsers will only let
+#                  oralsurgeryassess.com use it, and it answers nothing useful without
+#                  a pass (api/_pass.mjs)
+#   GitHubRole     lets GitHub replace the function's code, and do nothing else, and
+#                  only for this project's main branch. No key is stored anywhere
+#
+# A recording, a transcript or a note is never stored. An audit case is: a date, a tooth or
+# site, a procedure and what happened, with no name and no number.
+
+Parameters:
+  SpeechmaticsKey:
+    Type: String
+    NoEcho: true
+    MinLength: 20
+    MaxLength: 200
+    AllowedPattern: '\S+'
+    ConstraintDescription: 'That does not look like a Speechmatics key. Copy it again, with no spaces before or after it.'
+    Description: Paste your Speechmatics API key here. It stays in your AWS account.
+
+Mappings:
+  # The only place this can be set up. Anywhere else, AWS stops with "Unable to get
+  # mapping for OnlyInLondon": change the region at the top right to London.
+  OnlyInLondon:
+    eu-west-2:
+      Name: London
+
+Resources:
+  # Errors only: never a recording, a transcript, a note or a case. Gone after 30 days.
+  Errors:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: /oral-surgery-assess/server
+      RetentionInDays: 30
+
+  # The complication audit's cases, encrypted as everything in DynamoDB is. AWS can put
+  # the table back to how it was at any moment in the last 35 days, and it is kept if this
+  # set-up is ever taken away.
+  AuditCases:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: who, AttributeType: S }
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: who, KeyType: HASH }
+        - { AttributeName: id, KeyType: RANGE }
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+        RecoveryPeriodInDays: 35
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: What the server for oralsurgeryassess.com may do
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: server
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteErrorsDown
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Errors.Arn
+              # Claude Sonnet 4.5: called in London, worked on in London or the EU.
+              - Sid: Sonnet45AskedInLondon
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub 'arn:${AWS::Partition}:bedrock:eu-west-2:${AWS::AccountId}:inference-profile/eu.anthropic.claude-sonnet-4-5-20250929-v1:0'
+              - Sid: Sonnet45WorkedOnInEurope
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:bedrock:eu-west-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:eu-west-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:eu-west-3::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:eu-central-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:eu-north-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:eu-south-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:eu-south-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0'
+                Condition:
+                  StringEquals:
+                    bedrock:InferenceProfileArn: !Sub 'arn:${AWS::Partition}:bedrock:eu-west-2:${AWS::AccountId}:inference-profile/eu.anthropic.claude-sonnet-4-5-20250929-v1:0'
+              # Claude Sonnet 5.5, its replacement: London and nowhere else.
+              - Sid: Sonnet55InLondonOnly
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub 'arn:${AWS::Partition}:bedrock:eu-west-2::foundation-model/anthropic.claude-sonnet-5-5'
+              # The complication audit. It may read the table and add to it. It may not
+              # delete anything, or reach any other table.
+              - Sid: KeepAuditCases
+                Effect: Allow
+                Action: [dynamodb:Query, dynamodb:PutItem]
+                Resource: !GetAtt AuditCases.Arn
+              # So that it can refuse to work if AWS is set to keep copies.
+              - Sid: IsAwsKeepingCopies
+                Effect: Allow
+                Action: bedrock:GetModelInvocationLoggingConfiguration
+                Resource: '*'
+
+  Server:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: oral-surgery-assess
+      Description: !Sub
+        - 'oralsurgeryassess.com, ${Where}: AI Notes (stores nothing) and the complication audit.'
+        - Where: !FindInMap [OnlyInLondon, !Ref AWS::Region, Name]
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 512
+      Timeout: 300
+      Role: !GetAtt ServerRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref Errors
+        LogFormat: Text
+      Environment:
+        Variables:
+          SPEECHMATICS_API_KEY: !Ref SpeechmaticsKey
+          SITE: https://oralsurgeryassess.com
+          AUDIT_TABLE: !Ref AuditCases
+      Code:
+        ZipFile: |
+          // A stand-in, until GitHub puts the real server here.
+          exports.handler = async (event) => ({
+            statusCode: event.rawPath === '/health' ? 200 : 503,
+            headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+            body: JSON.stringify({ ok: false, version: 'stand-in', region: process.env.AWS_REGION })
+          });
+
+  Address:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Server.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins: ['https://oralsurgeryassess.com']
+        AllowMethods: [GET, POST]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 7200
+
+  # AWS wants both of these before it will answer at a public address (since October
+  # 2025). The pass is what keeps strangers out.
+  AddressIsPublic:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Server
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+  AddressMayRunIt:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Server
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  GitHubRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Lets GitHub replace the code of the server, and nothing else
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHub }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # The same place written two ways. Projects made since 15 July 2026
+                # use the first, with GitHub's own numbers in it, so that nobody can
+                # take over an old name and be let in.
+                token.actions.githubusercontent.com:sub:
+                  - repo:asmccann93@306492893/Third-Molar-Assessment-Tool@1305853859:ref:refs/heads/main
+                  - repo:asmccann93/Third-Molar-Assessment-Tool:ref:refs/heads/main
+      Policies:
+        - PolicyName: replace-the-code
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:UpdateFunctionCode
+                Resource: !GetAtt Server.Arn
+
+Outputs:
+  Address:
+    Description: 1. The address of the server
+    Value: !GetAtt Address.FunctionUrl
+  GitHubRole:
+    Description: 2. The role GitHub uses to update it
+    Value: !GetAtt GitHubRole.Arn

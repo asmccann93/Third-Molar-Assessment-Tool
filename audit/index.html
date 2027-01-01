@@ -725,10 +725,17 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 /* ---------- saving to the account (0.2.0) ----------
    The device copy is always written first, so nothing waits on the network
    and the audit works without signal. Each change is then copied to the
-   account through /api/audit. Appointments changed here and not yet confirmed
-   by the account are "pending"; a deleted appointment leaves a tombstone so
-   other devices learn of the deletion. Whichever copy has the later "updated"
-   time wins, here and on the server. */
+   account. Appointments changed here and not yet confirmed by the account are
+   "pending"; a deleted appointment leaves a tombstone so other devices learn
+   of the deletion. Whichever copy has the later "updated" time wins, here and
+   on the server.
+
+   WHERE THE ACCOUNT'S COPY IS KEPT. On AWS, in London (aws/audit.mjs), and
+   sent there straight from here, never through this site's own server. The
+   page's security header lets it reach that one address and nowhere else. It
+   shows AWS a pass, which this site gives to whoever is signed in and which
+   lasts ten minutes (api/_pass.mjs). */
+var SERVER = '';          // aws/address.json, by aws/connect.mjs
 var TOMB_KEY = "osa.audit.tomb.v1", PENDING_KEY = "osa.audit.pending.v1";
 var tomb = load(TOMB_KEY, {}) || {};
 var pending = load(PENDING_KEY, {}) || {};
@@ -821,6 +828,82 @@ function outgoing() {
   }).filter(Boolean);
 }
 
+var pass = null;
+function getPass() {
+  if (pass && Date.now() < pass.until) return Promise.resolve(pass);
+  return fetch("/api/pass", { method: "POST", cache: "no-store", credentials: "same-origin" }).then(function (r) {
+    if (!r.ok) return { refused: r.status };
+    return r.json().then(function (d) {
+      // Not used in its last three minutes, so that it cannot run out on the way.
+      pass = { text: d.pass, until: Date.now() + (d.seconds - 180) * 1000 };
+      return pass;
+    });
+  });
+}
+
+/* Ask the server on AWS. Gives back { status, data }: 401 means nobody is
+   signed in here any more. */
+function askServer(method, query, body, second) {
+  // With no address filled in, this would be a path on this site.
+  if (!SERVER) return Promise.resolve({ status: 200, data: { configured: false } });
+  return getPass().then(function (p) {
+    if (p.refused) return { status: p.refused, data: null };
+    var headers = { accept: "application/json", authorization: "Bearer " + p.text };
+    if (body) headers["content-type"] = "application/json";
+    return fetch(SERVER + "/audit" + query, {
+      method: method, headers: headers, body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer"
+    }).then(function (r) {
+      if (r.status === 401) {
+        // The pass was not accepted: get a new one, once. If AWS refuses that as
+        // well, the trouble is there, not with the sign-in.
+        pass = null;
+        return second ? { status: 502, data: null } : askServer(method, query, body, true);
+      }
+      return r.ok ? r.json().then(function (d) { return { status: r.status, data: d }; }) : { status: r.status, data: null };
+    });
+  });
+}
+
+/* Everything the account has. AWS gives it out in pieces when there is a lot. */
+function readAccount(after, sofar) {
+  return askServer("GET", after ? "?after=" + encodeURIComponent(after) : "").then(function (r) {
+    if (r.status === 401 || r.status === 403) return { stop: "signedout" };
+    if (r.status !== 200) return { stop: "error" };
+    if (!r.data.configured) return { stop: "unconfigured" };
+    var all = sofar.concat(Array.isArray(r.data.visits) ? r.data.visits : []);
+    return r.data.next ? readAccount(r.data.next, all) : { visits: all };
+  });
+}
+
+/* THE OLD STORE, where the account's copy was kept before. The first time each device
+   reaches the new store it reads the old one too and folds it in, and what the new
+   one has not got then goes up with everything else. The old one is only ever read,
+   and once this device has done this it is not asked again. All of this goes when
+   the old store is closed ("Closing the old store", aws/README.md). */
+var MOVED_KEY = "osa.audit.moved.v1";
+var moved = load(MOVED_KEY, null);
+
+function readOldStore() {
+  if (moved) return Promise.resolve(null);
+  return fetch("/api/audit", { headers: { accept: "application/json" }, cache: "no-store", credentials: "same-origin" })
+    .then(function (r) {
+      if (r.status === 404) return { count: 0 };          // closed already
+      if (!r.ok) return null;                              // not now: ask again next time
+      return r.json().then(function (d) {
+        var had = Array.isArray(d.visits) ? d.visits : [];
+        if (had.length && mergeRemote(had) && !F) route();
+        return { count: had.filter(function (v) { return !v.deleted; }).length };
+      });
+    }, function () { return null; });
+}
+
+function movedLineHTML() {
+  if (!moved) return "";
+  return '<p class="field-hint">Brought over from the old store on ' + esc(new Date(moved.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) +
+    ": " + moved.count + (moved.count === 1 ? " appointment." : " appointments.") + "</p>";
+}
+
 function syncNow() {
   if (syncing) return Promise.resolve();
   if (typeof fetch !== "function") return Promise.resolve();
@@ -833,16 +916,12 @@ function syncNow() {
     if (state === "error") { clearTimeout(retryTimer); retryTimer = setTimeout(syncNow, 60000); }
     else if (state === "ok" && again) return syncNow();
   };
-  return fetch("/api/audit", { headers: { accept: "application/json" }, credentials: "same-origin" })
-    .then(function (r) {
-      if (r.status === 401 || r.status === 403) return { stop: "signedout" };
-      if (!r.ok) return { stop: "error" };
-      return r.json();
-    })
+  var old = null;
+  return readOldStore()
+    .then(function (o) { old = o; return readAccount("", []); })
     .then(function (data) {
       if (data.stop) return data.stop;
-      if (!data.configured) return "unconfigured";
-      var redraw = mergeRemote(Array.isArray(data.visits) ? data.visits : []);
+      var redraw = mergeRemote(data.visits);
       if (redraw && !F) route();
       var batch = outgoing();
       var chunks = [];
@@ -850,13 +929,9 @@ function syncNow() {
       return chunks.reduce(function (p, chunk) {
         return p.then(function (state) {
           if (state !== "ok") return state;
-          return fetch("/api/audit", {
-            method: "POST", credentials: "same-origin",
-            headers: { "content-type": "application/json", accept: "application/json" },
-            body: JSON.stringify({ visits: chunk })
-          }).then(function (r) {
+          return askServer("POST", "", { visits: chunk }).then(function (r) {
             if (r.status === 401 || r.status === 403) return "signedout";
-            if (!r.ok) return "error";
+            if (r.status !== 200) return "error";
             // Only what was sent is saved: it may have been changed again since.
             chunk.forEach(function (v) { if (changedAt(v.id) === v.updated) delete pending[v.id]; });
             save(PENDING_KEY, pending);
@@ -865,7 +940,16 @@ function syncNow() {
         });
       }, Promise.resolve("ok"));
     })
-    .then(done, function () { done("error"); });
+    .then(function (state) {
+      if (state === "ok" && old) {
+        moved = { at: Date.now(), count: old.count };
+        save(MOVED_KEY, moved);
+        var line = document.getElementById("moved-line");
+        if (line) line.innerHTML = movedLineHTML();
+      }
+      return done(state);
+    })
+    .catch(function () { done("error"); });
 }
 function today() {
   var d = new Date();
@@ -1324,6 +1408,7 @@ function renderBackup() {
   var last = load(BACKUP_KEY, null);
   var h = storageWarning() + '<section class="card"><h2 class="block">Your account</h2>' + syncLineHTML() +
     '<p class="lede">Each appointment is saved in this browser first, then to your account, so it is there on any device you sign in on and survives the browser\'s data being cleared. A copy stays on this device too, including after you sign out.</p>' +
+    '<div id="moved-line">' + movedLineHTML() + '</div>' +
     '<div class="form-actions"><button type="button" class="btn-quiet" id="sync-now">Save to my account now</button></div></section>' +
     '<section class="card"><h2 class="block">Back up your cases</h2>' +
     '<p class="lede">A backup file is a second copy you keep yourself. Without account saving, cases are kept only in this browser: clearing its data deletes them, and Safari on an iPhone or iPad may clear them if the site is not opened for a week or more, unless it has been added to the home screen.</p>' +
