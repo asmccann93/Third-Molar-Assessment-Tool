@@ -477,7 +477,7 @@ Object.assign(CHECKLISTS, {
     label: 'Lesion / pathology',
     reviewed: false,
     items: [
-      { key: 'le-referral',  ask: 'What is to happen about the lesion was recorded — an urgent or two-week-wait referral, a routine referral, a biopsy, a review interval, or a decision that nothing is needed. This may be said or dictated.', gap: 'Not recorded: referral, biopsy, review or no action.' },
+      { key: 'le-referral',  ask: 'What is to happen about the lesion was recorded — a referral and how urgent it is, a biopsy, a review interval, or a decision that nothing is needed. This may be said or dictated.', gap: 'Not recorded: referral, biopsy, review or no action.' },
       { key: 'le-site',      ask: 'The site of the lesion was recorded. This may be said or dictated.', gap: 'Not recorded: the site of the lesion.' },
       { key: 'le-describe',  ask: 'The lesion was described — size, colour, surface, borders, or whether it is firm, fixed, ulcerated or indurated. This may be said or dictated.', gap: 'Not recorded: a description of the lesion.' },
       { key: 'le-duration',  ask: 'How long the lesion has been present, or whether it has changed, was recorded. This may be said or dictated.', gap: 'Not recorded: how long it has been there or whether it has changed.' },

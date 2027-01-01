@@ -5617,8 +5617,9 @@ label.pmpr input { margin-top: 4px; }
         // the clinician talking to the record, not to the patient, and must
         // never read as part of the consultation.
         // Only when the note was drafted from a dictation: without one, a
-        // dictated field holds what the clinician typed or, rarely, what the
-        // model put there from the conversation, and neither is dictation.
+        // dictated field holds what the clinician typed or, since 1 January
+        // 2027, what they told the patient they had found, and neither is
+        // dictation.
         if (isDictated && noteDictation()) {
           var dtag = document.createElement('span');
           dtag.className = 'dictated-tag';

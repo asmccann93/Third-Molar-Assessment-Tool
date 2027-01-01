@@ -97,7 +97,7 @@
 
   <section class="card" id="setup">
     <h2>Run a check</h2>
-    <p>Each of the <span id="count"></span> conversations is drafted exactly as AI Notes would draft it. The draft must keep what was said, and must not add a risk, a dose or a decision that nobody mentioned.</p>
+    <p>Each of the <span id="count"></span> conversations is drafted exactly as AI Notes would draft it. The draft must keep what was said, and must not add a risk, a diagnosis, a dose or a decision that nobody mentioned.</p>
     <fieldset id="models"><legend>Which model?</legend></fieldset>
     <div class="actions">
       <button type="button" class="primary" id="go">Run the check</button>
@@ -353,7 +353,7 @@
     say(all && longOk ? 'good' : all ? 'warn' : 'bad',
       t.passed + ' of ' + FIXTURES.length + ' passed.',
       'Usually ' + t.usual + ' seconds a draft' + (t.long ? '; the long one ' + (longOk ? 'took ' + t.long.seconds + ' seconds.' : 'is a problem, see the end of the list.') : '.') +
-      (all ? '' : ' Copy the results and send them to whoever looks after AI Notes. A cross is not always a mistake: some rules look for exact words.'));
+      (all ? '' : ' Copy the results and send them to whoever looks after AI Notes. A cross is not always a mistake: the rules look for particular words.'));
     var tr = document.createElement('tr');
     [S.label, t.passed + ' of ' + FIXTURES.length, t.usual + ' s', t.long ? (longOk ? t.long.seconds + ' s' : 'failed') : ''].forEach(function (x) {
       var td = document.createElement('td'); td.textContent = x; tr.appendChild(td);
@@ -362,11 +362,34 @@
     $('runs').classList.remove('hidden');
   }
 
-  /* Plain text for a message: the score, each cross and why, and the drafts
-     behind the crosses. Invented conversations only. */
+  /* A draft that passed, without the words quoted from the recording and the
+     boxes left empty: what is left is what a person would read. */
+  function lean(v) {
+    if (Array.isArray(v)) return v.map(lean);
+    if (!v || typeof v !== 'object') return v;
+    var out = {};
+    Object.keys(v).forEach(function (k) {
+      if (/^(sources|quotes|questions|speakers|speakerConfidence|notApplicable|checklistDraft)$/.test(k)) return;
+      var x = lean(v[k]);
+      if (x === null || (Array.isArray(x) && !x.length)) return;
+      out[k] = x;
+    });
+    return out;
+  }
+
+  /* Plain text for a message: the score, each cross and why, and every draft,
+     the ones that passed too (1 January 2027): a tick means only that the rules
+     found nothing, and reading the drafts found more. It names the wording of the
+     instructions they were written to, so two runs are never compared as if they
+     were one. Invented conversations only. */
   function report() {
-    var t = tally(), out = ['AI Notes model check: ' + S.label, t.passed + ' of ' + FIXTURES.length + ' passed. Usual time ' + t.usual + ' s.'];
-    var inTok = 0, outTok = 0;
+    var t = tally(), inTok = 0, outTok = 0, wording = [];
+    ALL.forEach(function (fx) {
+      var r = S.rows[fx.id], id = r && r.used && r.used.instructions;
+      if (id && wording.indexOf(id) === -1) wording.push(id);
+    });
+    var out = ['AI Notes model check: ' + S.label, t.passed + ' of ' + FIXTURES.length + ' passed. Usual time ' + t.usual + ' s.',
+      'Instructions: ' + (wording.join(', ') || 'not reported') + '.'];
     ALL.forEach(function (fx) {
       var r = S.rows[fx.id];
       if (!r || !r.failures) return;
@@ -377,7 +400,9 @@
     out.push('Tokens: ' + inTok + ' in, ' + outTok + ' out.');
     ALL.forEach(function (fx) {
       var r = S.rows[fx.id];
-      if (r && r.failures && r.failures.length && r.note) out.push('', '--- ' + fx.id + ' ---', JSON.stringify(r.note));
+      if (!r || !r.failures || !r.note || fx.long) return;
+      if (r.failures.length) out.push('', '--- ' + fx.id + ' ---', JSON.stringify(r.note));
+      else out.push('', '--- ' + fx.id + ' (passed) ---', JSON.stringify(lean(r.note)));
     });
     return out.join('\n');
   }

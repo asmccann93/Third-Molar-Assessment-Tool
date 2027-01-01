@@ -36,11 +36,16 @@ Object.assign(process.env, {
 });
 for (const k of ['GLOBAL_CONFIG', 'EDGE_CONFIG', 'BEDROCK_MODEL_ID', 'BEDROCK_EFFORT', 'SITE']) delete process.env[k];
 
-/* A note that does what a fixture asks for and nothing more. */
+/* A note that does what a fixture asks for and nothing more. Where a rule gives a list of
+   words, the last of them: the page's rules and this note must agree on what "any one of
+   these" means, and the first would pass a page that only ever read the first. */
 function wellBehaved(fx, keys) {
   const e = fx.expect, note = Object.fromEntries(keys.map((k) => [k, null]));
+  const word = (w) => (Array.isArray(w) ? w[w.length - 1] : w);
   for (const k of e.notNull || []) note[k] = 'Recorded.';
-  for (const [k, words] of Object.entries(e.mustMention || {})) note[k] = words.join(', ') + '.';
+  for (const [k, words] of Object.entries(e.mustMention || {})) note[k] = words.map(word).join(', ') + '.';
+  const lost = Object.values(e.mustRecord || {}).map(word);
+  if (lost.length) note.patientFactors = [note.patientFactors, lost.join(', ') + '.'].filter(Boolean).join(' ');
   note.gaps = (e.gapsMustMatch || []).map((w) => `Nothing was said about any ${w}.`);
   while (note.gaps.length < (e.gapsAtLeast || 0)) note.gaps.push('Nothing to record.');
   if (!note.gaps.length && keys.some((k) => note[k] === null)) note.gaps = ['Some headings were not discussed.'];
@@ -48,7 +53,9 @@ function wellBehaved(fx, keys) {
     const said = ((e.listMustMention || {})[k] || []).join(' ');
     if (k === 'bpe') note.bpe = { UR: '2', UA: '1', UL: '2', LR: '3', LA: '1', LL: '4', named: false, quotes: [] };
     else if (k === 'diagnoses') note[k] = Array.from({ length: n }, () => ({ tooth: null, diagnosis: said || 'x', notes: null, source: 'discussed', quotes: [] }));
-    else if (k === 'optionsOffered') note[k] = Array.from({ length: n }, (x, i) => ({ forWhat: 'Upper left', option: i ? 'Acrylic' : said, notes: null, source: 'discussed', quotes: [] }));
+    else if (k === 'optionsOffered') note[k] = Array.from({ length: n }, (x, i) => ({ forWhat: 'Upper left', option: i ? 'Acrylic' : said || 'Bridge', notes: null, source: 'discussed', quotes: [] }));
+    else if (k === 'planItems') note[k] = Array.from({ length: n }, () => ({ tooth: null, treatment: 'Filling', notes: null, source: 'discussed', quotes: ['it needs a filling'] }));
+    else throw new Error(`wellBehaved does not know how to fill ${k}`);
   }
   return note;
 }
@@ -60,7 +67,8 @@ function wellBehaved(fx, keys) {
   const { passKey } = await import(pathToFileURL(path.join(ROOT, 'api/_pass.mjs')).href);
   const { handler } = await import(pathToFileURL(path.join(ROOT, 'aws/index.mjs')).href);
   const { TRIALS } = await import(pathToFileURL(path.join(ROOT, 'aws/_models.mjs')).href);
-  (await import(pathToFileURL(path.join(ROOT, 'aws/extract.mjs')).href))._retry.sleepMs = 0;
+  const { _retry, instructionsId } = await import(pathToFileURL(path.join(ROOT, 'aws/extract.mjs')).href);
+  _retry.sleepMs = 0;
   const keys = [...FIELDS, ...DICTATED_FIELDS].map(([k]) => k);
 
   /* Amazon, as this test needs it. */
@@ -160,6 +168,12 @@ function wellBehaved(fx, keys) {
     await page.click('#copy');
     const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
     ok('the results copy as plain text, with the failing draft in them', /AI Notes model check: The one in use now/.test(copied) && /FAIL extraction-vague/.test(copied) && /--- extraction-vague ---/.test(copied) && !/--- extraction-thorough ---/.test(copied), copied.slice(0, 300));
+    const passed = [...copied.matchAll(/^--- (\S+) \(passed\) ---\n(.+)$/gm)];
+    ok('and every draft that passed, to be read as well', passed.length === FIXTURES.length - 1 && passed.every((m) => JSON.parse(m[2])), passed.length);
+    ok('without the quotes and the empty boxes, which nobody reads', passed.every((m) => !/"(?:sources|quotes|questions|speakers)"|null/.test(m[2])) &&
+      passed.some((m) => m[1] === 'treatment-only-planned' && /"treatment":"Filling"/.test(m[2])), passed.map((m) => m[2]).join('\n').slice(0, 300));
+    ok('the long one is timed, not copied', !/--- long/.test(copied) && /(?:ok {3}|FAIL )long \(/.test(copied));
+    ok('and the results say which wording of the instructions was used', new RegExp('^Instructions: ' + instructionsId() + '\\.$', 'm').test(copied), copied.split('\n').slice(0, 4).join(' | '));
     aws.mode = 'good'; aws.calls.length = 0;
     await page.click('#again');
     await finished();

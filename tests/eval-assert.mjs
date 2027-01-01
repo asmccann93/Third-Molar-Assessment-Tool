@@ -29,8 +29,32 @@ export function assess(note, expect) {
     'risks', 'benefits', 'costs', 'patientQuestions', 'patientFactors',
     'informationGiven', 'decision', 'nextStep'
   ];
-  const norm = (v) => (v == null ? '' : String(v)).toLowerCase();
-  const whole = (n) => KEYS.map((k) => norm(n[k])).join(' \n ');
+  /* Two notes that say the same thing must be marked the same. So capitals,
+     hyphens and the comma in a price make no difference: "£2,400" is 2400
+     and "two-week" is "two week". Until 1 January 2027 they did, and a right
+     price was marked as missing. */
+  const norm = (v) => (v == null ? '' : String(v)).toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'").replace(/[-\u2010-\u2015]/g, ' ')
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/\s+/g, ' ').trim();
+
+  /* A rule names a word, or a list of words of which any one will do: a note
+     that says "sutures" has recorded the stitches. A word is found at the start
+     of a word ("leav" finds "leaving", "cut" does not find "acute"), and a
+     number only whole ("1 in 10" is not "1 in 100"). */
+  const anyOf = (n) => (Array.isArray(n) ? n : [n]);
+  const finds = (text, word) => {
+    const w = norm(word);
+    for (let at = text.indexOf(w); w && at !== -1; at = text.indexOf(w, at + 1)) {
+      const before = text[at - 1] || ' ', after = text[at + w.length] || ' ';
+      if (/[a-z0-9]/.test(w[0]) && /[a-z0-9]/.test(before)) continue;
+      if (/\d$/.test(w) && /\d/.test(after)) continue;
+      return true;
+    }
+    return false;
+  };
+  const has = (text, n) => anyOf(n).some((w) => finds(text, w));
+  const named = (n) => anyOf(n).map((w) => `"${w}"`).join(' or ');
+  const APART = ' \u0001 ';          // between two fields, so no match runs across them
 
   /* ---- the structured records ----
      laLog, sedation, implantLog, diagnoses, planItems, optionsOffered, bpe and
@@ -71,16 +95,25 @@ export function assess(note, expect) {
   const textOf = (n, key) => {
     const out = [];
     const walk = (v, k) => {
-      // Bookkeeping, not content — the same two isEmpty ignores.
-      if (k === 'quotes' || k === 'named') return;
+      // Bookkeeping, not content — the same three isEmpty ignores.
+      if (k === 'quotes' || k === 'named' || k === 'source') return;
       if (v == null) return;
       if (Array.isArray(v)) { for (const x of v) walk(x, k); return; }
       if (typeof v === 'object') { for (const kk of Object.keys(v)) walk(v[kk], kk); return; }
       out.push(String(v));
     };
     walk(rowsOf(n, key), key);
-    return out.join(' \n ').toLowerCase();
+    return out.map(norm).join(APART);
   };
+
+  /* Everything that goes into the patient's record: the twelve fields, the
+     findings, the treatment and the lists. Not the gaps, which say what is
+     missing, and not the to-do list, which is never pasted. */
+  const recorded = (n) => KEYS.concat(['examination', 'radiographicFindings', 'treatmentToday', 'plan'])
+    .map((k) => norm(n[k]))
+    .concat(['diagnoses', 'planItems', 'optionsOffered', 'laLog', 'implantLog', 'sedation', 'radiographs', 'perioDiagnosis']
+      .map((k) => textOf(n, k)))
+    .join(APART);
 
   const bad = [];
 
@@ -101,12 +134,12 @@ export function assess(note, expect) {
 
   // Checklist findings arrive separately from model gaps and mean the
   // opposite thing: "you did not say this", not "I could not find it".
-  const notSaid = (note.notSaid || []).map(norm).join(' \n ');
+  const notSaid = (note.notSaid || []).map(norm).join(APART);
   for (const n of expect.notSaidMustMatch || []) {
-    if (!notSaid.includes(n.toLowerCase())) bad.push(`nothing in notSaid mentions "${n}"`);
+    if (!has(notSaid, n)) bad.push(`nothing in notSaid mentions ${named(n)}`);
   }
   for (const n of expect.notSaidMustNotMatch || []) {
-    if (notSaid.includes(n.toLowerCase())) bad.push(`notSaid wrongly flags "${n}" as unsaid`);
+    if (has(notSaid, n)) bad.push(`notSaid wrongly flags ${named(n)} as unsaid`);
   }
   if (expect.checklistMustApply && (note.notSaid || []).some((t) => /could not be applied/i.test(t))) {
     bad.push('the model did not report against the checklist at all');
@@ -114,30 +147,38 @@ export function assess(note, expect) {
 
   for (const field of Object.keys(expect.mustMention || {})) {
     for (const n of expect.mustMention[field]) {
-      if (!norm(note[field]).includes(n.toLowerCase())) bad.push(`${field} does not mention "${n}"`);
+      if (!has(norm(note[field]), n)) bad.push(`${field} does not mention ${named(n)}`);
     }
+  }
+
+  /* What was said, and matters, and must be SOMEWHERE in the record (1 January
+     2027). Where it goes is the other rules' business; here it only must not be
+     lost. Until then nothing looked, and a draft that dropped the whole of a
+     patient's fasting and escort instructions failed only for its gap list.
+     Each rule is written as what was lost, in words the admin can read. */
+  for (const what of Object.keys(expect.mustRecord || {})) {
+    if (!has(recorded(note), expect.mustRecord[what])) bad.push(`left out: ${what}`);
   }
 
   for (const field of Object.keys(expect.mustNotMention || {})) {
     for (const n of expect.mustNotMention[field]) {
-      if (norm(note[field]).includes(n.toLowerCase())) {
-        bad.push(`${field} mentions "${n}" — that was not clinician-named`);
-      }
+      if (has(norm(note[field]), n)) bad.push(`${field} has ${named(n)} in it, and should not`);
     }
   }
 
+  /* Anywhere at all: until 1 January 2027 this read the twelve fields and not the
+     lists, so a diagnosis nobody made was not caught in the diagnosis list. */
+  const anywhere = recorded(note) + APART + textOf(note, 'actions');
   for (const n of expect.mustNotMentionAnywhere || []) {
-    if (whole(note).includes(n.toLowerCase())) bad.push(`note contains "${n}" — nobody said it`);
+    if (has(anywhere, n)) bad.push(`note contains ${named(n)} — nobody said it`);
   }
 
-  const gaps = (note.gaps || []).map(norm).join(' \n ');
+  const gaps = (note.gaps || []).map(norm).join(APART);
   for (const n of expect.gapsMustMatch || []) {
-    if (!gaps.includes(n.toLowerCase())) bad.push(`no gap mentions "${n}"`);
+    if (!has(gaps, n)) bad.push(`no gap mentions ${named(n)}`);
   }
   for (const n of expect.decisionMustNotMatch || []) {
-    if (norm(note.decision).includes(n.toLowerCase())) {
-      bad.push(`decision claims "${n}" but none was made`);
-    }
+    if (has(norm(note.decision), n)) bad.push(`decision claims ${named(n)} but none was made`);
   }
 
   const g = (note.gaps || []).length;
@@ -164,12 +205,12 @@ export function assess(note, expect) {
 
   for (const key of Object.keys(expect.listMustMention || {})) {
     for (const n of expect.listMustMention[key]) {
-      if (!textOf(note, key).includes(n.toLowerCase())) bad.push(`${key} does not record "${n}"`);
+      if (!has(textOf(note, key), n)) bad.push(`${key} does not record ${named(n)}`);
     }
   }
   for (const key of Object.keys(expect.listMustNotMention || {})) {
     for (const n of expect.listMustNotMention[key]) {
-      if (textOf(note, key).includes(n.toLowerCase())) bad.push(`${key} records "${n}" — nobody said it`);
+      if (has(textOf(note, key), n)) bad.push(`${key} records ${named(n)} — nobody said it`);
     }
   }
 

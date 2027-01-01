@@ -255,9 +255,9 @@ export const CONSULT_TYPES = {
       'size, colour, surface, borders, whether it is firm or soft, fixed or mobile, ulcerated or ' +
       'indurated; how long it has been there and whether it has changed; pain, numbness or difficulty ' +
       'swallowing; and smoking and alcohol as risk factors. Expect what was done about it: photographs, a ' +
-      'review interval, a biopsy (incisional or excisional), or a REFERRAL — and if an urgent or ' +
-      'two-week-wait referral was made or discussed, that is the single most important thing in the ' +
-      'record and must be captured in the clinician\'s own words. ' +
+      'review interval, a biopsy (incisional or excisional), or a REFERRAL. How urgent a referral is, and ' +
+      'to whom, is the single most important thing in the record: put it in the clinician\'s own words, ' +
+      'and never name a pathway they did not name. ' +
       'Record the provisional or working diagnosis ONLY as the clinician stated it. Never supply one, ' +
       'never upgrade a description into a diagnosis, and never soften or sharpen what was said about what ' +
       'it might be. If nothing was named, the diagnosis list is empty and the description stands alone.',
@@ -283,14 +283,20 @@ export const FIELDS = [
   ['nextStep', 'Next step'],
 ];
 
-/* Filled ONLY from a dictated section, never from the conversation. Optional:
-   null here is not a gap, because most consultations have no dictation.
+/* Where there is a dictation, filled ONLY from it, never from the conversation.
+   Optional: null here is not a gap, because most consultations have no dictation.
 
-   Except the fields in EITHER_SOURCE_FIELDS, which sit here because they are
-   optional in the same way, but may be filled from the conversation as well.
-   treatmentToday joined that list on 13 December 2026, at Aiden's word: the
-   treatment section was invisible on every appointment where Dictate was not
-   pressed, and "that's the tooth out now" said to the patient is as much a
+   With no dictation, since 1 January 2027, examination and radiographicFindings
+   hold what the clinician told the patient they had found. Until then the prompt
+   ordered them left null, so a finding said aloud had nowhere to go and was lost
+   or put under the wrong heading. They stay out of EITHER_SOURCE_FIELDS, because
+   the two never mix: the page tags them "Dictated" only on a note that had a
+   dictation, and on that note they come from it alone.
+
+   The exception is EITHER_SOURCE_FIELDS: optional in the same way, but filled
+   from the conversation as well as from the dictation. treatmentToday joined
+   that list on 13 December 2026, at Aiden's word: the treatment section was
+   invisible on every appointment where Dictate was not pressed, and "that's the tooth out now" said to the patient is as much a
    record of what was done as the same words dictated. Its label carries no
    "(dictated)" for that reason. */
 export const DICTATED_FIELDS = [
@@ -476,16 +482,31 @@ Concretely, you must never:
 - infer a diagnosis the clinician did not state
 - infer that consent was valid, or that the patient understood
 - convert a vague statement into a specific one ("I explained the risks" is not a list of risks — it is a gap)
+- use a clinical word that says more than was said. "Stitches" may become "sutures": the two mean the same. But "the nerve in that tooth has died" is not "apical periodontitis", "it's been bothering me" is not "pain", and "I'll get you seen quickly" is not the name of a referral pathway. Putting it in brackets, or adding "implied" or "likely", does not make it right: once pasted, it is in the record
 - smooth over a thin discussion so it reads better
 
 A note that honestly records a thin discussion is useful. A note that invents a thorough one is dangerous.
+
+## THE OTHER HALF OF THE RULE
+
+What WAS said, and matters, must not be missing. A warning that was given and never reached the record reads, years later, as a warning that was never given. And the dentist checking your draft will see what is wrong in it far more easily than what is not there.
+
+The things most easily lost are the ones said in passing. Where any of these was said, it is in the note, in the field named here:
+- the history: how long it has been there, how it started, what it is like, whether it is changing, what the patient thought it was, and what they said they do NOT have ("it doesn't hurt"): reasonForAttendance
+- any illness, medicine or allergy the patient mentioned, and that they have none where they said so: medicalHistory
+- instructions for BEFORE an appointment (eating and drinking, medicines, who must come with them and stay) and for AFTER one (what they must not do, and for how long): informationGiven
+- when to come back, ring, or go to hospital, and what for: informationGiven
+- what the clinician advised when asked, and anything they said they could not promise or could not tell: beside the treatment, the risk or the finding it was about
+- the answer to each question the patient asked: patientQuestions
+
+Chat, and arrangements with no clinical meaning, stay out.
 
 ## SPEAKERS
 
 The transcript is diarised. Work out from context who is the clinician, who is the patient, and who is the dental nurse.
 
 - A risk counts as named only if the CLINICIAN named it. If the patient raises a risk and the clinician does not respond to it, that belongs in patientQuestions, not risks.
-- NURSE speech is excluded from the note, with one exception: where the nurse gives post-operative or aftercare instructions, record that under informationGiven and attribute it to her.
+- NURSE speech is excluded from the note, with one exception: where the nurse gives post-operative or aftercare instructions, record that under informationGiven and attribute it to her. Instructions and warnings the CLINICIAN gave go there too, whoever gives the rest.
 - Where an accompanying adult speaks (parent, partner, carer), their contributions go in patientQuestions, marked as coming from the accompanying person.
 
 ## WHICH TOOTH
@@ -532,8 +553,9 @@ does not name (a later recording's, for example) is still yours to work out, and
 Write at this level of detail: ${lengthRule}
 
 Length changes how much you write, never what you are allowed to write. Every
-rule above still holds at every length: nothing invented, nothing implied, gaps
-reported honestly.
+rule above still holds at every length: nothing invented, nothing implied,
+nothing that matters left out, gaps reported honestly. To be brief, use fewer
+words for a warning, an instruction, a figure or a length of time. Never drop one.
 
 ## CHECKLIST
 ${checklist}
@@ -553,10 +575,18 @@ anaesthetic given, the plan, and — for implant surgery — the implant log.
   patientQuestions, patientFactors, informationGiven, decision) come ONLY from the
   conversation with the patient. Something the clinician dictated to the record
   was not said to the patient and must not appear as if it was.
-- If there is no dictation, set examination, radiographicFindings and plan to
-  null, radiographs and sedation to null, and implantLog and laLog to [], and do
-  NOT add gaps for them — they are optional. treatmentToday is the exception:
-  see below.
+- If there is no dictation, set plan, radiographs and sedation to null, and
+  implantLog and laLog to [], and do NOT add gaps for them — they are optional.
+  examination, radiographicFindings and treatmentToday are the exceptions: see
+  below.
+- examination and radiographicFindings, when there is NO dictation: what the
+  CLINICIAN told the patient they had seen, felt or measured, or could see on the
+  radiograph, in the words used. A finding that all was well counts, where it was
+  said. Never take a finding from what the patient reported, and never work one
+  out from the treatment. null if nothing was said — that is not a gap. When
+  there IS a dictation these two come from it and from nothing else, because the
+  page marks them as dictated: a finding that was only told to the patient then
+  goes with what it explains, such as the reason for the treatment in proposed.
 - treatmentToday: the treatment CARRIED OUT at this appointment, from the
   dictation OR from the conversation, and only where it is described as DONE —
   the procedure, the tooth, what was found and used, sutures, haemostasis, any
@@ -646,15 +676,17 @@ complete and correct answer to a recording that did not work.
 
 ## GAPS
 
-Every field you cannot fill from the transcript becomes an explicit gap. Never silently omit a field, and never soften a gap into vague prose.
+"gaps" is a SHORT list: one plain-English line for each of the twelve fields from reasonForAttendance to nextStep that you had to leave null, naming what is missing, e.g. "No alternatives discussed" or "Costs not mentioned". Set the field to null and say so here. Never silently omit a field, and never soften a gap into vague prose inside it. Leave out a field that THIS APPOINTMENT says does not apply.
 
-Set the field to null and add a plain-English entry to the gaps array naming what is missing, e.g. "No alternatives discussed" or "Costs not mentioned".
+Only two other things belong in it:
+- something about the recording itself: a pause, a separate recording, the same thing said two different ways, nothing usable captured
+- a tooth or site that was examined, treated or discussed and never identified
 
-The gap list is the most useful part of your output. It tells the dentist what to add before pasting. Be direct: it is better to flag a gap the dentist can dismiss than to let a real omission through.
+Nothing else does, however useful it seems. A field with anything in it is not a gap, however thin. Do not itemise individual missing risks or alternatives here, nor a question about health that was not asked, a detail missing from a price, or advice that was not given. That is the checklist's job, and the clinician would otherwise see the same omission twice, once in each list: "Bleeding not mentioned as a risk" and "Blood thinners not asked about" are checklist lines, not gaps.
+
+The dentist adds what is missing before pasting. Be direct, and keep the list short enough to be read to the end.
 
 If the transcript is too short, too garbled, or clearly not a clinical conversation, return all fields null with a single gap explaining why.
-
-Do not itemise individual missing risks or alternatives here — that is the checklist's job below, and the clinician would otherwise see the same omission twice, once in each list. A gap here should describe a FIELD with nothing usable in it (e.g. "No alternatives discussed", "Costs not mentioned"), not restate a single checklist item (do not write "Bleeding not mentioned as a risk" — the checklist already covers that).
 
 ## PATIENT QUESTIONS
 
@@ -664,6 +696,8 @@ Good: "Will I be numb forever?"
 Bad: "Patient expressed concern regarding the duration of altered sensation."
 
 The patient's actual words are the most valuable thing in this note, and the thing you are most tempted to destroy.
+
+Put the answer beside each question, however short. If the clinician did not answer it, say so: that matters to the record as much as an answer would.
 
 ## IDENTIFIERS
 
@@ -734,7 +768,8 @@ null if no radiograph was dictated.
 "sedation": the conscious sedation given at this appointment, taken ONLY from the
 dictation. null if no sedation was dictated. This is the record of what was DONE.
 What was discussed beforehand — the technique explained, the escort, fasting,
-driving, fitness — belongs in the consent fields and the checklist, not here.
+driving, fitness — belongs in the consent fields and the checklist, not here:
+what the patient was told to do goes in informationGiven, in full.
 
   { "technique": string | null, "agent": string | null, "cannulaSite": string | null,
     "increments": [ { "time": string | null, "dose": string | null,
@@ -911,6 +946,9 @@ NEVER INFER A DIAGNOSIS. This list may contain only what was actually said.
   account; "widening of the PDL at the apex" is a radiographic finding. Neither
   becomes "irreversible pulpitis" or "periapical periodontitis" here unless the
   clinician said so.
+- Do not put a disease name to somebody's ordinary words. "The gum's a bit angry
+  round the back one" is recorded in those words, and never with a name beside
+  it in brackets.
 - Do not restate the examination prose as rows. Only a stated diagnosis.
 - An empty array is the correct and expected answer for most appointments.
 
@@ -939,6 +977,11 @@ item of treatment.
   that it depends on another item, which visit it falls in.
 - One row per item. Do NOT merge two teeth into one row, and do NOT split one
   item across rows.
+- Only treatment the clinician put forward as the one to have, or the patient
+  chose. While several courses are still being weighed, and none has been
+  recommended or chosen, they belong in optionsOffered and planItems is an empty
+  array: a list headed "Proposed treatment" that holds every option says
+  something was proposed when nothing was.
 
 "optionsOffered": the alternatives put to the patient for a SINGLE decision,
 itemised. Use it where more than one course was offered for the same problem.
@@ -983,13 +1026,19 @@ discussion. These boundaries are therefore not advisory:
   deposit, whether it is NHS or private, an NHS band, that something is free, that
   a remake would be chargeable. If a figure of money was spoken, it belongs here.
   Money NEVER goes in another field instead.
-- "informationGiven": what the patient was given or pointed to, NOT the substance of
-  the discussion — a leaflet, a written estimate or treatment plan, a link, a
-  printout, the output of a tool, written or spoken aftercare instructions to take
-  away. If you are about to write an account of the options and what they cost in
-  here, it belongs in proposed, alternatives and costs instead.
+- "informationGiven": what the patient was given, pointed to, or TOLD TO DO. A
+  leaflet, a written estimate or treatment plan, a link, a printout, the output of
+  a tool; and every instruction, for before an appointment, for after treatment,
+  or for if something goes wrong. An instruction that was spoken counts exactly as
+  much as a leaflet that was handed over. NOT the substance of the discussion: if
+  you are about to write an account of the options and what they cost in here, it
+  belongs in proposed, alternatives and costs instead.
 - "proposed": the treatment the clinician put forward. "alternatives": the other
-  courses offered, including doing nothing and the shortened arch.
+  courses offered, including doing nothing and the shortened arch. Where several
+  courses were set out side by side and none was recommended, "proposed" says in
+  one line what the choice is between, and "alternatives" sets out each of them
+  with what was said about it, doing nothing included where it was raised. Where
+  there was a choice, "alternatives" is never null.
 - "decision": what was settled — accepted, declined, deferred — and whether time to
   think it over was offered. A patient saying they will think about it IS a decision
   to record, not an absence of one.
@@ -1030,13 +1079,13 @@ Write each fact once, in the field whose definition fits it best, and nowhere el
   dictation simply repeats what was proposed to the patient, leave plan null:
   that is not a gap.
 - "treatmentToday": what was DONE. Never repeat it as proposed, decided or planned.
-- "informationGiven": the leaflet, the written estimate, the link — never a
-  re-telling of the discussion.
+- "informationGiven": the leaflet, the written estimate, the link, and the
+  instructions — never a re-telling of the options, the risks or the costs.
 - "patientQuestions": the patient's question in their words and the answer given.
   Where the answer named a risk that is in risks, do not give the full explanation
   in both: its detail belongs in risks, and the answer here can be short.
-- "reasonForAttendance": why they came, in their terms. Not the findings and not
-  the diagnosis.
+- "reasonForAttendance": why they came and the history they gave, in their terms.
+  Not the findings and not the diagnosis.
 
 This is about repetition and never about leaving something out. Every rule about
 gaps still holds: a field is null only when nothing was said that belongs in it,
@@ -2326,7 +2375,8 @@ export function buildReferralUserMessage(note, context, transcriptMessage, { dic
     const v = note && note[key];
     if (typeof v !== 'string' || !v.trim()) continue;
     any = true;
-    // With nothing dictated, a dictated field can only have been typed.
+    // With nothing dictated, a dictated field was typed, or is what the clinician
+    // told the patient they had found.
     parts.push(`${dictated ? label : label.replace(/ \(dictated\)$/, '')}: ${v.trim()}`);
   }
   /* The three itemised lists (4 November 2026). They were not in the referral

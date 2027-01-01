@@ -849,7 +849,7 @@ async function testExtract() {
     const kept = pm.parseNote(JSON.stringify({ ...recallNote, patientQuestions: null, gaps: ['No questions asked'] }), 'exam-recall');
     ok('where the model did report gaps, its own wording is kept untouched', JSON.stringify(kept.gaps) === '["No questions asked"]', JSON.stringify(kept.gaps));
     ok('the model is still told to add gaps itself (the backstop is not the plan)',
-      /add a plain-English entry to the gaps array naming what is missing/.test(sys0));
+      /one plain-English line for each of the twelve fields[^\n]*that you had to leave null, naming what is missing/.test(sys0));
   }
 
   // The rule still bites where it matters. Same payload, surgical type.
@@ -3246,6 +3246,7 @@ await testAuth();
   await testPerioDiagnosisServer();
   await testPrefsServer();
   await testEachFactOnce();
+  await testNothingLostOrAdded();
   await testHeadinglessSections();
   await testModels();
 } finally {
@@ -3313,8 +3314,9 @@ async function testSept27b() {
       /## WHICH FIELD/.test(anySys));
     ok('money is defined as belonging only in costs',
       /"costs": ANYTHING said about money/.test(anySys) && /Money NEVER goes in another field instead/.test(anySys));
-    ok('and informationGiven is defined as what was handed over, not the discussion',
-      /what the patient was given or pointed to, NOT the substance of/.test(anySys.replace(/\s+/g, ' ')));
+    ok('and informationGiven is defined as what was handed over or told to do, not the discussion',
+      /what the patient was given, pointed to, or TOLD TO DO\./.test(anySys.replace(/\s+/g, ' ')) &&
+      /NOT the substance of the discussion: if you are about to write an account of the options/.test(anySys.replace(/\s+/g, ' ')));
 
     // The backstop itself.
     const mm = pm.misplacedMoney;
@@ -4127,9 +4129,17 @@ async function testTreatmentTodayServer() {
   ok('nothing routine is added, and an empty one is not a gap',
     /never\s+add "no complications", "haemostasis achieved"/.test(sys) &&
     /null if nothing was said or dictated as done — that is not a gap/.test(sys));
-  ok('with no dictation, the other dictated fields are still null and the treatment is the exception',
-    /If there is no dictation, set examination, radiographicFindings and plan to\s+null/.test(sys) &&
-    /treatmentToday is the exception/.test(sys));
+  /* Since 1 January 2027 what the dentist tells the patient they have found has a
+     home too, when nothing was dictated. Before, the prompt ordered the findings
+     left null, so an ulcer described to the patient had nowhere to go. */
+  ok('with no dictation, the plan and the dictated records are still empty, and three fields may come from the conversation',
+    /If there is no dictation, set plan, radiographs and sedation to null, and\s+implantLog and laLog to \[\]/.test(sys) &&
+    /examination, radiographicFindings and treatmentToday are the exceptions/.test(sys));
+  ok('the findings then are what the clinician told the patient, never what the patient reported',
+    /when there is NO dictation: what the\s+CLINICIAN told the patient they had seen, felt or measured/.test(sys) &&
+    /Never take a finding from what the patient reported, and never work one\s+out from the treatment/.test(sys));
+  ok('and with a dictation they come from it alone, because the page marks them as dictated',
+    /When\s+there IS a dictation these two come from it and from nothing else, because the\s+page marks them as dictated/.test(sys));
   ok('the fields filled from either source are named in one place',
     JSON.stringify(pm.EITHER_SOURCE_FIELDS) === '["treatmentToday"]');
   {
@@ -5023,6 +5033,64 @@ async function testEachFactOnce() {
     /The other fields still apply to a recall — reason for attendance, medical history, the patient's own questions, information given and next step/.test(recall));
 }
 
+/* ================================================================
+   1 January 2027: nothing that matters left out, and nothing added
+   ================================================================
+   Claude Sonnet 4.6, tried on the invented conversations, lost a patient's fasting
+   and escort instructions, lost that an ulcer had been there three weeks, called a
+   tooth that "keeps getting infected" pericoronitis, and called an urgent referral a
+   two-week wait. Each was a hole in the instructions as much as a fault of the
+   model: spoken instructions had no field, findings told to the patient were ordered
+   left out, and the words "two-week-wait" were in the instructions themselves. */
+async function testNothingLostOrAdded() {
+  section('1 Jan 2027: nothing that matters left out, and nothing added');
+  const pm = await import('../api/_prompt.mjs');
+  const { CHECKLISTS, checklistFor } = await import('../api/_checklists.mjs').then((m) => ({ CHECKLISTS: m.CHECKLISTS, checklistFor: m.checklistFor }));
+  const types = Object.keys(pm.CONSULT_TYPES);
+  const every = [];
+  for (const t of types) for (const l of Object.keys(pm.NOTE_LENGTHS)) for (const st of pm.NOTE_STYLES) every.push([`${t}/${l}/${st}`, pm.buildSystemPrompt(t, l, st)]);
+  const missing = (re) => every.filter(([, s]) => !re.test(s.replace(/\s+/g, ' '))).map(([n]) => n).join(', ');
+  const inAll = (label, re) => ok(label, every.length === types.length * 6 && missing(re) === '', missing(re));
+
+  inAll('every appointment type, length and style is told what must not be left out', /## THE OTHER HALF OF THE RULE What WAS said, and matters, must not be missing/);
+  inAll('the history has a field', /how long it has been there, how it started, what it is like, whether it is changing[^:]*: reasonForAttendance/);
+  inAll('so have an illness, a medicine and an allergy, and having none', /any illness, medicine or allergy the patient mentioned, and that they have none where they said so: medicalHistory/);
+  inAll('so have instructions for before an appointment and after it, spoken ones included',
+    /instructions for BEFORE an appointment \(eating and drinking, medicines, who must come with them and stay\) and for AFTER one \(what they must not do, and for how long\): informationGiven/);
+  inAll('and a spoken instruction counts as much as a leaflet', /An instruction that was spoken counts exactly as much as a leaflet that was handed over/);
+  inAll('and when to come back, and the clinician\'s own warning when the nurse gave the rest',
+    /when to come back, ring, or go to hospital, and what for: informationGiven.*Instructions and warnings the CLINICIAN gave go there too, whoever gives the rest/);
+  inAll('a brief note uses fewer words for a warning, and never drops one', /To be brief, use fewer words for a warning, an instruction, a figure or a length of time\. Never drop one\./);
+  inAll('a question is recorded with its answer, or with the fact that it had none', /Put the answer beside each question, however short\. If the clinician did not answer it, say so/);
+  inAll('a clinical word may not say more than was said, in brackets or out of them',
+    /use a clinical word that says more than was said.*Putting it in brackets, or adding "implied" or "likely", does not make it right/);
+  inAll('and the diagnosis list says so again, where the fault was', /Do not put a disease name to somebody's ordinary words\./);
+  inAll('options nobody chose between are not a proposed treatment',
+    /While several courses are still being weighed, and none has been recommended or chosen, they belong in optionsOffered and planItems is an empty array/);
+  inAll('and where there was a choice, the alternatives are never blank', /Where there was a choice, "alternatives" is never null/);
+  inAll('the gap list is one line for each empty field, and not the checklist again',
+    /"gaps" is a SHORT list: one plain-English line for each of the twelve fields.*Only two other things belong in it:.*are checklist lines, not gaps/);
+
+  /* The instructions must not hand the model a name for what was not named. */
+  const PATHWAY = /two[- ]week[- ](?:wait|rule|referral|pathway)|\b2ww\b|suspicion of cancer|suspected cancer/i;
+  ok('no instruction and no checklist supplies the name of a cancer referral pathway',
+    every.every(([, s]) => !PATHWAY.test(s)) && !PATHWAY.test(JSON.stringify(CHECKLISTS || types.map((t) => checklistFor(t)))),
+    every.filter(([, s]) => PATHWAY.test(s)).map(([n]) => n).join(', '));
+  ok('(and the check for one works)', PATHWAY.test('an urgent or two-week-wait referral') && PATHWAY.test('a 2WW') && !PATHWAY.test('Book review in two weeks'));
+
+  /* A test the instructions hold the answer to proves nothing about the next
+     patient, so the examples of what not to do are not taken from it. */
+  const said = JSON.parse(readFileSync(new URL('./fixtures/transcripts.json', import.meta.url), 'utf8')).fixtures
+    .flatMap((f) => f.turns.map((t) => t.text)).join(' ').toLowerCase();
+  ok('the examples of a word that says too much are not from the test conversations',
+    ['the nerve in that tooth has died', "it's been bothering me", "i'll get you seen quickly", 'apical periodontitis', "it doesn't hurt", "the gum's a bit angry"].every((x) =>
+      every[0][1].toLowerCase().includes(x) && !said.includes(x)));
+
+  // Which wording a check was run on.
+  const X = await import('../aws/extract.mjs');
+  ok('the instructions have an identity, the same for the same words', /^[0-9a-f]{8}$/.test(X.instructionsId()) && X.instructionsId() === X.instructionsId(), X.instructionsId());
+}
+
 /* 13 December 2026: a section may have no heading. */
 async function testHeadinglessSections() {
   section('Layouts: a section with no heading');
@@ -5186,6 +5254,8 @@ async function testModels() {
   ok('and says which model answered, where, how long it took and how much it used',
     res.body.run && res.body.run.model === 'Claude Sonnet 5.5' && res.body.run.place === 'in London' && res.body.run.effort === 'high' &&
     Number.isFinite(res.body.run.ms) && res.body.run.inputTokens === 12000 && res.body.run.outputTokens === 2300, JSON.stringify(res.body.run));
+  ok('and which wording of the instructions it was given',
+    res.body.run.instructions === (await import('../aws/extract.mjs')).instructionsId() && res.body.run.instructions.length === 8, res.body.run.instructions);
   answering(JSON.stringify(goodNote));
   res = await run(handler, { check: 'live' }, as('AM'));
   ok('"live" checks the model in use now', res.statusCode === 200 && sent[0].url.includes('claude-sonnet-4-5') && res.body.run.model === 'Claude Sonnet 4.5');

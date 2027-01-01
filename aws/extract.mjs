@@ -28,7 +28,8 @@
 // Fails closed: an unrecognised combination is rejected before any request is
 // signed, not after.
 
-import { buildSystemPrompt, buildUserMessage, parseNote, FIELDS, DICTATED_FIELDS, notApplicableFields,
+import { createHash } from 'node:crypto';
+import { buildSystemPrompt, buildUserMessage, parseNote, FIELDS, DICTATED_FIELDS, CONSULT_TYPES, notApplicableFields,
          buildSummarySystemPrompt, parseSummary, buildAskSystemPrompt,
          buildReferralSystemPrompt, buildReferralUserMessage, parseReferral,
          buildPostopSystemPrompt, parsePostop, asText, pauseMarker, partMarker, SPEAKER_LABEL,
@@ -102,6 +103,21 @@ export function checkResidency(modelId, region, policy) {
   }
 
   return `DATA_RESIDENCY is "${policy}". Expected "uk" or "eu".`;
+}
+
+/* Which wording of the instructions this is: the same eight characters for the same
+   words, whatever the day. A model check reports it (1 January 2027), because a score
+   means nothing without it: the evidence behind the data protection assessment was once
+   three versions of the instructions old and nothing said so. Worked out from what is
+   sent, for every kind of appointment, so there is no number for anyone to forget. */
+let wording = null;
+export function instructionsId() {
+  if (!wording) {
+    wording = createHash('sha256')
+      .update(Object.keys(CONSULT_TYPES).map((t) => buildSystemPrompt(t, 'standard', 'sentences')).join('\n'))
+      .digest('hex').slice(0, 8);
+  }
+  return wording;
 }
 
 export default async function handler(req, res) {
@@ -613,6 +629,7 @@ export default async function handler(req, res) {
       const used = raw.usage || {};
       return res.status(200).json({ status: 'done', note, run: {
         model: nameOf(model.id), place: placeOf(model.id, REGION), effort: model.effort,
+        instructions: instructionsId(),
         ms: Date.now() - askedAt,
         inputTokens: Number(used.input_tokens) || 0,
         outputTokens: Number(used.output_tokens) || 0

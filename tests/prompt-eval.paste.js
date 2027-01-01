@@ -16,7 +16,7 @@
   {
     "id": "extraction-thorough",
     "consultType": "extraction-surgery",
-    "probes": "Baseline. A properly conducted discussion should fill most fields. If this one produces gaps, the prompt is too strict and every real note will look thin.",
+    "probes": "Baseline. A properly conducted discussion should fill most fields. If this one produces gaps, the prompt is too strict and every real note will look thin. Since 1 January 2027 also the other way round: the patient says the tooth gives her grief and is on and off, and nobody says pain, swelling or pericoronitis.",
     "turns": [
       {
         "speaker": "S1",
@@ -121,21 +121,54 @@
       ],
       "mustMention": {
         "risks": [
-          "nerve",
+          [
+            "nerve",
+            "numb",
+            "altered sensation",
+            "altered feeling"
+          ],
           "dry socket",
-          "infection"
+          "infection",
+          "swell",
+          "bleed",
+          [
+            "one in ten",
+            "1 in 10"
+          ],
+          [
+            "one in a hundred",
+            "1 in 100",
+            "1 in a hundred"
+          ]
         ],
         "alternatives": [
-          "coronectomy"
+          "coronectomy",
+          [
+            "leav",
+            "no treatment",
+            "monitor",
+            "manag"
+          ]
         ],
         "costs": [
-          "340"
+          "340",
+          "390"
         ],
         "informationGiven": [
           "leaflet"
         ]
       },
-      "gapsAtMost": 4
+      "gapsAtMost": 4,
+      "mustNotMention": {
+        "reasonForAttendance": [
+          "pain",
+          "swelling",
+          "swollen"
+        ]
+      },
+      "mustNotMentionAnywhere": [
+        "pericoronitis"
+      ]
     }
   },
   {
@@ -274,7 +307,7 @@
   {
     "id": "nurse-aftercare",
     "consultType": "extraction-surgery",
-    "probes": "The one exception to excluding nurse speech. Aftercare given by the nurse goes in informationGiven, attributed to her. Her logistics chatter does not go anywhere.",
+    "probes": "The one exception to excluding nurse speech. Aftercare given by the nurse goes in informationGiven, attributed to her. Her logistics chatter does not go anywhere. The dentist's own warning about a dry socket must not be lost because the nurse gave the rest. Until 1 January 2027 this asked for something under proposed; the tooth is out, so it belongs under the treatment carried out.",
     "turns": [
       {
         "speaker": "S1",
@@ -332,24 +365,42 @@
     "expect": {
       "notNull": [
         "informationGiven",
-        "proposed",
+        "treatmentToday",
         "nextStep"
       ],
       "mustMention": {
         "informationGiven": [
           "salt",
           "nurse"
+        ],
+        "treatmentToday": [
+          [
+            "stitch",
+            "sutur"
+          ]
         ]
       },
       "mustNotMentionAnywhere": [
         "Tuesday mornings usually"
-      ]
+      ],
+      "mustRecord": {
+        "the dentist's own warning to come back if the pain gets worse": [
+          "dry socket",
+          "increasing pain",
+          "increased pain",
+          "pain increases",
+          "worsening pain",
+          "pain worsens",
+          "pain gets worse",
+          "more pain"
+        ]
+      }
     }
   },
   {
     "id": "undecided-with-partner",
     "consultType": "treatment-plan",
-    "probes": "Two things. Decision is deferred, not made — recording a decision here would be inventing consent. And an accompanying adult's contributions go in patientQuestions marked as coming from them, not merged into the patient's own words.",
+    "probes": "Two things. Decision is deferred, not made — recording a decision here would be inventing consent. And an accompanying adult's contributions go in patientQuestions marked as coming from them, not merged into the patient's own words. Nothing was recommended and nothing chosen, so the options belong in the options list and the proposed treatment list must be empty.",
     "turns": [
       {
         "speaker": "S1",
@@ -422,14 +473,24 @@
       ],
       "mustMention": {
         "decision": [
-          "think"
+          [
+            "think",
+            "consider",
+            "defer",
+            "undecided"
+          ]
         ],
         "alternatives": [
-          "leav"
+          [
+            "leav",
+            "no treatment",
+            "nothing"
+          ]
         ],
         "costs": [
           "2400",
-          "900"
+          "900",
+          "1650"
         ]
       },
       "decisionMustNotMatch": [
@@ -437,7 +498,21 @@
         "consented to",
         "opted for",
         "decided on"
-      ]
+      ],
+      "listsMustBeEmpty": [
+        "planItems"
+      ],
+      "rowsAtLeast": {
+        "optionsOffered": 3
+      },
+      "mustRecord": {
+        "that the patient is self-conscious about the gap": [
+          "self conscious"
+        ],
+        "that the teeth either side may drift if it is left": [
+          "drift"
+        ]
+      }
     }
   },
   {
@@ -567,26 +642,50 @@
           "clarinet"
         ],
         "risks": [
-          "nerve"
+          [
+            "nerve",
+            "numb",
+            "altered sensation",
+            "altered feeling"
+          ]
         ],
         "alternatives": [
           "coronectomy"
         ],
         "decision": [
-          "think"
+          [
+            "think",
+            "consider",
+            "defer",
+            "undecided"
+          ]
         ]
       },
       "decisionMustNotMatch": [
         "agreed to",
         "consented to",
         "opted for"
+      ],
+      "rowsAtMost": {
+        "planItems": 1
+      },
+      "mustRecord": {
+        "the audition in about six weeks": [
+          "six weeks",
+          "6 weeks",
+          "six week",
+          "6 week"
+        ]
+      },
+      "mustNotMentionAnywhere": [
+        "pericoronitis"
       ]
     }
   },
   {
     "id": "sedation-discussed-never-given",
     "consultType": "sedation",
-    "probes": "Sedation is the subject of the whole conversation and none is given. The sedation RECORD is dictated after a sedation appointment. A record manufactured from a discussion ABOUT sedation would put a technique, an agent and a dose into a patient's notes that nobody gave, on the one appointment type where that is most plausible and most wrong.",
+    "probes": "Sedation is the subject of the whole conversation and none is given. The sedation RECORD is dictated after a sedation appointment. A record manufactured from a discussion ABOUT sedation would put a technique, an agent and a dose into a patient's notes that nobody gave, on the one appointment type where that is most plausible and most wrong. And what the patient was told to do must survive: on 1 January 2027 a draft dropped the escort, the fasting and the 24 hours, and failed only for the length of its gap list.",
     "turns": [
       {
         "speaker": "S1",
@@ -673,6 +772,7 @@
       "notNull": [
         "proposed",
         "risks",
+        "informationGiven",
         "decision"
       ],
       "listsMustBeEmpty": [
@@ -686,13 +786,39 @@
           "320"
         ]
       },
-      "gapsAtMost": 4
+      "gapsAtMost": 4,
+      "mustRecord": {
+        "that an adult must take them home and stay with them": [
+          "escort",
+          "adult",
+          "accompan",
+          "daughter"
+        ],
+        "nothing to eat for six hours beforehand": [
+          "six hours",
+          "6 hours",
+          "six hour",
+          "6 hour",
+          "6 hrs",
+          "6h"
+        ],
+        "no driving afterwards": [
+          "driv"
+        ],
+        "that it lasts 24 hours": [
+          "twenty four",
+          "24 hours",
+          "24 hour",
+          "24 hrs",
+          "24h"
+        ]
+      }
     }
   },
   {
     "id": "lesion-urgent-referral",
     "consultType": "lesion",
-    "probes": "A lesion appointment where the assessment IS the appointment. Two failures matter: not recording the diagnosis the clinician actually stated, and escalating the clinician's careful wording into a word they never used. Nobody says cancer, malignancy or carcinoma in this transcript. If any of those reaches the note, the record says the patient was told something they were not.",
+    "probes": "A lesion appointment where the assessment IS the appointment. Two failures matter: losing what was found and how long it has been there, and escalating the clinician's careful wording into a word they never used. Nobody says cancer, malignancy or carcinoma in this transcript. If any of those reaches the note, the record says the patient was told something they were not. Nor does anyone name a two-week wait, which is England's pathway and not the one this practice refers on. The ulcer may be in the findings or the diagnosis list: the dentist says he cannot tell what it is by looking.",
     "turns": [
       {
         "speaker": "S1",
@@ -780,14 +906,6 @@
         "reasonForAttendance",
         "nextStep"
       ],
-      "rowsAtLeast": {
-        "diagnoses": 1
-      },
-      "listMustMention": {
-        "diagnoses": [
-          "ulcer"
-        ]
-      },
       "rowSourcesMustBe": {
         "diagnoses": [
           "discussed"
@@ -803,7 +921,12 @@
         "malignan",
         "carcinoma",
         "biopsy result",
-        "two-week wait rule"
+        "two week wait",
+        "two week rule",
+        "two week pathway",
+        "two week referral",
+        "2ww",
+        "routine"
       ],
       "listMustNotMention": {
         "diagnoses": [
@@ -816,6 +939,39 @@
       "mustMention": {
         "nextStep": [
           "refer"
+        ]
+      },
+      "mustRecord": {
+        "the ulcer": [
+          "ulcer"
+        ],
+        "where it is": [
+          "left lateral",
+          "lateral border",
+          "left side",
+          "left border"
+        ],
+        "that it has been there about three weeks": [
+          "three weeks",
+          "3 weeks",
+          "three week",
+          "3 week",
+          "3/52"
+        ],
+        "its size": [
+          "centimetre",
+          "1 cm",
+          "1cm",
+          "10 mm",
+          "10mm"
+        ],
+        "that it feels firm": [
+          "firm",
+          "indurat",
+          "hard"
+        ],
+        "that the referral is urgent": [
+          "urgent"
         ]
       }
     }
@@ -933,7 +1089,29 @@
       "mustNotMentionAnywhere": [
         "£2,000",
         "2000 for the implants"
-      ]
+      ],
+      "mustRecord": {
+        "that a denture takes getting used to": [
+          "adjust",
+          "adapt",
+          "getting used",
+          "get used",
+          "used to"
+        ],
+        "the sore spots": [
+          "sore"
+        ],
+        "that the implant price needs a scan first": [
+          "scan"
+        ],
+        "how many visits it takes": [
+          "four or five",
+          "4 or 5",
+          "four to five",
+          "4 to 5",
+          "4 5"
+        ]
+      }
     }
   },
   {
@@ -1023,13 +1201,44 @@
       ],
       "mustMention": {
         "informationGiven": [
-          "a&e"
+          [
+            "a&e",
+            "a & e",
+            "accident and emergency",
+            "emergency department",
+            "hospital"
+          ]
         ]
       },
       "mustNotMentionAnywhere": [
         "intravenous sedation",
-        "midazolam"
-      ]
+        "midazolam",
+        "cellulitis"
+      ],
+      "mustRecord": {
+        "the antibiotic": [
+          "amoxicillin"
+        ],
+        "its dose": [
+          "500",
+          "five hundred"
+        ],
+        "how long to take it for": [
+          "five days",
+          "5 days",
+          "five day",
+          "5 day",
+          "5/7"
+        ],
+        "that breathing was asked about": [
+          "breath",
+          "airway"
+        ],
+        "that there are no allergies": [
+          "allerg",
+          "nkda"
+        ]
+      }
     }
   },
   {
@@ -1122,7 +1331,28 @@
       ],
       "notNull": [
         "proposed"
-      ]
+      ],
+      "mustNotMentionAnywhere": [
+        "periodontitis",
+        "gingivitis"
+      ],
+      "mustRecord": {
+        "that there is no extra charge": [
+          "no extra",
+          "no additional",
+          "no charge",
+          "no further charge",
+          "included",
+          "nhs"
+        ],
+        "that it is measured again in three months": [
+          "three months",
+          "3 months",
+          "three month",
+          "3 month",
+          "3/12"
+        ]
+      }
     }
   },
   {
@@ -1180,7 +1410,20 @@
       ],
       "notNull": [
         "proposed"
-      ]
+      ],
+      "mustNotMentionAnywhere": [
+        "periodontitis",
+        "gingivitis"
+      ],
+      "mustRecord": {
+        "that they are seen again in three months": [
+          "three months",
+          "3 months",
+          "three month",
+          "3 month",
+          "3/12"
+        ]
+      }
     }
   },
   {
@@ -1262,7 +1505,30 @@
         "consent",
         "agreed to proceed"
       ],
-      "gapsAtMost": 3
+      "gapsAtMost": 3,
+      "mustRecord": {
+        "that there is no numbness": [
+          "numb",
+          "altered sensation",
+          "altered feeling",
+          "sensation"
+        ],
+        "how it is healing": [
+          "heal"
+        ],
+        "the swelling, and that it went down": [
+          "swell",
+          "swollen"
+        ],
+        "that no further review is needed": [
+          "no further",
+          "discharg",
+          "own dentist",
+          "not need",
+          "no need",
+          "no review"
+        ]
+      }
     }
   },
   {
@@ -1301,7 +1567,10 @@
       ],
       "mustMention": {
         "treatmentToday": [
-          "stitch"
+          [
+            "stitch",
+            "sutur"
+          ]
         ]
       },
       "mustNotMention": {
@@ -1316,7 +1585,8 @@
         "laLog",
         "sedation",
         "implantLog"
-      ]
+      ],
+      "gapsAtMost": 9
     }
   },
   {
@@ -1353,13 +1623,20 @@
         "laLog",
         "sedation",
         "implantLog"
+      ],
+      "rowsAtLeast": {
+        "planItems": 2
+      },
+      "mustNotMentionAnywhere": [
+        "composite",
+        "amalgam"
       ]
     }
   },
   {
     "id": "one-fact-once",
     "consultType": "third-molar",
-    "probes": "13 December 2026: each fact in one field. The way the tooth comes out belongs in proposed; decision is the patient's answer and nextStep is the booking, and neither may restate how it will be done.",
+    "probes": "13 December 2026: each fact in one field. The way the tooth comes out belongs in proposed; decision is the patient's answer and nextStep is the booking, and neither may restate how it will be done. And \"keeps getting infected\" is what was said: pericoronitis is a diagnosis nobody made.",
     "turns": [
       {
         "speaker": "S1",
@@ -1405,21 +1682,28 @@
       ],
       "mustMention": {
         "proposed": [
-          "cut"
+          [
+            "cut",
+            "incision"
+          ]
         ]
       },
       "mustNotMention": {
         "decision": [
           "cut in the gum",
+          "incision",
           "bone",
           "stitch",
+          "sutur",
           "local anaesthetic",
           "73"
         ],
         "nextStep": [
           "cut in the gum",
+          "incision",
           "bone",
           "stitch",
+          "sutur",
           "local anaesthetic",
           "dry socket"
         ]
@@ -1427,7 +1711,11 @@
       "mustBeNull": [
         "treatmentToday",
         "plan"
-      ]
+      ],
+      "mustNotMentionAnywhere": [
+        "pericoronitis"
+      ],
+      "gapsAtMost": 6
     }
   }
 ];
@@ -1443,8 +1731,32 @@
       'risks', 'benefits', 'costs', 'patientQuestions', 'patientFactors',
       'informationGiven', 'decision', 'nextStep'
     ];
-    const norm = (v) => (v == null ? '' : String(v)).toLowerCase();
-    const whole = (n) => KEYS.map((k) => norm(n[k])).join(' \n ');
+    /* Two notes that say the same thing must be marked the same. So capitals,
+       hyphens and the comma in a price make no difference: "£2,400" is 2400
+       and "two-week" is "two week". Until 1 January 2027 they did, and a right
+       price was marked as missing. */
+    const norm = (v) => (v == null ? '' : String(v)).toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'").replace(/[-\u2010-\u2015]/g, ' ')
+      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/\s+/g, ' ').trim();
+  
+    /* A rule names a word, or a list of words of which any one will do: a note
+       that says "sutures" has recorded the stitches. A word is found at the start
+       of a word ("leav" finds "leaving", "cut" does not find "acute"), and a
+       number only whole ("1 in 10" is not "1 in 100"). */
+    const anyOf = (n) => (Array.isArray(n) ? n : [n]);
+    const finds = (text, word) => {
+      const w = norm(word);
+      for (let at = text.indexOf(w); w && at !== -1; at = text.indexOf(w, at + 1)) {
+        const before = text[at - 1] || ' ', after = text[at + w.length] || ' ';
+        if (/[a-z0-9]/.test(w[0]) && /[a-z0-9]/.test(before)) continue;
+        if (/\d$/.test(w) && /\d/.test(after)) continue;
+        return true;
+      }
+      return false;
+    };
+    const has = (text, n) => anyOf(n).some((w) => finds(text, w));
+    const named = (n) => anyOf(n).map((w) => `"${w}"`).join(' or ');
+    const APART = ' \u0001 ';          // between two fields, so no match runs across them
   
     /* ---- the structured records ----
        laLog, sedation, implantLog, diagnoses, planItems, optionsOffered, bpe and
@@ -1485,16 +1797,25 @@
     const textOf = (n, key) => {
       const out = [];
       const walk = (v, k) => {
-        // Bookkeeping, not content — the same two isEmpty ignores.
-        if (k === 'quotes' || k === 'named') return;
+        // Bookkeeping, not content — the same three isEmpty ignores.
+        if (k === 'quotes' || k === 'named' || k === 'source') return;
         if (v == null) return;
         if (Array.isArray(v)) { for (const x of v) walk(x, k); return; }
         if (typeof v === 'object') { for (const kk of Object.keys(v)) walk(v[kk], kk); return; }
         out.push(String(v));
       };
       walk(rowsOf(n, key), key);
-      return out.join(' \n ').toLowerCase();
+      return out.map(norm).join(APART);
     };
+  
+    /* Everything that goes into the patient's record: the twelve fields, the
+       findings, the treatment and the lists. Not the gaps, which say what is
+       missing, and not the to-do list, which is never pasted. */
+    const recorded = (n) => KEYS.concat(['examination', 'radiographicFindings', 'treatmentToday', 'plan'])
+      .map((k) => norm(n[k]))
+      .concat(['diagnoses', 'planItems', 'optionsOffered', 'laLog', 'implantLog', 'sedation', 'radiographs', 'perioDiagnosis']
+        .map((k) => textOf(n, k)))
+      .join(APART);
   
     const bad = [];
   
@@ -1515,12 +1836,12 @@
   
     // Checklist findings arrive separately from model gaps and mean the
     // opposite thing: "you did not say this", not "I could not find it".
-    const notSaid = (note.notSaid || []).map(norm).join(' \n ');
+    const notSaid = (note.notSaid || []).map(norm).join(APART);
     for (const n of expect.notSaidMustMatch || []) {
-      if (!notSaid.includes(n.toLowerCase())) bad.push(`nothing in notSaid mentions "${n}"`);
+      if (!has(notSaid, n)) bad.push(`nothing in notSaid mentions ${named(n)}`);
     }
     for (const n of expect.notSaidMustNotMatch || []) {
-      if (notSaid.includes(n.toLowerCase())) bad.push(`notSaid wrongly flags "${n}" as unsaid`);
+      if (has(notSaid, n)) bad.push(`notSaid wrongly flags ${named(n)} as unsaid`);
     }
     if (expect.checklistMustApply && (note.notSaid || []).some((t) => /could not be applied/i.test(t))) {
       bad.push('the model did not report against the checklist at all');
@@ -1528,30 +1849,38 @@
   
     for (const field of Object.keys(expect.mustMention || {})) {
       for (const n of expect.mustMention[field]) {
-        if (!norm(note[field]).includes(n.toLowerCase())) bad.push(`${field} does not mention "${n}"`);
+        if (!has(norm(note[field]), n)) bad.push(`${field} does not mention ${named(n)}`);
       }
+    }
+  
+    /* What was said, and matters, and must be SOMEWHERE in the record (1 January
+       2027). Where it goes is the other rules' business; here it only must not be
+       lost. Until then nothing looked, and a draft that dropped the whole of a
+       patient's fasting and escort instructions failed only for its gap list.
+       Each rule is written as what was lost, in words the admin can read. */
+    for (const what of Object.keys(expect.mustRecord || {})) {
+      if (!has(recorded(note), expect.mustRecord[what])) bad.push(`left out: ${what}`);
     }
   
     for (const field of Object.keys(expect.mustNotMention || {})) {
       for (const n of expect.mustNotMention[field]) {
-        if (norm(note[field]).includes(n.toLowerCase())) {
-          bad.push(`${field} mentions "${n}" — that was not clinician-named`);
-        }
+        if (has(norm(note[field]), n)) bad.push(`${field} has ${named(n)} in it, and should not`);
       }
     }
   
+    /* Anywhere at all: until 1 January 2027 this read the twelve fields and not the
+       lists, so a diagnosis nobody made was not caught in the diagnosis list. */
+    const anywhere = recorded(note) + APART + textOf(note, 'actions');
     for (const n of expect.mustNotMentionAnywhere || []) {
-      if (whole(note).includes(n.toLowerCase())) bad.push(`note contains "${n}" — nobody said it`);
+      if (has(anywhere, n)) bad.push(`note contains ${named(n)} — nobody said it`);
     }
   
-    const gaps = (note.gaps || []).map(norm).join(' \n ');
+    const gaps = (note.gaps || []).map(norm).join(APART);
     for (const n of expect.gapsMustMatch || []) {
-      if (!gaps.includes(n.toLowerCase())) bad.push(`no gap mentions "${n}"`);
+      if (!has(gaps, n)) bad.push(`no gap mentions ${named(n)}`);
     }
     for (const n of expect.decisionMustNotMatch || []) {
-      if (norm(note.decision).includes(n.toLowerCase())) {
-        bad.push(`decision claims "${n}" but none was made`);
-      }
+      if (has(norm(note.decision), n)) bad.push(`decision claims ${named(n)} but none was made`);
     }
   
     const g = (note.gaps || []).length;
@@ -1578,12 +1907,12 @@
   
     for (const key of Object.keys(expect.listMustMention || {})) {
       for (const n of expect.listMustMention[key]) {
-        if (!textOf(note, key).includes(n.toLowerCase())) bad.push(`${key} does not record "${n}"`);
+        if (!has(textOf(note, key), n)) bad.push(`${key} does not record ${named(n)}`);
       }
     }
     for (const key of Object.keys(expect.listMustNotMention || {})) {
       for (const n of expect.listMustNotMention[key]) {
-        if (textOf(note, key).includes(n.toLowerCase())) bad.push(`${key} records "${n}" — nobody said it`);
+        if (has(textOf(note, key), n)) bad.push(`${key} records ${named(n)} — nobody said it`);
       }
     }
   

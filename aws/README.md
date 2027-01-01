@@ -125,11 +125,16 @@ nowhere else. Claude Sonnet 5.5 is newer, but AWS refuses the Claude 5 models to
    Claude Sonnet 4.6, one message. Done on 1 January 2027.
 2. An admin runs `/ai-notes/admin/model-check/` on it. The page sends 17 invented
    conversations and shows what each draft invented or missed. `extraction-vague` and
-   `patient-raises-risk` are the two that catch a model being helpful, which is the failure
-   that matters.
+   `patient-raises-risk` catch a model being helpful; `sedation-discussed-never-given` and
+   `lesion-urgent-referral` catch one that leaves things out. A tick means only that the
+   rules found nothing, so read the drafts too: **Copy the results** has every one.
 3. Change `LIVE_MODEL` in `_models.mjs`, and push. What each model accepts is worked out
    from its id there, so nothing else needs editing. To go back, change it back: that works
    until AWS ends the old one.
+
+**Changed the instructions** (`api/_prompt.mjs`, `api/_checklists.mjs`)? Run the same check
+on the model in use. The results name the wording they were run on ("Instructions:" and
+eight characters), so an old run is never mistaken for a test of the new words.
 4. Record one made-up consultation from start to finish.
 5. Put the new model, and where it works, in the DPIA (section 2.7).
 
