@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Model check · AI Notes</title>
+
+<!-- __GENERATED__ -->
+<!-- A utility page for the account administrator: no switcher bar, no manifest,
+     nothing stored in the browser. middleware.js keeps everything under
+     /ai-notes/admin/ to admins, and the server on AWS asks again before it lets
+     anyone choose a model. Every conversation here is invented; there is no
+     patient in any of them. Text from the server is put on the page with
+     textContent, never as markup. -->
+
+<style>
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-400.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:600;font-display:swap;
+    src:url("/fonts/ibm-plex-sans-600.woff2") format("woff2");}
+  @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;
+    src:url("/fonts/ibm-plex-mono-400.woff2") format("woff2");}
+
+  /* Tokens: the suite's, as in ai-notes/admin/index.html. */
+  :root {
+    --navy:#0F2F63; --ink:#0F2F63; --accent:#1E4D9B; --soft:#3F5A8A; --muted:#4A6FA5;
+    --line:#D6DCE8; --tint:#E8EEF9; --tint-soft:#F2F7FE; --chip-line:#C9D9F0;
+    --surface:#FFFFFF; --clay:#A11D2E; --alert-bg:#FDF2F2; --good:#1D6B3A; --good-bg:#E7F4EC;
+    --warn-bg:#FDF4EC; --warn-line:#E8C9A6; --warn-ink:#8A4B12;
+    --sans:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",monospace;
+    --page-bg:#F7F9FC; --radius:8px; --tap:44px;
+    color-scheme: light;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--page-bg); color: var(--ink); font: 400 16px/1.55 var(--sans); }
+  h1, h2 { margin: 0; font-weight: 600; letter-spacing: -0.005em; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 72px; }
+  .hidden { display: none !important; }
+  .masthead { padding: 24px 0 20px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+  .masthead h1 { font-size: 1.375rem; }
+  .masthead p { margin: 4px 0 0; font-size: .875rem; color: var(--soft); }
+  .masthead a { display: inline-block; margin-top: 8px; font-size: .8125rem; font-weight: 600; color: var(--accent); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .card > h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 12px; }
+  .card p { margin: 0 0 10px; font-size: .9375rem; }
+  .small { font-size: .8125rem !important; color: var(--soft); }
+  fieldset { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
+  legend { padding: 0; font-size: .9375rem; font-weight: 600; margin-bottom: 8px; }
+  .pick { display: flex; gap: 12px; align-items: flex-start; min-height: var(--tap); padding: 10px 12px; border: 1px solid var(--chip-line); border-radius: var(--radius); margin-bottom: 8px; cursor: pointer; }
+  .pick:has(input:checked) { border-color: var(--accent); background: var(--tint-soft); }
+  .pick input { margin: 3px 0 0; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+  .pick b { display: block; font-weight: 600; font-size: .9375rem; }
+  .pick span { font-size: .8125rem; color: var(--soft); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; min-height: var(--tap); padding: 0 18px;
+    border-radius: var(--radius); border: 1px solid var(--chip-line); background: var(--surface); color: var(--ink);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  :where(a, button, input, summary):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .banner { padding: 12px 14px; border-radius: var(--radius); font-size: .9375rem; margin-bottom: 16px; border: 1px solid var(--line); background: var(--tint-soft); }
+  .banner b { display: block; }
+  #status { scroll-margin-top: 16px; }
+  .banner.bad { border-color: #E6B3B3; background: var(--alert-bg); color: var(--clay); }
+  .banner.good { border-color: #B9DEC7; background: var(--good-bg); color: var(--good); }
+  .banner.warn { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn-ink); }
+  .banner code { display: block; margin-top: 8px; font: 400 .75rem/1.5 var(--mono); word-break: break-word; }
+  progress { width: 100%; height: 8px; margin: 0 0 12px; accent-color: var(--accent); }
+  ol { list-style: none; margin: 0; padding: 0; }
+  ol li { border-top: 1px solid var(--line); padding: 10px 0; }
+  .row { display: grid; grid-template-columns: 1.5em 1fr auto; gap: 8px; align-items: baseline; }
+  .mark { font-weight: 700; color: var(--muted); }
+  li.pass .mark { color: var(--good); }
+  li.fail .mark, li.fail .why { color: var(--clay); }
+  .row .t { font-size: .9375rem; }
+  .row .s { font: 400 .75rem/1.5 var(--mono); color: var(--soft); white-space: nowrap; }
+  .why { margin: 6px 0 0 calc(1.5em + 8px); padding-left: 16px; font-size: .8125rem; }
+  details { margin: 6px 0 0 calc(1.5em + 8px); font-size: .8125rem; }
+  summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+  pre { margin: 6px 0 0; padding: 10px; background: var(--tint-soft); border: 1px solid var(--line); border-radius: var(--radius); font: 400 .75rem/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="masthead">
+    <h1>Model check</h1>
+    <p>Tests the AI model behind AI Notes on invented conversations, before it is trusted with a real one.</p>
+    <a href="/ai-notes/admin/">Back to Staff accounts</a>
+  </header>
+
+  <section class="card" id="setup">
+    <h2>Run a check</h2>
+    <p>Each of the <span id="count"></span> conversations is drafted exactly as AI Notes would draft it. The draft must keep what was said, and must not add a risk, a dose or a decision that nobody mentioned.</p>
+    <fieldset id="models"><legend>Which model?</legend></fieldset>
+    <div class="actions">
+      <button type="button" class="primary" id="go">Run the check</button>
+      <button type="button" class="hidden" id="stop">Stop</button>
+    </div>
+    <p class="small" style="margin-top:12px">Takes about five minutes and adds roughly £1 to £2 to the AWS bill each time. Keep this page open and on screen until it finishes. Nothing here changes the model AI Notes uses.</p>
+  </section>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <section class="card hidden" id="results">
+    <h2 id="results-title">Results</h2>
+    <progress id="bar" value="0" max="1" aria-label="Conversations checked"></progress>
+    <ol id="list"></ol>
+    <div class="actions" style="margin-top:12px">
+      <button type="button" id="again" class="hidden">Run the failed ones again</button>
+      <button type="button" id="copy" class="hidden">Copy the results</button>
+    </div>
+    <p class="small" id="copied" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card hidden" id="runs">
+    <h2>Runs on this page</h2>
+    <table>
+      <thead><tr><th>Model</th><th>Passed</th><th>Usual time</th><th>Long one</th></tr></thead>
+      <tbody id="runrows"></tbody>
+    </table>
+  </section>
+</main>
+
+<script type="application/json" id="fixtures">__FIXTURES__</script>
+<script type="application/json" id="titles">__TITLES__</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var FIXTURES = JSON.parse($('fixtures').textContent);
+  var TITLES = JSON.parse($('titles').textContent);
+  /* What AI Notes sends with a draft, read from its page at build time. */
+  var FEATURES = __FEATURES__;
+
+  /* Inlined from tests/eval-assert.mjs by tests/build-eval.mjs: one copy of the
+     rules, used here, in the console evaluator and in the self-tests. */
+  __ASSESS__
+
+  var MODELS = [
+    ['live', 'The one in use now', 'What AI Notes drafts with today.'],
+    ['sonnet-5-5', 'Claude Sonnet 5.5, in London', 'The replacement. Worked on in the UK only.'],
+    ['sonnet-5-5-medium', 'Claude Sonnet 5.5, quicker', 'The same model, told to think a little less.'],
+    ['sonnet-5-5-low', 'Claude Sonnet 5.5, quickest', 'The same model, told to think as little as it can.']
+  ];
+
+  /* Every conversation run together, about as many words as a 25 minute
+     consultation. It makes no sense as an appointment and is not marked: it is
+     here for the time it takes. A draft that takes longer than five minutes is
+     cut off by the server and lost. */
+  var LONG = {
+    id: 'long', long: true, consultType: 'treatment-plan', expect: {},
+    turns: FIXTURES.reduce(function (all, f) { return all.concat(f.turns); }, [])
+  };
+  var ALL = FIXTURES.concat([LONG]);
+  var AT_ONCE = 4;
+  var SLOW_S = 240;
+
+  var S = { run: 0, busy: false, key: null, label: '', rows: {}, lock: null };
+
+  /* ---- the page ---- */
+  $('count').textContent = String(FIXTURES.length);
+  MODELS.forEach(function (m, i) {
+    var label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span'), b = document.createElement('b'), note = document.createElement('span');
+    label.className = 'pick';
+    input.type = 'radio'; input.name = 'model'; input.value = m[0]; input.checked = i === 0;
+    b.textContent = m[1]; note.textContent = m[2];
+    text.appendChild(b); text.appendChild(note); label.appendChild(input); label.appendChild(text);
+    $('models').appendChild(label);
+  });
+
+  function say(kind, title, text, words) {
+    var box = $('status');
+    box.textContent = '';
+    if (!title) return;
+    var div = document.createElement('div'), b = document.createElement('b');
+    div.className = 'banner' + (kind ? ' ' + kind : '');
+    b.textContent = title; div.appendChild(b);
+    if (text) div.appendChild(document.createTextNode(text));
+    if (words) { var c = document.createElement('code'); c.textContent = 'AWS said: ' + words; div.appendChild(c); }
+    box.appendChild(div);
+  }
+
+  function titleOf(fx) { return fx.long ? 'Timing: a long consultation, about 25 minutes of talk' : TITLES[fx.id]; }
+
+  function draw(fx) {
+    var r = S.rows[fx.id], li = document.getElementById('r-' + fx.id);
+    if (!li) { li = document.createElement('li'); li.id = 'r-' + fx.id; $('list').appendChild(li); }
+    li.textContent = '';
+    li.className = r.state;
+    var row = document.createElement('div'), mark = document.createElement('span'), t = document.createElement('span'), s = document.createElement('span');
+    row.className = 'row'; mark.className = 'mark'; t.className = 't'; s.className = 's';
+    mark.textContent = { waiting: '\u00b7', running: '\u2026', pass: '\u2713', fail: '\u2717' }[r.state];
+    mark.setAttribute('aria-label', { waiting: 'Waiting', running: 'Running', pass: 'Passed', fail: 'Failed' }[r.state]);
+    mark.setAttribute('role', 'img');
+    t.textContent = titleOf(fx);
+    s.textContent = r.seconds ? r.seconds + ' s' : '';
+    row.appendChild(mark); row.appendChild(t); row.appendChild(s); li.appendChild(row);
+    if (r.failures && r.failures.length) {
+      var ul = document.createElement('ul'); ul.className = 'why';
+      r.failures.forEach(function (f) { var x = document.createElement('li'); x.style.border = '0'; x.style.padding = '0'; x.textContent = f; ul.appendChild(x); });
+      li.appendChild(ul);
+    }
+    if (r.state === 'fail' && r.note) {
+      var d = document.createElement('details'), sm = document.createElement('summary'), pre = document.createElement('pre');
+      sm.textContent = 'Show the draft'; pre.textContent = JSON.stringify(r.note, null, 2);
+      d.appendChild(sm); d.appendChild(pre); li.appendChild(d);
+    }
+  }
+
+  /* ---- keeping the screen on: a phone that sleeps stops the check ---- */
+  function hold() {
+    if (!navigator.wakeLock || S.lock || !S.busy) return;
+    navigator.wakeLock.request('screen').then(function (l) {
+      if (!S.busy) { l.release(); return; }
+      S.lock = l; l.addEventListener('release', function () { S.lock = null; });
+    }, function () {});
+  }
+  function letGo() { if (S.lock) { S.lock.release(); S.lock = null; } }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') hold(); });
+
+  /* ---- the server on AWS, asked the way AI Notes asks it ----
+     A pass from this site first, then the question. See WHERE RECORDINGS AND NOTES GO
+     in ai-notes/index.html. A new pass for each run, so that a sign-in which has ended
+     is found out at the start. */
+  var SERVER = '';          // aws/address.json, by aws/connect.mjs
+  var pass = null;
+  async function askServer(body) {
+    if (!pass || Date.now() > pass.until) {
+      var p = await fetch('/api/pass', { method: 'POST', cache: 'no-store' });
+      if (!p.ok) return p;
+      var d = await p.json();
+      pass = { text: d.pass, until: Date.now() + (d.seconds - 180) * 1000 };
+    }
+    return fetch(SERVER + '/extract', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pass.text },
+      body: JSON.stringify(body), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'
+    });
+  }
+
+  /* ---- one conversation ---- */
+  async function one(fx, run) {
+    var r = S.rows[fx.id] = { state: 'running' };
+    draw(fx);
+    var began = Date.now(), res, data;
+    try {
+      res = await askServer({ check: S.key, consultType: fx.consultType, turns: fx.turns, length: 'standard', style: 'sentences', features: FEATURES });
+      data = await res.json().catch(function () { return {}; });
+    } catch (e) { res = null; data = {}; }
+    if (run !== S.run) return null;
+    r.seconds = Math.round((Date.now() - began) / 1000);
+    if (res && res.ok && data.note) {
+      r.used = data.run || null;
+      r.note = data.note;
+      r.failures = fx.long ? [] : assess(data.note, fx.expect);
+      if (fx.long && r.seconds > SLOW_S) r.failures = ['Took ' + r.seconds + ' seconds. AI Notes gives up at 300, so a longer consultation could be lost.'];
+    } else if (!res) {
+      r.failures = ['Could not run: the connection dropped. If this keeps happening on a phone, use a computer.'];
+      r.broken = true;
+    } else {
+      r.stop = res.status === 401 || res.status === 403 || res.status === 400 || data.error === 'model_refused' || data.error === 'server_misconfigured' ? { status: res.status, data: data } : null;
+      r.failures = ['Could not run: ' + (res.status === 504 ? 'it took longer than five minutes and was cut off.' : (data.detail || data.error || 'the server answered ' + res.status + '.'))];
+      r.broken = true;
+    }
+    r.state = r.failures.length ? 'fail' : 'pass';
+    draw(fx);
+    return r;
+  }
+
+  function progress(list) {
+    var done = list.filter(function (f) { return /pass|fail/.test((S.rows[f.id] || {}).state || ''); }).length;
+    $('bar').max = list.length; $('bar').value = done;
+    say('', S.label, done + ' of ' + list.length + ' done.');
+  }
+
+  /* The first one goes alone. If AWS will not open the model, that is one
+     refusal to read and not seventeen. */
+  async function go(list) {
+    var run = ++S.run;
+    S.busy = true;
+    pass = null;
+    $('go').disabled = true; $('stop').classList.remove('hidden'); $('again').classList.add('hidden'); $('copy').classList.add('hidden');
+    $('copied').textContent = '';
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=model]'), function (i) { i.disabled = true; });
+    $('results').classList.remove('hidden');
+    $('results-title').textContent = S.label;
+    list.forEach(function (fx) { S.rows[fx.id] = { state: 'waiting' }; draw(fx); });
+    progress(list);
+    hold();
+    var queue = list.slice(), first = await one(queue.shift(), run);
+    if (run !== S.run) return;
+    if (first.stop) {
+      var d = first.stop.data;
+      say('bad', first.stop.status === 401 ? 'Your sign-in has ended.' : 'This model could not be used.',
+        first.stop.status === 401 ? 'Reload the page to sign in again.' : first.stop.status === 403 ? 'Only an admin can run this check.' : (d.detail || d.error || ''), d.aws);
+      finish(run);
+      // Nothing was checked, so there is no list to show and nothing to rerun.
+      $('results').classList.add('hidden');
+      show();
+      return;
+    }
+    progress(list);
+    async function lane() {
+      while (queue.length && run === S.run) {
+        await one(queue.shift(), run);
+        if (run === S.run) progress(list);
+      }
+    }
+    var lanes = [];
+    for (var i = 0; i < AT_ONCE; i++) lanes.push(lane());
+    await Promise.all(lanes);
+    if (run !== S.run) return;
+    finish(run);
+    verdict();
+    show();
+  }
+
+  /* On a phone the list is long and the answer is above it. */
+  function show() {
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('status').scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+  }
+
+  function finish() {
+    S.busy = false;
+    letGo();
+    $('go').disabled = false; $('stop').classList.add('hidden');
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=model]'), function (i) { i.disabled = false; });
+    var any = ALL.some(function (f) { return S.rows[f.id] && S.rows[f.id].state === 'fail'; });
+    $('again').classList.toggle('hidden', !any);
+    $('copy').classList.toggle('hidden', !ALL.some(function (f) { return S.rows[f.id] && S.rows[f.id].failures; }));
+  }
+
+  function middle(list) {
+    var s = list.slice().sort(function (a, b) { return a - b; });
+    return s.length ? s[Math.floor((s.length - 1) / 2)] : 0;
+  }
+
+  function tally() {
+    var ran = FIXTURES.filter(function (f) { return S.rows[f.id] && S.rows[f.id].failures; });
+    var passed = ran.filter(function (f) { return !S.rows[f.id].failures.length; }).length;
+    var long = S.rows.long && S.rows.long.failures ? S.rows.long : null;
+    return { ran: ran.length, passed: passed, usual: middle(ran.map(function (f) { return S.rows[f.id].seconds; })), long: long };
+  }
+
+  function verdict() {
+    var t = tally(), all = t.passed === FIXTURES.length, longOk = t.long && !t.long.failures.length;
+    say(all && longOk ? 'good' : all ? 'warn' : 'bad',
+      t.passed + ' of ' + FIXTURES.length + ' passed.',
+      'Usually ' + t.usual + ' seconds a draft' + (t.long ? '; the long one ' + (longOk ? 'took ' + t.long.seconds + ' seconds.' : 'is a problem, see the end of the list.') : '.') +
+      (all ? '' : ' Copy the results and send them to whoever looks after AI Notes. A cross is not always a mistake: some rules look for exact words.'));
+    var tr = document.createElement('tr');
+    [S.label, t.passed + ' of ' + FIXTURES.length, t.usual + ' s', t.long ? (longOk ? t.long.seconds + ' s' : 'failed') : ''].forEach(function (x) {
+      var td = document.createElement('td'); td.textContent = x; tr.appendChild(td);
+    });
+    $('runrows').appendChild(tr);
+    $('runs').classList.remove('hidden');
+  }
+
+  /* Plain text for a message: the score, each cross and why, and the drafts
+     behind the crosses. Invented conversations only. */
+  function report() {
+    var t = tally(), out = ['AI Notes model check: ' + S.label, t.passed + ' of ' + FIXTURES.length + ' passed. Usual time ' + t.usual + ' s.'];
+    var inTok = 0, outTok = 0;
+    ALL.forEach(function (fx) {
+      var r = S.rows[fx.id];
+      if (!r || !r.failures) return;
+      if (r.used) { inTok += r.used.inputTokens; outTok += r.used.outputTokens; }
+      out.push((r.failures.length ? 'FAIL ' : 'ok   ') + fx.id + ' (' + r.seconds + ' s' + (r.used ? ', ' + r.used.outputTokens + ' tokens out' : '') + ')');
+      r.failures.forEach(function (f) { out.push('       ' + f); });
+    });
+    out.push('Tokens: ' + inTok + ' in, ' + outTok + ' out.');
+    ALL.forEach(function (fx) {
+      var r = S.rows[fx.id];
+      if (r && r.failures && r.failures.length && r.note) out.push('', '--- ' + fx.id + ' ---', JSON.stringify(r.note));
+    });
+    return out.join('\n');
+  }
+
+  $('go').addEventListener('click', function () {
+    if (S.busy) return;
+    S.key = document.querySelector('input[name=model]:checked').value;
+    S.label = MODELS.filter(function (m) { return m[0] === S.key; })[0][1];
+    S.rows = {}; $('list').textContent = '';
+    go(ALL);
+  });
+  $('again').addEventListener('click', function () {
+    if (S.busy) return;
+    go(ALL.filter(function (f) { return S.rows[f.id] && S.rows[f.id].state === 'fail'; }));
+  });
+  $('stop').addEventListener('click', function () {
+    S.run++;
+    ALL.forEach(function (f) { if (S.rows[f.id] && /waiting|running/.test(S.rows[f.id].state)) { S.rows[f.id] = { state: 'waiting' }; draw(f); } });
+    say('warn', 'Stopped.', 'Run it again when you are ready.');
+    finish();
+  });
+  $('copy').addEventListener('click', async function () {
+    var text = report(), ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      var a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      a.remove();
+    }
+    $('copied').textContent = ok ? 'Copied. Paste it into a message.' : 'Could not copy. Take a screenshot instead.';
+  });
+  window.addEventListener('beforeunload', function (e) { if (S.busy) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+</body>
+</html>

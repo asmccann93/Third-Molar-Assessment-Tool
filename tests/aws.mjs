@@ -231,6 +231,14 @@ section('A draft');
   r = await ask('POST', '/extract', { type: 'application/json', body: 'not json', bearer: goodPass() });
   ok('nonsense is refused before anything is sent', r.statusCode === 400 && !outside().length, String(r.statusCode));
 
+  /* the model check: choosing a model is for an admin, and the pass says who is one */
+  const CHECK = JSON.stringify({ ...JSON.parse(TALK), check: 'sonnet-5-5' });
+  fresh();
+  r = await ask('POST', '/extract', { type: 'application/json', body: CHECK, bearer: mintPass(process.env.SESSION_SECRET, 'SM', false) });
+  ok('a clinician cannot choose the model', r.statusCode === 403 && r.said.error === 'not_permitted' && !outside().length, JSON.stringify(r.said));
+  r = await ask('POST', '/extract', { type: 'application/json', body: CHECK, bearer: goodPass() });
+  ok('an admin can, for a check', r.statusCode === 200 && outside().length === 1 && outside()[0].url === 'https://bedrock-runtime.eu-west-2.amazonaws.com/model/anthropic.claude-sonnet-5-5/invoke', outside().map((c) => c.url).join());
+
   /* AWS keeping copies */
   fresh(); logging = { loggingConfig: { cloudWatchConfig: { logGroupName: 'bedrock' }, textDataDeliveryEnabled: true } };
   r = await ask('POST', '/extract', { type: 'application/json', body: TALK, bearer: goodPass() });
@@ -312,6 +320,9 @@ section('The set-up file and what is sent to AWS');
     (t.match(/bedrock:([a-z0-9-]+):[^']*(?:foundation-model|inference-profile)\/([^']+)/g) || []).every((x) => /^bedrock:eu-(west-[123]|central-1|north-1|south-[12]):/.test(x) && /(claude-sonnet-4-5-20250929-v1:0|claude-sonnet-5-5)$/.test(x)));
   ok('named one by one: "anything" is allowed once, for asking whether copies are kept, which has no narrower way',
     (t.match(/Resource: ['"]?\*/g) || []).length === 1 && /Action: bedrock:GetModelInvocationLoggingConfiguration\s+Resource: '\*'/.test(t) && !/arn:[^'\n]*\*/.test(t));
+  const { LIVE_MODEL, TRIALS } = await import('../aws/_models.mjs');
+  const allowed = (id) => t.includes(/^eu\./.test(id) ? `:inference-profile/${id}'` : `bedrock:eu-west-2::foundation-model/${id}'`);
+  ok('and every model the code can ask for is one of them', [LIVE_MODEL, ...Object.values(TRIALS)].every((m) => allowed(m.id)), [LIVE_MODEL, ...Object.values(TRIALS)].map((m) => m.id).join());
   const actions = [...t.matchAll(/Action: (.+)/g)].map((m) => m[1].trim());
   ok('and do nothing else in the account', JSON.stringify([...new Set(actions)].sort()) === JSON.stringify([
     '[logs:CreateLogStream, logs:PutLogEvents]', '[dynamodb:Query, dynamodb:PutItem]', 'bedrock:GetModelInvocationLoggingConfiguration', 'bedrock:InvokeModel',
@@ -336,7 +347,7 @@ section('The set-up file and what is sent to AWS');
   r = await packed.handler(event('GET', '/audit', { bearer: goodPass() }));
   ok('and has the audit in it', r.statusCode === 200 && r.body === '{"configured":false}', r.body.slice(0, 200));
   const inside = ['aws', 'api'].flatMap((d) => readdirSync(join(dir, 'out', d)).map((f) => `${d}/${f}`));
-  ok('its files are the ones in this project, unchanged', inside.length === 13 && inside.every((f) => readFileSync(join(dir, 'out', f), 'utf8') === text(f)), inside.join());
+  ok('its files are the ones in this project, unchanged', inside.length === 14 && inside.every((f) => readFileSync(join(dir, 'out', f), 'utf8') === text(f)), inside.join());
   ok('nothing about sign-in is packed with it', !existsSync(join(dir, 'out/api/_store.mjs')) && !existsSync(join(dir, 'out/api/_session.mjs')) && !existsSync(join(dir, 'out/api/auth.mjs')));
 }
 
@@ -351,7 +362,7 @@ section('How GitHub puts it there');
   ok('it may read the project and say who it is, and nothing else', /\npermissions:\n  contents: read\n  id-token: write\n\n/.test(w) && (w.match(/permissions:/g) || []).length === 1);
   const watched = [...w.matchAll(/^ {6}- '([^']+)'$/gm)].map((m) => m[1]);
   const packed = [...text('aws/pack.sh').matchAll(/"\$root"\/(aws|api)\/\{([^}]+)\}\.mjs/g)].flatMap((m) => m[2].split(',').map((f) => `${m[1]}/${f}.mjs`));
-  ok('a change to any file that is packed puts a new version on AWS', packed.length === 13 && packed.every((f) => watched.includes(f) || (f.startsWith('aws/') && watched.includes('aws/**'))), packed.join());
+  ok('a change to any file that is packed puts a new version on AWS', packed.length === 14 && packed.every((f) => watched.includes(f) || (f.startsWith('aws/') && watched.includes('aws/**'))), packed.join());
 }
 
 section('This site no longer has the two steps');

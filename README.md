@@ -330,7 +330,7 @@ or if any of the work comes back to `api/`.
 | On AWS | Purpose |
 |---|---|
 | `/transcribe` | Speechmatics batch proxy, diarised. Submits, polls, returns turns, deletes the job. |
-| `/extract` | Bedrock, signed by hand. Transcript in, structured note out. |
+| `/extract` | Bedrock, signed by hand. Transcript in, structured note out. An admin's `check` picks a model for the model check page; nothing else can. |
 | `/forget` | Deletes a job at Speechmatics as the page closes. |
 | `/audit` | The complication audit's cases, for an admin: reads them and saves them. |
 | `/health` | Which version is running, and whether AWS is keeping copies. |
@@ -414,6 +414,11 @@ Vercel.
 a real `.env` in an upload folder — `.gitignore` protects `git add`, not the web
 uploader.
 
+### Changing the AI model
+
+See `aws/README.md`, "Another model". Claude Sonnet 4.5 ends on Amazon Bedrock on
+**8 April 2027**.
+
 ### Rotating a key
 
 1. Create the replacement at the provider first.
@@ -451,10 +456,11 @@ node tests/integration.mjs      # the handlers: sign-in, transcription, drafting
 node tests/aws.mjs              # the server on AWS: passes, tickets, its set-up file
 node tests/audit-api.mjs        # where the audit's cases are kept
 node tests/page.mjs             # the page (needs: npm i jsdom)
-node tests/build-eval.mjs       # rebuilds the prompt evaluator
+node tests/build-eval.mjs       # rebuilds the prompt evaluator and the model check page
 node tests/aws-browser.cjs      # a whole appointment, and the audit, in Chrome, with
                                 # stand-ins for Vercel and AWS; asks whether anything
                                 # about a patient reached Vercel
+node tests/model-check.cjs      # the model check page, in a browser, on the real server code
 ```
 
 The third molar tool is checked separately, and by browser rather than jsdom,

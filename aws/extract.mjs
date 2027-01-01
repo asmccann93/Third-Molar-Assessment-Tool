@@ -16,11 +16,11 @@
 //
 // DATA RESIDENCY — enforced, not documented.
 //
-// Bedrock will not do UK-only for Claude. eu-west-2 (London) offers Global and
-// EU endpoint types but is not an "in-region only" region, and every current
-// Claude model requires an inference profile prefix — a bare model id returns
-// HTTP 400 "on-demand throughput isn't supported". So the narrowest available
-// footprint is the EU, via the eu. prefix, which UK adequacy covers.
+// Which footprint is possible depends on the model. Claude Sonnet 4.5 needs an
+// inference profile, and the narrowest is the EU's (the eu. prefix), which UK
+// adequacy covers: a bare id returns HTTP 400 "on-demand throughput isn't
+// supported". Claude Sonnet 5.5 can be called by its bare id in eu-west-2 since
+// 14 December 2026, and is then worked on in London and nowhere else.
 //
 // DATA_RESIDENCY encodes the DPIA decision in code so it cannot drift. Changing
 // the model id later to a global. or us. profile would silently widen the
@@ -40,6 +40,7 @@ import { buildSystemPrompt, buildUserMessage, parseNote, FIELDS, DICTATED_FIELDS
          cleanDiagnoses, cleanPlanItems, cleanOptionItems,
          cleanPerioDiagnosis, perioDiagnosisAny, perioDiagnosisAsText } from '../api/_prompt.mjs';
 import { checklistGaps, checklistIsDraft } from '../api/_checklists.mjs';
+import { liveModel, trialModel, fitRequest, explainRefusal, modelIsShut, nameOf, placeOf } from './_models.mjs';
 import { ask } from './_ask.mjs';
 import { signRequest } from './_sign.mjs';
 import { copiesKept } from './_logging.mjs';
@@ -49,7 +50,9 @@ import { copiesKept } from './_logging.mjs';
 // can take longer than two minutes to draft, and the retries below need room.
 
 export const REGION = process.env.AWS_REGION || 'eu-west-2';
-export const MODEL_ID = process.env.BEDROCK_MODEL_ID || 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0';
+// The live model, and what each model accepts: _models.mjs.
+const LIVE = liveModel();
+export const MODEL_ID = LIVE.id;
 const SERVICE = 'bedrock';
 const MAX_TURNS = 4000;
 // Recordings in one consultation (27 September 2026): the first, and up to two
@@ -77,14 +80,18 @@ export function checkResidency(modelId, region, policy) {
   }
 
   if (policy === 'uk') {
-    // Deliberately unsatisfiable with any current Claude model, and that is the
-    // point: it surfaces the constraint rather than quietly doing something else.
+    // Only a bare id stays in one place: any prefix routes across a geography.
     if (prefix) {
       return `DATA_RESIDENCY=uk, but "${modelId}" is a "${prefix}." inference profile, which routes across a geography rather than staying in one country. ` +
-             `Bedrock does not currently offer UK-only routing for Claude: eu-west-2 is not an in-region-only region, and every current model requires a profile prefix. ` +
-             `Either set DATA_RESIDENCY=eu and record "UK and EU" in DPIA 2.7, or move the extraction step to a provider that can guarantee UK residency.`;
+             `For UK-only processing use a model Bedrock serves in London by its bare id, such as anthropic.claude-sonnet-5-5, ` +
+             `or set DATA_RESIDENCY=eu and record "UK and EU" in DPIA 2.7.`;
     }
-    return null; // a bare id in eu-west-2 would be UK-only — Bedrock will reject it separately
+    // And the place it stays in has to be London. Until 29 December 2026 a bare
+    // id in Dublin or Frankfurt passed as "uk", because no bare id worked anywhere.
+    if (region !== 'eu-west-2') {
+      return `DATA_RESIDENCY=uk, but AWS_REGION is "${region}", which is not in the UK. London is eu-west-2.`;
+    }
+    return null;
   }
 
   if (policy === 'eu') {
@@ -118,7 +125,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'server_misconfigured' });
   }
 
-  const residencyProblem = checkResidency(MODEL_ID, REGION, RESIDENCY);
+  const residencyProblem = checkResidency(LIVE.id, REGION, RESIDENCY);
   if (residencyProblem) {
     // Refuse before signing anything. Patient audio must not leave the declared
     // territory because a configuration value was changed without the DPIA.
@@ -137,8 +144,26 @@ export default async function handler(req, res) {
     });
   }
 
+  let model = LIVE;
+  let checking = false;
   try {
     const body = await readJson(req);
+
+    // The model check (29 December 2026): an admin running the invented test
+    // conversations, on the live model or on one being considered. The page is
+    // /ai-notes/admin/model-check/. Everything else about the draft is the
+    // same, which is the point. AI Notes itself never sends this, so no draft
+    // in the tool can come from anything but the live model.
+    if (body && body.check !== undefined) {
+      if (!req.admin) return res.status(403).json({ error: 'not_permitted' });
+      const chosen = typeof body.check === 'string' ? trialModel(body.check) : null;
+      if (!chosen) return res.status(400).json({ error: 'unknown_model' });
+      const problem = checkResidency(chosen.id, REGION, RESIDENCY);
+      if (problem) return res.status(400).json({ error: 'residency_policy_violation', detail: problem });
+      model = chosen;
+      checking = true;
+    }
+
     const consultType = typeof body?.consultType === 'string' ? body.consultType : null;
     // How much to write. Anything unrecognised falls back to standard in the
     // prompt builder, so a bad value cannot fail a draft.
@@ -189,7 +214,7 @@ export default async function handler(req, res) {
         temperature: 0,
         system: buildAskSystemPrompt(consultType),
         messages: [{ role: 'user', content: `${buildUserMessage(transcript, pauses, roles, { note: false, json: false, parts: partCount })}\n\nThe dentist asks: ${question}` }]
-      }, creds, arrivedAt);
+      }, creds, arrivedAt, model);
       if (raw?.stop_reason === 'max_tokens') {
         return res.status(502).json({ error: 'response_truncated', detail: 'The answer was cut off. Ask something narrower.' });
       }
@@ -207,7 +232,7 @@ export default async function handler(req, res) {
         temperature: 0,
         system: buildSummarySystemPrompt(consultType),
         messages: [{ role: 'user', content: buildUserMessage(transcript, pauses, roles, { note: false, parts: partCount }) }]
-      }, creds, arrivedAt);
+      }, creds, arrivedAt, model);
       if (raw?.stop_reason === 'max_tokens') {
         return res.status(502).json({ error: 'response_truncated', detail: 'The summary was cut off. Try again.' });
       }
@@ -238,7 +263,7 @@ export default async function handler(req, res) {
         temperature: 0,
         system: buildPostopSystemPrompt(consultType),
         messages: [{ role: 'user', content: buildReferralUserMessage(note, '', buildUserMessage(transcript, pauses, roles, { note: false, parts: partCount })) }]
-      }, creds, arrivedAt);
+      }, creds, arrivedAt, model);
       if (raw?.stop_reason === 'max_tokens') {
         return res.status(502).json({ error: 'response_truncated', detail: 'The instructions were cut off. Try again.' });
       }
@@ -319,7 +344,7 @@ export default async function handler(req, res) {
         temperature: 0,
         system: buildReferralSystemPrompt(consultType),
         messages: [{ role: 'user', content: buildReferralUserMessage(note, context, buildUserMessage(transcript, pauses, roles, { note: false, parts: partCount }), { dictated: body?.dictated !== false }) }]
-      }, creds, arrivedAt);
+      }, creds, arrivedAt, model);
       if (raw?.stop_reason === 'max_tokens') {
         return res.status(502).json({ error: 'response_truncated', detail: 'The referral was cut off. Try again.' });
       }
@@ -340,7 +365,8 @@ export default async function handler(req, res) {
       messages: [{ role: 'user', content: buildUserMessage(transcript, pauses, roles, { parts: partCount }) }]
     };
 
-    const raw = await invokeModel(payload, creds, arrivedAt);
+    const askedAt = Date.now();
+    const raw = await invokeModel(payload, creds, arrivedAt, model);
 
     if (raw?.stop_reason === 'max_tokens') {
       return res.status(502).json({
@@ -583,10 +609,41 @@ export default async function handler(req, res) {
     // Last, once every gap is in the list: a question must answer one of them.
     note.questions = cleanQuestions(note.questions, note.gaps, consultType);
 
+    if (checking) {
+      const used = raw.usage || {};
+      return res.status(200).json({ status: 'done', note, run: {
+        model: nameOf(model.id), place: placeOf(model.id, REGION), effort: model.effort,
+        ms: Date.now() - askedAt,
+        inputTokens: Number(used.input_tokens) || 0,
+        outputTokens: Number(used.output_tokens) || 0
+      } });
+    }
     return res.status(200).json({ status: 'done', note });
   } catch (err) {
     // Never log payloads — R11. Message only.
     console.error('extract failed:', err && err.message);
+    // On a model check the reader is the admin, and what AWS said is the answer
+    // they came for. On a real draft it is a clinician with a patient waiting:
+    // they are told what to do, and AWS's words stay in the log.
+    if (checking && err && err.refused) {
+      return res.status(502).json({
+        error: 'model_refused',
+        detail: explainRefusal(err.refused.status, err.refused.words),
+        aws: `${err.refused.status}: ${err.refused.words}`.slice(0, 400)
+      });
+    }
+    if (err && err.refused && modelIsShut(err.refused.status, err.refused.words)) {
+      return res.status(502).json({
+        error: 'model_unavailable',
+        detail: 'The AI model behind AI Notes is not available, so it cannot draft anything at the moment. Trying again will not help. Write this note by hand, and tell the person who looks after AI Notes.'
+      });
+    }
+    if (err && err.declined) {
+      return res.status(502).json({
+        error: 'model_declined',
+        detail: 'The AI model declined to answer this one. Try drafting again. If it declines a second time, write this note by hand.'
+      });
+    }
     return res.status(502).json({
       error: 'extraction_failed',
       detail: String((err && err.message) || 'unknown error').slice(0, 1600)
@@ -623,7 +680,7 @@ function assertShape(note, consultType) {
 
 /* ---------- Bedrock ---------- */
 
-async function invokeModel(payload, creds, arrivedAt = Date.now()) {
+async function invokeModel(payload, creds, arrivedAt = Date.now(), model = LIVE) {
   const host = `bedrock-runtime.${REGION}.amazonaws.com`;
 
   // TWO different paths, deliberately. This is the whole subtlety of SigV4 here.
@@ -645,9 +702,9 @@ async function invokeModel(payload, creds, arrivedAt = Date.now()) {
   // Both of the obvious wrong answers fail:
   //   send %3A, sign %3A  -> AWS receives %3A, escapes again, expects %253A
   //   send :,    sign :    -> AWS escapes to %3A, we signed :
-  const wirePath = `/model/${MODEL_ID}/invoke`;
-  const canonicalPath = `/model/${encodeURIComponent(MODEL_ID)}/invoke`;
-  const bodyText = JSON.stringify(payload);
+  const wirePath = `/model/${model.id}/invoke`;
+  const canonicalPath = `/model/${encodeURIComponent(model.id)}/invoke`;
+  const bodyText = JSON.stringify(fitRequest(payload, model));
 
   const headers = await signRequest({
     method: 'POST',
@@ -703,10 +760,34 @@ async function invokeModel(payload, creds, arrivedAt = Date.now()) {
     // goes only to the log, with anything that looks like a credential
     // redacted; the page is told the status and nothing else.
     const detail = (await r.text().catch(() => '')).slice(0, 1500);
-    console.error(`extract: bedrock ${r.status}:`, redactCredentials(detail));
-    throw new Error(`bedrock ${r.status}: the drafting service returned an error`);
+    const safe = redactCredentials(detail);
+    console.error(`extract: bedrock ${r.status}:`, safe);
+    const failed = new Error(`bedrock ${r.status}: the drafting service returned an error`);
+    // For the model check, and for telling "this model has been shut" from
+    // "try again". Never sent to the page on a real draft.
+    failed.refused = { status: r.status, words: awsWords(safe) };
+    throw failed;
   }
-  return r.json();
+  const answer = await r.json();
+  // The newer models can decline a request, with a 200 and nothing to read. Said
+  // as what it is, not as "did not return valid JSON".
+  if (answer && answer.stop_reason === 'refusal') {
+    const declined = new Error('the model declined the request');
+    declined.declined = true;
+    throw declined;
+  }
+  return answer;
+}
+
+// The sentence in an AWS error body, which is {"message": "..."} or, now and
+// then, {"Message": "..."} or plain text.
+function awsWords(text) {
+  try {
+    const o = JSON.parse(text);
+    const m = o && (o.message || o.Message);
+    if (typeof m === 'string') return m.slice(0, 400);
+  } catch { /* plain text */ }
+  return String(text).slice(0, 400);
 }
 
 // The session token's value, the access key id in a Credential= scope, a

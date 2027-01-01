@@ -8,6 +8,7 @@
 //   aws/address.json      read by the two GitHub workflows
 //   ai-notes/index.html   SERVER: where the page sends recordings and notes
 //   audit/index.html      SERVER: where the page sends its cases
+//   ai-notes/admin/model-check/index.html   the same, for its invented conversations
 //   vercel.json           the security header of each, which stops it sending anything
 //                         anywhere else
 //
@@ -35,14 +36,14 @@ const change = (file, pattern, to) => {
 };
 writeFileSync(join(root, 'aws/address.json'), JSON.stringify({ server, role }, null, 2) + '\n');
 console.log('aws/address.json: done');
-for (const page of ['ai-notes/index.html', 'audit/index.html']) change(page, /var SERVER = '[^']*';/, `var SERVER = '${server}';`);
+for (const page of ['ai-notes/index.html', 'audit/index.html', 'ai-notes/admin/model-check/index.html']) change(page, /var SERVER = '[^']*';/, `var SERVER = '${server}';`);
 
 // The policies are not all different (the audit's is the implant preview's), so each is
 // found by the page it is for, and read back afterwards.
 const file = join(root, 'vercel.json');
 let text = readFileSync(file, 'utf8');
 const policyOf = (all, source) => all.headers.find((h) => h.source === source).headers.find((h) => h.key === 'Content-Security-Policy').value;
-for (const source of ['/ai-notes/:path*', '/audit/:path*']) {
+for (const source of ['/ai-notes/:path*', '/audit/:path*', '/ai-notes/admin/model-check/:path*']) {
   const now = policyOf(JSON.parse(text), source);
   const next = now.replace(/connect-src [^;]*;/, `connect-src 'self' ${server};`);
   const at = text.indexOf(JSON.stringify(now), text.indexOf(JSON.stringify(source)));

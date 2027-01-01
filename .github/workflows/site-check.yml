@@ -77,12 +77,12 @@ jobs:
 
       - name: The committed evaluator matches the fixtures it claims to run
         run: |
-          if ! git diff --exit-code -- tests/prompt-eval.paste.js; then
-            echo "FAIL  tests/prompt-eval.paste.js is out of date."
+          if ! git diff --exit-code -- tests/prompt-eval.paste.js ai-notes/admin/model-check/index.html; then
+            echo "FAIL  tests/prompt-eval.paste.js or the model check page is out of date."
             echo "      Run: node tests/build-eval.mjs   and commit the result."
             exit 1
           fi
-          echo "ok    the committed evaluator is the one these fixtures produce"
+          echo "ok    the committed evaluator and model check page are the ones these fixtures produce"
 
       # jsdom is PINNED. Unpinned, CI resolved whatever was newest at run time,
       # so somebody else's publish could turn this red with no commit of ours —
@@ -188,6 +188,7 @@ jobs:
       #   node -r ./tests/browser-shim.cjs tests/third-molar-mobile.cjs
       #   node -r ./tests/browser-shim.cjs tests/third-molar-flow.cjs
       #   node -r ./tests/browser-shim.cjs tests/third-molar-referral.cjs
+      #   node -r ./tests/browser-shim.cjs tests/model-check.cjs
       #
       # tests/print-check.cjs asks the question jsdom cannot — "is this element
       # actually on the paper".
@@ -217,7 +218,7 @@ jobs:
           # jsqr reads the codes to scan, from the screen and from paper, as a phone would.
           npm install jsdom@30.1.3 playwright-core@1.66.1 jsqr@1.4.0 --no-save --silent
           export CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
-          for t in every-button public-pages leaflets videos third-molar third-molar-flow third-molar-referral third-molar-mobile third-molar-pdf sedation-print print-check; do
+          for t in every-button public-pages leaflets videos third-molar third-molar-flow third-molar-referral third-molar-mobile third-molar-pdf sedation-print print-check model-check; do
             echo "== $t"
             node -r ./tests/browser-shim.cjs "tests/$t.cjs"
           done

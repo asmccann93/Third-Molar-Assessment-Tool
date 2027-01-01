@@ -63,6 +63,7 @@
   }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-height: var(--tap); padding: 0 18px; font-size: .9375rem; }
   button.danger { color: var(--clay); }
+  a.btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border: 1px solid var(--chip-line); border-radius: var(--radius); font-size: .9375rem; font-weight: 600; color: var(--ink); text-decoration: none; }
   button:disabled { opacity: .45; cursor: default; }
   :where(a, button, input, select):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   form.add { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: end; }
@@ -130,6 +131,12 @@
       <div><button class="primary" type="submit" id="a-go">Add</button></div>
     </form>
     <p class="small" style="margin-top:12px">Initials are 2&ndash;4 letters and are how notes, the implant tool&rsquo;s access list and transcription jobs know who someone is, so they cannot be changed later. Adding someone gives you a setup link for them.</p>
+  </section>
+
+  <section class="card">
+    <h2>The AI model</h2>
+    <p>Before AI Notes moves to a new AI model, test the model on invented conversations.</p>
+    <div class="actions"><a class="btn" href="/ai-notes/admin/model-check/">Open the model check</a></div>
   </section>
 
   <p class="note">Every change here is one write to the account store. The free plan includes only 100 writes a month for the whole store (going over blocks sign-in for 30 days) and this page cannot see how many are left, so make changes deliberately; it allows 5 an hour and 10 a day. Changes can take up to about 40 seconds to reach every server: a disabled colleague is signed out within that time. Disabling, deleting or demoting an admin takes about 10 seconds, while the page checks another admin is still left.</p>

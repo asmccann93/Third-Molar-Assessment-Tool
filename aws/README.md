@@ -25,6 +25,7 @@ the site, may not be sent any of it, and `site-check.js` fails if either page wo
 | `index.mjs` | The front door: who is asking, and what for. |
 | `transcribe.mjs`, `extract.mjs` | AI Notes' two steps. |
 | `audit.mjs`, `_cases.mjs` | The audit's cases: reading and saving them, and the table they are in. |
+| `_models.mjs` | Which AI model drafts, what each one accepts, and what AWS's refusals mean in plain words. |
 | `_ticket.mjs` | Whose transcription job is whose. |
 | `_logging.mjs` | Refuses to draft if AWS is set to keep copies. |
 | `_ask.mjs` | How it asks anyone else for anything: a new connection each time. |
@@ -67,7 +68,9 @@ version must not go to `main`: AI Notes would have no server.
 3. Run **Site check** by hand on GitHub: it asks the server how it is, and that it lets
    nobody in without a pass.
 4. Sign in and open the audit, which should say "Saved to your account" and how many
-   cases it brought over. Record one made-up appointment in AI Notes, start to finish.
+   cases it brought over. Record one made-up appointment in AI Notes, start to finish. If
+   that says the AI model is not available, AWS has closed Claude Sonnet 4.5 to the
+   account: see "Another model" below.
 5. Delete what is no longer used: the variables named in the main README, in Vercel; the
    old Speechmatics key, at Speechmatics; the old AWS access key, in IAM.
 6. Bring the DPIA up to date with where things go now, and write the audit's own.
@@ -112,9 +115,27 @@ then delete the old key at Speechmatics.
 **Changing `SESSION_SECRET` on Vercel** needs nothing done here. The server asks for the
 new key itself.
 
-**Another model.** `BEDROCK_MODEL_ID` would be a variable on the function, and
-`ServerRole` has to allow the model too: it allows Claude Sonnet 4.5 in the UK and EU and
-Claude Sonnet 5.5 in London, and nothing else.
+**Another model.** AWS ends Claude Sonnet 4.5 on 8 April 2027, and every draft fails after
+that. From 8 January 2027 it may cost more, and AWS may close it to an account that has not
+used it for 15 days. The planned replacement is Claude Sonnet 5.5, worked on in London and
+nowhere else.
+
+1. The owner of the AWS account opens it once: Amazon Bedrock, London, the playground,
+   Claude Sonnet 5.5, one message. In August 2026 AWS refused the Claude 5 models to this
+   account ("not available for this account"); the page below shows what it says now.
+2. An admin runs `/ai-notes/admin/model-check/` on it. The page sends 17 invented
+   conversations and shows what each draft invented or missed. `extraction-vague` and
+   `patient-raises-risk` are the two that catch a model being helpful, which is the failure
+   that matters.
+3. Change `LIVE_MODEL` in `_models.mjs`, and push. What each model accepts is worked out
+   from its id there, so nothing else needs editing. To go back, change it back: that works
+   until AWS ends the old one.
+4. Record one made-up consultation from start to finish.
+5. Put the new model, and where it works, in the DPIA (section 2.7).
+
+`ServerRole` in `template.yaml` allows these two models and no others. A third to try needs
+adding there, in `TRIALS` in `_models.mjs` and in `MODELS` in
+`tests/model-check.template.html`; then `node tests/build-eval.mjs`.
 
 **What it costs.** Lambda's free allowance is a million requests and 400,000 GB-seconds a
 month. An appointment is about a dozen requests and a minute of a half-gigabyte function.

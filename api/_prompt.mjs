@@ -1247,7 +1247,7 @@ export function notApplicableFields(consultTypeKey) {
 // Vercel log (never log payloads, R11) and onto the screen. The three secondary
 // parsers accepted a string outright and returned an all-blank document. The
 // message here deliberately carries nothing from the response.
-function parseObject(cleaned) {
+function parseObject(cleaned, keys = []) {
   let parsed;
   try { parsed = JSON.parse(cleaned); } catch {
     // Words around the object ("Here is the note:" before it, "Let me know..."
@@ -1257,12 +1257,55 @@ function parseObject(cleaned) {
     // is kept, and nothing inside it is changed.
     const from = cleaned.indexOf('{'), to = cleaned.lastIndexOf('}');
     if (from < 0 || to <= from) throw new Error('Model did not return valid JSON');
-    try { parsed = JSON.parse(cleaned.slice(from, to + 1)); } catch { throw new Error('Model did not return valid JSON'); }
+    // A second answer begun after the last "}" and never finished: what came
+    // before it was a draft, so there is no final answer to read.
+    const begun = /\{\s*"([A-Za-z]+)"/.exec(cleaned.slice(to + 1));
+    if (begun && keys.includes(begun[1])) throw new Error('Model did not return valid JSON');
+    try { parsed = JSON.parse(cleaned.slice(from, to + 1)); } catch {
+      parsed = lastObject(cleaned, keys);
+      if (!parsed) throw new Error('Model did not return valid JSON');
+    }
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`Model returned ${parsed === null ? 'null' : Array.isArray(parsed) ? 'an array' : 'a ' + typeof parsed}, not a JSON object`);
   }
   return parsed;
+}
+
+/* The final answer, when the text holds more than one object (29 December 2026).
+   Claude Sonnet 5.5 and later occasionally write a draft and then the finished
+   JSON, and Anthropic's advice is to read the LAST one: the draft is what the
+   model went on to correct. From the first "{" to the last "}" is then two
+   objects with words between them, which used to refuse the note.
+
+   It must be one of ours (it has at least one of the keys asked for), and it
+   must really be the last: if a later one was started and is broken or cut
+   short, nothing is returned. A draft the model had moved on from is not a
+   note, and a visible failure is safer than an earlier version shown as the
+   answer. */
+function lastObject(text, keys) {
+  const found = [];
+  let depth = 0, from = -1, inString = false, escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === '\\') escaped = true;
+      else if (c === '"') inString = false;
+    } else if (c === '"' && depth > 0) inString = true;
+    else if (c === '{') { if (depth++ === 0) from = i; }
+    else if (c === '}' && depth > 0 && --depth === 0) found.push(text.slice(from, i + 1));
+  }
+  if (depth > 0) return null;
+  for (const piece of found.reverse()) {
+    let o = null;
+    try { o = JSON.parse(piece); } catch {
+      if (keys.some((k) => piece.includes(`"${k}"`))) return null;
+      continue;
+    }
+    if (o && typeof o === 'object' && keys.some((k) => Object.prototype.hasOwnProperty.call(o, k))) return o;
+  }
+  return null;
 }
 
 /**
@@ -1902,7 +1945,7 @@ export function sedationAny(rec) {
 export function parseNote(raw, consultTypeKey) {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
 
-  const parsed = parseObject(cleaned);
+  const parsed = parseObject(cleaned, FIELDS.map(([k]) => k));
 
   // A field left out is the same answer as null. Until 21 September 2026 that
   // was only accepted for fields that do not apply to the consult type.
@@ -2103,7 +2146,7 @@ Return ONLY a JSON object with exactly these keys, each a string or null:
 
 export function parseSummary(raw) {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  const parsed = parseObject(cleaned);
+  const parsed = parseObject(cleaned, SUMMARY_FIELDS.map(([k]) => k));
   const out = {};
   for (const [key, label] of SUMMARY_FIELDS) {
     const v = parsed[key];
@@ -2180,7 +2223,7 @@ Return ONLY a JSON object with exactly these keys:
 
 export function parsePostop(raw) {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  const parsed = parseObject(cleaned);
+  const parsed = parseObject(cleaned, POSTOP_FIELDS.map(([k]) => k));
   const out = {};
   for (const [key, label] of POSTOP_FIELDS) {
     const v = parsed[key];
@@ -2363,7 +2406,7 @@ function redFlagList(v) {
 
 export function parseReferral(raw) {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  const parsed = parseObject(cleaned);
+  const parsed = parseObject(cleaned, REFERRAL_FIELDS.map(([k]) => k));
   const out = {};
   for (const [key, label] of REFERRAL_FIELDS) {
     const v = parsed[key];

@@ -1627,7 +1627,11 @@
         const r = await fetch(SERVER + '/extract', {
           method: 'POST', credentials: 'omit',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pass },
-          body: JSON.stringify({ turns: fx.turns, consultType: fx.consultType })
+          // What the page itself sends (read from it at build time). Without the
+          // features list the server answers as if to a page from September
+          // 2026 and folds the newer sections into the plan, which three of
+          // these conversations could not pass however good the draft.
+          body: JSON.stringify({ turns: fx.turns, consultType: fx.consultType, length: 'standard', style: 'sentences', features: ["treatment","radiographs","sedation","items","diagnoses","periodiag"] })
         });
         const data = await r.json();
         if (!r.ok) {

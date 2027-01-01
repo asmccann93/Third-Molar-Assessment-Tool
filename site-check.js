@@ -371,7 +371,7 @@ async function checkHubWorker() {
     const bare = gated.href.replace(/\/$/, "");
     hands_off.push(bare, gated.href, gated.href + "index.html", gated.href + "icon.png", bare + "?x=1");
   }
-  hands_off.push("/ai-notes/setup/", "/ai-notes/admin/");
+  hands_off.push("/ai-notes/setup/", "/ai-notes/admin/", "/ai-notes/admin/model-check/");
   hands_off.push("/api", "/api/", "/api/auth", "/api/account", "/api/users", "/api/pass", "/api/checklist?type=endo", "/api/x.png");
   // a video: a player asks for it in pieces, and it must never be saved as a page
   hands_off.push("/videos/any.mp4");
@@ -596,6 +596,8 @@ for (const tool of SIGNED_IN) {
    nothing stored. Absent is fine (older trees); present means fully checked. */
 const UTILITY = [
   { name: "Staff accounts", dir: "ai-notes/admin", href: "/ai-notes/admin/", gate: "admin" },
+  // Under the staff page's own gate and headers: both match everything below it.
+  { name: "Model check", dir: "ai-notes/admin/model-check", href: "/ai-notes/admin/model-check/", gate: "admin", under: "/ai-notes/admin/" },
   { name: "Account setup", dir: "ai-notes/setup", href: "/ai-notes/setup/", gate: "open" },
 ];
 {
@@ -625,10 +627,11 @@ const UTILITY = [
     // else would see (or could alter) a page holding a password and a secret.
     const external = live.match(/\b(?:src|href|action)\s*=\s*["'](?:https?:)?\/\/[^"']*/gi);
     if (external) problems.push(`${page.name}: loads or links to another origin (${external.join(", ")}). It may use this origin only.`);
-    const rule = headerRules.find((h) => h.source === `${page.href}:path*`);
+    const covers = page.under || page.href;
+    const rule = headerRules.find((h) => h.source === `${covers}:path*`);
     const value = (k) => ((rule && rule.headers.find((h) => h.key.toLowerCase() === k)) || {}).value || "";
     if (!rule) {
-      problems.push(`${page.name}: vercel.json has no header block for ${page.href}:path*.`);
+      problems.push(`${page.name}: vercel.json has no header block for ${covers}:path*.`);
     } else {
       if (!/noindex/.test(value("x-robots-tag"))) problems.push(`${page.name}: its vercel.json block does not send X-Robots-Tag: noindex.`);
       if (!/no-store/.test(value("cache-control"))) problems.push(`${page.name}: its vercel.json block does not send Cache-Control: no-store.`);
@@ -643,14 +646,14 @@ const UTILITY = [
       const parent = headerRules.findIndex((h) => h.source === `${GATED.href}:path*`);
       if (parent > at) problems.push(`${page.name}: its vercel.json block must come AFTER the ${GATED.href}:path* block, which would otherwise override it.`);
     }
-    if (page.gate === "admin" && !mw.includes(`'${page.href}'`)) {
+    if (page.gate === "admin" && !mw.includes(`'${covers}'`)) {
       problems.push(`${page.name}: middleware.js does not restrict ${page.href}. Any signed-in colleague could manage staff.`);
     }
     if (page.gate === "open" && !mw.includes(`'${page.href}'`)) {
       problems.push(`${page.name}: middleware.js does not leave ${page.href} open. A colleague setting up has no session and would be sent to sign in.`);
     }
   }
-  notes.push("Utility pages (staff accounts, setup): noindex, off every bar and the hub, same-origin only, storing nothing");
+  notes.push("Utility pages (staff accounts, model check, setup): noindex, off every bar and the hub, same-origin only, storing nothing");
 }
 
 /* --- 7. content pages ------------------------------------------------------- */
@@ -772,7 +775,7 @@ for (const [name, dir] of [["Sedation", "sedation"], ["Third Molar", "third-mola
      - each page asks this site only for the things on its short list below, none of
        which carries anything about a patient (tests/page.mjs follows a whole
        appointment and looks at every request; tests/aws-browser.cjs does both in Chrome)
-     - neither page loads Vercel's visit counter, which could read all of it
+     - none of them loads Vercel's visit counter, which could read all of it
      - each page, its security header and aws/address.json name the same server, in
        London, and the header lets the page reach nowhere else */
 {
@@ -780,6 +783,7 @@ for (const [name, dir] of [["Sedation", "sedation"], ["Third Molar", "third-mola
     { name: "AI Notes", dir: "ai-notes", may: ["/api/auth", "/api/pass", "/api/checklist", "/api/prefs", "/api/layouts"], without: "nothing could be transcribed" },
     // /api/audit: read once by each device, to bring over what was saved there before
     { name: "Complication Audit", dir: "audit", may: ["/api/pass", "/api/audit"], without: "cases would be saved on the device only" },
+    { name: "The model check", dir: "ai-notes/admin/model-check", may: ["/api/pass"], without: "no model could be checked" },
   ];
   for (const f of ["transcribe.mjs", "extract.mjs"]) {
     if (fs.existsSync(path.join(root, "api", f))) problems.push(`api/${f} exists, so Vercel would run it. Recordings and notes may only be handled in aws/.`);

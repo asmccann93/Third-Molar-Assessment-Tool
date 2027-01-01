@@ -1353,7 +1353,14 @@ async function testExtract() {
   t2('eu policy refuses a us. profile', (R('us.anthropic.claude-opus-4-6-v1', 'eu-west-2', 'eu') || '').includes('adequacy'));
   t2('any policy refuses a non-EEA region', (R('eu.anthropic.claude-sonnet-4-5-20250929-v1:0', 'us-west-2', 'eu') || '').includes('outside the UK and EEA'));
   t2('uk policy refuses an eu. profile and explains why',
-     (R('eu.anthropic.claude-sonnet-4-5-20250929-v1:0', 'eu-west-2', 'uk') || '').includes('does not currently offer UK-only'));
+     /routes across a geography/.test(R('eu.anthropic.claude-sonnet-4-5-20250929-v1:0', 'eu-west-2', 'uk') || ''));
+  // UK-only became possible on 14 December 2026: a bare id, in London.
+  t2('uk policy accepts a bare id in London', R('anthropic.claude-sonnet-5-5', 'eu-west-2', 'uk') === null);
+  t2('uk policy refuses the same id in Dublin or Frankfurt',
+     ['eu-west-1', 'eu-central-1'].every((r) => /not in the UK/.test(R('anthropic.claude-sonnet-5-5', r, 'uk') || '')));
+  t2('eu policy accepts the bare id in London, which is narrower than it declares', R('anthropic.claude-sonnet-5-5', 'eu-west-2', 'eu') === null);
+  t2('Sonnet 5.6, which has only a worldwide profile, is refused by both',
+     /global\./.test(R('global.anthropic.claude-sonnet-5-6', 'eu-west-2', 'eu') || '') && !!R('global.anthropic.claude-sonnet-5-6', 'eu-west-2', 'uk'));
   t2('unknown policy refused', (R('eu.anthropic.x', 'eu-west-2', 'global') || '').includes('Expected'));
 
   // and it must fire before any request is signed
@@ -3240,6 +3247,7 @@ await testAuth();
   await testPrefsServer();
   await testEachFactOnce();
   await testHeadinglessSections();
+  await testModels();
 } finally {
   globalThis.fetch = realFetch;
 }
@@ -5037,4 +5045,203 @@ async function testHeadinglessSections() {
   const soap = page.slice(page.indexOf('    soap: {'), page.indexOf('  var DEFAULT_TEMPLATE'));
   ok('the built-in SOAP layout says neither Subjective nor Objective in any heading',
     !/\['Subjective'|\['Objective'/.test(soap) && /\['Assessment'/.test(soap) && /\['Plan'/.test(soap), soap.slice(0, 200));
+}
+
+/* ================================================================
+   29 December 2026: Claude Sonnet 4.5 is being retired
+   ================================================================ */
+async function testModels() {
+  section('The AI model: what each one is sent, and who may try another');
+  const M = await import('../aws/_models.mjs');
+  const saved = {};
+  for (const k of ['BEDROCK_MODEL_ID', 'BEDROCK_EFFORT', 'DATA_RESIDENCY', 'AWS_REGION', 'APP_USERS', 'ADMIN_USERS', 'SESSION_SECRET', 'GLOBAL_CONFIG', 'EDGE_CONFIG']) saved[k] = process.env[k];
+  // No account store here: an earlier section leaves one set, and then a
+  // request with no cookie never reaches the part under test.
+  delete process.env.GLOBAL_CONFIG; delete process.env.EDGE_CONFIG;
+  process.env.DATA_RESIDENCY = 'eu'; process.env.AWS_REGION = 'eu-west-2';
+  process.env.AWS_ACCESS_KEY_ID = 'AKIAtest'; process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
+  delete process.env.BEDROCK_MODEL_ID; delete process.env.BEDROCK_EFFORT;
+
+  // --- reading an id ---
+  const v = (id) => { const x = M.versionOf(id); return x ? `${x.major}.${x.minor}` : null; };
+  ok('the version is read from old ids and new, and the date is never taken for one',
+    v('eu.anthropic.claude-sonnet-4-5-20250929-v1:0') === '4.5' && v('anthropic.claude-sonnet-4-20250514-v1:0') === '4.0' &&
+    v('eu.anthropic.claude-sonnet-4-6') === '4.6' && v('anthropic.claude-sonnet-5-5') === '5.5' && v('anthropic.claude-opus-5') === '5.0' &&
+    v('anthropic.claude-3-5-sonnet-20241022-v2:0') === '3.5' && v('something-else') === null);
+  ok('only Claude 4.6 and earlier are sent a temperature; an id nobody can read is not',
+    M.takesTemperature('eu.anthropic.claude-sonnet-4-5-20250929-v1:0') && M.takesTemperature('eu.anthropic.claude-sonnet-4-6') &&
+    !M.takesTemperature('anthropic.claude-opus-4-7') && !M.takesTemperature('anthropic.claude-sonnet-5-5') &&
+    !M.takesTemperature('global.anthropic.claude-sonnet-5-6') && !M.takesTemperature('anthropic.claude-next'));
+  ok('names and places read as a person would say them',
+    M.nameOf('eu.anthropic.claude-sonnet-4-5-20250929-v1:0') === 'Claude Sonnet 4.5' && M.nameOf('anthropic.claude-sonnet-5-5') === 'Claude Sonnet 5.5' &&
+    M.placeOf('anthropic.claude-sonnet-5-5', 'eu-west-2') === 'in London' && M.placeOf('eu.anthropic.claude-sonnet-5-5', 'eu-west-2') === 'in Europe' &&
+    M.placeOf('global.anthropic.claude-sonnet-5-6', 'eu-west-2') === 'outside Europe');
+
+  const { FIELDS } = await import('../api/_prompt.mjs');
+  const goodNote = Object.fromEntries(FIELDS.map(([k]) => [k, 'Recorded.']));
+  goodNote.risks = null; goodNote.gaps = ['No risks named by the clinician.'];
+  const turns = [{ speaker: 'S1', text: 'We discussed taking the tooth out today.' }, { speaker: 'S2', text: 'Will it hurt afterwards?' }];
+  const kinds = [
+    ['note', {}], ['ask', { kind: 'ask', question: 'What did it cost?' }], ['summary', { kind: 'summary' }],
+    ['postop', { kind: 'postop', note: { proposed: 'Extraction of 48.' } }], ['referral', { kind: 'referral', note: { proposed: 'Extraction of 48.' } }]
+  ];
+  let sent = [];
+  const answering = (reply) => { sent = []; return stubFetch(async (c, opts) => {
+    sent.push({ url: c.url, body: JSON.parse(opts.body) });
+    return typeof reply === 'function' ? reply() : { status: 200, body: { content: [{ type: 'text', text: reply }], stop_reason: 'end_turn', usage: { input_tokens: 12000, output_tokens: 2300 } } };
+  }); };
+  // Who is asking is settled at the front door (tests/aws.mjs), which says so here.
+  const run = async (handler, body, caller = {}) => { const res = mockRes(); await handler(Object.assign(mockReq({ body: { turns, consultType: 'extraction-surgery', ...body } }), caller), res); return res; };
+
+  // --- the live model today: nothing about its request may change ---
+  const { default: live45 } = await import('../aws/extract.mjs?models=45');
+  const before = {};
+  for (const [name, body] of kinds) {
+    answering(name === 'ask' ? 'Not discussed.' : JSON.stringify(goodNote));
+    await run(live45, body);
+    before[name] = sent[0];
+  }
+  ok('Sonnet 4.5 is sent exactly what it always was: temperature 0, and no new settings',
+    kinds.every(([n]) => before[n] && before[n].body.temperature === 0 &&
+      JSON.stringify(Object.keys(before[n].body).sort()) === JSON.stringify(['anthropic_version', 'max_tokens', 'messages', 'system', 'temperature'])),
+    JSON.stringify(kinds.map(([n]) => before[n] && Object.keys(before[n].body))));
+  ok('and the same room to answer in', before.note.body.max_tokens === 16000 && before.ask.body.max_tokens === 1024 && before.summary.body.max_tokens === 2048);
+  ok('with no variable set, the live model is still Sonnet 4.5 in Europe',
+    before.note.url.endsWith('/model/eu.anthropic.claude-sonnet-4-5-20250929-v1:0/invoke'), before.note.url);
+
+  // --- the same drafts on Sonnet 5.5 ---
+  process.env.BEDROCK_MODEL_ID = 'anthropic.claude-sonnet-5-5';
+  const { default: live55 } = await import('../aws/extract.mjs?models=55');
+  const after = {};
+  for (const [name, body] of kinds) {
+    answering(name === 'ask' ? 'Not discussed.' : JSON.stringify(goodNote));
+    const res = await run(live55, body);
+    after[name] = { ...sent[0], status: res.statusCode };
+  }
+  ok('Sonnet 5.5 is never sent a temperature, top_p or top_k, which it refuses',
+    kinds.every(([n]) => !['temperature', 'top_p', 'top_k'].some((k) => k in after[n].body)));
+  ok('it is asked for by its bare id in London, so the work stays there',
+    kinds.every(([n]) => after[n].url === 'https://bedrock-runtime.eu-west-2.amazonaws.com/model/anthropic.claude-sonnet-5-5/invoke'), after.note.url);
+  ok('it is asked to think first, and with no effort set it is left at its own default',
+    kinds.every(([n]) => JSON.stringify(after[n].body.thinking) === '{"type":"adaptive"}' && !('output_config' in after[n].body)));
+  ok('it has room for the thinking and for the longer token count',
+    kinds.every(([n]) => after[n].body.max_tokens >= before[n].body.max_tokens * 1.3 + 6000) && after.note.body.max_tokens >= 16000 * 1.3 + 16000,
+    JSON.stringify(kinds.map(([n]) => after[n].body.max_tokens)));
+  ok('the instructions and the transcript are word for word the same on both',
+    kinds.every(([n]) => after[n].body.system === before[n].body.system && JSON.stringify(after[n].body.messages) === JSON.stringify(before[n].body.messages)));
+  ok('and every kind of draft still comes back', kinds.every(([n]) => after[n].status === 200), JSON.stringify(kinds.map(([n]) => after[n].status)));
+  process.env.BEDROCK_EFFORT = 'Medium';
+  const { default: live55m } = await import('../aws/extract.mjs?models=55m');
+  answering(JSON.stringify(goodNote)); await run(live55m, {});
+  ok('an effort set with it is passed on', JSON.stringify(sent[0].body.output_config) === '{"effort":"medium"}', JSON.stringify(sent[0].body.output_config));
+  process.env.BEDROCK_EFFORT = 'as hard as you can';
+  const { default: live55x } = await import('../aws/extract.mjs?models=55x');
+  answering(JSON.stringify(goodNote)); await run(live55x, {});
+  ok('and one that means nothing is ignored, not sent', !('output_config' in sent[0].body));
+  delete process.env.BEDROCK_EFFORT;
+
+  // --- reading the newer models' replies ---
+  answering(() => ({ status: 200, body: { stop_reason: 'end_turn', content: [
+    { type: 'thinking', thinking: 'They said nerve injury {"risks": "Nerve injury."}', signature: 'x' }, { type: 'text', text: JSON.stringify(goodNote) }] } }));
+  let res = await run(live55, {});
+  ok('the model\'s thinking is never read as part of the note', res.statusCode === 200 && res.body.note.risks === null, JSON.stringify(res.body).slice(0, 120));
+  const draft = { ...goodNote, risks: 'Nerve injury and dry socket.', gaps: [] };
+  answering(`${JSON.stringify(draft)}\n\nThe clinician named no risks, so I will correct that.\n\n${JSON.stringify(goodNote)}`);
+  res = await run(live55, {});
+  ok('a draft followed by the finished note: the finished one is used',
+    res.statusCode === 200 && res.body.note.risks === null && res.body.note.gaps[0] === 'No risks named by the clinician.', JSON.stringify(res.body).slice(0, 160));
+  answering(`${JSON.stringify(draft)}\n\nCorrected:\n\n${JSON.stringify(goodNote)}\n\n{"done": true}`);
+  res = await run(live55, {});
+  ok('something else in brackets after it does not count', res.statusCode === 200 && res.body.note.risks === null);
+  answering(`${JSON.stringify(draft)}\n\nCorrected:\n\n${JSON.stringify(goodNote).slice(0, 200)}`);
+  res = await run(live55, {});
+  ok('a finished note that is cut short is refused, never replaced by the draft before it', res.statusCode === 502 && !res.body.note, `${res.statusCode}`);
+  answering(`${JSON.stringify(draft)}\n\nCorrected:\n\n${JSON.stringify(goodNote).replace('"gaps":', 'gaps:')}`);
+  res = await run(live55, {});
+  ok('and so is one that is broken', res.statusCode === 502 && !res.body.note, `${res.statusCode}`);
+  answering(`${JSON.stringify({ ...draft, proposed: 'He said "take it out" {today}.' })} then ${JSON.stringify({ ...goodNote, proposed: 'Brackets } and "quotes" in the words.' })}`);
+  res = await run(live55, {});
+  ok('brackets and quotation marks inside the words do not confuse it', res.statusCode === 200 && res.body.note.proposed === 'Brackets } and "quotes" in the words.', JSON.stringify(res.body).slice(0, 160));
+  answering(() => ({ status: 200, body: { stop_reason: 'refusal', content: [] } }));
+  res = await run(live55, {});
+  ok('a model that declines is said to have declined, with what to do next',
+    res.statusCode === 502 && res.body.error === 'model_declined' && /by hand/.test(res.body.detail), JSON.stringify(res.body));
+
+  // --- the model check: an admin, and only an admin ---
+  delete process.env.BEDROCK_MODEL_ID;
+  const { default: handler } = await import('../aws/extract.mjs?models=check');
+  const as = (who) => ({ who, admin: who === 'AM' });
+  let calls = answering(JSON.stringify(goodNote));
+  res = await run(handler, { check: 'sonnet-5-5' });
+  ok('nobody in particular cannot choose a model', res.statusCode === 403 && calls.length === 0, `${res.statusCode}`);
+  res = await run(handler, { check: 'sonnet-5-5' }, as('SM'));
+  ok('nor can a colleague who is not an admin', res.statusCode === 403 && calls.length === 0, `${res.statusCode}`);
+  for (const bad of ['constructor', '__proto__', 'us.anthropic.claude-opus-5', '', 7, null, ['sonnet-5-5']]) {
+    res = await run(handler, { check: bad }, as('AM'));
+    ok(`a model that is not on the list is refused (${JSON.stringify(bad)})`, res.statusCode === 400 && res.body.error === 'unknown_model' && calls.length === 0, `${res.statusCode}`);
+  }
+  answering(JSON.stringify(goodNote));
+  res = await run(handler, { check: 'sonnet-5-5' }, as('AM'));
+  ok('an admin\'s check goes to the model they chose', res.statusCode === 200 && sent[0].url.endsWith('/model/anthropic.claude-sonnet-5-5/invoke'), sent[0] && sent[0].url);
+  ok('and says which model answered, where, how long it took and how much it used',
+    res.body.run && res.body.run.model === 'Claude Sonnet 5.5' && res.body.run.place === 'in London' && res.body.run.effort === 'high' &&
+    Number.isFinite(res.body.run.ms) && res.body.run.inputTokens === 12000 && res.body.run.outputTokens === 2300, JSON.stringify(res.body.run));
+  answering(JSON.stringify(goodNote));
+  res = await run(handler, { check: 'live' }, as('AM'));
+  ok('"live" checks the model in use now', res.statusCode === 200 && sent[0].url.includes('claude-sonnet-4-5') && res.body.run.model === 'Claude Sonnet 4.5');
+  answering(JSON.stringify(goodNote));
+  res = await run(handler, {}, as('AM'));
+  ok('an ordinary draft is on the live model and says nothing of the kind, admin or not',
+    res.statusCode === 200 && sent[0].url.includes('claude-sonnet-4-5') && !('run' in res.body), sent[0] && sent[0].url);
+  ok('every model on the list keeps to the declared territory',
+    await (async () => { const { checkResidency } = await import('../aws/extract.mjs'); return Object.values(M.TRIALS).every((t) => checkResidency(t.id, 'eu-west-2', 'eu') === null); })());
+  process.env.DATA_RESIDENCY = 'uk'; process.env.BEDROCK_MODEL_ID = 'anthropic.claude-sonnet-5-5';
+  const { default: ukHandler } = await import('../aws/extract.mjs?models=uk');
+  calls = answering(JSON.stringify(goodNote));
+  res = await run(ukHandler, {}, as('AM'));
+  ok('set to UK only, the London model drafts as normal', res.statusCode === 200 && calls.length === 1, `${res.statusCode}`);
+  delete process.env.BEDROCK_MODEL_ID;
+  const { default: ukHandler45 } = await import('../aws/extract.mjs?models=uk45');
+  calls = answering(JSON.stringify(goodNote));
+  res = await run(ukHandler45, {}, as('AM'));
+  ok('and Sonnet 4.5, which works across Europe, is refused before anything is sent',
+    res.statusCode === 500 && res.body.error === 'residency_policy_violation' && calls.length === 0, `${res.statusCode}`);
+  process.env.DATA_RESIDENCY = 'eu';
+
+  // --- when AWS says no ---
+  const refusing = (status, message) => answering(() => ({ status, body: { message } }));
+  const said = {
+    account: 'anthropic.claude-sonnet-5-5 is not available for this account. You can explore other available models on Amazon Bedrock. For additional access options, contact AWS Sales at https://aws.amazon.com/contact-us/sales-support/',
+    market: 'Model access is denied due to IAM user or service role is not authorized to perform the required AWS Marketplace actions (aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe) to enable access to this model.',
+    iam: 'User: arn:aws:iam::123456789012:user/ai-notes is not authorized to perform: bedrock:InvokeModel on resource: arn:aws:bedrock:eu-west-2::foundation-model/anthropic.claude-sonnet-5-5 because no identity-based policy allows the bedrock:InvokeModel action',
+    form: 'Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model.',
+    legacy: 'Access denied. This Model is marked by provider as Legacy and you have not been actively using the model in the last 15 days.',
+    gone: 'This model version has reached the end of its life. Please refer to the AWS documentation for more details.'
+  };
+  const told = {};
+  for (const [k, status] of [['account', 403], ['market', 403], ['iam', 403], ['form', 404], ['legacy', 404], ['gone', 404]]) {
+    refusing(status, said[k]);
+    res = await run(handler, { check: 'sonnet-5-5' }, as('AM'));
+    told[k] = res.body;
+  }
+  ok('the admin is told what each refusal means, in plain words',
+    /not opened this model to your account.*AWS Sales/.test(told.account.detail) && /Nobody in your AWS account has opened this model yet/.test(told.market.detail) &&
+    /server is not allowed to use this model/.test(told.iam.detail) && /short form/.test(told.form.detail) &&
+    /retired this model, or has closed it/.test(told.legacy.detail) && /retired this model/.test(told.gone.detail), JSON.stringify(told, null, 1));
+  ok('with AWS\'s own words beside it', told.account.error === 'model_refused' && told.account.aws.startsWith('403: anthropic.claude-sonnet-5-5 is not available'));
+  refusing(403, 'Canonical String x-amz-security-token:FQoGZXIvYXdzEXAMPLETOKEN Credential=AKIAIOSFODNN7EXAMPLE/20261229 Signature=abcdef0123456789');
+  res = await run(handler, { check: 'sonnet-5-5' }, as('AM'));
+  ok('but never a credential, even to the admin', !/FQoGZXIvYXdz|AKIAIOSFODNN7EXAMPLE|abcdef0123456789/.test(JSON.stringify(res.body)), JSON.stringify(res.body));
+
+  for (const [k, status] of [['legacy', 404], ['gone', 404], ['account', 403]]) {
+    refusing(status, said[k]);
+    res = await run(handler, {});
+    ok(`a real draft on a model AWS has shut (${k}) says that trying again will not help, and none of AWS's words`,
+      res.statusCode === 502 && res.body.error === 'model_unavailable' && /by hand/.test(res.body.detail) && !/arn:|account|Legacy|AWS/.test(JSON.stringify(res.body)), JSON.stringify(res.body));
+  }
+  refusing(403, 'The request signature we calculated does not match the signature you provided.');
+  res = await run(handler, {});
+  ok('any other refusal on a real draft reads as it always did', res.statusCode === 502 && res.body.error === 'extraction_failed' && res.body.detail === 'bedrock 403: the drafting service returned an error', JSON.stringify(res.body));
+
+  for (const k of Object.keys(saved)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
 }
