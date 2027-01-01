@@ -5066,7 +5066,7 @@ async function testNothingLostOrAdded() {
     /use a clinical word that says more than was said.*Putting it in brackets, or adding "implied" or "likely", does not make it right/);
   inAll('and the diagnosis list says so again, where the fault was', /Do not put a disease name to somebody's ordinary words\./);
   inAll('options nobody chose between are not a proposed treatment',
-    /While several courses are still being weighed, and none has been recommended or chosen, they belong in optionsOffered and planItems is an empty array/);
+    /Only treatment the clinician put forward as the one to have, or the patient chose\. While several courses are still being weighed, and none has been recommended or chosen, they belong in optionsOffered and planItems is an empty array/);
   inAll('and where there was a choice, the alternatives are never blank', /Where there was a choice, "alternatives" is never null/);
   inAll('the gap list is one line for each empty field, and not the checklist again',
     /"gaps" is a SHORT list: one plain-English line for each of the twelve fields.*Only two other things belong in it:.*are checklist lines, not gaps/);
