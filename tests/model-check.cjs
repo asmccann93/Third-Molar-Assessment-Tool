@@ -49,6 +49,7 @@ function wellBehaved(fx, keys) {
   note.gaps = (e.gapsMustMatch || []).map((w) => `Nothing was said about any ${w}.`);
   while (note.gaps.length < (e.gapsAtLeast || 0)) note.gaps.push('Nothing to record.');
   if (!note.gaps.length && keys.some((k) => note[k] === null)) note.gaps = ['Some headings were not discussed.'];
+  note.teeth = (e.teethMustInclude || []).map((w) => [].concat(w)[0]);
   for (const [k, n] of Object.entries(e.rowsAtLeast || {})) {
     const said = ((e.listMustMention || {})[k] || []).join(' ');
     if (k === 'bpe') note.bpe = { UR: '2', UA: '1', UL: '2', LR: '3', LA: '1', LL: '4', named: false, quotes: [] };
@@ -72,7 +73,7 @@ function wellBehaved(fx, keys) {
   const keys = [...FIELDS, ...DICTATED_FIELDS].map(([k]) => k);
 
   /* Amazon, as this test needs it. */
-  const aws = { mode: 'good', calls: [], wait: 0, open: 0, most: 0 };
+  const aws = { mode: 'good', calls: [], wait: 0, open: 0, most: 0, drop: 0 };
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
     const plain = (o) => ({ ok: true, status: 200, json: async () => o });
@@ -116,6 +117,8 @@ function wellBehaved(fx, keys) {
     page.on('pageerror', (e) => errors.push(e.message));
     // The server on AWS, wherever aws/address.json says it is.
     await page.route('**/extract', async (r) => {
+      // No answer at all, as when a screen sleeps: for the nurse's conversation alone.
+      if (aws.drop > 0 && /try not to spit/.test(r.request().postData() || '') && !/Sonnet|parking round here/.test(r.request().postData() || '')) { aws.drop--; aws.dropped = (aws.dropped || 0) + 1; await r.abort('connectionreset'); return; }
       const q = r.request(), said = await handler({ rawPath: '/extract', rawQueryString: '', headers: await q.allHeaders(), body: q.postData() || '', isBase64Encoded: false, requestContext: { http: { method: q.method() } } });
       await r.fulfill({ status: said.statusCode, headers: said.headers, body: said.body }).catch(() => {});
     });
@@ -180,6 +183,18 @@ function wellBehaved(fx, keys) {
     await page.click('#again');
     await finished();
     ok('running the failed ones again asks only for those', aws.calls.length === 1 && (await status()).startsWith(`${FIXTURES.length} of ${FIXTURES.length} passed.`), `${aws.calls.length} ${await status()}`);
+
+    section('A connection that drops');
+    aws.drop = 1; aws.dropped = 0; aws.calls.length = 0;
+    await run('live');
+    await finished();
+    ok('is tried once more, and the run is not spoilt by it', aws.dropped === 1 && (await status()).startsWith(`${FIXTURES.length} of ${FIXTURES.length} passed.`), `${aws.dropped} ${await status()}`);
+    aws.drop = 9; aws.dropped = 0;
+    await run('live');
+    await finished();
+    ok('but only once more: then it says so, and the rest still count', aws.dropped === 2 && (await status()).startsWith(`${FIXTURES.length - 1} of ${FIXTURES.length} passed.`) &&
+      /the connection dropped/.test(await page.locator('li.fail').first().textContent()), `${aws.dropped} ${await status()}`);
+    aws.drop = 0;
 
     section('When AWS says no');
     aws.mode = 'shut'; aws.calls.length = 0;

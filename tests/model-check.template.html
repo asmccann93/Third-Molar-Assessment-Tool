@@ -246,11 +246,16 @@
   async function one(fx, run) {
     var r = S.rows[fx.id] = { state: 'running' };
     draw(fx);
-    var began = Date.now(), res, data;
-    try {
-      res = await askServer({ check: S.key, consultType: fx.consultType, turns: fx.turns, length: 'standard', style: 'sentences', features: FEATURES });
-      data = await res.json().catch(function () { return {}; });
-    } catch (e) { res = null; data = {}; }
+    /* A screen that slept or a moment off the network leaves no answer at all. One
+       more try, so that a whole run is not spoilt by it (1 January 2027). */
+    var began, res = null, data = {};
+    for (var tries = 0; tries < 2 && !res && run === S.run; tries++) {
+      began = Date.now();
+      try {
+        res = await askServer({ check: S.key, consultType: fx.consultType, turns: fx.turns, length: 'standard', style: 'sentences', features: FEATURES });
+        data = await res.json();
+      } catch (e) { if (!res || res.ok) { res = null; data = {}; } }
+    }
     if (run !== S.run) return null;
     r.seconds = Math.round((Date.now() - began) / 1000);
     if (res && res.ok && data.note) {

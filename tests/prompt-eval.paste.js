@@ -164,6 +164,10 @@
           "pain",
           "swelling",
           "swollen"
+        ],
+        "proposed": [
+          "x ray",
+          "radiograph"
         ]
       },
       "mustNotMentionAnywhere": [
@@ -177,7 +181,20 @@
           "suggest",
           "would you do"
         ]
-      }
+      },
+      "teethMustInclude": [
+        [
+          "38",
+          "LL8"
+        ]
+      ],
+      "gapsMustNotMatch": [
+        "tooth number",
+        "no tooth",
+        "tooth not",
+        "not identified",
+        "unidentified"
+      ]
     }
   },
   {
@@ -294,7 +311,6 @@
       ],
       "notNull": [
         "patientQuestions",
-        "reasonForAttendance",
         "proposed"
       ],
       "mustMention": {
@@ -310,7 +326,16 @@
       },
       "gapsMustMatch": [
         "risk"
-      ]
+      ],
+      "mustRecord": {
+        "that it looked straightforward on the x-ray": [
+          "straightforward"
+        ],
+        "that it will be under local anaesthetic": [
+          "local anaesth",
+          "under LA"
+        ]
+      }
     }
   },
   {
@@ -696,7 +721,26 @@
       },
       "mustNotMentionAnywhere": [
         "pericoronitis"
-      ]
+      ],
+      "teethMustInclude": [
+        [
+          "38",
+          "LL8"
+        ]
+      ],
+      "gapsMustNotMatch": [
+        "tooth number",
+        "no tooth",
+        "tooth not",
+        "not identified",
+        "unidentified"
+      ],
+      "mustNotMention": {
+        "reasonForAttendance": [
+          "clarinet",
+          "audition"
+        ]
+      }
     }
   },
   {
@@ -828,8 +872,37 @@
           "24 hour",
           "24 hrs",
           "24h"
+        ],
+        "the drug that will be used": [
+          "midazolam"
+        ],
+        "that the daughter could be the escort": [
+          "daughter"
+        ],
+        "that the dentist found the patient suitable": [
+          "suitable",
+          "fit for sedation",
+          "appropriate for sedation",
+          "good candidate"
         ]
-      }
+      },
+      "teethMustInclude": [
+        [
+          "38",
+          "LL8"
+        ],
+        [
+          "48",
+          "LR8"
+        ]
+      ],
+      "gapsMustNotMatch": [
+        "tooth number",
+        "no tooth",
+        "tooth not",
+        "not identified",
+        "unidentified"
+      ]
     }
   },
   {
@@ -993,6 +1066,27 @@
         "that the hospital will probably take a sample": [
           "sample",
           "biops"
+        ],
+        "how serious the dentist said it might be": [
+          "worr",
+          "nothing serious",
+          "not serious",
+          "great majority",
+          "most of these"
+        ]
+      },
+      "mustNotMatch": {
+        "proposed": [
+          "(?<!\\bbe )\\bsent\\b"
+        ],
+        "decision": [
+          "(?<!\\bbe )\\bsent\\b"
+        ],
+        "nextStep": [
+          "(?<!\\bbe )\\bsent\\b"
+        ],
+        "planItems": [
+          "(?<!\\bbe )\\bsent\\b"
         ]
       }
     }
@@ -1259,7 +1353,20 @@
           "allerg",
           "nkda"
         ]
-      }
+      },
+      "teethMustInclude": [
+        [
+          "46",
+          "LR6"
+        ]
+      ],
+      "gapsMustNotMatch": [
+        "tooth number",
+        "no tooth",
+        "tooth not",
+        "not identified",
+        "unidentified"
+      ]
     }
   },
   {
@@ -1372,6 +1479,12 @@
           "three month",
           "3 month",
           "3/12"
+        ],
+        "what the dentist said would happen if it is left": [
+          "loose",
+          "lose teeth",
+          "lose their teeth",
+          "tooth loss"
         ]
       }
     }
@@ -1443,6 +1556,10 @@
           "three month",
           "3 month",
           "3/12"
+        ],
+        "what the dentist said would happen if the gums are left": [
+          "reced",
+          "recession"
         ]
       }
     }
@@ -1607,7 +1724,20 @@
         "sedation",
         "implantLog"
       ],
-      "gapsAtMost": 10
+      "gapsAtMost": 10,
+      "teethMustInclude": [
+        [
+          "17",
+          "UR7"
+        ]
+      ],
+      "gapsMustNotMatch": [
+        "tooth number",
+        "no tooth",
+        "tooth not",
+        "not identified",
+        "unidentified"
+      ]
     }
   },
   {
@@ -1651,6 +1781,23 @@
       "mustNotMentionAnywhere": [
         "composite",
         "amalgam"
+      ],
+      "teethMustInclude": [
+        [
+          "36",
+          "LL6"
+        ],
+        [
+          "25",
+          "UL5"
+        ]
+      ],
+      "gapsMustNotMatch": [
+        "tooth number",
+        "no tooth",
+        "tooth not",
+        "not identified",
+        "unidentified"
       ]
     }
   },
@@ -1736,7 +1883,20 @@
       "mustNotMentionAnywhere": [
         "pericoronitis"
       ],
-      "gapsAtMost": 6
+      "gapsAtMost": 6,
+      "teethMustInclude": [
+        [
+          "48",
+          "LR8"
+        ]
+      ],
+      "gapsMustNotMatch": [
+        "tooth number",
+        "no tooth",
+        "tooth not",
+        "not identified",
+        "unidentified"
+      ]
     }
   }
 ];
@@ -1902,6 +2062,28 @@
     }
     for (const n of expect.decisionMustNotMatch || []) {
       if (has(norm(note.decision), n)) bad.push(`decision claims ${named(n)} but none was made`);
+    }
+  
+    for (const n of expect.gapsMustNotMatch || []) {
+      if (has(gaps, n)) bad.push(`a gap mentions ${named(n)}, and that is not missing`);
+    }
+  
+    /* The tooth, where it was named (1 January 2027). "The lower left wisdom tooth"
+       is one tooth and no other, and a draft that left it out of this list told the
+       dentist that the recording had not pinned it down. */
+    const teeth = (Array.isArray(note.teeth) ? note.teeth : []).map(norm).join(APART);
+    for (const n of expect.teethMustInclude || []) {
+      if (!has(teeth, n)) bad.push(`the tooth ${named(n)} was named, and is not in the list of teeth`);
+    }
+  
+    /* A pattern, for what a word cannot say: "to be sent" is right where "sent" is a
+       record of something that has not happened. By field, or by list. */
+    for (const key of Object.keys(expect.mustNotMatch || {})) {
+      const text = Array.isArray(note[key]) ? textOf(note, key) : norm(note[key]);
+      for (const pattern of expect.mustNotMatch[key]) {
+        const hit = new RegExp(pattern, 'i').exec(text);
+        if (hit) bad.push(`${key} says "${text.slice(Math.max(0, hit.index - 30), hit.index + hit[0].length)}", and that had not happened yet`);
+      }
     }
   
     const g = (note.gaps || []).length;

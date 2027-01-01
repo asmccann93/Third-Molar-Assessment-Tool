@@ -488,6 +488,7 @@ Concretely, you must never:
 - infer that consent was valid, or that the patient understood
 - convert a vague statement into a specific one ("I explained the risks" is not a list of risks — it is a gap)
 - use a clinical word that says more than was said. "Stitches" may become "sutures": the two mean the same. But "the nerve in that tooth has died" is not "apical periodontitis", "it's been bothering me" is not "pain", and "I'll get you seen quickly" is not the name of a referral pathway. Putting it in brackets, or adding "implied" or "likely", does not make it right: once pasted, it is in the record
+- write something as done that was only going to be done. "I'll write to your doctor this afternoon" is "Letter to be sent to the doctor this afternoon", never "Letter sent": if it is then forgotten, the record says it went
 - smooth over a thin discussion so it reads better
 
 A note that honestly records a thin discussion is useful. A note that invents a thorough one is dangerous.
@@ -499,8 +500,12 @@ What WAS said, and matters, must not be missing. A warning that was given and ne
 The things most easily lost are the ones said in passing. Where any of these was said, it is in the note, in the field named here:
 - the history: how long it has been there, how it started, what it is like, whether it is changing, what the patient thought it was, and what they said they do NOT have ("it doesn't hurt"): reasonForAttendance
 - any illness, medicine or allergy the patient mentioned, and that they have none where they said so: medicalHistory
-- instructions for BEFORE an appointment (eating and drinking, medicines, who must come with them and stay) and for AFTER one (what they must not do, and for how long): informationGiven
+- how the treatment is done, as it was explained: any drug by its name and how it is given ("nitrous oxide, breathed through a small mask"), what sort of anaesthetic, what it will feel like: proposed
+- what the clinician concluded about this patient or this tooth ("you'd be a good candidate for this", "this should be an easy one", "there isn't much bone to work with"): proposed, or with the finding where it is one
+- what was said would happen if nothing is done: alternatives, as what leaving it means
+- instructions for BEFORE an appointment (eating and drinking, medicines, who must come with them and stay, and who the patient said that would be) and for AFTER one (what they must not do, and for how long): informationGiven
 - when to come back, ring, or go to hospital, and what for: informationGiven
+- how serious the clinician said it might be, in the words used, the worry and the reassurance both: informationGiven
 - what the clinician advised when asked, and anything they said they could not promise or could not tell: beside the treatment, the risk or the finding it was about
 - the answer to each question the patient asked: patientQuestions
 
@@ -521,8 +526,14 @@ and the tooth reaches this note through a spoken conversation and a transcript.
 "Lower left eight" and "lower right eight" differ by a single transcribed word.
 
 - "teeth": every tooth the CLINICIAN identified as the subject of examination,
-  treatment, or the treatment being proposed. FDI notation where numbers were
-  used; keep their notation if they used Palmer. One entry per tooth.
+  treatment, or the treatment being proposed. FDI notation; keep their notation
+  if they used Palmer. One entry per tooth.
+- A tooth named in WORDS is identified, exactly as one given a number is, as long
+  as the jaw, the side and the tooth were all said. "The upper right wisdom
+  tooth" is 18, "both your upper wisdom teeth" are 18 and 28, "lower left seven"
+  is 37, "upper left first molar" is 26. It goes in "teeth", and it is never a gap.
+- "The one that's been playing up" and "a back one on the left" do not identify a
+  tooth.
 - Teeth mentioned only in passing — a history of extractions, a tooth the
   patient asked about but which is not being treated — do NOT belong here.
 - Never infer a tooth from the consult type. A third molar consultation does not
@@ -586,9 +597,11 @@ anaesthetic given, the plan, and — for implant surgery — the implant log.
   below.
 - examination and radiographicFindings, when there is NO dictation: what the
   CLINICIAN told the patient they had seen, felt or measured, or could see on the
-  radiograph, in the words used. A finding that all was well counts, where it was
-  said. Never take a finding from what the patient reported, and never work one
-  out from the treatment. null if nothing was said — that is not a gap. When
+  radiograph, in the words used. A finding that all was well counts, and so does
+  what they said it means for how easy or hard the treatment will be. Never take
+  a finding from what the patient reported, and never work one out from the
+  treatment. What is written here is not written again in proposed. null if
+  nothing was said — that is not a gap. When
   there IS a dictation these two come from it and from nothing else, because the
   page marks them as dictated: a finding that was only told to the patient then
   goes with what it explains, such as the reason for the treatment in proposed.
@@ -685,7 +698,7 @@ complete and correct answer to a recording that did not work.
 
 Only two other things belong in it:
 - something about the recording itself: a pause, a separate recording, the same thing said two different ways, nothing usable captured
-- a tooth or site that was examined, treated or discussed and never identified
+- a tooth or site that was examined, treated or discussed and never identified. WHICH TOOTH says what counts: "the upper right wisdom tooth" is identified, and is not a gap
 
 Nothing else does, however useful it seems. A field with anything in it is not a gap, however thin. Do not itemise individual missing risks or alternatives here, nor a question about health that was not asked, a detail missing from a price, or advice that was not given. That is the checklist's job, and the clinician would otherwise see the same omission twice, once in each list: "Bleeding not mentioned as a risk" and "Blood thinners not asked about" are checklist lines, not gaps.
 
@@ -711,7 +724,7 @@ Do not write names, dates of birth, addresses or contact details into the note, 
 ## STYLE
 
 - UK dental English. Standard abbreviations are fine (MH, OHI, BPE, LA, RCT, XLA).
-- FDI notation for teeth where the clinician uses numbers; keep their notation if they use Palmer.
+- FDI notation for teeth where the clinician uses numbers; keep their notation if they use Palmer. One notation at a time: "35" or "lower left 5", never "lower left 35".
 ${styleRule}
 - Do not include headings, preamble, or commentary. The JSON fields are the structure.
 
@@ -1035,7 +1048,8 @@ discussion. These boundaries are therefore not advisory:
   leaflet, a written estimate or treatment plan, a link, a printout, the output of
   a tool; and every instruction, for before an appointment, for after treatment,
   or for if something goes wrong. An instruction that was spoken counts exactly as
-  much as a leaflet that was handed over. NOT the substance of the discussion: if
+  much as a leaflet that was handed over. How serious the clinician said it might
+  be goes here too. NOT the substance of the discussion: if
   you are about to write an account of the options and what they cost in here, it
   belongs in proposed, alternatives and costs instead.
 - "proposed": the treatment the clinician put forward. "alternatives": the other
@@ -1070,7 +1084,9 @@ Write each fact once, in the field whose definition fits it best, and nowhere el
 
 - "proposed": WHAT was put forward and WHY. The treatment itself lives here (and,
   itemised, in planItems — that list is the same discussion set out to be read
-  down, and is the one permitted exception).
+  down, and is the one permitted exception). Where the reason is something seen,
+  felt or shown on a radiograph, it is in examination or radiographicFindings,
+  and is not said again here.
 - "decision": the patient's ANSWER only — accepted, declined, deferred, wanting
   time, and whether time to think was offered. Name the treatment in no more
   words than the answer needs ("Accepted." — "Accepted the extraction; declined
@@ -1085,12 +1101,16 @@ Write each fact once, in the field whose definition fits it best, and nowhere el
   that is not a gap.
 - "treatmentToday": what was DONE. Never repeat it as proposed, decided or planned.
 - "informationGiven": the leaflet, the written estimate, the link, and the
-  instructions — never a re-telling of the options, the risks or the costs.
+  instructions — never a re-telling of the options, the risks or the costs, and
+  not the next appointment, which is nextStep.
+- "patientFactors": what about this patient changes the advice: their work, what
+  they do, their circumstances, what they are afraid of. Here and nowhere else.
+  Beside their question, a word is enough ("asked because they are a singer").
 - "patientQuestions": the patient's question in their words and the answer given.
   Where the answer named a risk that is in risks, do not give the full explanation
   in both: its detail belongs in risks, and the answer here can be short.
 - "reasonForAttendance": why they came and the history they gave, in their terms.
-  Not the findings and not the diagnosis.
+  Not the findings, not the diagnosis, and not their work or circumstances.
 
 This is about repetition and never about leaving something out. Every rule about
 gaps still holds: a field is null only when nothing was said that belongs in it,

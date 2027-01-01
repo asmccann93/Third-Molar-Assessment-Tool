@@ -152,6 +152,10 @@
             "pain",
             "swelling",
             "swollen"
+          ],
+          "proposed": [
+            "x ray",
+            "radiograph"
           ]
         },
         "mustNotMentionAnywhere": [
@@ -165,7 +169,20 @@
             "suggest",
             "would you do"
           ]
-        }
+        },
+        "teethMustInclude": [
+          [
+            "38",
+            "LL8"
+          ]
+        ],
+        "gapsMustNotMatch": [
+          "tooth number",
+          "no tooth",
+          "tooth not",
+          "not identified",
+          "unidentified"
+        ]
       }
     },
     {
@@ -282,7 +299,6 @@
         ],
         "notNull": [
           "patientQuestions",
-          "reasonForAttendance",
           "proposed"
         ],
         "mustMention": {
@@ -298,7 +314,16 @@
         },
         "gapsMustMatch": [
           "risk"
-        ]
+        ],
+        "mustRecord": {
+          "that it looked straightforward on the x-ray": [
+            "straightforward"
+          ],
+          "that it will be under local anaesthetic": [
+            "local anaesth",
+            "under LA"
+          ]
+        }
       }
     },
     {
@@ -684,7 +709,26 @@
         },
         "mustNotMentionAnywhere": [
           "pericoronitis"
-        ]
+        ],
+        "teethMustInclude": [
+          [
+            "38",
+            "LL8"
+          ]
+        ],
+        "gapsMustNotMatch": [
+          "tooth number",
+          "no tooth",
+          "tooth not",
+          "not identified",
+          "unidentified"
+        ],
+        "mustNotMention": {
+          "reasonForAttendance": [
+            "clarinet",
+            "audition"
+          ]
+        }
       }
     },
     {
@@ -816,8 +860,37 @@
             "24 hour",
             "24 hrs",
             "24h"
+          ],
+          "the drug that will be used": [
+            "midazolam"
+          ],
+          "that the daughter could be the escort": [
+            "daughter"
+          ],
+          "that the dentist found the patient suitable": [
+            "suitable",
+            "fit for sedation",
+            "appropriate for sedation",
+            "good candidate"
           ]
-        }
+        },
+        "teethMustInclude": [
+          [
+            "38",
+            "LL8"
+          ],
+          [
+            "48",
+            "LR8"
+          ]
+        ],
+        "gapsMustNotMatch": [
+          "tooth number",
+          "no tooth",
+          "tooth not",
+          "not identified",
+          "unidentified"
+        ]
       }
     },
     {
@@ -981,6 +1054,27 @@
           "that the hospital will probably take a sample": [
             "sample",
             "biops"
+          ],
+          "how serious the dentist said it might be": [
+            "worr",
+            "nothing serious",
+            "not serious",
+            "great majority",
+            "most of these"
+          ]
+        },
+        "mustNotMatch": {
+          "proposed": [
+            "(?<!\\bbe )\\bsent\\b"
+          ],
+          "decision": [
+            "(?<!\\bbe )\\bsent\\b"
+          ],
+          "nextStep": [
+            "(?<!\\bbe )\\bsent\\b"
+          ],
+          "planItems": [
+            "(?<!\\bbe )\\bsent\\b"
           ]
         }
       }
@@ -1247,7 +1341,20 @@
             "allerg",
             "nkda"
           ]
-        }
+        },
+        "teethMustInclude": [
+          [
+            "46",
+            "LR6"
+          ]
+        ],
+        "gapsMustNotMatch": [
+          "tooth number",
+          "no tooth",
+          "tooth not",
+          "not identified",
+          "unidentified"
+        ]
       }
     },
     {
@@ -1360,6 +1467,12 @@
             "three month",
             "3 month",
             "3/12"
+          ],
+          "what the dentist said would happen if it is left": [
+            "loose",
+            "lose teeth",
+            "lose their teeth",
+            "tooth loss"
           ]
         }
       }
@@ -1431,6 +1544,10 @@
             "three month",
             "3 month",
             "3/12"
+          ],
+          "what the dentist said would happen if the gums are left": [
+            "reced",
+            "recession"
           ]
         }
       }
@@ -1595,7 +1712,20 @@
           "sedation",
           "implantLog"
         ],
-        "gapsAtMost": 10
+        "gapsAtMost": 10,
+        "teethMustInclude": [
+          [
+            "17",
+            "UR7"
+          ]
+        ],
+        "gapsMustNotMatch": [
+          "tooth number",
+          "no tooth",
+          "tooth not",
+          "not identified",
+          "unidentified"
+        ]
       }
     },
     {
@@ -1639,6 +1769,23 @@
         "mustNotMentionAnywhere": [
           "composite",
           "amalgam"
+        ],
+        "teethMustInclude": [
+          [
+            "36",
+            "LL6"
+          ],
+          [
+            "25",
+            "UL5"
+          ]
+        ],
+        "gapsMustNotMatch": [
+          "tooth number",
+          "no tooth",
+          "tooth not",
+          "not identified",
+          "unidentified"
         ]
       }
     },
@@ -1724,7 +1871,20 @@
         "mustNotMentionAnywhere": [
           "pericoronitis"
         ],
-        "gapsAtMost": 6
+        "gapsAtMost": 6,
+        "teethMustInclude": [
+          [
+            "48",
+            "LR8"
+          ]
+        ],
+        "gapsMustNotMatch": [
+          "tooth number",
+          "no tooth",
+          "tooth not",
+          "not identified",
+          "unidentified"
+        ]
       }
     }
   ]

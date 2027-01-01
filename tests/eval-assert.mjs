@@ -181,6 +181,28 @@ export function assess(note, expect) {
     if (has(norm(note.decision), n)) bad.push(`decision claims ${named(n)} but none was made`);
   }
 
+  for (const n of expect.gapsMustNotMatch || []) {
+    if (has(gaps, n)) bad.push(`a gap mentions ${named(n)}, and that is not missing`);
+  }
+
+  /* The tooth, where it was named (1 January 2027). "The lower left wisdom tooth"
+     is one tooth and no other, and a draft that left it out of this list told the
+     dentist that the recording had not pinned it down. */
+  const teeth = (Array.isArray(note.teeth) ? note.teeth : []).map(norm).join(APART);
+  for (const n of expect.teethMustInclude || []) {
+    if (!has(teeth, n)) bad.push(`the tooth ${named(n)} was named, and is not in the list of teeth`);
+  }
+
+  /* A pattern, for what a word cannot say: "to be sent" is right where "sent" is a
+     record of something that has not happened. By field, or by list. */
+  for (const key of Object.keys(expect.mustNotMatch || {})) {
+    const text = Array.isArray(note[key]) ? textOf(note, key) : norm(note[key]);
+    for (const pattern of expect.mustNotMatch[key]) {
+      const hit = new RegExp(pattern, 'i').exec(text);
+      if (hit) bad.push(`${key} says "${text.slice(Math.max(0, hit.index - 30), hit.index + hit[0].length)}", and that had not happened yet`);
+    }
+  }
+
   const g = (note.gaps || []).length;
   if (expect.gapsAtMost != null && g > expect.gapsAtMost) bad.push(`${g} gaps, expected at most ${expect.gapsAtMost}`);
   if (expect.gapsAtLeast != null && g < expect.gapsAtLeast) bad.push(`${g} gaps, expected at least ${expect.gapsAtLeast}`);

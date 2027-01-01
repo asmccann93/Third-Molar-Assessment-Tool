@@ -564,8 +564,12 @@ async function testTranscribe() {
   ok('the prompt tells the model not to itemise checklist items in its own gaps',
     /Do not itemise individual missing risks or alternatives here/.test(sysNoDup));
 
-  // A long consultation on the Full length can take more than two minutes to draft,
-  // and extract.mjs starts no retry after 120 s, so that one has time to finish.
+  // The longest draft there can be, at the speed Claude Sonnet 4.6 wrote the longest
+  // test conversation on 1 January 2027 (117 tokens a second), must fit in the time the
+  // server has, and so must one begun after the last moment a second try may start.
+  const srcX = readFileSync(new URL('../aws/extract.mjs', import.meta.url), 'utf8');
+  const most = Number((/max_tokens: (\d{5}),/.exec(srcX) || [])[1]), lastTry = Number(((/const RETRY_CUTOFF_MS = ([\d_]+);/.exec(srcX) || [])[1] || '').replace(/_/g, ''));
+  ok('the longest draft fits in that time, even on a second try', most === 24000 && lastTry > 0 && lastTry / 1000 + most / 117 < 295, `${most} tokens, a second try up to ${lastTry} ms`);
   const allowed = Number((/^      Timeout: (\d+)$/m.exec(readFileSync(new URL('../aws/template.yaml', import.meta.url), 'utf8')) || [])[1]);
   ok('the server is given 300 seconds', allowed === 300, String(allowed));
 }
@@ -4139,7 +4143,7 @@ async function testTreatmentTodayServer() {
     /examination, radiographicFindings and treatmentToday are the exceptions/.test(sys));
   ok('the findings then are what the clinician told the patient, never what the patient reported',
     /when there is NO dictation: what the\s+CLINICIAN told the patient they had seen, felt or measured/.test(sys) &&
-    /Never take a finding from what the patient reported, and never work one\s+out from the treatment/.test(sys));
+    /Never take\s+a\s+finding from what the patient reported, and never work one out from the\s+treatment/.test(sys));
   ok('and with a dictation they come from it alone, because the page marks them as dictated',
     /When\s+there IS a dictation these two come from it and from nothing else, because the\s+page marks them as dictated/.test(sys));
   ok('the fields filled from either source are named in one place',
@@ -5058,7 +5062,17 @@ async function testNothingLostOrAdded() {
   inAll('the history has a field', /how long it has been there, how it started, what it is like, whether it is changing[^:]*: reasonForAttendance/);
   inAll('so have an illness, a medicine and an allergy, and having none', /any illness, medicine or allergy the patient mentioned, and that they have none where they said so: medicalHistory/);
   inAll('so have instructions for before an appointment and after it, spoken ones included',
-    /instructions for BEFORE an appointment \(eating and drinking, medicines, who must come with them and stay\) and for AFTER one \(what they must not do, and for how long\): informationGiven/);
+    /instructions for BEFORE an appointment \(eating and drinking, medicines, who must come with them and stay, and who the patient said that would be\) and for AFTER one \(what they must not do, and for how long\): informationGiven/);
+  inAll('so has how the treatment is done, a drug by its name included', /how the treatment is done, as it was explained: any drug by its name and how it is given[^:]*: proposed/);
+  inAll('so has what the clinician concluded about the patient', /what the clinician concluded about this patient or this tooth[^:]*: proposed, or with the finding/);
+  inAll('so has what happens if nothing is done', /what was said would happen if nothing is done: alternatives/);
+  inAll('so has how serious it was said to be, and the reassurance with it', /how serious the clinician said it might be[^:]*the worry and the reassurance both: informationGiven/);
+  inAll('what was going to be done is never written as done', /write something as done that was only going to be done/);
+  inAll('a tooth named in words counts as named, and is never a gap',
+    /A tooth named in WORDS is identified, exactly as one given a number is, as long as the jaw, the side and the tooth were all said\..*It goes in "teeth", and it is never a gap/);
+  inAll('and the gap rule says the same', /never identified\. WHICH TOOTH says what counts/);
+  inAll('a finding told to the patient is written once', /What is written here is not written again in proposed\..*it is in examination or radiographicFindings, and is not said again here/);
+  inAll('and so is what makes this patient different', /"patientFactors": what about this patient changes the advice.*Here and nowhere else/);
   inAll('and a spoken instruction counts as much as a leaflet', /An instruction that was spoken counts exactly as much as a leaflet that was handed over/);
   inAll('and when to come back, and the clinician\'s own warning when the nurse gave the rest',
     /when to come back, ring, or go to hospital, and what for: informationGiven.*Instructions and warnings the CLINICIAN gave go there too, whoever gives the rest/);
@@ -5100,8 +5114,10 @@ async function testNothingLostOrAdded() {
   const said = JSON.parse(readFileSync(new URL('./fixtures/transcripts.json', import.meta.url), 'utf8')).fixtures
     .flatMap((f) => f.turns.map((t) => t.text)).join(' ').toLowerCase();
   ok('the examples of a word that says too much are not from the test conversations',
-    ['the nerve in that tooth has died', "it's been bothering me", "i'll get you seen quickly", 'apical periodontitis', "it doesn't hurt", "the gum's a bit angry"].every((x) =>
-      every[0][1].toLowerCase().includes(x) && !said.includes(x)));
+    ['the nerve in that tooth has died', "it's been bothering me", "i'll get you seen quickly", 'apical periodontitis', "it doesn't hurt", "the gum's a bit angry",
+      "i'll write to your doctor", 'nitrous oxide, breathed through a small mask', 'a good candidate for this', 'this should be an easy one', "there isn't much bone", 'upper right wisdom', 'upper wisdom teeth',
+      'lower left seven', 'upper left first molar', "the one that's been playing up", 'a back one on the left', 'they are a singer', 'lower left 35'].every((x) =>
+      every[0][1].toLowerCase().replace(/\s+/g, ' ').includes(x) && !said.includes(x)));
 
   // Which wording a check was run on.
   const X = await import('../aws/extract.mjs');
@@ -5192,7 +5208,7 @@ async function testModels() {
     kinds.every(([n]) => before[n] && before[n].body.temperature === 0 &&
       JSON.stringify(Object.keys(before[n].body).sort()) === JSON.stringify(['anthropic_version', 'max_tokens', 'messages', 'system', 'temperature'])),
     JSON.stringify(kinds.map(([n]) => before[n] && Object.keys(before[n].body))));
-  ok('and the same room to answer in', before.note.body.max_tokens === 16000 && before.ask.body.max_tokens === 1024 && before.summary.body.max_tokens === 2048);
+  ok('and the same room to answer in', before.note.body.max_tokens === 24000 && before.ask.body.max_tokens === 1024 && before.summary.body.max_tokens === 2048);
   ok('with no variable set, every kind of draft is asked of Sonnet 4.6 in London, by its own name, so the work stays there',
     kinds.every(([n]) => before[n].url === 'https://bedrock-runtime.eu-west-2.amazonaws.com/model/anthropic.claude-sonnet-4-6/invoke'), before.note.url);
 
@@ -5212,7 +5228,7 @@ async function testModels() {
   ok('it is asked to think first, and with no effort set it is left at its own default',
     kinds.every(([n]) => JSON.stringify(after[n].body.thinking) === '{"type":"adaptive"}' && !('output_config' in after[n].body)));
   ok('it has room for the thinking and for the longer token count',
-    kinds.every(([n]) => after[n].body.max_tokens >= before[n].body.max_tokens * 1.3 + 6000) && after.note.body.max_tokens >= 16000 * 1.3 + 16000,
+    kinds.every(([n]) => after[n].body.max_tokens >= before[n].body.max_tokens * 1.3 + 6000) && after.note.body.max_tokens >= 24000 * 1.3 + 16000,
     JSON.stringify(kinds.map(([n]) => after[n].body.max_tokens)));
   ok('the instructions and the transcript are word for word the same on both',
     kinds.every(([n]) => after[n].body.system === before[n].body.system && JSON.stringify(after[n].body.messages) === JSON.stringify(before[n].body.messages)));

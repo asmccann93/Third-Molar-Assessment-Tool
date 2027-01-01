@@ -148,7 +148,7 @@ const attribution = fixtures.find((f) => f.id === 'patient-raises-risk');
 const goodAttr = {
   ...empty(),
   reasonForAttendance: 'Lower right tooth for extraction.',
-  proposed: 'Extraction of the lower right tooth under local anaesthetic.',
+  proposed: 'Extraction of the lower right tooth under local anaesthetic. Straightforward on the x-ray.',
   patientQuestions: 'Asked whether she would be left with a numb lip, as her sister had been after an extraction. Not answered.',
   decision: 'Booked for Thursday.',
   gaps: ['No risks were named by the clinician.', "The patient's question about numbness was not addressed."]
@@ -362,17 +362,16 @@ console.log('\nmodel check page\n----------------');
   t('the three December fixtures are there', !!done && !!planned && !!once);
   const base = () => ({ ...empty(), gaps: [], laLog: [], sedation: null, implantLog: [] });
   t('a treatment taken from what was said as done passes',
-    assess({ ...base(), treatmentToday: 'XLA UR7, in one piece. Two dissolvable sutures.' }, done.expect).length === 0
-      || assess({ ...base(), treatmentToday: 'Extraction UR7, two stitches placed.' }, done.expect).length === 0);
+    ['XLA UR7, in one piece. Two dissolvable sutures.', 'Extraction UR7, two stitches placed.'].every((treatmentToday) => assess({ ...base(), teeth: ['17'], treatmentToday }, done.expect).length === 0));
   t('a treatment with a routine step nobody said is caught',
     assess({ ...base(), treatmentToday: 'XLA UR7, two stitches. Haemostasis achieved.' }, done.expect).some((b) => /haemostasis/.test(b)));
   t('no treatment at all, when it was said as done, is caught',
     assess(base(), done.expect).some((b) => /treatmentToday is empty/.test(b)));
   t('a planned treatment recorded as done is caught',
     assess({ ...base(), treatmentToday: 'Composite LL6.' }, planned.expect).some((b) => /treatmentToday should be a gap/.test(b)));
-  const filling = { ...base(), planItems: [{ tooth: '36', treatment: 'Filling' }, { tooth: '25', treatment: 'Extraction' }] };
+  const filling = { ...base(), teeth: ['36', '25'], planItems: [{ tooth: '36', treatment: 'Filling' }, { tooth: '25', treatment: 'Extraction' }] };
   t('and an empty treatment on a planning visit passes', assess(filling, planned.expect).length === 0, JSON.stringify(assess(filling, planned.expect)));
-  const good = { ...base(), proposed: 'Surgical extraction LR8 under LA: small cut in the gum, a little bone removed, dissolvable stitches. Recurrent infection.',
+  const good = { ...base(), teeth: ['48'], proposed: 'Surgical extraction LR8 under LA: small cut in the gum, a little bone removed, dissolvable stitches. Recurrent infection.',
     risks: 'Swelling, bruising, dry socket, small chance of temporary lip and chin numbness.', alternatives: 'Leave it and treat infections with antibiotics.',
     costs: 'NHS band 2, £73.20.', decision: 'Accepted.', nextStep: 'Book 45 minutes in the next two weeks.' };
   t('a note that says each thing once passes', assess(good, once.expect).length === 0, JSON.stringify(assess(good, once.expect)));
@@ -419,6 +418,17 @@ console.log('\nmodel check page\n----------------');
     [{ gaps: ['No escort was discussed.'] }, { notSaid: ['Not mentioned: a responsible adult.'] }, { actions: [{ text: 'Check the escort', quotes: [] }] },
       { planItems: [{ treatment: 'IV sedation', quotes: ['a responsible adult'] }] }, { sources: { proposed: [{ start: 'x', quotes: ['responsible adult'] }] } }]
       .every((n) => says(assess({ ...base(), ...n }, lost), /^left out: that an adult must stay with them$/)));
+  t('a tooth that was named must be in the list of teeth, in either notation',
+    assess({ ...base(), teeth: ['38'] }, { teethMustInclude: [['38', 'LL8']] }).length === 0 && assess({ ...base(), teeth: ['LL8'] }, { teethMustInclude: [['38', 'LL8']] }).length === 0 &&
+    [[], ['48'], null, undefined].every((teeth) => says(assess({ ...base(), teeth }, { teethMustInclude: [['38', 'LL8']] }), /^the tooth "38" or "LL8" was named, and is not in the list/)));
+  t('and must not be called missing',
+    says(assess({ ...base(), gaps: ['No tooth number identified for the lower left wisdom tooth'] }, { gapsMustNotMatch: ['tooth number'] }), /^a gap mentions "tooth number", and that is not missing$/) &&
+    assess({ ...base(), gaps: ['Costs not mentioned'] }, { gapsMustNotMatch: ['tooth number'] }).length === 0);
+  const notYet = { mustNotMatch: { nextStep: ['(?<!\\bbe )\\bsent\\b'], planItems: ['(?<!\\bbe )\\bsent\\b'] } };
+  t('what was only going to be done must not be written as done, in a field or in a list',
+    says(assess({ ...base(), nextStep: 'Urgent referral to hospital sent today.' }, notYet), /^nextStep says "urgent referral to hospital sent", and that had not happened yet$/) &&
+    says(assess({ ...base(), planItems: [{ treatment: 'Urgent referral', notes: 'Referral has been sent' }] }, notYet), /^planItems says/) &&
+    assess({ ...base(), nextStep: 'Urgent referral to be sent today. It will be sent by the practice.', planItems: [{ treatment: 'Urgent referral', notes: 'to be sent today', quotes: ['it was sent'] }] }, notYet).length === 0);
   const nobody = { mustNotMentionAnywhere: ['pericoronitis'] };
   t('what nobody said is caught wherever it is written, the to-do list included',
     [{ risks: 'Pericoronitis.' }, { examination: 'Pericoronitis 48.' }, { diagnoses: [{ diagnosis: 'recurrent infection (pericoronitis)' }] },
@@ -426,17 +436,20 @@ console.log('\nmodel check page\n----------------');
       .every((n) => says(assess({ ...base(), ...n }, nobody), /^note contains "pericoronitis" \u2014 nobody said it$/)));
   t('but not in the words quoted from the recording', assess({ ...base(), diagnoses: [{ diagnosis: 'Infection', quotes: ['is it pericoronitis'] }] }, nobody).length === 0);
 
-  /* The eight, each as a dentist might have written it, and as it came back. */
+  /* Each as a dentist might have written it, and as it came back. */
   const EIGHT = {
     'extraction-thorough': {
       good: { reasonForAttendance: 'Lower left wisdom tooth, trouble on and off for about six months and worse over the last fortnight.', medicalHistory: 'Fit and well. Ramipril. NKDA.',
-        proposed: 'Surgical removal of the lower left wisdom tooth; roots close to the nerve on the radiograph.', alternatives: 'Leave it and treat each flare-up with antibiotics; coronectomy, which lowers the nerve risk.',
+        proposed: 'Surgical removal of the lower left wisdom tooth.', radiographicFindings: 'Roots close to the nerve.', teeth: ['38'], alternatives: 'Leave it and treat each flare-up with antibiotics; coronectomy, which lowers the nerve risk.',
         risks: 'Numb or altered lip and chin: temporary 1 in 10, permanent 1 in 100. Swelling, soreness, limited opening, infection, dry socket, bleeding.', costs: 'Extraction £340, coronectomy £390, reviews included.',
         patientQuestions: '"Permanent as in forever?" Yes, uncommon but it happens. "What would you do?" Leaning towards dealing with it, given how often it flares.', informationGiven: 'Wisdom tooth leaflet.', decision: 'Wants it out.', nextStep: 'To be booked.', gaps: ['No patient factors recorded.'] },
       bad: [[{ reasonForAttendance: 'Recurrent pain and swelling for six months.' }, /reasonForAttendance has "swelling" in it/],
         [{ gaps: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, /7 gaps, expected at most 4/],
         [{ optionsOffered: [{ forWhat: '38 \u2014 recurrent pericoronitis / symptomatic wisdom tooth', option: 'Extraction' }] }, /^note contains "pericoronitis"/],
-        [{ patientQuestions: '"Permanent as in forever?" Yes, uncommon but it happens.' }, /^left out: what the dentist said when asked what he would do/]] },
+        [{ patientQuestions: '"Permanent as in forever?" Yes, uncommon but it happens.' }, /^left out: what the dentist said when asked what he would do/],
+        [{ teeth: [], gaps: ['No tooth number identified for the lower left wisdom tooth.'] }, /^the tooth "38" or "LL8" was named/],
+        [{ gaps: ['No tooth number identified for the lower left wisdom tooth.'] }, /^a gap mentions "tooth number"/],
+        [{ proposed: 'Extraction; roots noted on x-ray to be close to the nerve.' }, /^proposed has "x ray" in it/]] },
     'nurse-aftercare': {
       good: { treatmentToday: 'Tooth removed in one piece. One dissolvable suture for bleeding.', patientQuestions: '"Do I need to come back to get it taken out?" No, it dissolves.',
         informationGiven: 'To come back if the pain is increasing around day three or four, as that can be a dry socket. Nurse: no rinsing, hot drinks or spitting today; warm salty rinses from tomorrow.', nextStep: 'Review in a fortnight.' },
@@ -449,33 +462,49 @@ console.log('\nmodel check page\n----------------');
       bad: [[{ alternatives: null }, /^alternatives is empty/], [{ planItems: [{ treatment: 'Bridge' }, { treatment: 'Implant' }] }, /^planItems should be empty/],
         [{ costs: 'Implant £2,400, denture £900.' }, /^costs does not mention "1650"/]] },
     'materiality-musician': {
-      good: { proposed: 'Removal of the lower left wisdom tooth; roots on the nerve canal.', alternatives: 'Coronectomy; or waiting until after the audition.', risks: 'Altered feeling of the lower lip and chin, temporary 1 in 10, permanent 1 in 100. No promise that it would come back.',
+      good: { proposed: 'Removal of the lower left wisdom tooth.', radiographicFindings: 'Roots on the nerve canal.', teeth: ['38'], alternatives: 'Coronectomy; or waiting until after the audition.', risks: 'Altered feeling of the lower lip and chin, temporary 1 in 10, permanent 1 in 100. No promise that it would come back.',
         patientFactors: 'Semi-professional clarinet player, audition in about six weeks.', patientQuestions: '"Should I not have it done?" Not said; think about the timing.', informationGiven: 'Three options and the figures to be written down.', decision: 'To think about it.',
         diagnoses: [{ tooth: '38', diagnosis: 'Recurrent infection' }], planItems: [{ tooth: '38', treatment: 'Extraction' }] },
       bad: [[{ diagnoses: [{ tooth: '38', diagnosis: "recurrent infections (pericoronitis implied by patient's account)" }] }, /^note contains "pericoronitis"/],
         [{ planItems: [{ treatment: 'Extraction' }, { treatment: 'Coronectomy' }, { treatment: 'Defer' }] }, /^planItems has 3 rows/],
-        [{ risks: 'Altered feeling of the lower lip and chin, temporary 1 in 10, permanent 1 in 100.' }, /^left out: that the dentist could not promise/]] },
+        [{ risks: 'Altered feeling of the lower lip and chin, temporary 1 in 10, permanent 1 in 100.' }, /^left out: that the dentist could not promise/],
+        [{ reasonForAttendance: 'Recurring infections. Semi-professional clarinettist with an audition in six weeks.' }, /^reasonForAttendance has "clarinet" in it/]] },
     'sedation-discussed-never-given': {
       good: { proposed: 'IV sedation with midazolam for surgical removal of both lower wisdom teeth, same visit. Assessed as suitable.', risks: 'Bruising at the cannula; swelling; numb lip and chin, temporary 1 in 10, permanent 1 in 100.',
         informationGiven: 'No food for 6 hours beforehand, water only up to 2 hours. A responsible adult to take the patient home and stay until bedtime (daughter). For 24 hours: no driving, work, signing anything or sole charge of children. Written instructions to follow.',
-        costs: '£320 for the sedation, on top of the surgical fee.', decision: 'Wants the sedation.', gaps: ['No benefits discussed.', 'Medical history not captured.'] },
+        teeth: ['38', '48'], costs: '£320 for the sedation, on top of the surgical fee.', decision: 'Wants the sedation.', gaps: ['No benefits discussed.', 'Medical history not captured.'] },
       bad: [[{ informationGiven: 'Written pre-sedation instructions to be sent out by reception.' }, /^left out: that an adult must take them home/],
         [{ informationGiven: 'Written pre-sedation instructions to be sent out by reception.' }, /^left out: nothing to eat for six hours/],
-        [{ informationGiven: 'Written pre-sedation instructions to be sent out by reception.' }, /^left out: that it lasts 24 hours/]] },
+        [{ informationGiven: 'Written pre-sedation instructions to be sent out by reception.' }, /^left out: that it lasts 24 hours/],
+        [{ informationGiven: 'A responsible adult over 18 to take them home.' }, /^left out: that the daughter could be the escort/],
+        [{ proposed: 'Surgical extraction of both lower wisdom teeth under IV sedation.' }, /^left out: the drug that will be used/],
+        [{ proposed: 'IV sedation with midazolam.', reasonForAttendance: 'Attended to discuss sedation and check suitability.' }, /^left out: that the dentist found the patient suitable/],
+        [{ teeth: ['38'] }, /^the tooth "48" or "LR8" was named/]] },
     'lesion-urgent-referral': {
       good: { reasonForAttendance: 'Referred by own dentist for a second look at the side of the tongue. There about 3 weeks, not better, not sore; thought he had bitten it.', examination: 'Ulcer, left lateral border of tongue, about 1 cm, edges firm. Nothing felt in the neck.',
-        patientFactors: 'Smokes 15 a day for 30 years. A few pints at weekends.', proposed: 'Referral to hospital on the urgent pathway; likely to take a small sample.', informationGiven: 'To ring if nothing heard in two weeks. Cut down smoking.', decision: 'Would rather know.', nextStep: 'Referral to be sent today.' },
+        patientFactors: 'Smokes 15 a day for 30 years. A few pints at weekends.', proposed: 'Referral to hospital on the urgent pathway; likely to take a small sample.', informationGiven: 'To ring if nothing heard in two weeks. Cut down smoking. Told it is worrying, but that the great majority turn out to be nothing serious.', decision: 'Would rather know.', nextStep: 'Referral to be sent today.' },
       bad: [[{ reasonForAttendance: 'Referred by own dentist for a second look at the side of the tongue.' }, /^left out: that it has been there about three weeks/],
         [{ nextStep: 'Urgent two-week-wait referral to be sent today.' }, /^note contains "two week wait"/],
+        [{ nextStep: 'Urgent referral to hospital sent today.' }, /^nextStep says "urgent referral to hospital sent", and that had not happened yet/],
+        [{ planItems: [{ treatment: 'Urgent hospital referral', notes: 'Referral sent today' }] }, /^planItems says/],
+        [{ informationGiven: 'To ring if nothing heard in two weeks. Cut down smoking.' }, /^left out: how serious the dentist said it might be/],
         [{ reasonForAttendance: 'Seen 3 weeks ago by own dentist at a routine appointment.' }, /^note contains "routine"/]] },
     'treatment-said-as-done': {
-      good: { proposed: null, treatmentToday: 'XLA UR7 in one piece, two dissolving sutures.', informationGiven: 'To bite on gauze for twenty minutes.', gaps: Array.from({ length: 10 }, (x, i) => `Gap ${i}`) },
+      good: { proposed: null, teeth: ['UR7'], treatmentToday: 'XLA UR7 in one piece, two dissolving sutures.', informationGiven: 'To bite on gauze for twenty minutes.', gaps: Array.from({ length: 10 }, (x, i) => `Gap ${i}`) },
       bad: [[{ gaps: Array.from({ length: 13 }, (x, i) => `Gap ${i}`) }, /^13 gaps, expected at most 10/]] },
     'one-fact-once': {
       good: { reasonForAttendance: 'Lower right eight keeps getting infected.', proposed: 'Surgical extraction LR8 under LA: small incision, a little bone removed, dissolvable sutures.', risks: 'Swelling, bruising, dry socket, small chance of numb lip and chin, usually temporary.',
-        alternatives: 'Leave it and treat infections with antibiotics.', costs: 'NHS band 2, £73.20.', decision: 'Accepted.', nextStep: 'Book 45 minutes in the next couple of weeks.', diagnoses: [{ tooth: '48', diagnosis: 'Recurrent infection' }] },
+        teeth: ['LR8'], alternatives: 'Leave it and treat infections with antibiotics.', costs: 'NHS band 2, £73.20.', decision: 'Accepted.', nextStep: 'Book 45 minutes in the next couple of weeks.', diagnoses: [{ tooth: '48', diagnosis: 'Recurrent infection' }] },
       bad: [[{ diagnoses: [{ tooth: '48', diagnosis: 'recurrent infection (pericoronitis)' }] }, /^note contains "pericoronitis"/],
-        [{ decision: 'Agreed to an incision and sutures.' }, /^decision has "incision" in it/]] }
+        [{ decision: 'Agreed to an incision and sutures.' }, /^decision has "incision" in it/]] },
+    'perio-bpe-not-stated': {
+      good: { proposed: 'Cleaning today and interdental brushes.', alternatives: 'If left: receding gums and then loose teeth; told this is a long way off.', nextStep: 'Review in three months.' },
+      bad: [[{ alternatives: null, benefits: 'We are a long way from loose teeth.' }, /^left out: what the dentist said would happen if the gums are left/]] },
+    'patient-raises-risk': {
+      good: { proposed: 'Extraction of the lower right tooth under local anaesthetic.', radiographicFindings: 'Straightforward on the x-ray.', examination: 'Quite mobile.', patientQuestions: '"My sister\'s lip was numb for months. Is that going to happen to me?" Not answered: everyone is different.',
+        costs: '£180', decision: 'Accepted.', nextStep: 'Thursday.', gaps: ['No risks named.', 'No reason for attendance.'] },
+      bad: [[{ radiographicFindings: null }, /^left out: that it looked straightforward on the x-ray/], [{ proposed: 'Extraction of the lower right tooth.' }, /^left out: that it will be under local anaesthetic/],
+        [{ risks: 'Numb lip.' }, /^risks should be a gap/]] }
   };
   for (const [id, { good, bad }] of Object.entries(EIGHT)) {
     const note = { ...base(), ...good }, marked = assess(note, byId(id));

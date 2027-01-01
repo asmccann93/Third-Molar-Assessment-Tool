@@ -370,11 +370,14 @@ export default async function handler(req, res) {
     const payload = {
       anthropic_version: 'bedrock-2023-05-31',
       // Raised from 4096 when the checklist, dictated fields and implant log
-      // were added to the response shape, and from 8192 to 16000 on
-      // 21 September 2026 for long consultations on the Full length. A
-      // truncated draft is thrown away whole, so the headroom is worth more
-      // than the tokens: they are only spent when the note is that long.
-      max_tokens: 16000,
+      // were added to the response shape, from 8192 to 16000 on 21 September
+      // 2026 for long consultations on the Full length, and to 24000 on
+      // 1 January 2027, when the longest test conversation was cut off at 16000.
+      // A truncated draft is thrown away whole, so the headroom is worth more
+      // than the tokens: they are only spent when the note is that long. At
+      // about 117 tokens a second, 24000 is some 205 s of the 300 there are:
+      // there is no room for more without lowering RETRY_CUTOFF_MS again.
+      max_tokens: 24000,
       temperature: 0,
       system: buildSystemPrompt(consultType, length, style),
       messages: [{ role: 'user', content: buildUserMessage(transcript, pauses, roles, { parts: partCount }) }]
@@ -743,11 +746,11 @@ async function invokeModel(payload, creds, arrivedAt = Date.now(), model = LIVE)
   // But only while there is time for the retry to finish. A long draft that
   // failed at 250 s used to be retried anyway; the function was stopped at
   // 300 s, and the page got a bare 504 with no JSON in place of the real error.
-  // After RETRY_CUTOFF_MS the first failure is reported as it is: a full draft
-  // can take a couple of minutes, and 120 s plus a wait still leaves that.
+  // After RETRY_CUTOFF_MS the first failure is reported as it is: the longest
+  // draft takes about 205 s, and 80 s plus a wait still leaves that.
   const RETRY = new Set([429, 500, 502, 503, 504]);
   const waits = [2000, 6000];
-  const RETRY_CUTOFF_MS = 120_000;
+  const RETRY_CUTOFF_MS = 80_000;
   const timeToRetry = (attempt) =>
     attempt < waits.length && Date.now() - arrivedAt + waits[attempt] <= RETRY_CUTOFF_MS;
   let r;
