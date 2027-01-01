@@ -1,0 +1,26 @@
+name: What GitHub calls this project
+
+# Temporary, on a branch of its own, and deleted after one run. AWS will let GitHub in by
+# the name GitHub signs for this project (aws/template.yaml). This prints that name, and
+# never the signed note it comes in.
+
+on:
+  push:
+    branches: [check-github-identity]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print the name
+        run: |
+          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | node -e '
+            let t = ""; process.stdin.on("data", (d) => t += d).on("end", () => {
+              const c = JSON.parse(Buffer.from(JSON.parse(t).value.split(".")[1], "base64url"));
+              for (const k of ["iss", "aud", "sub", "ref", "repository", "repository_id", "repository_owner_id"]) console.log(k + " = " + c[k]);
+            });'
