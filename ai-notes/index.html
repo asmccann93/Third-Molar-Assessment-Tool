@@ -656,6 +656,8 @@ th.row-del-h { width: 2em; }
 .gaps li { margin-bottom: 6px; color: var(--warn-ink); font-size: .9375rem; }
 .gaps.clear { border-color: var(--line); background: var(--surface); }
 .gaps.clear h2, .gaps.clear p.lead { color: var(--ink-muted); }
+#leftout li { color: var(--ink); }
+#leftout .src-toggle { margin-top: 8px; }
 
 /* ---- sources (27 Sep 2026) ---- */
 .src { margin-top: 6px; }
@@ -1264,6 +1266,16 @@ label.pmpr input { margin-top: 4px; }
       <ul id="sourcecheck-list"></ul>
     </div>
 
+    <!-- The same check the other way round: in the recording, and not in the
+         note. What is wrong in a draft is easy to see, and what is missing from
+         it is not. -->
+    <div class="gaps clear hidden print-none" id="leftout">
+      <h2 id="leftout-title">Said, but not in this draft</h2>
+      <p class="lead" id="leftout-lead"></p>
+      <ul id="leftout-list"></ul>
+      <button type="button" class="src-toggle" id="leftout-more" aria-expanded="false" aria-controls="leftout-list"></button>
+    </div>
+
     <div class="card">
       <div class="draft-head">
         <h2 id="draft-heading">Draft note</h2>
@@ -1505,7 +1517,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2027-01-01.3';
+  var BUILD = '2027-01-01.4';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -8700,6 +8712,7 @@ label.pmpr input { margin-top: 4px; }
   }
 
   function renderSources() {
+    renderLeftOut();
     var box = $('sourcecheck'), list = $('sourcecheck-list');
     list.textContent = '';
     [].forEach.call(document.querySelectorAll('#fields .src'), function (el) { el.remove(); });
@@ -8822,6 +8835,164 @@ label.pmpr input { margin-top: 4px; }
         'Matched is not the same as right: still read it through.';
     }
   }
+
+  /* ---- said, but not in the draft (1 January 2027) ----
+     Every model check that day lost something, and never the same thing twice: the
+     escort and the fasting, then the name of the drug, then "no numbness". Asking the
+     AI harder moved the hole and did not close it. So each sentence of the recording is
+     looked for in the note as it stands, by rule and with no AI, and the ones that are
+     not there are listed in the words that were said. On those three checks it listed
+     about one sentence in five, and every loss that had been found by reading.
+
+     It says nothing about the draft being right. A line leaves as soon as the note holds
+     it, whoever wrote it there. */
+  var NUMBER_ONES = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+    fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+  var NUMBER_TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+
+  // "Three hundred and forty" is 340 and "forty-five" is 45: people say words, and a
+  // note is written in figures.
+  function figures(words) {
+    var out = [], i = 0;
+    function small() {
+      var v;
+      if (NUMBER_TENS.hasOwnProperty(words[i])) {
+        v = NUMBER_TENS[words[i++]];
+        if (NUMBER_ONES.hasOwnProperty(words[i]) && NUMBER_ONES[words[i]] < 10) v += NUMBER_ONES[words[i++]];
+        return v;
+      }
+      return NUMBER_ONES.hasOwnProperty(words[i]) ? NUMBER_ONES[words[i++]] : null;
+    }
+    while (i < words.length) {
+      var n, more, at;
+      if (words[i] === 'a' && (words[i + 1] === 'hundred' || words[i + 1] === 'thousand')) { i++; n = 1; } else n = small();
+      if (n === null) { out.push(words[i++]); continue; }
+      if (words[i] === 'thousand') {
+        i++; n *= 1000; more = small();
+        if (more !== null) { if (words[i] === 'hundred') { i++; more *= 100; } n += more; }
+      } else if (words[i] === 'hundred') { i++; n *= 100; }
+      if (n >= 100 && words[i] === 'and') { at = i++; more = small(); if (more === null) i = at; else n += more; }
+      out.push(String(n));
+    }
+    return out;
+  }
+
+  // Words that are in every conversation and say nothing about this one.
+  var EMPTY_WORDS = {};
+  ('a about above actually after again ah all also although always am an and another any anybody anyone anything anyway are arent as at away back be because been before being bit both but by call called came can cant check come coming could couldnt ' +
+   'did didnt do does doesnt doing done dont each either else er erm even ever every everyone everything fine first for from get gets getting give given go goes going gone gonna good got great had hadnt happen happened happens has hasnt have havent having he hell hello her here hers hes ' +
+   'hi him his how i id if ill im in into is isnt it its itll ive just keep kind know let lets like little lot lots lovely made make makes making matter maybe me mean might mine mm more most much must my need needs never next nice no nobody not nothing now number numbers ' +
+   'of off oh ok okay on once one ones only or other our ours out over own part people perfect perhaps please point pre probably put quite rather really right said same say see seem shall she shes should shouldnt small so some somebody someone something sorry sort still such sure ' +
+   'take talk tell than thank thanks that thatll thats the their them then there theres these they theyll theyre theyve thing things think this those though thought through to today together told too try two under until up us use used using usually very ' +
+   'want wanted wants was wasnt way we well went were werent weve what whatever whats when where whether which while who whole whos why will with without wont word would wouldnt yeah yep yes yet you youd youll your youre yours youve').split(' ')
+    .forEach(function (w) { EMPTY_WORDS[w] = true; });
+
+  // "Extraction", "extracted" and "extractions" count as one word, and so do a few
+  // that a note says differently from a person.
+  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xray: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ' };
+  function wordKey(w) {
+    if (/^\d+$/.test(w)) return w;
+    for (var s = w, i = 0; i < 2; i++) {
+      s = s.replace(/(?:ations?|ness|ings?|ions?|ies|ied|ical|ics?|ines?|ers?|ed|es|ly|s|e|y)$/, function (m) { return s.length - m.length >= 3 ? '' : m; });
+    }
+    return SAME_WORD[s] || s;
+  }
+  function meaningOf(text) {
+    var seen = {}, out = [];
+    figures(normText(String(text || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').split(' ').filter(Boolean)).forEach(function (w) {
+      if (EMPTY_WORDS[w] || (w.length < 3 && !/^\d+$/.test(w))) return;
+      var k = wordKey(w);
+      if (!seen[k]) { seen[k] = true; out.push(k); }
+    });
+    return out;
+  }
+
+  // Everything the note says, in every box and every row, as it stands now.
+  function noteWords() {
+    var out = [];
+    (function walk(v, k) {
+      if (v === null || v === undefined || /^(?:quotes|source|sources|named|gaps|questions|notSaid|actions|speakers|speakerConfidence|notApplicable|checklistDraft|sedationDraft)$/.test(k)) return;
+      if (Array.isArray(v)) { v.forEach(function (x) { walk(x, k); }); return; }
+      if (typeof v === 'object') { Object.keys(v).forEach(function (kk) { walk(v[kk], kk); }); return; }
+      if (typeof v !== 'boolean') out.push(String(v));
+    })(S.note, '');
+    return meaningOf(out.join(' . '));
+  }
+
+  /* What is worth a look before the rest: a figure, an instruction or a warning, a
+     medicine, a symptom, a finding, who is with them, how serious it is. Only the order
+     turns on it. Nothing is ever hidden without saying how many there are. */
+  var LOOK_WORDS = new RegExp('\\b(?:\\d+|must|have to|needs? to|should(?:nt)?|cant|cannot|dont|do not|shouldnt|never|avoid|stop|without|only|nothing to|no more|' +
+    '(?:come|came|coming) back|ring|phone|call|hospital|a e|urgent\\w*|emergency|' +
+    'hours|days|weeks|months|years|(?:an?|each|every|next|last|the same|rest of the) (?:hour|day|week|month|year)|overnight|tonight|tomorrow|' +
+    'allerg\\w*|tablets?|medic\\w*|antibiotics?|painkillers?|sedat\\w*|an?esthet\\w*|anaesthet\\w*|injection|cannula|drug|\\w+(?:zolam|cillin|mycin|azole|caine|profen|amol|statin|arin|xaban|pril)|' +
+    'numb\\w*|nerve|feeling|tingl\\w*|bleed\\w*|blood|infect\\w*|swell\\w*|swollen|swallow\\w*|breath\\w*|pain\\w*|sore\\w*|ach(?:e|es|ing)|hurts?|ulcer\\w*|lump|fractur\\w*|crack\\w*|sinus|socket|risks?|scar\\w*|taste|' +
+    'x rays?|xrays?|scan|bone|roots?|plaque|pockets?|decay|reced\\w*|loose|' +
+    'suitable|straightforward|difficult|worr\\w*|serious|cancer|biopsy|sample|refer\\w*|' +
+    'daughter|son|wife|husband|partner|mum|mother|dad|father|sister|brother|carer|friend|' +
+    'heart|stroke|pregnan\\w*|diabet\\w*|asthma|epilep\\w*|liver|kidneys?|smok\\w*|vap\\w*|alcohol|drink\\w*|pints?|units)\\b', 'g');
+  var ABOUT_TALKING = /\bi (?:need|have|want|ve got) to (?:\w+ )?(?:tell|talk|ask|say|go|find|know|look)\b|\bgive me\b|\blet me (?:have a )?(?:look|see|find)\b/;
+
+  var LEFTOUT_ENOUGH = 0.6;    // of a sentence's own words, somewhere in the note
+  var LEFTOUT_SHOWN = 6;       // how many are on show before the button
+
+  function leftOut() {
+    if (!S.note || !FIELDS.concat(DICTATED_FIELDS).some(function (f) { return hasText(S.note[f[0]]); })) return [];
+    var held = {}, often = {}, all = [];
+    noteWords().forEach(function (w) { held[w] = true; });
+    recordedTurns().forEach(function (t) {
+      sentencesOf(t.text).forEach(function (text) {
+        var own = meaningOf(text);
+        own.forEach(function (w) { often[w] = (often[w] || 0) + 1; });
+        all.push({ text: text, turn: t, own: own });
+      });
+    });
+    return all.filter(function (x) {
+      if (!x.own.length || normText(x.text).split(' ').length < 3) return false;
+      // Scores being called out are in the grid.
+      if (S.note.bpe && /^(?:upper|lower) (?:right|left|anterior|front|middle) (?:is )?(?:a )?(?:zero|nought|one|two|three|four|[0-4]|x|star| )+$/.test(normText(x.text))) return false;
+      // A word said once carries more than one said all through: "bleeding gums become
+      // receding gums" is not in a note that says only that the gums bleed.
+      var of = 0, found = 0;
+      x.own.forEach(function (w) { var k = 1 / often[w]; of += k; if (held[w]) found += k; });
+      x.lost = of - found;
+      return found / of < LEFTOUT_ENOUGH;
+    }).map(function (x) {
+      var n = figures(normText(x.text).split(' ')).join(' ');
+      x.look = ABOUT_TALKING.test(n) ? 0 : (n.match(LOOK_WORDS) || []).length;
+      return x;
+    });
+  }
+
+  var leftOutOpen = false;
+  function renderLeftOut() {
+    var box = $('leftout'), list = $('leftout-list'), more = $('leftout-more');
+    list.textContent = '';
+    var lines = leftOut();
+    box.classList.toggle('hidden', !lines.length);
+    if (!lines.length) return;
+    var look = lines.filter(function (x) { return x.look; });
+    // A long appointment can have more than fit: the ones with most in them that the
+    // note has not got, and then in the order they were said.
+    var show = look.slice().sort(function (a, b) { return b.look + b.lost - a.look - a.lost; }).slice(0, LEFTOUT_SHOWN);
+    var rest = lines.length - show.length;
+    $('leftout-title').textContent = 'Said, but not in this draft' + (look.length ? ' \u2014 ' + look.length + ' to look at' : '');
+    $('leftout-lead').textContent = !look.length ? 'None of these looked important. That goes by matching words, so read them if you are not sure.'
+      : 'Nothing in the draft seems to hold ' + (look.length === 1 ? 'this. Add it if it matters.' : 'these. Add any that matter.') +
+        (look.length > show.length && !leftOutOpen ? ' The ' + show.length + ' with most in them are shown first.' : '');
+    lines.filter(function (x) { return leftOutOpen || show.indexOf(x) !== -1; }).forEach(function (x) {
+      var li = document.createElement('li');
+      var who = document.createElement('b');
+      who.textContent = x.turn.who + (x.turn.when === 'after' ? ' (dictated)' : '') + (S.parts.length > 1 ? ', recording ' + (x.turn.part + 1) : '') + ': ';
+      li.appendChild(who);
+      li.appendChild(document.createTextNode('\u201c' + x.text + '\u201d'));
+      list.appendChild(li);
+    });
+    more.classList.toggle('hidden', !rest);
+    more.textContent = leftOutOpen ? 'Show fewer' : look.length ? 'Show the other ' + rest : 'Show ' + (rest === 1 ? 'the sentence' : 'the ' + rest + ' sentences') + ' not used';
+    more.setAttribute('aria-expanded', leftOutOpen ? 'true' : 'false');
+  }
+  $('leftout-more').addEventListener('click', function () { resetIdle(); leftOutOpen = !leftOutOpen; renderLeftOut(); });
 
   function scheduleSources() {
     clearTimeout(srcTimer);
@@ -9577,6 +9748,9 @@ label.pmpr input { margin-top: 4px; }
 
     $('ask-input').value = '';
     $('sourcecheck').classList.add('hidden');
+    $('leftout').classList.add('hidden');
+    $('leftout-list').textContent = '';
+    leftOutOpen = false;
     $('sourcecheck-list').textContent = '';
     /* The transcript panel holds the patient's words verbatim, so it is torn
        out of the DOM here with the rest of the note rather than merely hidden

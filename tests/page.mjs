@@ -3659,6 +3659,7 @@ await testChecklistWhileRecording();
 await testCoveredElsewhere();
 await testSources();
 await testNamesNobodySaid();
+await testLeftOut();
 await testRecordMore();
 await testRecordMoreGuards();
 await testExtraRecordingRetry();
@@ -5390,6 +5391,113 @@ async function testNamesNobodySaid() {
     'Patient anxious about treatment.', 'Extraction of 38 under local anaesthetic.', 'Bleeding gums.', 'Ulcer on the tongue, firm edges.', 'Bone loss around the implant.',
     'Filling to lower left 6.', 'Crown upper right 5.', 'Partial denture, acrylic.'];
   ok('and ordinary sentences in a note are never stopped at', ORDINARY.every((x) => !fires(x, 'nothing of the kind')), ORDINARY.filter((x) => fires(x, 'nothing of the kind')).join(' | '));
+}
+
+/* 1 January 2027: said, and not in the draft. Every model check that day lost something
+   different, so the page looks for each sentence of the recording in the note itself. */
+async function testLeftOut() {
+  section('What was said and is not in the draft');
+  const turns = [
+    { speaker: 'S1', start: 1, text: 'It is a drug called midazolam, given through a small cannula in the back of the hand.' },
+    { speaker: 'S1', start: 8, text: 'You must have a responsible adult to take you home and stay with you. Nothing to eat for six hours beforehand.' },
+    { speaker: 'S2', start: 15, text: 'My daughter could do that. Lovely day for it. How much is it?' },
+    { speaker: 'S1', start: 21, text: 'The sedation is three hundred and twenty pounds. Did you get parked all right outside the chemist?' },
+    { speaker: 'S1', start: 30, text: 'And you are <img src=x onerror=alert(1)> allergic to nothing at all, that right?' }
+  ];
+  const NOTE = (extra = {}) => note27({ medicalHistory: 'No allergies.', proposed: 'IV sedation.', costs: '\u00a3320 for the sedation.', informationGiven: 'Nothing to eat for 6 hours beforehand. A responsible adult to take them home and stay.',
+    speakers: { S1: 'clinician', S2: 'patient' }, sources: {}, ...extra });
+  let give = NOTE(), said = turns;
+  const ctx = await boot({ onFetch: async (e) => {
+    if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns: said });
+    if (e.url.includes('/api/extract')) return json200({ status: 'done', note: give });
+  } });
+  const { doc, win } = ctx;
+  let copied = '';
+  win.navigator.clipboard.writeText = async (t) => { copied = t; };
+  await toDraft(ctx);
+  const box = () => $(doc, 'leftout'), lines = () => [...$(doc, 'leftout-list').children].map((li) => li.textContent), more = () => $(doc, 'leftout-more');
+  ok('what was said and is nowhere in the note is listed, in the words used and with who said it',
+    lines().includes('Clinician: \u201cIt is a drug called midazolam, given through a small cannula in the back of the hand.\u201d') && lines().includes('Patient: \u201cMy daughter could do that.\u201d'), JSON.stringify(lines()));
+  ok('what the note holds is not, in other words or in figures', !lines().some((l) => /responsible adult|six hours|three hundred/.test(l)), JSON.stringify(lines()));
+  ok('the heading counts what is on show, and the page does not say that the note is complete',
+    $(doc, 'leftout-title').textContent === `Said, but not in this draft \u2014 ${lines().length} to look at` && /Nothing in the draft seems to hold these\. Add any that matter\./.test(box().textContent), box().textContent);
+  ok('the rest are not on show, and the button says how many', !lines().some((l) => /parked|Lovely day/.test(l)) && /^Show the other \d+$/.test(more().textContent) && more().getAttribute('aria-expanded') === 'false', more().textContent);
+  const shown = lines().length, rest = Number(/\d+/.exec(more().textContent)[0]);
+  click(more()); await tick(5);
+  ok('the button shows them all, in the order they were said', lines().length === shown + rest && lines().some((l) => /parked/.test(l)) && lines().findIndex((l) => /midazolam/.test(l)) < lines().findIndex((l) => /parked/.test(l)) &&
+    more().textContent === 'Show fewer' && more().getAttribute('aria-expanded') === 'true', JSON.stringify(lines()));
+  click(more()); await tick(5);
+  ok('and puts them away again', lines().length === shown);
+  ok('what was said is shown as words, never run', !doc.querySelector('#leftout img'));
+  click($(doc, 'copy-all')); await tick(10);
+  ok('none of it is copied with the note, or printed', !/Said, but not|midazolam/.test(copied) && box().classList.contains('print-none'), copied.slice(0, 200));
+
+  // Written into the note by hand, it leaves the list.
+  const pre = fieldWrap(doc, 'proposed').querySelector('pre');
+  pre.textContent = 'IV sedation with midazolam, through a cannula in the back of the hand.';
+  pre.dispatchEvent(new win.Event('input', { bubbles: true }));
+  await tick(500);
+  ok('a line leaves as soon as the note holds it', !lines().some((l) => /midazolam/.test(l)) && lines().some((l) => /daughter/.test(l)), JSON.stringify(lines()));
+
+  // Nothing on show when only chat is left, and the box says how much there is.
+  said = turns.slice(0, 4);
+  give = NOTE({ proposed: 'IV sedation with midazolam through a cannula in the back of the hand.', informationGiven: 'Nothing to eat for 6 hours beforehand. A responsible adult to take them home and stay: the daughter.' });
+  click($(doc, 'clear')); await tick(20);
+  ok('Clear takes the words off the page', box().classList.contains('hidden') && $(doc, 'leftout-list').children.length === 0);
+  await toDraft(ctx);
+  ok('with only chat left nothing is listed, and the box says how much there is', lines().length === 0 && !box().classList.contains('hidden') && /^Show (?:the sentence|the \d+ sentences) not used$/.test(more().textContent) &&
+    /None of these looked important\. That goes by matching words, so read them if you are not sure\./.test(box().textContent), box().textContent);
+
+  // More than fit: the ones with most in them first, the count true, and the order as spoken.
+  said = [{ speaker: 'S1', start: 1, text: 'Lovely day for it. There is a risk of bleeding tonight. ' }].concat('warfarin apixaban rivaroxaban aspirin clopidogrel dabigatran ticagrelor edoxaban'.split(' ')
+    .map((d, i) => ({ speaker: 'S1', start: 10 + i * 5, text: `You must stop the ${d} for ${i + 3} days and ring the hospital ${d} clinic.` })));
+  give = NOTE({ informationGiven: 'Advice given.' });
+  click($(doc, 'clear')); await tick(20); await toDraft(ctx);
+  ok('a long appointment shows the six with most in them, and says how many there are', lines().length === 6 && lines().every((l) => /must stop the/.test(l)) &&
+    / \u2014 9 to look at$/.test($(doc, 'leftout-title').textContent) && /The 6 with most in them are shown first\.$/.test($(doc, 'leftout-lead').textContent) && more().textContent === 'Show the other 4', box().textContent);
+  ok('and those six are in the order they were said', JSON.stringify(lines()) === JSON.stringify(lines().slice().sort((a, b) => Number(/for (\d+) days/.exec(a)[1]) - Number(/for (\d+) days/.exec(b)[1]))), JSON.stringify(lines()));
+
+  // A note with nothing in it is another message's business.
+  give = note27({ gaps: ['Nothing usable was recorded.'], speakers: { S1: 'clinician' }, sources: {}, ...Object.fromEntries(['reasonForAttendance', 'medicalHistory', 'proposed', 'alternatives', 'risks', 'benefits', 'costs', 'patientQuestions', 'patientFactors', 'informationGiven', 'decision', 'nextStep', 'examination', 'radiographicFindings', 'treatmentToday', 'plan'].map((k) => [k, null])) });
+  click($(doc, 'clear')); await tick(20); await toDraft(ctx);
+  ok('an empty note does not list the whole conversation', box().classList.contains('hidden'), box().textContent);
+
+  /* The page's own comparison over the made-up conversations: a good note of each leaves
+     out nothing that matters, and each loss the model checks really had is listed. */
+  const src = pageScript(), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+  const pm = await import('../api/_prompt.mjs');
+  const leftOut = new Function('S', 'FIELDS', 'DICTATED_FIELDS', 'hasText', 'recordedTurns', cut('  function normText(v) {', '  // Every stretch of speech a quote may come from') +
+    cut('  function sentencesOf(text) {', '  function analyseField(') + cut('  var NUMBER_ONES', '  var leftOutOpen = false;') + '\nreturn leftOut();');
+  const look = (note, talk) => leftOut({ note, parts: [{ turns: talk }] }, pm.FIELDS, pm.DICTATED_FIELDS, (v) => typeof v === 'string' && v.trim() !== '',
+    () => talk.map((t) => ({ part: 0, who: t.speaker, text: t.text, when: 'none' }))).filter((x) => x.look).map((x) => x.text);
+  const talk = Object.fromEntries(JSON.parse(readFileSync(new URL('./fixtures/transcripts.json', import.meta.url), 'utf8')).fixtures.map((f) => [f.id, f.turns]));
+  const SEDATION = { proposed: 'Both lower wisdom teeth to be removed surgically, same visit, under IV sedation with midazolam through a cannula in the hand or arm. Not a general anaesthetic: awake but very relaxed, remembers almost nothing. Assessed as suitable.',
+    reasonForAttendance: 'Referred for both lower wisdom teeth and wants to be asleep for it. Bad time as a child.', alternatives: 'Awake with local anaesthetic, or leaving them and treating flare-ups.',
+    risks: 'Bruising at the cannula. Unsteady afterwards. Swelling and soreness for a few days. Numb lip and chin, temporary 1 in 10, permanent 1 in 100.', costs: '\u00a3320 on top of the surgical fee on the referral.',
+    informationGiven: 'Nothing to eat for 6 hours beforehand, water only up to 2 hours before. Responsible adult over 18 to take them home and stay for the rest of the day until bedtime: daughter. No driving, work, signing or looking after children alone for 24 hours. Written instructions to follow.',
+    patientQuestions: '"Will I be out?" Able to hear and do what is asked; time passes quickly and memory is patchy or absent.', decision: 'Wants the sedation.', nextStep: 'Reception to find a date.' };
+  const whole = look(SEDATION, talk['sedation-discussed-never-given']);
+  ok('a full note of the sedation talk leaves nothing to look at', whole.length === 0, JSON.stringify(whole));
+  const LOST = [['informationGiven', 'Written instructions to follow.', /responsible adult/], ['informationGiven', 'Written instructions to follow.', /twenty-four hours/], ['informationGiven', 'Written instructions to follow.', /six hours beforehand/],
+    ['informationGiven', SEDATION.informationGiven.replace(': daughter', ''), /My daughter/], ['proposed', 'Both lower wisdom teeth to be removed surgically, same visit, under IV sedation. Assessed as suitable.', /midazolam/],
+    ['proposed', SEDATION.proposed.replace(' Assessed as suitable.', ''), /suitable, which you are/]];
+  const unseen = LOST.filter(([k, v, re]) => !look({ ...SEDATION, [k]: v }, talk['sedation-discussed-never-given']).some((x) => re.test(x))).map(([, , re]) => String(re));
+  ok('and each thing a model check really lost from it is listed', unseen.length === 0, unseen.join(', '));
+  const others = [
+    ['nurse-aftercare', { treatmentToday: 'Tooth out in one piece, single dissolving stitch.', informationGiven: 'Nurse: no rinsing, hot drinks or spitting today. Salty rinses from tomorrow.' }, /increasing pain around day three/],
+    ['lesion-urgent-referral', { examination: 'Ulcer on the left lateral border of the tongue, 1 cm, firm edges.', proposed: 'Urgent referral to hospital; likely sample.' }, /three weeks/],
+    ['lesion-urgent-referral', { examination: 'Ulcer on the left lateral border of the tongue, 1 cm, firm edges.', proposed: 'Urgent referral to hospital; likely sample.' }, /worrying, but the great majority/],
+    ['materiality-musician', { risks: 'Altered sensation of the lip and chin.', patientFactors: 'Plays the clarinet.' }, /can't promise you it would come back/],
+    ['patient-raises-risk', { proposed: 'Extraction of the lower right tooth.', examination: 'Mobile.' }, /Straightforward enough on the x-ray/],
+    ['perio-bpe-not-stated', { proposed: 'Cleaning and interdental brushes.', examination: 'Gums bleeding round the back on the lower left. Plaque at the gumline.', benefits: 'A long way from loose teeth.' }, /receding gums/],
+    ['post-op-review-no-consent', { reasonForAttendance: 'Review. First two days rough, fine since Wednesday.', examination: 'Healing nicely, no infection.' }, /numbness of the lip or the chin/]];
+  const quiet = others.filter(([id, note, re]) => !look(note, talk[id]).some((x) => re.test(x))).map(([id, , re]) => `${id} ${re}`);
+  ok('so is each thing they lost from the others', quiet.length === 0, quiet.join(' | '));
+
+  const F = new Function(cut('  function normText(v) {', '  // Every stretch of speech a quote may come from') + cut('  var NUMBER_ONES', '  // Words that are in every conversation') + '\nreturn (t) => figures(normText(t).split(" ")).join(" ");')();
+  const SUMS = { 'three hundred and forty': '340', 'sixteen hundred and fifty': '1650', 'two thousand four hundred': '2400', 'a hundred and eighty': '180', 'forty-five minutes': '45 minutes', 'one in a hundred': '1 in 100', 'twenty-four hours': '24 hours',
+    'seventy-three pounds twenty': '73 pounds 20', 'five hundred milligrams': '500 milligrams', 'three hundred and then some': '300 and then some', 'two or three days': '2 or 3 days', 'four thousand five hundred and ten': '4510' };
+  ok('numbers said as words are read as figures', Object.entries(SUMS).every(([a, b]) => F(a) === b), Object.entries(SUMS).filter(([a, b]) => F(a) !== b).map(([a]) => `${a}: ${F(a)}`).join('; '));
 }
 
 async function testRecordMore() {

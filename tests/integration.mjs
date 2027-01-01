@@ -5163,8 +5163,25 @@ async function testNothingLostOrAdded() {
   ok('nothing usable recorded is one line, not ten', JSON.stringify(read({ gaps: [{ field: 'recording', text: 'Nothing usable was recorded.' }] }).gaps) === '["Nothing usable was recorded."]');
   ok('the old form, lines alone, is read as it was', JSON.stringify(read({ proposed: 'X', gaps: ['No risks discussed'] }).gaps) === '["No risks discussed"]');
 
-  // Which wording a check was run on.
   const X = await import('../aws/extract.mjs');
+  /* Through the server, whole: the warning is in the note that comes back, before anything
+     else in the list, wherever in the draft the number is. */
+  const fromServer = async (note) => {
+    process.env.AWS_ACCESS_KEY_ID = 'AKIAtest'; process.env.AWS_SECRET_ACCESS_KEY = 'secrettest'; process.env.AWS_REGION = 'eu-west-2';
+    stubFetch(async () => ({ status: 200, body: { content: [{ type: 'text', text: JSON.stringify({ ...blankNote, teeth: [], gaps: ['Costs were not discussed.'], ...note }) }], stop_reason: 'end_turn' } }));
+    const res = mockRes();
+    await X.default(mockReq({ body: { turns: talk.map((text, i) => ({ speaker: `S${i + 1}`, text, start: i * 9 })), consultType: 'extraction-surgery' } }), res);
+    return (res.body && res.body.note && res.body.note.gaps) || [`no note: ${JSON.stringify(res.body).slice(0, 200)}`];
+  };
+  const places = { 'the list of teeth': { teeth: ['37', '47'] }, 'a row of the plan': { planItems: [{ tooth: '37', treatment: 'Extraction' }] }, 'a row of the findings': { diagnoses: [{ tooth: '47', diagnosis: 'Impacted' }] },
+    'the words of a box': { proposed: 'Surgical removal of 37 under sedation.' } };
+  const quiet = [];
+  for (const [where, note] of Object.entries(places)) { const g = await fromServer(note); if (!/^Check the tooth: (?:37|47)/.test(g[0]) || !g.includes('Costs were not discussed.')) quiet.push(`${where}: ${JSON.stringify(g)}`); }
+  ok('a wrong number comes back from the server with the warning first, wherever in the draft it is', quiet.length === 0, quiet.join(' | '));
+  const right = await fromServer({ teeth: ['lower wisdom teeth'], proposed: 'Surgical removal of 38 and 48 under sedation.' });
+  ok('and the right ones come back with no warning', right.length > 0 && !right.some((g) => /Check the tooth|no note/.test(g)), JSON.stringify(right));
+
+  // Which wording a check was run on.
   ok('the instructions have an identity, the same for the same words', /^[0-9a-f]{8}$/.test(X.instructionsId()) && X.instructionsId() === X.instructionsId(), X.instructionsId());
 }
 
