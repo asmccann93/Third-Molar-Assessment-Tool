@@ -1505,7 +1505,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2027-01-01.1';
+  var BUILD = '2027-01-01.2';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -6660,10 +6660,14 @@ label.pmpr input { margin-top: 4px; }
         if (h && !h.dictatedOnly) { hit = { quote: String(q), h: h }; return true; }
         return false;
       });
+      // A task is acted on by whoever has the list, so it may not name what
+      // nobody named either: "send the two-week-wait referral".
+      var name = hit ? nameNotSaid(a.text) : null;
       var heard = document.createElement('span');
-      heard.className = 'heard' + (hit ? '' : ' warn');
+      heard.className = 'heard' + (hit && !name ? '' : ' warn');
       heard.textContent = hit
-        ? '\u201c' + hit.quote + '\u201d' + (Number.isFinite(hit.h.at) ? ' \u2014 ' + fmtTime(hit.h.at) : '')
+        ? (name ? '\u201c' + name + '\u201d is not in the recording. What was said: ' : '') +
+          '\u201c' + hit.quote + '\u201d' + (Number.isFinite(hit.h.at) ? ' \u2014 ' + fmtTime(hit.h.at) : '')
         : 'Not found in the recording \u2014 check it was said.';
       li.appendChild(heard);
       list.appendChild(li);
@@ -7864,7 +7868,8 @@ label.pmpr input { margin-top: 4px; }
         var h = findQuote(idx, q, 'only');
         return h && !h.spokenOnly && !h.dictatedOnly;
       });
-      return inDictation ? null : 'marked as dictated, but its words are not in your dictation';
+      if (!inDictation) return 'marked as dictated, but its words are not in your dictation';
+      return itemNameProblem(row, cols);
     }
     // "discussed": the words must be somewhere in the recording, and a hit that
     // is ONLY in the dictation means it was not said to the patient.
@@ -7872,7 +7877,13 @@ label.pmpr input { margin-top: 4px; }
     quotes.some(function (q) { var h = findQuote(idx, q, false); if (h) { found = h; return true; } return false; });
     if (!found) return 'marked as discussed with the patient, but its words are not in the recording';
     if (found.dictatedOnly) return 'marked as discussed with the patient, but its words are only in your dictation';
-    return null;
+    return itemNameProblem(row, cols);
+  }
+
+  // Its words are in the recording; now whether the name it goes by is.
+  function itemNameProblem(row, cols) {
+    var name = nameNotSaid(cols.map(function (c) { return hasText(row[c[0]]) ? String(row[c[0]]) : ''; }).join(' . '));
+    return name ? '\u201c' + name + '\u201d is not in the recording' : null;
   }
 
   /* What the check actually looked at. A flag could say a row's words were not
@@ -8423,7 +8434,72 @@ label.pmpr input { margin-top: 4px; }
     return out;
   }
 
+  /* ---- a name nobody said (1 January 2027) ----
+     A quote can be real and the sentence resting on it still say more than it
+     does. "Keeps getting infected" was in a recording, "pericoronitis" was in the
+     draft, and this check called the row found. So the name of a condition or of
+     a referral pathway has to be in the recording itself: in the same word, or in
+     a plain one that means the same. The draft is never changed, only pointed at.
+
+     The list is short on purpose. It holds names a dentist has to stand behind,
+     and nothing that is only a longer word for what was said ("sutures"): a
+     warning about those would be the noise that teaches him to stop reading.
+
+     Each entry is the name, as normText leaves it, and then what counts as having
+     said it. Where there is no second part, only the name itself does. */
+  var NAMES = [
+    [/\bpericoronitis\b/],
+    [/\bpulpitis\b/],
+    [/\bperiodontitis\b/],
+    [/\bgingivitis\b/],
+    [/\bperi ?implantitis\b/],
+    [/\bmucositis\b/],
+    [/\bstomatitis\b/],
+    [/\bsinusitis\b/],
+    [/\bcellulitis\b/],
+    [/\bosteomyelitis\b/],
+    [/\bcysts?\b/],
+    [/\bgranulomas?\b/],
+    [/\bneuralgia\b/],
+    [/\bleu[ck]oplakia\b/],
+    [/\berythroplakia\b/],
+    [/\blichen planus\b/, /\blichen\b/],
+    [/\babscess(?:es)?\b/, /\babscess|\bpus\b/],
+    [/\b(?:dry socket|alveolar osteitis)\b/, /\bdry sockets?\b|\bosteitis\b/],
+    [/\b(?:osteonecrosis|osteoradionecrosis|mronj)\b/, /\bosteo ?(?:radio ?)?necrosis\b|\bmronj\b/],
+    [/\b(?:candida|candidiasis|candidosis|thrush)\b/, /\bcandid|\bthrush\b/],
+    [/\b(?:cancer|carcinoma|malignant|malignancy|dysplasia)\b/, /\bcancer|\bcarcinoma|\bmalignan|\bdysplas|\btumou?r/],
+    [/\b(?:caries|carious)\b/, /\bcaries\b|\bcarious\b|\bdecay|\bcavit|\bholes?\b|\brotten\b/],
+    [/\bfractur(?:e|es|ed)\b/, /\bfractur|\bcrack|\bsnap|\bbr(?:eak|oke)|\bsplit|\bchip/],
+    [/\bnecro(?:sis|tic)\b/, /\bnecro|\bdead\b|\bdied\b|\bdying\b/],
+    [/\bbruxis[mt]\b/, /\bbrux|\bgrind|\bclench/],
+    [/\bhypertensi(?:on|ve)\b/, /\bhypertensi|\bblood pressure\b/],
+    [/\bdiabet(?:es|ic)\b/, /\bdiabet/],
+    [/\basthma(?:tic)?\b/, /\basthma/],
+    [/\bepilep(?:sy|tic)\b/, /\bepilep|\bseizure|\bfits\b/],
+    [/\bosteoporosis\b/, /\bosteoporosis\b|\b(?:thin|thinning|brittle|weak) bones?\b/],
+    [/\bangina\b/],
+    [/\batrial fibrillation\b/, /\bfibrillation\b|\birregular heart/],
+    [/\b(?:two|2) week (?:wait|rule|referral|pathway)\b|\b2ww\b/]
+  ];
+
+  // The first name in this text that the recording does not hold, or null. All of
+  // the recording counts, dictation included: whether it was said to the patient
+  // is the quotes' business, and here it only must have been said.
+  function nameNotSaid(text) {
+    var n = normText(text), said = null;
+    for (var i = 0; i < NAMES.length; i++) {
+      var hit = NAMES[i][0].exec(n);
+      if (!hit) continue;
+      if (said === null) said = recordedTurns().map(function (t) { return normText(t.text); }).join(' ');
+      if (!said) return null;          // nothing held to read it against
+      if (!(NAMES[i][1] || NAMES[i][0]).test(said)) return hit[0];
+    }
+    return null;
+  }
+
   var MIN_QUOTE_WORDS = 3;
+  var LINE_MAX = 240;      // a line of the "not found" list
 
   // A quote counts only if its words appear, whole and in order, inside ONE
   // turn: never across a change of speaker, a pause or a separate recording.
@@ -8494,9 +8570,13 @@ label.pmpr input { margin-top: 4px; }
         else if (hit && hit.spokenOnly) spokenOnly = true;
         else if (hit) found.push({ quote: String(q), hit: hit });
       });
-      return { text: x, found: found, dictatedOnly: !found.length && dictatedOnly, spokenOnly: !found.length && spokenOnly };
+      return { text: x, found: found, dictatedOnly: !found.length && dictatedOnly, spokenOnly: !found.length && spokenOnly,
+               name: found.length ? nameNotSaid(x) : null };
     });
   }
+
+  // Nothing behind it in the recording, or something in it that nobody said.
+  function rowFails(r) { return !r.found.length || !!r.name; }
 
   function roleOfPiece(piece) {
     var key = (piece.part > 0 ? 'R' + (piece.part + 1) + '-' : '') + String((piece.t && piece.t.speaker) || 'UU');
@@ -8532,10 +8612,10 @@ label.pmpr input { margin-top: 4px; }
     ul.className = 'src-list' + (srcOpen[key] ? '' : ' hidden');
     rows.forEach(function (r) {
       var li = document.createElement('li');
-      if (!r.found.length) li.className = 'none';
+      if (rowFails(r)) li.className = 'none';
       var mark = document.createElement('span');
       mark.className = 'mark';
-      mark.textContent = r.found.length ? '\u2713' : '?';
+      mark.textContent = rowFails(r) ? '?' : '\u2713';
       li.appendChild(mark);
       var t = document.createElement('span');
       t.textContent = r.text;
@@ -8548,6 +8628,10 @@ label.pmpr input { margin-top: 4px; }
             ? 'Found only in the conversation, not in your dictation. Check this treatment was actually carried out.'
             : 'No supporting words found in the recording. Check this is right.';
         li.appendChild(why);
+      } else if (r.name) {
+        var not = document.createElement('blockquote');
+        not.textContent = '\u201c' + r.name + '\u201d is not in the recording. What was said is below. Check this is right.';
+        li.appendChild(not);
       }
       // The quote is shown as the model gave it, which the search has just
       // found word for word (case and punctuation aside) in this one turn.
@@ -8647,7 +8731,7 @@ label.pmpr input { margin-top: 4px; }
       var rows = analyseField(String(original), sources[key], idx, spec.either ? true : !!spec.dictated);
       if (!rows.length) return;
       total += rows.length;
-      var bad = rows.filter(function (r) { return !r.found.length; });
+      var bad = rows.filter(rowFails);
       // An edit is the clinician's, so what they changed leaves the list. A
       // sentence still there word for word is still the model's, and stays.
       var nowNorm = ' ' + normText(now) + ' ';
@@ -8655,7 +8739,11 @@ label.pmpr input { margin-top: 4px; }
         return !edited || nowNorm.indexOf(' ' + normText(r.text) + ' ') !== -1;
       });
       still.forEach(function (r) {
-        unmatched.push((spec.label || key) + ': ' + r.text + (r.dictatedOnly ? ' (only in your dictation)' : r.spokenOnly ? ' (only in the conversation, not dictated)' : ''));
+        var why = r.dictatedOnly ? ' (only in your dictation)' : r.spokenOnly ? ' (only in the conversation, not dictated)'
+          : r.name ? ' (\u201c' + r.name + '\u201d is not in the recording)' : '';
+        var label = (spec.label || key) + ': ', room = LINE_MAX - label.length - why.length;
+        // A long sentence is cut short, never the reason it is listed.
+        unmatched.push(label + (r.text.length > room ? r.text.slice(0, room - 1) + '\u2026' : r.text) + why);
       });
       wrap.appendChild(sourcesBlock(key, rows, bad.length, edited, idx, still.length));
     });
@@ -8708,7 +8796,7 @@ label.pmpr input { margin-top: 4px; }
         'They may be worded differently from what was said, or they may not have been said. Check each one before you paste.' + notChecked;
       unmatched.forEach(function (u) {
         var li = document.createElement('li');
-        li.textContent = u.length > 240 ? u.slice(0, 237) + '\u2026' : u;
+        li.textContent = u.length > LINE_MAX ? u.slice(0, LINE_MAX - 3) + '\u2026' : u;
         list.appendChild(li);
       });
     } else if (unchecked.length) {

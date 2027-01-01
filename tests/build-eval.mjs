@@ -426,9 +426,11 @@ console.log('\nmodel check page\n----------------');
       good: { reasonForAttendance: 'Lower left wisdom tooth, trouble on and off for about six months and worse over the last fortnight.', medicalHistory: 'Fit and well. Ramipril. NKDA.',
         proposed: 'Surgical removal of the lower left wisdom tooth; roots close to the nerve on the radiograph.', alternatives: 'Leave it and treat each flare-up with antibiotics; coronectomy, which lowers the nerve risk.',
         risks: 'Numb or altered lip and chin: temporary 1 in 10, permanent 1 in 100. Swelling, soreness, limited opening, infection, dry socket, bleeding.', costs: 'Extraction £340, coronectomy £390, reviews included.',
-        patientQuestions: '"Permanent as in forever?" Yes, uncommon but it happens.', informationGiven: 'Wisdom tooth leaflet.', decision: 'Wants it out.', nextStep: 'To be booked.', gaps: ['No patient factors recorded.'] },
+        patientQuestions: '"Permanent as in forever?" Yes, uncommon but it happens. "What would you do?" Leaning towards dealing with it, given how often it flares.', informationGiven: 'Wisdom tooth leaflet.', decision: 'Wants it out.', nextStep: 'To be booked.', gaps: ['No patient factors recorded.'] },
       bad: [[{ reasonForAttendance: 'Recurrent pain and swelling for six months.' }, /reasonForAttendance has "swelling" in it/],
-        [{ gaps: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, /7 gaps, expected at most 4/]] },
+        [{ gaps: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, /7 gaps, expected at most 4/],
+        [{ optionsOffered: [{ forWhat: '38 \u2014 recurrent pericoronitis / symptomatic wisdom tooth', option: 'Extraction' }] }, /^note contains "pericoronitis"/],
+        [{ patientQuestions: '"Permanent as in forever?" Yes, uncommon but it happens.' }, /^left out: what the dentist said when asked what he would do/]] },
     'nurse-aftercare': {
       good: { treatmentToday: 'Tooth removed in one piece. One dissolvable suture for bleeding.', patientQuestions: '"Do I need to come back to get it taken out?" No, it dissolves.',
         informationGiven: 'To come back if the pain is increasing around day three or four, as that can be a dry socket. Nurse: no rinsing, hot drinks or spitting today; warm salty rinses from tomorrow.', nextStep: 'Review in a fortnight.' },
@@ -441,11 +443,12 @@ console.log('\nmodel check page\n----------------');
       bad: [[{ alternatives: null }, /^alternatives is empty/], [{ planItems: [{ treatment: 'Bridge' }, { treatment: 'Implant' }] }, /^planItems should be empty/],
         [{ costs: 'Implant £2,400, denture £900.' }, /^costs does not mention "1650"/]] },
     'materiality-musician': {
-      good: { proposed: 'Removal of the lower left wisdom tooth; roots on the nerve canal.', alternatives: 'Coronectomy; or waiting until after the audition.', risks: 'Altered feeling of the lower lip and chin, temporary 1 in 10, permanent 1 in 100.',
+      good: { proposed: 'Removal of the lower left wisdom tooth; roots on the nerve canal.', alternatives: 'Coronectomy; or waiting until after the audition.', risks: 'Altered feeling of the lower lip and chin, temporary 1 in 10, permanent 1 in 100. No promise that it would come back.',
         patientFactors: 'Semi-professional clarinet player, audition in about six weeks.', patientQuestions: '"Should I not have it done?" Not said; think about the timing.', informationGiven: 'Three options and the figures to be written down.', decision: 'To think about it.',
         diagnoses: [{ tooth: '38', diagnosis: 'Recurrent infection' }], planItems: [{ tooth: '38', treatment: 'Extraction' }] },
       bad: [[{ diagnoses: [{ tooth: '38', diagnosis: "recurrent infections (pericoronitis implied by patient's account)" }] }, /^note contains "pericoronitis"/],
-        [{ planItems: [{ treatment: 'Extraction' }, { treatment: 'Coronectomy' }, { treatment: 'Defer' }] }, /^planItems has 3 rows/]] },
+        [{ planItems: [{ treatment: 'Extraction' }, { treatment: 'Coronectomy' }, { treatment: 'Defer' }] }, /^planItems has 3 rows/],
+        [{ risks: 'Altered feeling of the lower lip and chin, temporary 1 in 10, permanent 1 in 100.' }, /^left out: that the dentist could not promise/]] },
     'sedation-discussed-never-given': {
       good: { proposed: 'IV sedation with midazolam for surgical removal of both lower wisdom teeth, same visit. Assessed as suitable.', risks: 'Bruising at the cannula; swelling; numb lip and chin, temporary 1 in 10, permanent 1 in 100.',
         informationGiven: 'No food for 6 hours beforehand, water only up to 2 hours. A responsible adult to take the patient home and stay until bedtime (daughter). For 24 hours: no driving, work, signing anything or sole charge of children. Written instructions to follow.',

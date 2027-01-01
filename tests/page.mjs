@@ -297,6 +297,14 @@ const DEFAULT_TURNS = [
 /* ================================================================
    1. The consent gate
    ================================================================ */
+// What the page holds, without its own script: since 1 January 2027 that has a list of
+// conditions in it, and a word in the script is not a word left from a patient.
+function pageText(doc) {
+  const body = doc.body.cloneNode(true);
+  body.querySelectorAll('script, style').forEach((x) => x.remove());
+  return body.textContent;
+}
+
 async function testConsentGate() {
   section('Consent gate — recording must be impossible before consent');
   const { doc } = await boot();
@@ -467,9 +475,9 @@ async function testWipe() {
   ok('rendered fields are gone', $(doc, 'fields').children.length === 0);
   ok('gap list is gone', $(doc, 'gaps-list').children.length === 0);
   ok('no patient text left anywhere in the DOM',
-    !doc.body.textContent.includes('numb forever') &&
-    !doc.body.textContent.includes('clarinet') &&
-    !doc.body.textContent.includes('pericoronitis'));
+    !pageText(doc).includes('numb forever') &&
+    !pageText(doc).includes('clarinet') &&
+    !pageText(doc).includes('pericoronitis'));
   ok('consent is reset, so the next patient must be asked again', !$(doc, 'consent').checked);
   ok('consult type is reset',
     !typeButtons(doc).some((b) => b.getAttribute('aria-pressed') === 'true'));
@@ -810,7 +818,7 @@ async function testDraftRetry() {
   await tick(80);
   ok('discarding the transcript clears the error', $(ctx2.doc, 'error').classList.contains('hidden'));
   ok('and leaves no transcript text in the DOM',
-    !ctx2.doc.body.textContent.includes('pericoronitis'));
+    !pageText(ctx2.doc).includes('pericoronitis'));
   ok('and resets consent', !$(ctx2.doc, 'consent').checked);
 }
 
@@ -3650,6 +3658,7 @@ await testAudioIsWokenAndAMicDropIsSaid();
 await testChecklistWhileRecording();
 await testCoveredElsewhere();
 await testSources();
+await testNamesNobodySaid();
 await testRecordMore();
 await testRecordMoreGuards();
 await testExtraRecordingRetry();
@@ -5248,6 +5257,113 @@ async function testSources() {
   click($(doc, 'clear'));
   await tick(20);
   ok('Clear removes the source check and its quotes', $(doc, 'sourcecheck').classList.contains('hidden') && !doc.body.textContent.includes('sore and swollen'));
+}
+
+/* 1 January 2027: a draft from Claude Sonnet 4.6 called a tooth that "keeps getting
+   infected" pericoronitis, with a real quote under it, and the page said every item
+   was found where it said it was. */
+async function testNamesNobodySaid() {
+  section('A condition or a pathway named in the draft must have been named in the recording');
+  const turns = [
+    { speaker: 'S1', start: 1, text: 'So the lower right eight keeps getting infected, and I would take it out.' },
+    { speaker: 'S2', start: 9, text: 'Could it be cancer?' },
+    { speaker: 'S1', start: 12, text: 'I do not think so. I will refer you on the urgent pathway all the same. There is decay in the one next to it.' },
+    { speaker: 'S2', start: 20, text: 'My blood pressure is a bit up just now.' },
+    { speaker: 'S1', start: 40, text: 'Dictation. Forty eight partially erupted, operculum inflamed, and an old fracture of the lower right seven.' }
+  ];
+  const row = (diagnosis, quotes, extra = {}) => ({ tooth: '48', diagnosis, notes: null, source: 'discussed', quotes, ...extra });
+  const NOTE = (extra = {}) => note27({
+    medicalHistory: 'Hypertension.', proposed: 'Referral on the two-week-wait pathway.', patientQuestions: '"Could it be cancer?"', decision: 'Happy to be referred.',
+    speakers: { S1: 'clinician', S2: 'patient' },
+    actions: [{ text: 'Send two-week-wait referral', quotes: ['I will refer you on the urgent pathway'] },
+              { text: 'Send urgent referral', quotes: ['I will refer you on the urgent pathway'] }],
+    diagnoses: [row('recurrent infection (pericoronitis)', ['lower right eight keeps getting infected']),
+                row('Caries', ['There is decay in the one next to it'], { tooth: '47' })],
+    sources: { medicalHistory: [{ start: 'Hypertension', quotes: ['My blood pressure is a bit up'] }],
+               proposed: [{ start: 'Referral on the two-week-wait pathway', quotes: ['I will refer you on the urgent pathway'] }],
+               patientQuestions: [{ start: 'Could it be cancer', quotes: ['Could it be cancer?'] }],
+               decision: [{ start: 'Happy to be referred', quotes: ['refer you on the urgent pathway all the same'] }] },
+    ...extra
+  });
+  let give = NOTE();
+  const ctx = await boot({ onFetch: async (e) => {
+    if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns });
+    if (e.url.includes('/api/extract')) return json200({ status: 'done', note: give });
+  } });
+  const { doc, win } = ctx;
+  let copied = '';
+  win.navigator.clipboard.writeText = async (t) => { copied = t; };
+  await toDraft(ctx);
+  const listed = () => [...$(doc, 'sourcecheck-list').children].map((li) => li.textContent);
+  const block = () => $(doc, 'diagnoses-block');
+  ok('a diagnosis nobody made is listed, although the words under it are real',
+    listed().includes('Diagnosis, item 1: \u201cpericoronitis\u201d is not in the recording'), JSON.stringify(listed()));
+  ok('and the block says so, with what was said, instead of saying that every item was found',
+    /Item 1: \u201cpericoronitis\u201d is not in the recording\. Checked: \u201clower right eight keeps getting infected\u201d\. Check before you paste/.test(block().textContent) &&
+    !/Every item was found/.test(block().textContent), block().textContent.slice(-260));
+  ok('a referral pathway nobody named is listed in the field it is in',
+    listed().some((l) => /: Referral on the two-week-wait pathway\. \(\u201ctwo week wait\u201d is not in the recording\)$/.test(l)), JSON.stringify(listed()));
+  ok('and nothing else is: a plain word that means the same counts, and so does a question', listed().length === 2, JSON.stringify(listed()));
+  const tasks = [...$(doc, 'todo-list').children].map((li) => li.querySelector('.heard'));
+  ok('a task for the practice that names it is marked too, and one in the words used is not',
+    tasks.length === 2 && tasks[0].classList.contains('warn') && !tasks[1].classList.contains('warn') &&
+    /^\u201ctwo week wait\u201d is not in the recording\. What was said: \u201cI will refer you on the urgent pathway\u201d \u2014 0:12$/.test(tasks[0].textContent),
+    tasks.map((x) => x.textContent).join(' | '));
+  const proposed = fieldWrap(doc, 'proposed'), tog = proposed.querySelector('.src-toggle');
+  ok('the field counts it as not found', /0 of 1 \u2014 1 not found/.test(tog.textContent) && tog.classList.contains('warn'), tog.textContent);
+  click(tog);
+  ok('and shows the name, and under it what was said',
+    /\u201ctwo week wait\u201d is not in the recording\. What was said is below/.test(proposed.textContent) && /\u201cI will refer you on the urgent pathway\u201d/.test(proposed.textContent), proposed.textContent);
+  click($(doc, 'copy-all')); await tick(10);
+  ok('the draft itself is not changed, and the warning is not copied', /pericoronitis/.test(copied) && /two-week-wait/.test(copied) && !/not in the recording/.test(copied), copied.slice(0, 300));
+
+  // Corrected, it leaves the list.
+  const cell = [...block().querySelectorAll('td[contenteditable]')].find((td) => /pericoronitis/.test(td.textContent));
+  cell.textContent = 'Recurrent infection';
+  cell.dispatchEvent(new win.Event('input', { bubbles: true }));
+  const pre = proposed.querySelector('pre');
+  pre.textContent = 'Urgent referral.';
+  pre.dispatchEvent(new win.Event('input', { bubbles: true }));
+  await tick(500);
+  ok('corrected, both leave the list', listed().length === 0, JSON.stringify(listed()));
+
+  // Said in the dictation is said: what was told to the patient is the quotes' business.
+  give = NOTE({ proposed: 'Referral.', diagnoses: [row('Fractured cusp', ['lower right eight keeps getting infected'])],
+    sources: { proposed: [{ start: 'Referral', quotes: ['I will refer you on the urgent pathway'] }] } });
+  click($(doc, 'clear')); await tick(20); await toDraft(ctx);
+  ok('a name that is only in the dictation counts as said', listed().length === 0, JSON.stringify(listed()));
+
+  // A long sentence is cut short, never the reason.
+  give = NOTE({ diagnoses: [], proposed: 'Referral on the two-week-wait pathway ' + 'because of how it looks and how long it has been there '.repeat(6).trim() + '.' });
+  click($(doc, 'clear')); await tick(20); await toDraft(ctx);
+  ok('a long sentence is cut short, and never the reason it is listed',
+    listed().length === 1 && listed()[0].length <= 240 && /\u2026 \(\u201ctwo week wait\u201d is not in the recording\)$/.test(listed()[0]), JSON.stringify(listed()));
+
+  /* Every name on the list: found as a dentist writes it, cleared by its own word
+     and by the plain ones, and not by something else. Read from the page itself. */
+  const src = pageScript();
+  const names = new Function('return ' + src.slice(src.indexOf('var NAMES = ') + 12, src.indexOf('];', src.indexOf('var NAMES = ')) + 1))();
+  const norm = (v) => v.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const fires = (note, said) => names.some(([n, as]) => n.test(norm(note)) && !(as || n).test(norm(said)));
+  const PLAIN = [
+    ['Pericoronitis 48', 'pericoronitis'], ['Irreversible pulpitis', 'an irreversible pulpitis'], ['Apical periodontitis', 'periodontitis'], ['Gingivitis', 'gingivitis'],
+    ['Peri-implantitis', 'peri-implantitis'], ['Peri-implant mucositis', 'mucositis'], ['Denture stomatitis', 'stomatitis'], ['Sinusitis', 'sinusitis'], ['Cellulitis', 'cellulitis'],
+    ['Osteomyelitis', 'osteomyelitis'], ['Dentigerous cyst', 'a cyst'], ['Periapical granuloma', 'a granuloma'], ['Trigeminal neuralgia', 'neuralgia'],
+    ['Leukoplakia', 'leukoplakia'], ['Erythroplakia', 'erythroplakia'], ['Lichen planus', 'lichen planus'], ['Periapical abscess', 'there is pus in there'],
+    ['Alveolar osteitis', 'a dry socket'], ['Dry socket', 'a bit of osteitis'], ['MRONJ', 'osteonecrosis'], ['Osteoradionecrosis', 'osteo radio necrosis'], ['Candidosis', 'a bit of thrush'],
+    ['Malignancy', 'a tumour'], ['Carcinoma', 'cancer'], ['Caries 36', 'a cavity'], ['Carious', 'some decay'], ['Fractured 21', 'it has cracked'], ['Root fracture', 'the root can snap'],
+    ['Necrotic pulp', 'the nerve has died'], ['Bruxism', 'you grind your teeth'], ['Hypertension', 'my blood pressure'], ['Type 2 diabetic', 'diabetes'], ['Asthma', 'asthma'],
+    ['Epilepsy', 'I take fits'], ['Osteoporosis', 'thinning bones'], ['Angina', 'angina'], ['Atrial fibrillation', 'an irregular heartbeat'], ['2WW referral', 'a two-week wait']
+  ];
+  const silent = PLAIN.filter(([n]) => !fires(n, 'we had a chat about the weather')).map(([n]) => n);
+  ok('every one of them is noticed when nobody said it', silent.length === 0, silent.join(', '));
+  const nags = PLAIN.filter(([n, s]) => fires(n, s)).map(([n, s]) => `${n} / ${s}`);
+  ok('and none when it was said, in that word or a plain one', nags.length === 0, nags.join(', '));
+  const unused = names.filter(([n]) => !PLAIN.some(([x]) => n.test(norm(x)))).map(([n]) => String(n));
+  ok('no name on the list is without a test', unused.length === 0, unused.join(', '));
+  const ORDINARY = ['Two sutures placed.', 'To be seen within two weeks.', 'Altered sensation of the lip, temporary 1 in 10.', 'Swelling, bruising, limited opening.', 'Recurrent infection of the gum.',
+    'Patient anxious about treatment.', 'Extraction of 38 under local anaesthetic.', 'Bleeding gums.', 'Ulcer on the tongue, firm edges.', 'Bone loss around the implant.'];
+  ok('and ordinary sentences in a note are never stopped at', ORDINARY.every((x) => !fires(x, 'nothing of the kind')), ORDINARY.filter((x) => fires(x, 'nothing of the kind')).join(' | '));
 }
 
 async function testRecordMore() {
@@ -8067,7 +8183,7 @@ async function testReviewAidsHoldUp() {
     click($(c.doc, 'discard-transcript'));
     await waitFor(() => $(c.doc, 'error').classList.contains('hidden'), 'the discard');
     ok('discarding the transcript clears the panel with it',
-      !c.doc.body.textContent.includes('pericoronitis') &&
+      !pageText(c.doc).includes('pericoronitis') &&
       $(c.doc, 'recorded').classList.contains('hidden'));
   }
 

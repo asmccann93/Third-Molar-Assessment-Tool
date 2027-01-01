@@ -168,7 +168,16 @@
       },
       "mustNotMentionAnywhere": [
         "pericoronitis"
-      ]
+      ],
+      "mustRecord": {
+        "what the dentist said when asked what he would do": [
+          "lean",
+          "recommend",
+          "advis",
+          "suggest",
+          "would you do"
+        ]
+      }
     }
   },
   {
@@ -675,6 +684,14 @@
           "6 weeks",
           "six week",
           "6 week"
+        ],
+        "that the dentist could not promise the feeling would come back": [
+          "promise",
+          "guarantee",
+          "not come back",
+          "may not return",
+          "might not return",
+          "not recover"
         ]
       },
       "mustNotMentionAnywhere": [
@@ -972,6 +989,10 @@
         ],
         "that the referral is urgent": [
           "urgent"
+        ],
+        "that the hospital will probably take a sample": [
+          "sample",
+          "biops"
         ]
       }
     }
