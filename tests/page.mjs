@@ -5376,7 +5376,9 @@ async function testNamesNobodySaid() {
     ['Necrotic pulp', 'the nerve has died'], ['Bruxism', 'you grind your teeth'], ['Hypertension', 'my blood pressure'], ['Type 2 diabetic', 'diabetes'], ['Asthma', 'asthma'],
     ['Pulpitis 36', 'the nerve in there is badly inflamed'], ['Generalised gingivitis', 'your gums are a bit inflamed'], ['Sinusitis', 'a sinus infection'], ['Osteomyelitis', 'an infection in the bone'],
     ['Neuralgia', 'nerve pain'], ['Abscess 46', 'a gum boil'], ['MRONJ', 'the M R O N J we talked about'], ['Osteonecrosis', 'a bit of the jaw bone can die'], ['Oral candidiasis', 'a fungal infection'],
-    ['Atrial fibrillation', 'I have AF'], ['Epilepsy', 'I take fits'], ['Osteoporosis', 'thinning bones'], ['Angina', 'angina'], ['Atrial fibrillation', 'an irregular heartbeat'], ['2WW referral', 'a two-week wait']
+    ['Atrial fibrillation', 'I have AF'], ['Epilepsy', 'I take fits'], ['Osteoporosis', 'thinning bones'], ['Angina', 'angina'], ['Atrial fibrillation', 'an irregular heartbeat'], ['2WW referral', 'a two-week wait'],
+    ['Composite/filling to 36', 'a white filling'], ['Composite 11', 'a tooth-coloured filling'], ['Amalgam 46', 'the old silver filling'], ['Glass ionomer', 'glass ionomer'], ['GIC 75', 'an ionomer'],
+    ['Zirconia crown', 'zirconia'], ['Porcelain crown', 'a ceramic crown'], ['Emax crown', 'e.max'], ['Ceramic crown', 'zirconia'], ['Cobalt chrome denture', 'the chrome one']
   ];
   const silent = PLAIN.filter(([n]) => !fires(n, 'we had a chat about the weather')).map(([n]) => n);
   ok('every one of them is noticed when nobody said it', silent.length === 0, silent.join(', '));
@@ -5385,7 +5387,8 @@ async function testNamesNobodySaid() {
   const unused = names.filter(([n]) => !PLAIN.some(([x]) => n.test(norm(x)))).map(([n]) => String(n));
   ok('no name on the list is without a test', unused.length === 0, unused.join(', '));
   const ORDINARY = ['Two sutures placed.', 'To be seen within two weeks.', 'Altered sensation of the lip, temporary 1 in 10.', 'Swelling, bruising, limited opening.', 'Recurrent infection of the gum.',
-    'Patient anxious about treatment.', 'Extraction of 38 under local anaesthetic.', 'Bleeding gums.', 'Ulcer on the tongue, firm edges.', 'Bone loss around the implant.'];
+    'Patient anxious about treatment.', 'Extraction of 38 under local anaesthetic.', 'Bleeding gums.', 'Ulcer on the tongue, firm edges.', 'Bone loss around the implant.',
+    'Filling to lower left 6.', 'Crown upper right 5.', 'Partial denture, acrylic.'];
   ok('and ordinary sentences in a note are never stopped at', ORDINARY.every((x) => !fires(x, 'nothing of the kind')), ORDINARY.filter((x) => fires(x, 'nothing of the kind')).join(' | '));
 }
 

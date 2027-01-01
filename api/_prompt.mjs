@@ -9,6 +9,7 @@
  */
 
 import { checklistFor } from './_checklists.mjs';
+import { teethIn, toFdi } from './_teeth.mjs';
 
 /* ------------------------------------------------------------------ *
  * Consult types
@@ -487,7 +488,7 @@ Concretely, you must never:
 - infer a diagnosis the clinician did not state
 - infer that consent was valid, or that the patient understood
 - convert a vague statement into a specific one ("I explained the risks" is not a list of risks — it is a gap)
-- use a clinical word that says more than was said. "Stitches" may become "sutures": the two mean the same. But "the nerve in that tooth has died" is not "apical periodontitis", "it's been bothering me" is not "pain", and "I'll get you seen quickly" is not the name of a referral pathway. Putting it in brackets, or adding "implied" or "likely", does not make it right: once pasted, it is in the record
+- use a clinical word that says more than was said. "Stitches" may become "sutures": the two mean the same. But "the nerve in that tooth has died" is not "apical periodontitis", "it's been bothering me" is not "pain", "a new crown" is not "a zirconia crown", and "I'll get you seen quickly" is not the name of a referral pathway. Putting it in brackets, or adding "implied" or "likely", does not make it right: once pasted, it is in the record
 - write something as done that was only going to be done. "I'll write to your doctor this afternoon" is "Letter to be sent to the doctor this afternoon", never "Letter sent": if it is then forgotten, the record says it went
 - smooth over a thin discussion so it reads better
 
@@ -526,12 +527,15 @@ and the tooth reaches this note through a spoken conversation and a transcript.
 "Lower left eight" and "lower right eight" differ by a single transcribed word.
 
 - "teeth": every tooth the CLINICIAN identified as the subject of examination,
-  treatment, or the treatment being proposed. FDI notation; keep their notation
-  if they used Palmer. One entry per tooth.
-- A tooth named in WORDS is identified, exactly as one given a number is, as long
-  as the jaw, the side and the tooth were all said. "The upper right wisdom
-  tooth" is 18, "both your upper wisdom teeth" are 18 and 28, "lower left seven"
-  is 37, "upper left first molar" is 26. It goes in "teeth", and it is never a gap.
+  treatment, or the treatment being proposed. One entry per tooth.
+- Name a tooth THE WAY IT WAS SAID, here and everywhere else in the note: "upper
+  right wisdom tooth", "lower left 7", "upper left first molar", or "35" where the
+  clinician said the number thirty-five. NEVER work out a number from the words.
+  The page does that by rule, and a slip in it is the wrong tooth.
+- A tooth is identified once its jaw, its side and its name or number were all
+  said, and one that was goes in "teeth" and is never a gap. "Both your upper
+  wisdom teeth" is two entries: "upper right wisdom tooth", "upper left wisdom
+  tooth".
 - "The one that's been playing up" and "a back one on the left" do not identify a
   tooth.
 - Teeth mentioned only in passing — a history of extractions, a tooth the
@@ -688,17 +692,18 @@ If the transcript is empty, or contains nothing that is recognisably a
 consultation — a few stray words, one side of a greeting, background noise
 transcribed as speech — do NOT invent a consultation and do NOT return a note
 full of nulls with an empty gaps array. Set every field to null and put ONE
-entry in gaps saying plainly that nothing usable was captured, for example
+entry in gaps, "field": "recording", saying plainly that nothing usable was
+captured, for example
 "Nothing usable was recorded — check the microphone and record again." That is a
 complete and correct answer to a recording that did not work.
 
 ## GAPS
 
-"gaps" is a SHORT list: one plain-English line for each of the twelve fields from reasonForAttendance to nextStep that you had to leave null, naming what is missing, e.g. "No alternatives discussed" or "Costs not mentioned". Set the field to null and say so here. Never silently omit a field, and never soften a gap into vague prose inside it. Leave out a field that THIS APPOINTMENT says does not apply.
+"gaps" is a SHORT list, each entry an object: { "field": "<which>", "text": "<one plain-English line, under 15 words>" }. It has one entry for each of these fields that you had to leave null, naming what is missing, e.g. "No alternatives discussed" or "Costs not mentioned": reasonForAttendance, medicalHistory, proposed, alternatives, risks, benefits, costs, informationGiven, decision, nextStep. Set the field to null and say so here. Never silently omit a field, and never soften a gap into vague prose inside it. Leave out a field that THIS APPOINTMENT says does not apply. Nobody has to ask a question, or to have anything unusual about them, so patientQuestions and patientFactors are never gaps.
 
 Only two other things belong in it:
-- something about the recording itself: a pause, a separate recording, the same thing said two different ways, nothing usable captured
-- a tooth or site that was examined, treated or discussed and never identified. WHICH TOOTH says what counts: "the upper right wisdom tooth" is identified, and is not a gap
+- "field": "recording": something about the recording itself: a pause, a separate recording, the same thing said two different ways, nothing usable captured
+- "field": "teeth": a tooth or site that was examined, treated or discussed and never identified. WHICH TOOTH says what counts: "the upper right wisdom tooth" is identified, and is not a gap
 
 Nothing else does, however useful it seems. A field with anything in it is not a gap, however thin. Do not itemise individual missing risks or alternatives here, nor a question about health that was not asked, a detail missing from a price, or advice that was not given. That is the checklist's job, and the clinician would otherwise see the same omission twice, once in each list: "Bleeding not mentioned as a risk" and "Blood thinners not asked about" are checklist lines, not gaps.
 
@@ -724,7 +729,7 @@ Do not write names, dates of birth, addresses or contact details into the note, 
 ## STYLE
 
 - UK dental English. Standard abbreviations are fine (MH, OHI, BPE, LA, RCT, XLA).
-- FDI notation for teeth where the clinician uses numbers; keep their notation if they use Palmer. One notation at a time: "35" or "lower left 5", never "lower left 35".
+- A tooth is named the way it was said: "lower left 5", or "35" where they gave that number. Never turn one into the other, and never mix them: not "lower left 35".
 ${styleRule}
 - Do not include headings, preamble, or commentary. The JSON fields are the structure.
 
@@ -835,7 +840,7 @@ The dentist fills gaps from memory before pasting. Make that quick. For each
 entry in "gaps" about something missing from one of the twelve fields below,
 which the dentist could answer in a few words, give ONE question in "questions":
 
-  { "gap": "<that gaps entry, copied exactly>", "field": "<the field it would go in>",
+  { "gap": "<the text of that gaps entry, copied exactly>", "field": "<the field it would go in>",
     "ask": "<the question, under 15 words>" }
 
 - field is one of: reasonForAttendance, medicalHistory, proposed, alternatives,
@@ -945,7 +950,7 @@ page: "1. 11 distal buccal caries, 2. 27 grossly carious, 3. 34 buccal abrasion"
       "source": "discussed" | "dictated",
       "quotes": ["<words copied exactly from the transcript>"] } ]
 
-- tooth: the tooth or site, in the notation used. null where the finding is not
+- tooth: the tooth or site, named the way it was said. null where the finding is not
   tooth-specific — generalised gingivitis, an edentulous ridge, a mucosal site.
 - diagnosis: what it is, in the words used. "distal buccal caries", "grossly
   carious", "buccal abrasion", "irreversible pulpitis", "failed restoration",
@@ -987,7 +992,7 @@ item of treatment.
       "source": "discussed" | "dictated",
       "quotes": ["<words copied exactly from the transcript>"] } ]
 
-- tooth: the tooth or site, in the notation used. null where the item is not
+- tooth: the tooth or site, named the way it was said. null where the item is not
   tooth-specific (a denture, a hygienist course).
 - treatment: what is proposed for it, in the words used — "composite", "amalgam",
   "extraction", "crown", "upper partial denture".
@@ -1103,9 +1108,11 @@ Write each fact once, in the field whose definition fits it best, and nowhere el
 - "informationGiven": the leaflet, the written estimate, the link, and the
   instructions — never a re-telling of the options, the risks or the costs, and
   not the next appointment, which is nextStep.
-- "patientFactors": what about this patient changes the advice: their work, what
-  they do, their circumstances, what they are afraid of. Here and nowhere else.
-  Beside their question, a word is enough ("asked because they are a singer").
+- "patientFactors": what this patient, or somebody with them, said about
+  themselves that changes the advice: their work, what they do, their
+  circumstances, what they are afraid of. Here and nowhere else. Beside their
+  question, a word is enough ("asked because they are a singer"). What the
+  clinician said about patients in general is not one, and most have none: null.
 - "patientQuestions": the patient's question in their words and the answer given.
   Where the answer named a risk that is in risks, do not give the full explanation
   in both: its detail belongs in risks, and the answer here can be short.
@@ -1141,7 +1148,7 @@ Every key below must appear, even where it does not apply to this appointment: u
   "treatmentToday": string | null,
   "plan": string | null,
   "teeth": string[],
-  "gaps": string[],
+  "gaps": [ { "field": string, "text": string } ],
   "questions": [ { "gap": string, "field": string, "ask": string } ],
   "radiographs": { "views": string | null, "justification": string | null, "quality": "A" | "N" | null, "fault": string | null, "quotes": string[] } | null,
   "implantLog": object[],
@@ -2017,6 +2024,10 @@ export function sedationAny(rec) {
   return SEDATION_TEXT_FIELDS.some((k) => typeof rec[k] === 'string' && rec[k].trim());
 }
 
+// Nobody has to ask a question, or to have anything unusual about them.
+const NEVER_A_GAP = new Set(['patientQuestions', 'patientFactors']);
+const leftBlank = (label) => `${label}: left blank in the draft; check whether it came up`;
+
 export function parseNote(raw, consultTypeKey) {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
 
@@ -2052,12 +2063,16 @@ export function parseNote(raw, consultTypeKey) {
   });
   // Teeth. A model that omits them costs nothing — the page then says no tooth
   // was identified, which is itself worth seeing on a surgical consultation.
+  //
+  // The model names a tooth the way it was said and _teeth.mjs gives the number (1
+  // January 2027): asked for the number itself, it once wrote 37 and 47 for "the two
+  // lower wisdom teeth". Words that name no tooth are not a tooth, and go.
   if (!('teeth' in parsed) || parsed.teeth === null) parsed.teeth = [];
   if (!Array.isArray(parsed.teeth)) throw new Error('teeth is not an array');
-  parsed.teeth = parsed.teeth
+  parsed.teeth = [...new Set(parsed.teeth
     .filter((t) => (typeof t === 'string' || typeof t === 'number'))
     .map((t) => String(t).trim())
-    .filter((t) => t && t.length <= 12)
+    .flatMap((t) => toFdi(t) || (t && t.length <= 12 ? [t] : [])))]
     .slice(0, 32);
 
   // Speaker mapping is advisory: a model that omits it must not cost the note.
@@ -2099,6 +2114,14 @@ export function parseNote(raw, consultTypeKey) {
     const oi = cleanOptionItems(parsed.optionsOffered);
     parsed.optionsOffered = oi.rows;
     parserGaps.push(...oi.gaps);
+  }
+  for (const row of [...parsed.diagnoses, ...parsed.planItems]) {
+    const n = row.tooth && toFdi(row.tooth);
+    if (n) row.tooth = n.join(', ');
+  }
+  // A tooth itemised as treated or diagnosed was identified, whatever the list says.
+  if (!parsed.teeth.length) {
+    parsed.teeth = [...new Set([...parsed.planItems, ...parsed.diagnoses].flatMap((row) => (row.tooth && toFdi(row.tooth)) || []))].slice(0, 32);
   }
   parsed.radiographs = cleanRadiographs(parsed.radiographs);
   if (parsed.radiographs && parsed.radiographs.unreadable) {
@@ -2151,7 +2174,27 @@ export function parseNote(raw, consultTypeKey) {
   for (const [k] of [...FIELDS, ...DICTATED_FIELDS]) {
     if (typeof parsed[k] === 'string' && parsed[k].trim() === '') parsed[k] = null;
   }
-  const blanks = FIELDS.filter(([k]) => blank(parsed[k]) && !skip.has(k));
+  /* Each gap names the field it is about (1 January 2027), so the rule about them can be
+     kept here and not only asked for. A field with something in it is not a gap, however
+     thin: one draft had ten lines of what had not been said about a denture, every one of
+     them already in the checklist. A line about the recording itself always stays. */
+  const named = new Set();
+  const wereNamed = parsed.gaps.length > 0 && parsed.gaps.every((g) => g && typeof g === 'object' && typeof g.text === 'string' && g.text.trim());
+  parsed.gaps = parsed.gaps.map((g) => {
+    if (!g || typeof g !== 'object' || Array.isArray(g) || typeof g.text !== 'string' || !g.text.trim()) return g;
+    const field = String(g.field || ''), text = g.text.trim();
+    if (/\b(?:recordings?|paus(?:e|es|ed|ing)|dictat\w*|transcri\w*|microphone)\b/i.test(text)) { named.add(field); return text; }
+    if (NEVER_A_GAP.has(field)) return null;
+    if (FIELDS.some(([k]) => k === field) && !blank(parsed[field])) return null;
+    if (field === 'teeth' && teethIn(text).length) return null;         // "...for the lower left wisdom tooth"
+    named.add(field);
+    return text;
+  }).filter((g) => g !== null);
+  const blanks = FIELDS.filter(([k]) => blank(parsed[k]) && !skip.has(k) && !NEVER_A_GAP.has(k));
+  // Blank, applies, and not listed by a draft that listed others: the same line for it.
+  if (wereNamed && parsed.gaps.length && blanks.length < FIELDS.length - skip.size - NEVER_A_GAP.size) {
+    for (const [k, label] of blanks) if (!named.has(k)) parsed.gaps.push(leftBlank(label));
+  }
   if (blanks.length > 0 && parsed.gaps.length === 0) {
     // Blank fields that apply, and no gaps reported. This used to refuse the
     // whole note, and at temperature 0 it refused it identically on every
@@ -2168,7 +2211,7 @@ export function parseNote(raw, consultTypeKey) {
     // said; that is exactly what this wording asks them to check, and every
     // note is reviewed before it is used. A flagged blank is more use than no
     // note at all.
-    parsed.gaps = blanks.map(([, label]) => `${label}: left blank in the draft; check whether it came up`);
+    parsed.gaps = blanks.map(([, label]) => leftBlank(label));
   }
   parsed.gaps.push(...parserGaps);
 

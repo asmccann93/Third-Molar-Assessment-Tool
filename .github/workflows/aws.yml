@@ -18,6 +18,7 @@ on:
       - 'api/_pass.mjs'
       - 'api/_prompt.mjs'
       - 'api/_checklists.mjs'
+      - 'api/_teeth.mjs'
       - 'api/_audit.mjs'
       - '.github/workflows/aws.yml'
   workflow_dispatch:

@@ -831,7 +831,7 @@ async function testExtract() {
   // Seen live, 21 September 2026: a recall with one field that DOES apply left
   // blank, and no gaps at all. Failed to draft, twice, on the same transcript.
   // It now drafts, and the blank is listed for the clinician to check.
-  for (const field of ['patientQuestions', 'medicalHistory', 'informationGiven']) {
+  for (const field of ['reasonForAttendance', 'medicalHistory', 'informationGiven']) {
     const recallBlank = { ...recallNote, [field]: null, gaps: [] };
     stubFetch(async () => ({ status: 200, body: { content: [{ type: 'text', text: JSON.stringify(recallBlank) }], stop_reason: 'end_turn' } }));
     res = mockRes();
@@ -844,7 +844,7 @@ async function testExtract() {
   {
     const pm = await import('../api/_prompt.mjs');
     let two = { gaps: [] };
-    try { two = pm.parseNote(JSON.stringify({ ...recallNote, patientQuestions: null, nextStep: '', gaps: [] }), 'exam-recall'); } catch (e) { two = { gaps: [] }; }
+    try { two = pm.parseNote(JSON.stringify({ ...recallNote, reasonForAttendance: null, nextStep: '', gaps: [] }), 'exam-recall'); } catch (e) { two = { gaps: [] }; }
     ok('every blank that applies gets its own gap, and none for the fields that do not apply',
       two.gaps.length === 2 && two.gaps.every((x) => /left blank in the draft/.test(x)) && !two.gaps.some((x) => /risk|alternative|decision/i.test(x)),
       JSON.stringify(two.gaps));
@@ -853,7 +853,9 @@ async function testExtract() {
     const kept = pm.parseNote(JSON.stringify({ ...recallNote, patientQuestions: null, gaps: ['No questions asked'] }), 'exam-recall');
     ok('where the model did report gaps, its own wording is kept untouched', JSON.stringify(kept.gaps) === '["No questions asked"]', JSON.stringify(kept.gaps));
     ok('the model is still told to add gaps itself (the backstop is not the plan)',
-      /one plain-English line for each of the twelve fields[^\n]*that you had to leave null, naming what is missing/.test(sys0));
+      /It has one entry for each of these fields that you had to leave null, naming what is missing/.test(sys0));
+    const none = pm.parseNote(JSON.stringify({ ...recallNote, patientQuestions: null, patientFactors: null, gaps: [] }), 'exam-recall');
+    ok('a patient who asked nothing, and has nothing unusual about them, is not a gap', none.gaps.length === 0, JSON.stringify(none.gaps));
   }
 
   // The rule still bites where it matters. Same payload, surgical type.
@@ -3479,11 +3481,11 @@ async function testSept27b() {
       features: ['treatment'] } }), r2);
     n2 = r2.body?.note || {};
     ok('a page that does not know the lists gets the discussed items in the consent fields',
-      !('planItems' in n2) && /Proposed, itemised:\n1\. Tooth \/ site UR6, Composite/.test(n2.proposed || '') &&
+      !('planItems' in n2) && /Proposed, itemised:\n1\. Tooth \/ site 16, Composite/.test(n2.proposed || '') &&
       /Options offered, itemised:\n1\. For UR6, Amalgam/.test(n2.alternatives || ''), n2.proposed);
     ok('and the dictated item in the plan, never in the consent fields',
-      /Proposed, itemised \(dictated\):\n1\. Tooth \/ site UL4, Crown/.test(n2.plan || '') &&
-      !/UL4/.test(n2.proposed || ''), n2.plan);
+      /Proposed, itemised \(dictated\):\n1\. Tooth \/ site 24, Crown/.test(n2.plan || '') &&
+      !/UL4|24/.test(n2.proposed || ''), n2.plan);
 
     /* ---- layouts saved on the account (3 November 2026) ---- */
     section('A layout is an arrangement, and it must survive the tool changing');
@@ -5068,11 +5070,14 @@ async function testNothingLostOrAdded() {
   inAll('so has what happens if nothing is done', /what was said would happen if nothing is done: alternatives/);
   inAll('so has how serious it was said to be, and the reassurance with it', /how serious the clinician said it might be[^:]*the worry and the reassurance both: informationGiven/);
   inAll('what was going to be done is never written as done', /write something as done that was only going to be done/);
-  inAll('a tooth named in words counts as named, and is never a gap',
-    /A tooth named in WORDS is identified, exactly as one given a number is, as long as the jaw, the side and the tooth were all said\..*It goes in "teeth", and it is never a gap/);
+  inAll('a tooth is named the way it was said, and the model never works out a number',
+    /Name a tooth THE WAY IT WAS SAID, here and everywhere else in the note.*NEVER work out a number from the words\. The page does that by rule/);
+  inAll('one named in words counts as named, and is never a gap',
+    /A tooth is identified once its jaw, its side and its name or number were all said, and one that was goes in "teeth" and is never a gap/);
+  ok('and no instruction asks for FDI numbers any more', every.every(([, s]) => !/\bFDI\b/.test(s)), every.filter(([, s]) => /\bFDI\b/.test(s)).map(([n]) => n).join(', '));
   inAll('and the gap rule says the same', /never identified\. WHICH TOOTH says what counts/);
   inAll('a finding told to the patient is written once', /What is written here is not written again in proposed\..*it is in examination or radiographicFindings, and is not said again here/);
-  inAll('and so is what makes this patient different', /"patientFactors": what about this patient changes the advice.*Here and nowhere else/);
+  inAll('and so is what makes this patient different', /"patientFactors": what this patient, or somebody with them, said about themselves that changes the advice.*Here and nowhere else.*What the clinician said about patients in general is not one, and most have none: null/);
   inAll('and a spoken instruction counts as much as a leaflet', /An instruction that was spoken counts exactly as much as a leaflet that was handed over/);
   inAll('and when to come back, and the clinician\'s own warning when the nurse gave the rest',
     /when to come back, ring, or go to hospital, and what for: informationGiven.*Instructions and warnings the CLINICIAN gave go there too, whoever gives the rest/);
@@ -5085,7 +5090,7 @@ async function testNothingLostOrAdded() {
     /Only treatment the clinician put forward as the one to have, or the patient chose\. While several courses are still being weighed, and none has been recommended or chosen, they belong in optionsOffered and planItems is an empty array/);
   inAll('and where there was a choice, the alternatives are never blank', /Where there was a choice, "alternatives" is never null/);
   inAll('the gap list is one line for each empty field, and not the checklist again',
-    /"gaps" is a SHORT list: one plain-English line for each of the twelve fields.*Only two other things belong in it:.*are checklist lines, not gaps/);
+    /"gaps" is a SHORT list, each entry an object: \{ "field": "<which>", "text": "<one plain-English line, under 15 words>" \}.*patientQuestions and patientFactors are never gaps\..*Only two other things belong in it:.*are checklist lines, not gaps/);
 
   /* A model answers the keys in turn. Asked for the gaps after the checklist, it has
      everything that was not said in front of it, and writes it out again. */
@@ -5116,8 +5121,47 @@ async function testNothingLostOrAdded() {
   ok('the examples of a word that says too much are not from the test conversations',
     ['the nerve in that tooth has died', "it's been bothering me", "i'll get you seen quickly", 'apical periodontitis', "it doesn't hurt", "the gum's a bit angry",
       "i'll write to your doctor", 'nitrous oxide, breathed through a small mask', 'a good candidate for this', 'this should be an easy one', "there isn't much bone", 'upper right wisdom', 'upper wisdom teeth',
-      'lower left seven', 'upper left first molar', "the one that's been playing up", 'a back one on the left', 'they are a singer', 'lower left 35'].every((x) =>
+      'lower left 7', 'upper left first molar', "the one that's been playing up", 'a back one on the left', 'they are a singer', 'lower left 35', 'a new crown', 'zirconia'].every((x) =>
       every[0][1].toLowerCase().replace(/\s+/g, ' ').includes(x) && !said.includes(x)));
+
+  /* ---- the number of a tooth is worked out by rule ---- */
+  const T = await import('../api/_teeth.mjs');
+  const num = (w) => (T.toFdi(w) || []).join(',');
+  const SAID = { 'lower left wisdom tooth': '38', 'both lower wisdom teeth': '38,48', 'the two lower wisdom teeth': '38,48', 'upper wisdom teeth': '18,28', 'all four wisdom teeth': '18,28,38,48',
+    'lower right eight': '48', 'lower right 8': '48', 'Upper left 6 and 4': '26,24', 'upper left six and the four': '26,24', 'upper left six, seven and eight': '26,27,28', 'left lower six': '36',
+    'upper left first molar': '26', 'lower right second premolar': '45', 'upper right canine': '13', 'upper left lateral incisor': '22', 'lower left central': '31', 'top right 6': '16', 'bottom left wisdom tooth': '38',
+    'wisdom tooth on the lower left': '38', 'lower wisdom tooth on the right': '48', 'lower left and right wisdom teeth': '38,48', 'lower left and lower right eights': '38,48', 'lower left hand side wisdom tooth': '38',
+    LL8: '38', 'UR 7': '17', 38: '38', '38 and 48': '38,48', 'upper right E': '55', LLD: '74', 'upper right 1': '11', 'upper right central incisor': '11' };
+  ok('every way a tooth is said has its number', Object.entries(SAID).every(([w, n]) => num(w) === n), Object.entries(SAID).filter(([w, n]) => num(w) !== n).map(([w, n]) => `${w}: ${num(w) || 'none'}, not ${n}`).join('; '));
+  const QUADS = [['upper right', 1], ['upper left', 2], ['lower left', 3], ['lower right', 4]], ONES = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+  ok('in every quadrant, for every tooth', QUADS.every(([q, d]) => num(`${q} wisdom tooth`) === `${d}8` && num(`${q} 1`) === `${d}1` && ONES.every((w, i) => num(`${q} ${w}`) === `${d}${i + 2}` && num(`${q} ${i + 2}`) === `${d}${i + 2}`)));
+  const NOT = ['the lower right one', 'lower right one today', 'the broken one at the back, upper right', 'a back tooth on the left', 'wisdom tooth', 'upper left, for two weeks', 'lower left three weeks ago', 'left lateral border of the tongue', 'Generalised', '', null, '99', '19', 'lower left and upper right eights'];
+  ok('and what names no tooth is given none: "the lower right one" is not tooth 41', NOT.slice(0, -1).every((w) => T.toFdi(w) === null), NOT.slice(0, -1).filter((w) => T.toFdi(w)).join('; '));
+  ok('nor are two corners of the mouth run together', num(NOT[NOT.length - 1]) === '18', num(NOT[NOT.length - 1]));
+  ok('a BPE score being called is not a tooth', T.teethIn('Upper right, two. Upper anterior, one. Lower left, four.').length === 0);
+  ok('a number said as a number is found however it is said', ['the 38', 'three eight', 'thirty eight', 'thirty-eight'].every((w) => T.numberSaid('38', w)) && T.numberSaid('11', 'eleven') && T.numberSaid('18', 'one eight') && !T.numberSaid('37', 'thirty eight') && !T.numberSaid('28', 'twenty six'));
+  const talk = ["So you've been referred over for the two lower wisdom teeth.", 'I had a bad time as a child.'];
+  ok('a number in a draft that the recording does not support is put in front of the dentist, with what was said',
+    T.toothWarning(['37', '47'], talk) === 'Check the tooth: 37 and 47 are in this draft and could not be found in the recording. What was said: \u201clower wisdom teeth\u201d (38 and 48).', T.toothWarning(['37', '47'], talk));
+  ok('and one that it does support is not', T.toothWarning(['38', '48'], talk) === null && T.toothWarning(['12'], ['Upper right, two.']) === null && T.toothWarning([], talk) === null);
+  ok('no name is read across two people', T.teethNotSaid(['38'], ['On the lower left', 'eight weeks ago, wisdom tooth']).missing.length === 1);
+
+  const blankNote = Object.fromEntries(pm.FIELDS.map(([k]) => [k, null]));
+  const read = (o, t = 'extraction-surgery') => pm.parseNote(JSON.stringify({ ...blankNote, teeth: [], gaps: [], ...o }), t);
+  ok('the model names a tooth in words, and the note has its number, in the list and in the rows', (() => {
+    const n = read({ teeth: ['lower left wisdom tooth', 'lower right wisdom tooth', 'a back one on the left', 'LL8'], planItems: [{ tooth: 'both lower wisdom teeth', treatment: 'Extraction' }], diagnoses: [{ tooth: 'upper left 6', diagnosis: 'Caries' }, { tooth: 'tongue, left side', diagnosis: 'Ulcer' }] });
+    return JSON.stringify(n.teeth) === '["38","48"]' && n.planItems[0].tooth === '38, 48' && n.diagnoses[0].tooth === '26' && n.diagnoses[1].tooth === 'tongue, left side';
+  })());
+  ok('a tooth itemised as treated was identified, even if the list was left empty', JSON.stringify(read({ planItems: [{ tooth: 'upper right seven', treatment: 'Extraction' }] }).teeth) === '["17"]');
+
+  /* ---- a gap says which box it is about, and a box with something in it is not a gap ---- */
+  const g1 = read({ proposed: 'A denture.', risks: 'Sore spots.', costs: '\u00a3450', gaps: [{ field: 'risks', text: 'No discussion of bone shrinking over time.' }, { field: 'costs', text: 'NHS or private not stated.' }, { field: 'medicalHistory', text: 'No medical history recorded.' },
+    { field: 'patientFactors', text: 'No patient factors recorded.' }, { field: 'teeth', text: 'No tooth number identified for the lower left wisdom tooth.' }, { field: 'teeth', text: 'The second tooth was not identified.' }, { field: 'proposed', text: 'Recording paused before treatment.' }] }).gaps;
+  ok('a line about a box with something in it goes, and so does one about a tooth that was named', !g1.some((x) => /bone shrinking|NHS or private|patient factors|lower left wisdom/i.test(x)), JSON.stringify(g1));
+  ok('a real gap stays, and so does anything about the recording itself', ['No medical history recorded.', 'The second tooth was not identified.', 'Recording paused before treatment.'].every((x) => g1.includes(x)), JSON.stringify(g1));
+  ok('and an empty box that the draft did not list is listed', g1.some((x) => /alternatives.*left blank in the draft/i.test(x)) && !g1.some((x) => /^(?:[a-z ]*risks|costs|medical history|patient).*left blank/i.test(x)), JSON.stringify(g1));
+  ok('nothing usable recorded is one line, not ten', JSON.stringify(read({ gaps: [{ field: 'recording', text: 'Nothing usable was recorded.' }] }).gaps) === '["Nothing usable was recorded."]');
+  ok('the old form, lines alone, is read as it was', JSON.stringify(read({ proposed: 'X', gaps: ['No risks discussed'] }).gaps) === '["No risks discussed"]');
 
   // Which wording a check was run on.
   const X = await import('../aws/extract.mjs');

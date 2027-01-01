@@ -10,7 +10,7 @@ version=${2:-$(git -C "$root" rev-parse HEAD)}
 stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/aws" "$stage/api"
 cp "$root"/aws/{index,transcribe,extract,audit,_cases,_models,_ticket,_ask,_sign,_logging}.mjs "$stage/aws/"
-cp "$root"/api/{_pass,_prompt,_checklists,_audit}.mjs "$stage/api/"
+cp "$root"/api/{_pass,_prompt,_checklists,_teeth,_audit}.mjs "$stage/api/"
 echo "export { handler } from './aws/index.mjs';" > "$stage/index.mjs"
 echo "$version" > "$stage/version.txt"
 rm -f "$out"

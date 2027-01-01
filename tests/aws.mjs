@@ -348,7 +348,7 @@ section('The set-up file and what is sent to AWS');
   r = await packed.handler(event('GET', '/audit', { bearer: goodPass() }));
   ok('and has the audit in it', r.statusCode === 200 && r.body === '{"configured":false}', r.body.slice(0, 200));
   const inside = ['aws', 'api'].flatMap((d) => readdirSync(join(dir, 'out', d)).map((f) => `${d}/${f}`));
-  ok('its files are the ones in this project, unchanged', inside.length === 14 && inside.every((f) => readFileSync(join(dir, 'out', f), 'utf8') === text(f)), inside.join());
+  ok('its files are the ones in this project, unchanged', inside.length === 15 && inside.every((f) => readFileSync(join(dir, 'out', f), 'utf8') === text(f)), inside.join());
   ok('nothing about sign-in is packed with it', !existsSync(join(dir, 'out/api/_store.mjs')) && !existsSync(join(dir, 'out/api/_session.mjs')) && !existsSync(join(dir, 'out/api/auth.mjs')));
 }
 
@@ -363,7 +363,7 @@ section('How GitHub puts it there');
   ok('it may read the project and say who it is, and nothing else', /\npermissions:\n  contents: read\n  id-token: write\n\n/.test(w) && (w.match(/permissions:/g) || []).length === 1);
   const watched = [...w.matchAll(/^ {6}- '([^']+)'$/gm)].map((m) => m[1]);
   const packed = [...text('aws/pack.sh').matchAll(/"\$root"\/(aws|api)\/\{([^}]+)\}\.mjs/g)].flatMap((m) => m[2].split(',').map((f) => `${m[1]}/${f}.mjs`));
-  ok('a change to any file that is packed puts a new version on AWS', packed.length === 14 && packed.every((f) => watched.includes(f) || (f.startsWith('aws/') && watched.includes('aws/**'))), packed.join());
+  ok('a change to any file that is packed puts a new version on AWS', packed.length === 15 && packed.every((f) => watched.includes(f) || (f.startsWith('aws/') && watched.includes('aws/**'))), packed.join());
 }
 
 section('This site no longer has the two steps');

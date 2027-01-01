@@ -40,6 +40,7 @@ import { buildSystemPrompt, buildUserMessage, parseNote, FIELDS, DICTATED_FIELDS
          cleanDiagnoses, cleanPlanItems, cleanOptionItems,
          cleanPerioDiagnosis, perioDiagnosisAny, perioDiagnosisAsText } from '../api/_prompt.mjs';
 import { checklistGaps, checklistIsDraft } from '../api/_checklists.mjs';
+import { toothWarning } from '../api/_teeth.mjs';
 import { liveModel, trialModel, fitRequest, explainRefusal, modelIsShut, nameOf, placeOf } from './_models.mjs';
 import { ask } from './_ask.mjs';
 import { signRequest } from './_sign.mjs';
@@ -400,6 +401,17 @@ export default async function handler(req, res) {
 
     const note = parseNote(text, consultType); // throws on malformed output
     assertShape(note, consultType); // and on output of the wrong shape
+
+    // A number for a tooth that nothing in the recording supports (1 January 2027). The
+    // lists, and the places in the text where a number can only be a tooth.
+    {
+      const numbers = (v) => String(v || '').match(/\b[1-8][1-8]\b/g) || [];
+      const inText = (v) => [...String(v || '').matchAll(/\b(?:tooth|teeth|XLA|RCT|(?:extraction|removal|extract|remove)(?: of)?|(?:filling|crown|composite|amalgam|root canal(?: treatment)?) (?:to|on|in|of))\s+([1-8][1-8])\b/gi)].map((m) => m[1]);
+      const inDraft = [...note.teeth, ...[...note.diagnoses, ...note.planItems].flatMap((r) => numbers(r.tooth)),
+        ...[...FIELDS, ...DICTATED_FIELDS].flatMap(([k]) => inText(note[k]))];
+      const warning = toothWarning(inDraft, rawParts.flatMap((p) => p.turns.map((t) => String((t && t.text) || ''))));
+      if (warning) note.gaps.unshift(warning);
+    }
 
     // The procedure checklist. The model reported what it FOUND; the wording
     // of what it did not find is the clinician's, from _checklists.mjs, so no

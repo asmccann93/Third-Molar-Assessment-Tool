@@ -1505,7 +1505,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2027-01-01.2';
+  var BUILD = '2027-01-01.3';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -8442,8 +8442,9 @@ label.pmpr input { margin-top: 4px; }
      a plain one that means the same. The draft is never changed, only pointed at.
 
      The list is short on purpose. It holds names a dentist has to stand behind,
-     and nothing that is only a longer word for what was said ("sutures"): a
-     warning about those would be the noise that teaches him to stop reading.
+     and materials, and nothing that is only a longer word for what was said
+     ("sutures"): a warning about those would be the noise that teaches him to
+     stop reading.
 
      Each entry is the name, as normText leaves it, and then what counts as having
      said it. Where there is no second part, only the name itself does. */
@@ -8480,7 +8481,15 @@ label.pmpr input { margin-top: 4px; }
     [/\bosteoporosis\b/, /\bosteoporosis\b|\b(?:thin|thinning|brittle|weak) bones?\b/],
     [/\bangina\b/],
     [/\batrial fibrillation\b/, /\bfibrillation\b|\birregular heart|\baf\b|\ba ?fib\b/],
-    [/\b(?:two|2) week (?:wait|rule|referral|pathway)\b|\b2ww\b/]
+    [/\b(?:two|2) week (?:wait|rule|referral|pathway)\b|\b2ww\b/],
+    // What something is to be made of: "a filling" is not "composite", and the price,
+    // the consent and the lab sheet all turn on the difference.
+    [/\bcomposites?\b/, /\bcomposite|\b(?:white|tooth colou?red) (?:[a-z]+ ){0,2}filling/],
+    [/\bamalgams?\b/, /\bamalgam|\b(?:silver|metal) (?:[a-z]+ ){0,2}filling/],
+    [/\bglass ionomers?\b|\bgic\b/, /\bionomer|\bgic\b/],
+    [/\bzirconia\b/],
+    [/\b(?:porcelain|ceramic|emax|e max)\b/, /\bporcelain|\bceramic|\be ?max\b|\bzirconia|\btooth colou?red/],
+    [/\bcobalt chrom(?:e|ium)\b/, /\bchrom|\bcobalt|\bmetal/]
   ];
 
   // The first name in this text that the recording does not hold, or null. All of
