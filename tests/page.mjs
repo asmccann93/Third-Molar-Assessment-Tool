@@ -294,9 +294,6 @@ const DEFAULT_TURNS = [
   { speaker: 'S2', text: 'Will I be numb forever?' }
 ];
 
-/* ================================================================
-   1. The consent gate
-   ================================================================ */
 // What the page holds, without its own script: since 1 January 2027 that has a list of
 // conditions in it, and a word in the script is not a word left from a patient.
 function pageText(doc) {
@@ -305,6 +302,9 @@ function pageText(doc) {
   return body.textContent;
 }
 
+/* ================================================================
+   1. The consent gate
+   ================================================================ */
 async function testConsentGate() {
   section('Consent gate — recording must be impossible before consent');
   const { doc } = await boot();
@@ -5333,6 +5333,27 @@ async function testNamesNobodySaid() {
   click($(doc, 'clear')); await tick(20); await toDraft(ctx);
   ok('a name that is only in the dictation counts as said', listed().length === 0, JSON.stringify(listed()));
 
+  // A row marked as dictated is held to the same: its words are in the dictation, its name is not.
+  {
+    const spoken = [{ speaker: 'S1', start: 0.5, text: 'Right, we will have a look at that back tooth for you.' },
+      { speaker: 'S1', start: 30, text: 'Dictation. Forty eight partially erupted with an inflamed operculum.' }];
+    const note = note27({ speakers: { S1: 'clinician' }, sources: {},
+      diagnoses: [row('Pericoronitis', ['partially erupted with an inflamed operculum'], { source: 'dictated' }),
+                  row('Inflamed operculum', ['partially erupted with an inflamed operculum'], { source: 'dictated' })] });
+    const c = await boot({ onFetch: async (e) => {
+      if (e.url.includes('/api/transcribe') && e.method === 'POST') return json200({ status: 'done', turns: spoken });
+      if (e.url.includes('/api/extract')) return json200({ status: 'done', note });
+    } });
+    armStart(c.doc, c.win); await tick();
+    click($(c.doc, 'start')); await tick(60);
+    pinDictation(c.win, 10);
+    click($(c.doc, 'dictate')); await tick(20);
+    click($(c.doc, 'stop')); await settle(c.doc);
+    const list = [...$(c.doc, 'sourcecheck-list').children].map((li) => li.textContent);
+    ok('a dictated row is held to the same, and only for the name',
+      JSON.stringify(list) === JSON.stringify(['Diagnosis, item 1: \u201cpericoronitis\u201d is not in the recording']), JSON.stringify(list));
+  }
+
   // A long sentence is cut short, never the reason.
   give = NOTE({ diagnoses: [], proposed: 'Referral on the two-week-wait pathway ' + 'because of how it looks and how long it has been there '.repeat(6).trim() + '.' });
   click($(doc, 'clear')); await tick(20); await toDraft(ctx);
@@ -5346,14 +5367,16 @@ async function testNamesNobodySaid() {
   const norm = (v) => v.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const fires = (note, said) => names.some(([n, as]) => n.test(norm(note)) && !(as || n).test(norm(said)));
   const PLAIN = [
-    ['Pericoronitis 48', 'pericoronitis'], ['Irreversible pulpitis', 'an irreversible pulpitis'], ['Apical periodontitis', 'periodontitis'], ['Gingivitis', 'gingivitis'],
+    ['Pericoronitis 48', 'pericoronitis'], ['Pericoronitis 38', 'a bit of peri coronitis'], ['Irreversible pulpitis', 'an irreversible pulpitis'], ['Apical periodontitis', 'periodontitis'], ['Gingivitis', 'gingivitis'],
     ['Peri-implantitis', 'peri-implantitis'], ['Peri-implant mucositis', 'mucositis'], ['Denture stomatitis', 'stomatitis'], ['Sinusitis', 'sinusitis'], ['Cellulitis', 'cellulitis'],
     ['Osteomyelitis', 'osteomyelitis'], ['Dentigerous cyst', 'a cyst'], ['Periapical granuloma', 'a granuloma'], ['Trigeminal neuralgia', 'neuralgia'],
     ['Leukoplakia', 'leukoplakia'], ['Erythroplakia', 'erythroplakia'], ['Lichen planus', 'lichen planus'], ['Periapical abscess', 'there is pus in there'],
     ['Alveolar osteitis', 'a dry socket'], ['Dry socket', 'a bit of osteitis'], ['MRONJ', 'osteonecrosis'], ['Osteoradionecrosis', 'osteo radio necrosis'], ['Candidosis', 'a bit of thrush'],
     ['Malignancy', 'a tumour'], ['Carcinoma', 'cancer'], ['Caries 36', 'a cavity'], ['Carious', 'some decay'], ['Fractured 21', 'it has cracked'], ['Root fracture', 'the root can snap'],
     ['Necrotic pulp', 'the nerve has died'], ['Bruxism', 'you grind your teeth'], ['Hypertension', 'my blood pressure'], ['Type 2 diabetic', 'diabetes'], ['Asthma', 'asthma'],
-    ['Epilepsy', 'I take fits'], ['Osteoporosis', 'thinning bones'], ['Angina', 'angina'], ['Atrial fibrillation', 'an irregular heartbeat'], ['2WW referral', 'a two-week wait']
+    ['Pulpitis 36', 'the nerve in there is badly inflamed'], ['Generalised gingivitis', 'your gums are a bit inflamed'], ['Sinusitis', 'a sinus infection'], ['Osteomyelitis', 'an infection in the bone'],
+    ['Neuralgia', 'nerve pain'], ['Abscess 46', 'a gum boil'], ['MRONJ', 'the M R O N J we talked about'], ['Osteonecrosis', 'a bit of the jaw bone can die'], ['Oral candidiasis', 'a fungal infection'],
+    ['Atrial fibrillation', 'I have AF'], ['Epilepsy', 'I take fits'], ['Osteoporosis', 'thinning bones'], ['Angina', 'angina'], ['Atrial fibrillation', 'an irregular heartbeat'], ['2WW referral', 'a two-week wait']
   ];
   const silent = PLAIN.filter(([n]) => !fires(n, 'we had a chat about the weather')).map(([n]) => n);
   ok('every one of them is noticed when nobody said it', silent.length === 0, silent.join(', '));
