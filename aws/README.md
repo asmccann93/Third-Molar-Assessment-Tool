@@ -117,12 +117,12 @@ new key itself.
 
 **Another model.** AWS ends Claude Sonnet 4.5 on 8 April 2027, and every draft fails after
 that. From 8 January 2027 it may cost more, and AWS may close it to an account that has not
-used it for 15 days. The planned replacement is Claude Sonnet 5.5, worked on in London and
-nowhere else.
+used it for 15 days. The planned replacement is Claude Sonnet 4.6, worked on in London and
+nowhere else. Claude Sonnet 5.5 is newer, but AWS refuses the Claude 5 models to this account
+("not available for this account", last tried on 1 January 2027), which only AWS can change.
 
 1. The owner of the AWS account opens it once: Amazon Bedrock, London, the playground,
-   Claude Sonnet 5.5, one message. In August 2026 AWS refused the Claude 5 models to this
-   account ("not available for this account"); the page below shows what it says now.
+   Claude Sonnet 4.6, one message. Done on 1 January 2027.
 2. An admin runs `/ai-notes/admin/model-check/` on it. The page sends 17 invented
    conversations and shows what each draft invented or missed. `extraction-vague` and
    `patient-raises-risk` are the two that catch a model being helpful, which is the failure
@@ -133,9 +133,12 @@ nowhere else.
 4. Record one made-up consultation from start to finish.
 5. Put the new model, and where it works, in the DPIA (section 2.7).
 
-`ServerRole` in `template.yaml` allows these two models and no others. A third to try needs
-adding there, in `TRIALS` in `_models.mjs` and in `MODELS` in
-`tests/model-check.template.html`; then `node tests/build-eval.mjs`.
+`ServerRole` in `template.yaml` allows any Claude model asked for in London by its own name,
+which is then worked on in London, and Sonnet 4.5 in the UK and the EU. So another one to try
+needs nothing in AWS: add it to `TRIALS` in `_models.mjs` and to `MODELS` in
+`tests/model-check.template.html`, then `node tests/build-eval.mjs`. With some of the newest,
+Claude Opus 5.6 for one, AWS keeps copies for up to 30 days and its staff may read them. AWS
+refuses those unless the account is set to allow it (`aws_review`), and it must not be.
 
 **What it costs.** Lambda's free allowance is a million requests and 400,000 GB-seconds a
 month. An appointment is about a dozen requests and a minute of a half-gigabyte function.

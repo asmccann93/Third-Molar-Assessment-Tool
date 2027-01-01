@@ -315,13 +315,14 @@ section('The set-up file and what is sent to AWS');
   const t = text('aws/template.yaml');
   ok('it can only be set up in London', /OnlyInLondon:\s+eu-west-2:/.test(t) && (t.match(/^    [a-z]{2}-[a-z]+-\d:$/gm) || []).length === 1 && /FindInMap \[OnlyInLondon, !Ref AWS::Region, Name\]/.test(t));
   ok('only the site may call it from a browser', /AllowOrigins: \['https:\/\/oralsurgeryassess\.com'\]/.test(t) && !/AllowOrigins: \[?'?\*/.test(t));
-  ok('it may ask only the two models in the DPIA, in the UK and the EU',
-    (t.match(/bedrock:[a-z0-9-]+:[^']*(foundation-model|inference-profile)\/[^']+/g) || []).length >= 9 &&
-    (t.match(/bedrock:([a-z0-9-]+):[^']*(?:foundation-model|inference-profile)\/([^']+)/g) || []).every((x) => /^bedrock:eu-(west-[123]|central-1|north-1|south-[12]):/.test(x) && /(claude-sonnet-4-5-20250929-v1:0|claude-sonnet-5-5)$/.test(x)));
-  ok('named one by one: "anything" is allowed once, for asking whether copies are kept, which has no narrower way',
-    (t.match(/Resource: ['"]?\*/g) || []).length === 1 && /Action: bedrock:GetModelInvocationLoggingConfiguration\s+Resource: '\*'/.test(t) && !/arn:[^'\n]*\*/.test(t));
+  const asks = t.match(/bedrock:[a-z0-9-]+:[^']*(?:foundation-model|inference-profile)\/[^']+/g) || [], LONDON = 'bedrock:eu-west-2::foundation-model/anthropic.claude-*';
+  ok('it may ask Claude models only: Sonnet 4.5 in the UK and the EU, and any other in London',
+    asks.length >= 9 && asks.filter((x) => x === LONDON).length === 1 &&
+    asks.every((x) => x === LONDON || (/^bedrock:eu-(west-[123]|central-1|north-1|south-[12]):/.test(x) && /claude-sonnet-4-5-20250929-v1:0$/.test(x))), asks.join(' '));
+  ok('"anything" is allowed once, for asking whether copies are kept, which has no narrower way, and "any Claude model" once, in London',
+    (t.match(/Resource: ['"]?\*/g) || []).length === 1 && /Action: bedrock:GetModelInvocationLoggingConfiguration\s+Resource: '\*'/.test(t) && (t.match(/arn:[^'\n]*\*/g) || []).length === 1);
   const { LIVE_MODEL, TRIALS } = await import('../aws/_models.mjs');
-  const allowed = (id) => t.includes(/^eu\./.test(id) ? `:inference-profile/${id}'` : `bedrock:eu-west-2::foundation-model/${id}'`);
+  const allowed = (id) => (/^eu\./.test(id) ? t.includes(`:inference-profile/${id}'`) : id.startsWith('anthropic.claude-') && t.includes(LONDON + "'"));
   ok('and every model the code can ask for is one of them', [LIVE_MODEL, ...Object.values(TRIALS)].every((m) => allowed(m.id)), [LIVE_MODEL, ...Object.values(TRIALS)].map((m) => m.id).join());
   const actions = [...t.matchAll(/Action: (.+)/g)].map((m) => m[1].trim());
   ok('and do nothing else in the account', JSON.stringify([...new Set(actions)].sort()) === JSON.stringify([

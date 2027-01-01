@@ -19,8 +19,8 @@
 // Which footprint is possible depends on the model. Claude Sonnet 4.5 needs an
 // inference profile, and the narrowest is the EU's (the eu. prefix), which UK
 // adequacy covers: a bare id returns HTTP 400 "on-demand throughput isn't
-// supported". Claude Sonnet 5.5 can be called by its bare id in eu-west-2 since
-// 14 December 2026, and is then worked on in London and nowhere else.
+// supported". Claude Sonnet 4.6, and since 14 December 2026 Claude Sonnet 5.5, can be
+// called by a bare id in eu-west-2, and are then worked on in London and nowhere else.
 //
 // DATA_RESIDENCY encodes the DPIA decision in code so it cannot drift. Changing
 // the model id later to a global. or us. profile would silently widen the
@@ -83,7 +83,7 @@ export function checkResidency(modelId, region, policy) {
     // Only a bare id stays in one place: any prefix routes across a geography.
     if (prefix) {
       return `DATA_RESIDENCY=uk, but "${modelId}" is a "${prefix}." inference profile, which routes across a geography rather than staying in one country. ` +
-             `For UK-only processing use a model Bedrock serves in London by its bare id, such as anthropic.claude-sonnet-5-5, ` +
+             `For UK-only processing use a model Bedrock serves in London by its bare id, such as anthropic.claude-sonnet-4-6, ` +
              `or set DATA_RESIDENCY=eu and record "UK and EU" in DPIA 2.7.`;
     }
     // And the place it stays in has to be London. Until 29 December 2026 a bare

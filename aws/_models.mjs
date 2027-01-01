@@ -13,8 +13,13 @@
 //
 // Changing the live model is one line here, LIVE_MODEL, and a push. Do it only after
 // /ai-notes/admin/model-check/ passes on the new model. The server has to be allowed to
-// use it as well: ServerRole in template.yaml names the two it may, Sonnet 4.5 in the UK
-// and EU and Sonnet 5.5 in London.
+// use it as well: ServerRole in template.yaml lets it use any Claude model in London, by
+// the model's own name, and Sonnet 4.5 in the UK and EU.
+//
+// WHICH ONE IS NEXT. Claude Sonnet 4.6. On 1 January 2027 AWS answered with it in this
+// account and refused Claude Sonnet 5.5 ("not available for this account"), which is
+// AWS's decision about the account and nothing that can be changed here. Sonnet 4.6 takes
+// the same request as 4.5, word for word, and can be worked on in London alone.
 //
 // Sources, read 29 December 2026:
 //   docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5-5.html
@@ -108,9 +113,8 @@ export function liveModel(env = process.env) {
    else, never used for a draft in the tool itself, and every one of them still
    has to pass checkResidency() before a request is signed. */
 export const TRIALS = {
-  'sonnet-5-5':        { id: 'anthropic.claude-sonnet-5-5', effort: 'high' },
-  'sonnet-5-5-medium': { id: 'anthropic.claude-sonnet-5-5', effort: 'medium' },
-  'sonnet-5-5-low':    { id: 'anthropic.claude-sonnet-5-5', effort: 'low' }
+  'sonnet-4-6': { id: 'anthropic.claude-sonnet-4-6', effort: null },
+  'sonnet-5-5': { id: 'anthropic.claude-sonnet-5-5', effort: 'high' }
 };
 
 export function trialModel(key) {
@@ -138,7 +142,7 @@ export function explainRefusal(status, words) {
     return 'AWS wants its short form about how you use Claude filled in first. It is in Amazon Bedrock, under Model catalog.';
   }
   if (/not authorized to perform/i.test(w)) {
-    return 'The AI Notes server is not allowed to use this model. ServerRole in its set-up file (aws/template.yaml) needs the model added.';
+    return 'The AI Notes server is not allowed to use this model yet. Its set-up in AWS needs updating with the newest set-up file: CloudFormation, oral-surgery-assess, Update.';
   }
   if (/on-demand throughput|inference profile/i.test(w)) {
     return 'AWS does not offer this model in this way from this region.';

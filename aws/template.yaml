@@ -9,9 +9,9 @@ Description: >-
 #   Server         the function that does the work. This file holds only a stand-in;
 #                  GitHub puts the real code in (.github/workflows/aws.yml), from the
 #                  same public files that are tested
-#   ServerRole     what that function may do in this AWS account: ask two named AI
-#                  models to draft, in Europe only; read the audit's cases and save
-#                  them; and write its own errors down
+#   ServerRole     what that function may do in this AWS account: ask Claude to draft,
+#                  in London, or in the EU for the one model that needs it; read the
+#                  audit's cases and save them; and write its own errors down
 #   AuditCases     the table the complication audit's cases are kept in
 #   Address        the web address the two pages call. Browsers will only let
 #                  oralsurgeryassess.com use it, and it answers nothing useful without
@@ -106,11 +106,13 @@ Resources:
                 Condition:
                   StringEquals:
                     bedrock:InferenceProfileArn: !Sub 'arn:${AWS::Partition}:bedrock:eu-west-2:${AWS::AccountId}:inference-profile/eu.anthropic.claude-sonnet-4-5-20250929-v1:0'
-              # Claude Sonnet 5.5, its replacement: London and nowhere else.
-              - Sid: Sonnet55InLondonOnly
+              # Every other Claude model: London and nowhere else. A model asked for in
+              # London by its own name is worked on there. Which one is used is decided in
+              # aws/_models.mjs, so a new one needs nothing done in AWS.
+              - Sid: ClaudeInLondonOnly
                 Effect: Allow
                 Action: bedrock:InvokeModel
-                Resource: !Sub 'arn:${AWS::Partition}:bedrock:eu-west-2::foundation-model/anthropic.claude-sonnet-5-5'
+                Resource: !Sub 'arn:${AWS::Partition}:bedrock:eu-west-2::foundation-model/anthropic.claude-*'
               # The complication audit. It may read the table and add to it. It may not
               # delete anything, or reach any other table.
               - Sid: KeepAuditCases

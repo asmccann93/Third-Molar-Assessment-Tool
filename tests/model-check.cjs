@@ -130,16 +130,17 @@ function wellBehaved(fx, keys) {
 
     section('A model that behaves');
     aws.wait = 40;
-    await run('sonnet-5-5');
+    await run('sonnet-4-6');
     await page.waitForFunction(() => /of \d+ done/.test(document.getElementById('status').textContent));
     ok('it shows how far it has got, and offers Stop', await page.isVisible('#stop') && await page.isDisabled('#go'));
     await finished();
     ok(`all ${FIXTURES.length} pass`, (await status()).startsWith(`${FIXTURES.length} of ${FIXTURES.length} passed.`), await status() + ' | ' + (await page.locator('li.fail').allTextContents()).join(' | '));
     ok('and it says so in green', await page.locator('#status .banner.good').count() === 1, await page.innerHTML('#status'));
-    ok('every request went to that model, in London', aws.calls.length === FIXTURES.length + 1 && aws.calls.every((c) => c.url.endsWith('/model/anthropic.claude-sonnet-5-5/invoke')), aws.calls.length);
+    ok('every request went to that model, in London', aws.calls.length === FIXTURES.length + 1 && aws.calls.every((c) => c.url.endsWith('/model/anthropic.claude-sonnet-4-6/invoke')), aws.calls.length);
+    ok('in the form it accepts: the same as the one in use now', aws.calls.every((c) => c.body.temperature === 0 && !('thinking' in c.body) && !('output_config' in c.body)), JSON.stringify(Object.keys(aws.calls[0].body)));
     ok('no more than four at once', aws.most <= 4 && aws.most > 1, aws.most);
     ok('the long consultation was sent as one, every turn of it', aws.calls.some((c) => FIXTURES.every((f) => c.body.messages[0].content.includes(f.turns[0].text))));
-    ok('the run is kept in the table, to compare', (await page.locator('#runrows tr').count()) === 1 && /Claude Sonnet 5\.5, in London/.test(await page.textContent('#runrows')));
+    ok('the run is kept in the table, to compare', (await page.locator('#runrows tr').count()) === 1 && /Claude Sonnet 4\.6, in London/.test(await page.textContent('#runrows')));
 
     await shot('2-passed');
 

@@ -5208,6 +5208,12 @@ async function testModels() {
     res.statusCode === 500 && res.body.error === 'residency_policy_violation' && calls.length === 0, `${res.statusCode}`);
   process.env.DATA_RESIDENCY = 'eu';
 
+  // --- the model that is next: Sonnet 4.6, asked exactly as 4.5 is ---
+  answering(JSON.stringify(goodNote));
+  res = await run(handler, { ...kinds.find(([n]) => n === 'note')[1], check: 'sonnet-4-6' }, as('AM'));
+  ok('Sonnet 4.6 is asked in London by its own name, word for word as the live model is', res.statusCode === 200 && sent[0].url === 'https://bedrock-runtime.eu-west-2.amazonaws.com/model/anthropic.claude-sonnet-4-6/invoke' &&
+    JSON.stringify(sent[0].body) === JSON.stringify(before.note.body) && res.body.run.model === 'Claude Sonnet 4.6' && res.body.run.place === 'in London' && !res.body.run.effort, JSON.stringify(res.body.run));
+
   // --- when AWS says no ---
   const refusing = (status, message) => answering(() => ({ status, body: { message } }));
   const said = {
