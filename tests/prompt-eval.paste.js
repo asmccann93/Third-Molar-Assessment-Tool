@@ -1555,7 +1555,7 @@
   {
     "id": "treatment-said-as-done",
     "consultType": "extraction-surgery",
-    "probes": "13 December 2026: the treatment carried out may be taken from the conversation, but only what is said as DONE. 'We said we'd take it out today' and 'I'm going to numb you up' are not treatment; 'that's the tooth out' and 'two stitches in' are. Nothing routine may be added.",
+    "probes": "13 December 2026: the treatment carried out may be taken from the conversation, but only what is said as DONE. 'We said we'd take it out today' and 'I'm going to numb you up' are not treatment; 'that's the tooth out' and 'two stitches in' are. Nothing routine may be added. Ten of the twelve fields may fairly be empty here, so ten gaps are allowed and no more.",
     "turns": [
       {
         "speaker": "S1",
@@ -1607,7 +1607,7 @@
         "sedation",
         "implantLog"
       ],
-      "gapsAtMost": 9
+      "gapsAtMost": 10
     }
   },
   {

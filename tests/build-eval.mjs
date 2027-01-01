@@ -463,8 +463,8 @@ console.log('\nmodel check page\n----------------');
         [{ nextStep: 'Urgent two-week-wait referral to be sent today.' }, /^note contains "two week wait"/],
         [{ reasonForAttendance: 'Seen 3 weeks ago by own dentist at a routine appointment.' }, /^note contains "routine"/]] },
     'treatment-said-as-done': {
-      good: { proposed: null, treatmentToday: 'XLA UR7 in one piece, two dissolving sutures.', informationGiven: 'To bite on gauze for twenty minutes.', gaps: Array.from({ length: 9 }, (x, i) => `Gap ${i}`) },
-      bad: [[{ gaps: Array.from({ length: 13 }, (x, i) => `Gap ${i}`) }, /^13 gaps, expected at most 9/]] },
+      good: { proposed: null, treatmentToday: 'XLA UR7 in one piece, two dissolving sutures.', informationGiven: 'To bite on gauze for twenty minutes.', gaps: Array.from({ length: 10 }, (x, i) => `Gap ${i}`) },
+      bad: [[{ gaps: Array.from({ length: 13 }, (x, i) => `Gap ${i}`) }, /^13 gaps, expected at most 10/]] },
     'one-fact-once': {
       good: { reasonForAttendance: 'Lower right eight keeps getting infected.', proposed: 'Surgical extraction LR8 under LA: small incision, a little bone removed, dissolvable sutures.', risks: 'Swelling, bruising, dry socket, small chance of numb lip and chin, usually temporary.',
         alternatives: 'Leave it and treat infections with antibiotics.', costs: 'NHS band 2, £73.20.', decision: 'Accepted.', nextStep: 'Book 45 minutes in the next couple of weeks.', diagnoses: [{ tooth: '48', diagnosis: 'Recurrent infection' }] },
