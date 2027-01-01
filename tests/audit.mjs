@@ -202,8 +202,8 @@ function fakeAccount({ configured = true, status = 200 } = {}) {
   const store = new Map();
   const log = [];
   const res = (code, body) => ({ ok: code >= 200 && code < 300, status: code, json: async () => body });
-  return {
-    store, log,
+  const me = {
+    store, log, onSave: null, thenStatus: null,
     fetch: async (url, o = {}) => {
       const method = (o.method || 'GET').toUpperCase();
       log.push(method + ' ' + url);
@@ -212,10 +212,13 @@ function fakeAccount({ configured = true, status = 200 } = {}) {
       if (!configured) return res(200, { configured: false });
       if (method === 'GET') return res(200, { configured: true, visits: [...store.values()] });
       const body = JSON.parse(o.body);
+      if (me.onSave) { const f = me.onSave; me.onSave = null; await f(); }
       for (const v of body.visits) { const have = store.get(v.id); if (!have || have.updated < v.updated) store.set(v.id, v); }
+      if (me.thenStatus) { status = me.thenStatus; me.thenStatus = null; }
       return res(200, { configured: true, written: body.visits.length });
     }
   };
+  return me;
 }
 const longId = (n) => 'audit' + String(n).padStart(6, '0');
 const T0 = 1766400000000;  // 22 Dec 2026
@@ -291,6 +294,21 @@ section('Saving to the account');
   const id = t.A.visits()[0].id;
   ok('a new case reaches the account when it is saved', acct.store.has(id) && acct.store.get(id).items[0].tooth === '24');
   ok('its id is one the server accepts', /^[A-Za-z0-9_-]{4,40}$/.test(id) && /^[A-Za-z0-9_-]{4,40}$/.test(t.A.visits()[0].items[0].id));
+}
+
+{
+  // changed again while the first change was on its way
+  const acct = fakeAccount();
+  const t = boot([sv(longId(1))], acct);
+  await tick(40);
+  const edit = async (date) => { await t.go('#edit/' + longId(1)); const d = t.$('#f-date'); d.value = date; d.dispatchEvent(new t.win.Event('input', { bubbles: true })); await tick(3); t.$('#save').click(); };
+  acct.onSave = async () => { await edit('2026-10-20'); await tick(3); };
+  await edit('2026-10-10'); await tick(120);
+  ok('a case changed again while it was being saved: the last change is what the account has', acct.store.get(longId(1)).date === '2026-10-20' && !Object.keys(t.A.pending()).length, acct.store.get(longId(1)).date);
+  // The same, and the account stops answering before the second change can go.
+  acct.onSave = async () => { await edit('2026-10-25'); await tick(3); acct.thenStatus = 502; };
+  await edit('2026-10-22'); await tick(120);
+  ok('and if the account stops answering in between, it is still down as waiting', acct.store.get(longId(1)).date === '2026-10-22' && Object.keys(t.A.pending()).join() === longId(1) && t.A.sync().state === 'error', `${acct.store.get(longId(1)).date} ${JSON.stringify(t.A.pending())} ${t.A.sync().state}`);
 }
 
 section('Page');

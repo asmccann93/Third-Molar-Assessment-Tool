@@ -540,6 +540,7 @@ for (const tool of SIGNED_IN) {
   const index = read(path.join(root, tool.dir, "index.html"));
   if (!index) { notes.push(`${tool.name}: not present in this tree, skipped`); continue; }
   const live = index.replace(/<!--[\s\S]*?-->/g, "");
+  if (live.includes("/_vercel/")) problems.push(`${tool.name}: loads the visit counter, a script from outside this project that could read every case on the page.`);
   if (!/<meta name="robots" content="noindex/.test(live)) problems.push(`${tool.name}: is gated but has no noindex meta tag.`);
   if (sitemap && sitemap.includes(tool.href)) problems.push(`${tool.name}: is gated but listed in sitemap.xml.`);
   const robots = read(path.join(root, "robots.txt")) || "";

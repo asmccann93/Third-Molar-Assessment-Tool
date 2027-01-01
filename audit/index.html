@@ -379,8 +379,8 @@
     });
   })();
 </script>
-<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
-<script defer src="/_vercel/insights/script.js"></script>
+<!-- No visit counter here, unlike the public pages: it is somebody else's script, and it
+     could read everything on this one. -->
 <style>
   /* Offline notice. Self-contained and independent of the tool's own code, so it
      works the same on every page and survives a rebuild. */
@@ -736,9 +736,15 @@ var sync = { state: "idle", at: null };
 var syncing = false, retryTimer = null;
 var SYNC_ID = /^[A-Za-z0-9_-]{4,40}$/;
 
-function markChanged(id) { pending[id] = 1; save(PENDING_KEY, pending); }
-function markDeleted(id) { tomb[id] = Date.now(); pending[id] = 1; save(TOMB_KEY, tomb); save(PENDING_KEY, pending); }
+// Changed while the account was already being asked: go round once more afterwards.
+var again = false;
+function markChanged(id) { pending[id] = 1; again = syncing; save(PENDING_KEY, pending); }
+function markDeleted(id) { tomb[id] = Date.now(); pending[id] = 1; again = syncing; save(TOMB_KEY, tomb); save(PENDING_KEY, pending); }
 function pendingCount() { return Object.keys(pending).length; }
+function changedAt(id) {
+  var v = visits.filter(function (x) { return x.id === id; })[0];
+  return v ? v.updated : tomb[id];
+}
 
 function setSync(state) {
   sync.state = state;
@@ -821,9 +827,11 @@ function syncNow() {
   if (typeof navigator !== "undefined" && navigator.onLine === false) { setSync("offline"); return Promise.resolve(); }
   syncing = true;
   if (sync.state !== "ok") setSync("checking");
+  again = false;
   var done = function (state) {
     syncing = false; setSync(state);
     if (state === "error") { clearTimeout(retryTimer); retryTimer = setTimeout(syncNow, 60000); }
+    else if (state === "ok" && again) return syncNow();
   };
   return fetch("/api/audit", { headers: { accept: "application/json" }, credentials: "same-origin" })
     .then(function (r) {
@@ -849,7 +857,8 @@ function syncNow() {
           }).then(function (r) {
             if (r.status === 401 || r.status === 403) return "signedout";
             if (!r.ok) return "error";
-            chunk.forEach(function (v) { delete pending[v.id]; });
+            // Only what was sent is saved: it may have been changed again since.
+            chunk.forEach(function (v) { if (changedAt(v.id) === v.updated) delete pending[v.id]; });
             save(PENDING_KEY, pending);
             return "ok";
           });
@@ -1392,7 +1401,7 @@ function importText(text) {
     save(BENCH_KEY, bench);
   }
   save(KEY, visits); save(PENDING_KEY, pending); save(TOMB_KEY, tomb);
-  if (added || updated) syncNow();
+  if (added || updated) { again = syncing; syncNow(); }
   return { added: added, updated: updated, kept: kept, skipped: data.visits.length - incoming.length };
 }
 
