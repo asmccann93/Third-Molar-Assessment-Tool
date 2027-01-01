@@ -225,7 +225,7 @@ section('A draft');
   let r = await ask('POST', '/extract', { type: 'application/json', body: TALK, bearer: goodPass() });
   const sent = outside()[0];
   ok('a transcript comes back as a note', r.statusCode === 200 && r.said.status === 'done' && !!r.said.note, JSON.stringify(r.said).slice(0, 120));
-  ok('drafted by the model in the DPIA, asked in London', sent.url === 'https://bedrock-runtime.eu-west-2.amazonaws.com/model/eu.anthropic.claude-sonnet-4-5-20250929-v1:0/invoke', sent.url);
+  ok('drafted by the model in the DPIA, in London and nowhere else', sent.url === 'https://bedrock-runtime.eu-west-2.amazonaws.com/model/anthropic.claude-sonnet-4-6/invoke', sent.url);
   ok('with the keys AWS lends the function, not one that is stored', sent.headers['x-amz-security-token'] === 'session-token-for-tests' && /^AWS4-HMAC-SHA256 Credential=ASIATESTTESTTEST\//.test(sent.headers.authorization));
   fresh();
   r = await ask('POST', '/extract', { type: 'application/json', body: 'not json', bearer: goodPass() });
@@ -265,7 +265,7 @@ section('How it is');
 {
   fresh();
   let r = await ask('GET', '/health');
-  ok('says it is working, where, on what, and that AWS keeps no copies', r.statusCode === 200 && r.said.ok === true && r.said.region === 'eu-west-2' && r.said.model.startsWith('eu.anthropic.') && r.said.copiesKeptByAws === 'off', JSON.stringify(r.said));
+  ok('says it is working, where, on what, and that AWS keeps no copies', r.statusCode === 200 && r.said.ok === true && r.said.region === 'eu-west-2' && r.said.model === 'anthropic.claude-sonnet-4-6' && r.said.copiesKeptByAws === 'off', JSON.stringify(r.said));
   ok('and nothing else', Object.keys(r.said).sort().join() === 'copiesKeptByAws,model,ok,region,version');
   fresh(); logging = { loggingConfig: { cloudWatchConfig: { logGroupName: 'bedrock' } } };
   ok('it says so if AWS does', (await ask('GET', '/health')).said.copiesKeptByAws === 'on');

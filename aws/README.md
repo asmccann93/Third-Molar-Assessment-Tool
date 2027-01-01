@@ -69,8 +69,8 @@ version must not go to `main`: AI Notes would have no server.
    nobody in without a pass.
 4. Sign in and open the audit, which should say "Saved to your account" and how many
    cases it brought over. Record one made-up appointment in AI Notes, start to finish. If
-   that says the AI model is not available, AWS has closed Claude Sonnet 4.5 to the
-   account: see "Another model" below.
+   that says the AI model is not available, AWS has closed the model to the account: see
+   "Another model" below.
 5. Delete what is no longer used: the variables named in the main README, in Vercel; the
    old Speechmatics key, at Speechmatics; the old AWS access key, in IAM.
 6. Bring the DPIA up to date with where things go now, and write the audit's own.
@@ -115,35 +115,39 @@ then delete the old key at Speechmatics.
 **Changing `SESSION_SECRET` on Vercel** needs nothing done here. The server asks for the
 new key itself.
 
-**Another model.** AWS ends Claude Sonnet 4.5 on 8 April 2027, and every draft fails after
-that. From 8 January 2027 it may cost more, and AWS may close it to an account that has not
-used it for 15 days. The planned replacement is Claude Sonnet 4.6, worked on in London and
-nowhere else. Claude Sonnet 5.5 is newer, but AWS refuses the Claude 5 models to this account
-("not available for this account", last tried on 1 January 2027), which only AWS can change.
+**Another model.** Claude Sonnet 4.6 has drafted the notes since 1 January 2027, worked on
+in London and nowhere else. It took over from Claude Sonnet 4.5, which AWS ends on 8 April
+2027. Claude Sonnet 5.5 is newer, but AWS refuses the Claude 5 models to this account ("not
+available for this account", last tried on 1 January 2027), which only AWS can change. AWS
+emails the account, and marks a model as legacy, at least six months before it ends one.
 
-1. The owner of the AWS account opens it once: Amazon Bedrock, London, the playground,
-   Claude Sonnet 4.6, one message. Done on 1 January 2027.
-2. An admin runs `/ai-notes/admin/model-check/` on it. The page sends 17 invented
+1. The owner of the AWS account opens the new one once: Amazon Bedrock, London, the
+   playground, one message.
+2. Add it to `TRIALS` in `_models.mjs` and to `MODELS` in `tests/model-check.template.html`,
+   then `node tests/build-eval.mjs`. Nothing is needed in AWS: `ServerRole` in
+   `template.yaml` allows any Claude model asked for in London by its own name, which is then
+   worked on in London.
+3. An admin runs `/ai-notes/admin/model-check/` on it. The page sends 17 invented
    conversations and shows what each draft invented or missed. `extraction-vague` and
    `patient-raises-risk` catch a model being helpful; `sedation-discussed-never-given` and
    `lesion-urgent-referral` catch one that leaves things out. A tick means only that the
    rules found nothing, so read the drafts too: **Copy the results** has every one.
-3. Change `LIVE_MODEL` in `_models.mjs`, and push. What each model accepts is worked out
-   from its id there, so nothing else needs editing. To go back, change it back: that works
-   until AWS ends the old one.
+4. Change `LIVE_MODEL` in `_models.mjs`, and push. What each model accepts is worked out
+   from its id there, so nothing else needs editing. To go back, revert that.
+5. Record one made-up consultation from start to finish.
+6. Put the new model, and where it works, in the DPIA (section 2.7).
+
+With some of the newest, Claude Opus 5.6 for one, AWS keeps copies for up to 30 days and its
+staff may read them. AWS refuses those unless the account is set to allow it (`aws_review`),
+and it must not be.
+
+**Where a model may work.** London, and nothing wider: `extract.mjs` refuses any other before
+it sends a word. `template.yaml` still lets the server use Claude Sonnet 4.5 in the EU, which
+it never asks for now. Take that part out the next time the file changes for another reason.
 
 **Changed the instructions** (`api/_prompt.mjs`, `api/_checklists.mjs`)? Run the same check
 on the model in use. The results name the wording they were run on ("Instructions:" and
 eight characters), so an old run is never mistaken for a test of the new words.
-4. Record one made-up consultation from start to finish.
-5. Put the new model, and where it works, in the DPIA (section 2.7).
-
-`ServerRole` in `template.yaml` allows any Claude model asked for in London by its own name,
-which is then worked on in London, and Sonnet 4.5 in the UK and the EU. So another one to try
-needs nothing in AWS: add it to `TRIALS` in `_models.mjs` and to `MODELS` in
-`tests/model-check.template.html`, then `node tests/build-eval.mjs`. With some of the newest,
-Claude Opus 5.6 for one, AWS keeps copies for up to 30 days and its staff may read them. AWS
-refuses those unless the account is set to allow it (`aws_review`), and it must not be.
 
 **What it costs.** Lambda's free allowance is a million requests and 400,000 GB-seconds a
 month. An appointment is about a dozen requests and a minute of a half-gigabyte function.

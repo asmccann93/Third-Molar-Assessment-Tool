@@ -4,24 +4,26 @@
 // admin may try before the live one is changed.
 //
 // WHY THIS EXISTS. Claude models are retired, usually a year or so after they
-// come out, and a request to a retired one simply fails. AWS gave notice that
-// Claude Sonnet 4.5, which AI Notes was built on, ends on Amazon Bedrock on
-// 8 April 2027. The next model is not a drop-in: it refuses "temperature",
-// thinks before it answers, and counts that thinking towards max_tokens. So
-// what a model accepts is worked out here, from its id, in one place, and the
-// rest of the code goes on describing a request the way it always has.
+// come out, and a request to a retired one simply fails. The Claude 5 models are
+// not drop-ins either: they refuse "temperature", think before they answer, and
+// count that thinking towards max_tokens. So what a model accepts is worked out
+// here, from its id, in one place, and the rest of the code goes on describing a
+// request the way it always has.
 //
 // Changing the live model is one line here, LIVE_MODEL, and a push. Do it only after
-// /ai-notes/admin/model-check/ passes on the new model. The server has to be allowed to
-// use it as well: ServerRole in template.yaml lets it use any Claude model in London, by
-// the model's own name, and Sonnet 4.5 in the UK and EU.
+// /ai-notes/admin/model-check/ has been run on the new model and its drafts read. The
+// server has to be allowed to use it as well: ServerRole in template.yaml lets it use any
+// Claude model in London, by the model's own name.
 //
-// WHICH ONE IS NEXT. Claude Sonnet 4.6. On 1 January 2027 AWS answered with it in this
-// account and refused Claude Sonnet 5.5 ("not available for this account"), which is
-// AWS's decision about the account and nothing that can be changed here. Sonnet 4.6 takes
-// the same request as 4.5, word for word, and can be worked on in London alone.
+// WHICH ONE. Claude Sonnet 4.6, in London alone, chosen by Aiden on 1 January 2027. Until
+// then it was Claude Sonnet 4.5, in London or the EU, which AWS has marked as legacy and
+// ends on 8 April 2027. Sonnet 4.6 takes the same request, word for word. Claude Sonnet
+// 5.5 is newer, and AWS refused it to this account the same day ("not available for this
+// account"): AWS's decision, and nothing that can be changed here.
 //
-// Sources, read 29 December 2026:
+// Sources, read 29 December 2026 and 1 January 2027:
+//   docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html
+//   docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-4-6.html
 //   docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5-5.html
 //   docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-adaptive-thinking.html
 //   platform.claude.com/docs/en/models/sonnet-5-6/migration-guide
@@ -29,7 +31,7 @@
 
 // effort: how hard a Claude 5 model thinks before it answers, 'low', 'medium' or 'high',
 // or null for its own default. Earlier models take none.
-export const LIVE_MODEL = { id: 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0', effort: null };
+export const LIVE_MODEL = { id: 'anthropic.claude-sonnet-4-6', effort: null };
 
 const EFFORTS = new Set(['low', 'medium', 'high']);
 
@@ -113,7 +115,6 @@ export function liveModel(env = process.env) {
    else, never used for a draft in the tool itself, and every one of them still
    has to pass checkResidency() before a request is signed. */
 export const TRIALS = {
-  'sonnet-4-6': { id: 'anthropic.claude-sonnet-4-6', effort: null },
   'sonnet-5-5': { id: 'anthropic.claude-sonnet-5-5', effort: 'high' }
 };
 

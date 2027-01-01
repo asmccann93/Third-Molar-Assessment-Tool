@@ -416,8 +416,8 @@ uploader.
 
 ### Changing the AI model
 
-See `aws/README.md`, "Another model". Claude Sonnet 4.5 ends on Amazon Bedrock on
-**8 April 2027**.
+See `aws/README.md`, "Another model". It has been Claude Sonnet 4.6, in London, since
+1 January 2027.
 
 ### Rotating a key
 

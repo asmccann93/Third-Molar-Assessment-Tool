@@ -1107,8 +1107,9 @@ async function testExtract() {
 
   // The path must carry the model id verbatim. Percent-encoding the colon signs
   // a path that fetch then normalises before sending, and the signature fails.
-  const savedModel2 = process.env.BEDROCK_MODEL_ID;
-  process.env.BEDROCK_MODEL_ID = 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0';
+  // No model in use now has a colon in its name; an older one does, and so may a later.
+  const savedModel2 = process.env.BEDROCK_MODEL_ID, savedWhere = process.env.DATA_RESIDENCY;
+  process.env.BEDROCK_MODEL_ID = 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0'; process.env.DATA_RESIDENCY = 'eu';
   const { default: datedHandler } = await import('../aws/extract.mjs?dated=1');
   calls = bedrockReturning(JSON.stringify(goodNote));
   res = mockRes();
@@ -1124,6 +1125,7 @@ async function testExtract() {
       === '/model/eu.anthropic.claude-sonnet-4-5-20250929-v1%3A0/invoke');
   ok('and it still returns a note', res.statusCode === 200, `got ${res.statusCode}`);
   if (savedModel2) process.env.BEDROCK_MODEL_ID = savedModel2; else delete process.env.BEDROCK_MODEL_ID;
+  if (savedWhere) process.env.DATA_RESIDENCY = savedWhere; else delete process.env.DATA_RESIDENCY;
 
   // --- the failure that matters: a note with a field silently missing ---
   const missingField = { ...goodNote };
@@ -5132,6 +5134,7 @@ async function testHeadinglessSections() {
 
 /* ================================================================
    29 December 2026: Claude Sonnet 4.5 is being retired
+   1 January 2027:   Claude Sonnet 4.6 takes its place, in London alone
    ================================================================ */
 async function testModels() {
   section('The AI model: what each one is sent, and who may try another');
@@ -5141,7 +5144,8 @@ async function testModels() {
   // No account store here: an earlier section leaves one set, and then a
   // request with no cookie never reaches the part under test.
   delete process.env.GLOBAL_CONFIG; delete process.env.EDGE_CONFIG;
-  process.env.DATA_RESIDENCY = 'eu'; process.env.AWS_REGION = 'eu-west-2';
+  // Nothing is set about where: what the code does by itself is what runs on AWS.
+  delete process.env.DATA_RESIDENCY; process.env.AWS_REGION = 'eu-west-2';
   process.env.AWS_ACCESS_KEY_ID = 'AKIAtest'; process.env.AWS_SECRET_ACCESS_KEY = 'secrettest';
   delete process.env.BEDROCK_MODEL_ID; delete process.env.BEDROCK_EFFORT;
 
@@ -5176,21 +5180,21 @@ async function testModels() {
   // Who is asking is settled at the front door (tests/aws.mjs), which says so here.
   const run = async (handler, body, caller = {}) => { const res = mockRes(); await handler(Object.assign(mockReq({ body: { turns, consultType: 'extraction-surgery', ...body } }), caller), res); return res; };
 
-  // --- the live model today: nothing about its request may change ---
-  const { default: live45 } = await import('../aws/extract.mjs?models=45');
+  // --- the live model ---
+  const { default: live } = await import('../aws/extract.mjs?models=live');
   const before = {};
   for (const [name, body] of kinds) {
     answering(name === 'ask' ? 'Not discussed.' : JSON.stringify(goodNote));
-    await run(live45, body);
+    await run(live, body);
     before[name] = sent[0];
   }
-  ok('Sonnet 4.5 is sent exactly what it always was: temperature 0, and no new settings',
+  ok('Sonnet 4.6 is sent exactly what Sonnet 4.5 was: temperature 0, and no new settings',
     kinds.every(([n]) => before[n] && before[n].body.temperature === 0 &&
       JSON.stringify(Object.keys(before[n].body).sort()) === JSON.stringify(['anthropic_version', 'max_tokens', 'messages', 'system', 'temperature'])),
     JSON.stringify(kinds.map(([n]) => before[n] && Object.keys(before[n].body))));
   ok('and the same room to answer in', before.note.body.max_tokens === 16000 && before.ask.body.max_tokens === 1024 && before.summary.body.max_tokens === 2048);
-  ok('with no variable set, the live model is still Sonnet 4.5 in Europe',
-    before.note.url.endsWith('/model/eu.anthropic.claude-sonnet-4-5-20250929-v1:0/invoke'), before.note.url);
+  ok('with no variable set, every kind of draft is asked of Sonnet 4.6 in London, by its own name, so the work stays there',
+    kinds.every(([n]) => before[n].url === 'https://bedrock-runtime.eu-west-2.amazonaws.com/model/anthropic.claude-sonnet-4-6/invoke'), before.note.url);
 
   // --- the same drafts on Sonnet 5.5 ---
   process.env.BEDROCK_MODEL_ID = 'anthropic.claude-sonnet-5-5';
@@ -5273,31 +5277,36 @@ async function testModels() {
     res.body.run.instructions === (await import('../aws/extract.mjs')).instructionsId() && res.body.run.instructions.length === 8, res.body.run.instructions);
   answering(JSON.stringify(goodNote));
   res = await run(handler, { check: 'live' }, as('AM'));
-  ok('"live" checks the model in use now', res.statusCode === 200 && sent[0].url.includes('claude-sonnet-4-5') && res.body.run.model === 'Claude Sonnet 4.5');
+  ok('"live" checks the model in use now, asked just as a real draft is', res.statusCode === 200 && sent[0].url === before.note.url &&
+    JSON.stringify(sent[0].body) === JSON.stringify(before.note.body) && res.body.run.model === 'Claude Sonnet 4.6' && res.body.run.place === 'in London' && !res.body.run.effort, JSON.stringify(res.body.run));
+  for (const gone of ['sonnet-4-5', 'sonnet-4-6']) {
+    calls = answering(JSON.stringify(goodNote));
+    res = await run(handler, { check: gone }, as('AM'));
+    ok(`${gone} is not a choice of its own any more`, res.statusCode === 400 && res.body.error === 'unknown_model' && calls.length === 0, `${res.statusCode}`);
+  }
   answering(JSON.stringify(goodNote));
   res = await run(handler, {}, as('AM'));
   ok('an ordinary draft is on the live model and says nothing of the kind, admin or not',
-    res.statusCode === 200 && sent[0].url.includes('claude-sonnet-4-5') && !('run' in res.body), sent[0] && sent[0].url);
-  ok('every model on the list keeps to the declared territory',
-    await (async () => { const { checkResidency } = await import('../aws/extract.mjs'); return Object.values(M.TRIALS).every((t) => checkResidency(t.id, 'eu-west-2', 'eu') === null); })());
-  process.env.DATA_RESIDENCY = 'uk'; process.env.BEDROCK_MODEL_ID = 'anthropic.claude-sonnet-5-5';
-  const { default: ukHandler } = await import('../aws/extract.mjs?models=uk');
+    res.statusCode === 200 && sent[0].url === before.note.url && !('run' in res.body), sent[0] && sent[0].url);
+  /* The UK alone, since 1 January 2027, and with nothing set: the promise is in the
+     code that runs, not in a setting somebody has to remember. */
+  ok('the model in use, and every model that can be tried, keeps to the UK',
+    await (async () => { const { checkResidency } = await import('../aws/extract.mjs'); return [M.LIVE_MODEL, ...Object.values(M.TRIALS)].every((t) => checkResidency(t.id, 'eu-west-2', 'uk') === null); })());
+  for (const [what, id] of [['Sonnet 4.5, which works across Europe', 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0'], ['Sonnet 4.6 asked for across Europe', 'eu.anthropic.claude-sonnet-4-6'],
+    ['and across the world', 'global.anthropic.claude-sonnet-4-6']]) {
+    process.env.BEDROCK_MODEL_ID = id;
+    const { default: elsewhere } = await import('../aws/extract.mjs?models=' + encodeURIComponent(id));
+    calls = answering(JSON.stringify(goodNote));
+    res = await run(elsewhere, {}, as('AM'));
+    ok(`${what}, is refused before anything is sent`, res.statusCode === 500 && res.body.error === 'residency_policy_violation' && calls.length === 0, `${res.statusCode} ${calls.length}`);
+  }
+  // Going back to 4.5 from the AWS console takes saying so, in both places.
+  process.env.BEDROCK_MODEL_ID = 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0'; process.env.DATA_RESIDENCY = 'eu';
+  const { default: back45 } = await import('../aws/extract.mjs?models=back45');
   calls = answering(JSON.stringify(goodNote));
-  res = await run(ukHandler, {}, as('AM'));
-  ok('set to UK only, the London model drafts as normal', res.statusCode === 200 && calls.length === 1, `${res.statusCode}`);
-  delete process.env.BEDROCK_MODEL_ID;
-  const { default: ukHandler45 } = await import('../aws/extract.mjs?models=uk45');
-  calls = answering(JSON.stringify(goodNote));
-  res = await run(ukHandler45, {}, as('AM'));
-  ok('and Sonnet 4.5, which works across Europe, is refused before anything is sent',
-    res.statusCode === 500 && res.body.error === 'residency_policy_violation' && calls.length === 0, `${res.statusCode}`);
-  process.env.DATA_RESIDENCY = 'eu';
-
-  // --- the model that is next: Sonnet 4.6, asked exactly as 4.5 is ---
-  answering(JSON.stringify(goodNote));
-  res = await run(handler, { ...kinds.find(([n]) => n === 'note')[1], check: 'sonnet-4-6' }, as('AM'));
-  ok('Sonnet 4.6 is asked in London by its own name, word for word as the live model is', res.statusCode === 200 && sent[0].url === 'https://bedrock-runtime.eu-west-2.amazonaws.com/model/anthropic.claude-sonnet-4-6/invoke' &&
-    JSON.stringify(sent[0].body) === JSON.stringify(before.note.body) && res.body.run.model === 'Claude Sonnet 4.6' && res.body.run.place === 'in London' && !res.body.run.effort, JSON.stringify(res.body.run));
+  res = await run(back45, {});
+  ok('unless the EU is allowed by name as well', res.statusCode === 200 && calls.length === 1 && sent[0].url.endsWith('/model/eu.anthropic.claude-sonnet-4-5-20250929-v1:0/invoke'), `${res.statusCode}`);
+  delete process.env.BEDROCK_MODEL_ID; delete process.env.DATA_RESIDENCY;
 
   // --- when AWS says no ---
   const refusing = (status, message) => answering(() => ({ status, body: { message } }));

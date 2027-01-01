@@ -16,17 +16,16 @@
 //
 // DATA RESIDENCY — enforced, not documented.
 //
-// Which footprint is possible depends on the model. Claude Sonnet 4.5 needs an
-// inference profile, and the narrowest is the EU's (the eu. prefix), which UK
-// adequacy covers: a bare id returns HTTP 400 "on-demand throughput isn't
-// supported". Claude Sonnet 4.6, and since 14 December 2026 Claude Sonnet 5.5, can be
-// called by a bare id in eu-west-2, and are then worked on in London and nowhere else.
+// Which footprint is possible depends on the model. One called by its bare id in
+// eu-west-2, as Claude Sonnet 4.6 is, is worked on in London and nowhere else. One
+// called through an inference profile is worked on across a geography: the eu. prefix
+// means the EU as well, and global. or us. anywhere.
 //
-// DATA_RESIDENCY encodes the DPIA decision in code so it cannot drift. Changing
-// the model id later to a global. or us. profile would silently widen the
-// processing footprint and invalidate DPIA section 2.7; this refuses instead.
-// Fails closed: an unrecognised combination is rejected before any request is
-// signed, not after.
+// DATA_RESIDENCY encodes the DPIA decision in code so it cannot drift. Since 1 January
+// 2027 that decision is the UK alone, and it is what this file uses when nothing is set.
+// Changing the model id later to a profile would silently widen the processing
+// footprint and invalidate DPIA section 2.7; this refuses instead. Fails closed: an
+// unrecognised combination is rejected before any request is signed, not after.
 
 import { createHash } from 'node:crypto';
 import { buildSystemPrompt, buildUserMessage, parseNote, FIELDS, DICTATED_FIELDS, CONSULT_TYPES, notApplicableFields,
@@ -59,7 +58,7 @@ const MAX_TURNS = 4000;
 // Recordings in one consultation (27 September 2026): the first, and up to two
 // more made later in the same appointment.
 const MAX_PARTS = 3;
-const RESIDENCY = (process.env.DATA_RESIDENCY || 'eu').toLowerCase();
+const RESIDENCY = (process.env.DATA_RESIDENCY || 'uk').toLowerCase();
 const BPE_C = '(?:[0-4]\\*?|X|-)';
 const BPE_LINE = new RegExp(`^${BPE_C} ${BPE_C} ${BPE_C} / ${BPE_C} ${BPE_C} ${BPE_C} \\(UR UA UL / LR LA LL\\)$`);
 

@@ -144,8 +144,7 @@
   __ASSESS__
 
   var MODELS = [
-    ['live', 'The one in use now', 'What AI Notes drafts with today.'],
-    ['sonnet-4-6', 'Claude Sonnet 4.6, in London', 'The replacement. Worked on in the UK only.'],
+    ['live', 'The one in use now', '__LIVE__.'],
     ['sonnet-5-5', 'Claude Sonnet 5.5, in London', 'Newer still, but on 1 January 2027 AWS had not opened it to this account.']
   ];
 
@@ -379,17 +378,20 @@
 
   /* Plain text for a message: the score, each cross and why, and every draft,
      the ones that passed too (1 January 2027): a tick means only that the rules
-     found nothing, and reading the drafts found more. It names the wording of the
-     instructions they were written to, so two runs are never compared as if they
-     were one. Invented conversations only. */
+     found nothing, and reading the drafts found more. It names the model that
+     answered and the wording of the instructions, both as the server reports them,
+     so one run is never taken for another. Invented conversations only. */
   function report() {
-    var t = tally(), inTok = 0, outTok = 0, wording = [];
+    var t = tally(), inTok = 0, outTok = 0, wording = [], models = [];
+    var note = function (list, x) { if (x && list.indexOf(x) === -1) list.push(x); };
     ALL.forEach(function (fx) {
-      var r = S.rows[fx.id], id = r && r.used && r.used.instructions;
-      if (id && wording.indexOf(id) === -1) wording.push(id);
+      var u = S.rows[fx.id] && S.rows[fx.id].used;
+      if (!u) return;
+      note(wording, u.instructions);
+      note(models, u.model && u.place ? u.model + ', ' + u.place : u.model);
     });
     var out = ['AI Notes model check: ' + S.label, t.passed + ' of ' + FIXTURES.length + ' passed. Usual time ' + t.usual + ' s.',
-      'Instructions: ' + (wording.join(', ') || 'not reported') + '.'];
+      'Model: ' + (models.join('; ') || 'not reported') + '. Instructions: ' + (wording.join(', ') || 'not reported') + '.'];
     ALL.forEach(function (fx) {
       var r = S.rows[fx.id];
       if (!r || !r.failures) return;

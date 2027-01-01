@@ -32,9 +32,9 @@ function section(t) { console.log('\n' + t + '\n' + '-'.repeat(t.length)); }
 
 Object.assign(process.env, {
   SESSION_SECRET: 'secret-for-tests', APP_USERS: 'AM:longenough1,SM:alsolongenough', ADMIN_USERS: 'AM',
-  AWS_ACCESS_KEY_ID: 'AKIAtest', AWS_SECRET_ACCESS_KEY: 'secrettest', AWS_REGION: 'eu-west-2', DATA_RESIDENCY: 'eu'
+  AWS_ACCESS_KEY_ID: 'AKIAtest', AWS_SECRET_ACCESS_KEY: 'secrettest', AWS_REGION: 'eu-west-2'
 });
-for (const k of ['GLOBAL_CONFIG', 'EDGE_CONFIG', 'BEDROCK_MODEL_ID', 'BEDROCK_EFFORT', 'SITE']) delete process.env[k];
+for (const k of ['GLOBAL_CONFIG', 'EDGE_CONFIG', 'BEDROCK_MODEL_ID', 'BEDROCK_EFFORT', 'DATA_RESIDENCY', 'SITE']) delete process.env[k];
 
 /* A note that does what a fixture asks for and nothing more. Where a rule gives a list of
    words, the last of them: the page's rules and this note must agree on what "any one of
@@ -130,6 +130,7 @@ function wellBehaved(fx, keys) {
     await open();
     ok('it opens on a phone with nothing off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     ok('the model in use now is chosen to begin with, so the first press is the safe one', await page.isChecked('input[value="live"]'));
+    ok('and it is named, so that nobody has to guess which it is', /Claude Sonnet 4\.6, in London/.test(await page.textContent('label.pick:has(input[value="live"])')));
     ok('it says how many conversations there are', (await page.textContent('#count')) === String(FIXTURES.length));
     ok('every choice is one the server knows', await page.evaluate(async () => [...document.querySelectorAll('input[name=model]')].map((i) => i.value).join()) ===
       ['live', ...Object.keys(TRIALS)].join());
@@ -138,7 +139,7 @@ function wellBehaved(fx, keys) {
 
     section('A model that behaves');
     aws.wait = 40;
-    await run('sonnet-4-6');
+    await run('live');
     await page.waitForFunction(() => /of \d+ done/.test(document.getElementById('status').textContent));
     ok('it shows how far it has got, and offers Stop', await page.isVisible('#stop') && await page.isDisabled('#go'));
     await finished();
@@ -148,7 +149,7 @@ function wellBehaved(fx, keys) {
     ok('in the form it accepts: the same as the one in use now', aws.calls.every((c) => c.body.temperature === 0 && !('thinking' in c.body) && !('output_config' in c.body)), JSON.stringify(Object.keys(aws.calls[0].body)));
     ok('no more than four at once', aws.most <= 4 && aws.most > 1, aws.most);
     ok('the long consultation was sent as one, every turn of it', aws.calls.some((c) => FIXTURES.every((f) => c.body.messages[0].content.includes(f.turns[0].text))));
-    ok('the run is kept in the table, to compare', (await page.locator('#runrows tr').count()) === 1 && /Claude Sonnet 4\.6, in London/.test(await page.textContent('#runrows')));
+    ok('the run is kept in the table, to compare', (await page.locator('#runrows tr').count()) === 1 && /The one in use now/.test(await page.textContent('#runrows')));
 
     await shot('2-passed');
 
@@ -162,7 +163,7 @@ function wellBehaved(fx, keys) {
     await page.waitForTimeout(700);
     ok('the result is brought into view', await page.evaluate(() => { const r = document.getElementById('status').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
     ok('the draft itself can be opened', await page.locator('li.fail details summary').isVisible());
-    ok('the live model was the one asked', aws.calls.every((c) => c.url.includes('claude-sonnet-4-5')));
+    ok('the live model was the one asked', aws.calls.every((c) => c.url.endsWith('/model/anthropic.claude-sonnet-4-6/invoke')));
     await shot('3-one-failed');
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base }).catch(() => {});
     await page.click('#copy');
@@ -173,7 +174,8 @@ function wellBehaved(fx, keys) {
     ok('without the quotes and the empty boxes, which nobody reads', passed.every((m) => !/"(?:sources|quotes|questions|speakers)"|null/.test(m[2])) &&
       passed.some((m) => m[1] === 'treatment-only-planned' && /"treatment":"Filling"/.test(m[2])), passed.map((m) => m[2]).join('\n').slice(0, 300));
     ok('the long one is timed, not copied', !/--- long/.test(copied) && /(?:ok {3}|FAIL )long \(/.test(copied));
-    ok('and the results say which wording of the instructions was used', new RegExp('^Instructions: ' + instructionsId() + '\\.$', 'm').test(copied), copied.split('\n').slice(0, 4).join(' | '));
+    ok('and the results say which model answered and which wording of the instructions it had, as the server reports them',
+      copied.split('\n')[2] === `Model: Claude Sonnet 4.6, in London. Instructions: ${instructionsId()}.`, copied.split('\n').slice(0, 4).join(' | '));
     aws.mode = 'good'; aws.calls.length = 0;
     await page.click('#again');
     await finished();
