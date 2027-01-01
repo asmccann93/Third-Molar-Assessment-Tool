@@ -1,4 +1,4 @@
 {
-  "server": "",
-  "role": ""
+  "server": "https://fbd5snu4v4j2cu3lfv3tkbboem0qudux.lambda-url.eu-west-2.on.aws",
+  "role": "arn:aws:iam::361796580759:role/oral-surgery-assess-GitHubRole-cxq1KY90Xacj"
 }

@@ -735,7 +735,7 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
    page's security header lets it reach that one address and nowhere else. It
    shows AWS a pass, which this site gives to whoever is signed in and which
    lasts ten minutes (api/_pass.mjs). */
-var SERVER = '';          // aws/address.json, by aws/connect.mjs
+var SERVER = 'https://fbd5snu4v4j2cu3lfv3tkbboem0qudux.lambda-url.eu-west-2.on.aws';          // aws/address.json, by aws/connect.mjs
 var TOMB_KEY = "osa.audit.tomb.v1", PENDING_KEY = "osa.audit.pending.v1";
 var tomb = load(TOMB_KEY, {}) || {};
 var pending = load(PENDING_KEY, {}) || {};

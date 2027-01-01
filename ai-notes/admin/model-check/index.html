@@ -404,7 +404,7 @@
      A pass from this site first, then the question. See WHERE RECORDINGS AND NOTES GO
      in ai-notes/index.html. A new pass for each run, so that a sign-in which has ended
      is found out at the start. */
-  var SERVER = '';          // aws/address.json, by aws/connect.mjs
+  var SERVER = 'https://fbd5snu4v4j2cu3lfv3tkbboem0qudux.lambda-url.eu-west-2.on.aws';          // aws/address.json, by aws/connect.mjs
   var pass = null;
   async function askServer(body) {
     if (!pass || Date.now() > pass.until) {
