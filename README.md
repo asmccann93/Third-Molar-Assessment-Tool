@@ -179,7 +179,7 @@ daily canary job hits production and asserts the five public tools return 200 an
 
 A private tool that records a consent conversation, transcribes it, and drafts a
 structured clinical note for the dentist to correct and paste into the record.
-Not linked from anywhere. Passcode-gated. Governed by `DPIA-AI-Notes.md`.
+Opened from its card on the hub, and behind the sign-in. Governed by `DPIA-AI-Notes.md`.
 
 ### Drafting aids (built 27 September 2026)
 
@@ -434,12 +434,14 @@ the intended behaviour if a device is lost.
 
 ### Two things that look like bugs and are not
 
-**No public page mentions AI Notes.** It is its owner's own tool, and on 31 December
-2026 he asked for its card and every mention of it to go. Open it by its address,
-`/ai-notes/`. The gate is the control, not the missing link. `site-check.js` fails
-if a public page names it or links to it, except the privacy page, which says what
-happens to a recording. It is still kept out of `sitemap.xml`. The audit and the
-implant preview keep their cards in the hub's Sign-in required section.
+**AI Notes has a card on the hub, and no other public page mentions it.** It is its
+owner's own tool. On 31 December 2026 he asked for every mention of it to go, and on
+1 January 2027 for its card to come back to the Sign-in required section, beside the
+audit's and the implant preview's, so that he can see it. Not in the notice at the
+foot of the hub, and not on the About page. The gate is the control, not the link.
+`site-check.js` fails if the card goes, or if a public page names it anywhere else. The
+privacy page is the exception: it says what happens to a recording. It is still kept
+out of `sitemap.xml`.
 
 **`ai-notes/sw.js` has no `CACHE` constant and caches nothing.** Every other
 service worker here is offline-first. This one is network-only, and

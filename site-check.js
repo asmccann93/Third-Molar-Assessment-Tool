@@ -16,11 +16,11 @@
  *
  * This checks for both across the hub and all four tools.
  *
- * AI Notes is its owner's own tool. Since 31 December 2026 no public page names it
- * or links to it, at his request (check 4b); he opens it by its address. It is
- * checked separately rather than being added to TOOLS, because the other rules do
- * not apply to it: it has no cache and must have none, and it must stay out of the
- * sitemap.
+ * AI Notes is its owner's own tool. It has a card in the hub's Sign-in required
+ * section, which is how he opens it, and no other public page names it or links to
+ * it, at his request (check 4b). It is checked separately rather than being added to
+ * TOOLS, because the other rules do not apply to it: it has no cache and must have
+ * none, and it must stay out of the sitemap.
  */
 const fs = require("fs");
 const path = require("path");
@@ -432,14 +432,15 @@ const notFoundBar = navBar(notFound);
 if (notFound && !notFoundBar) problems.push(`404.html: the switcher bar is missing.`);
 if (notFoundBar) checkBar("404.html", notFoundBar, null);
 
-/* --- 4b. the sign-in tools' cards on the hub, and AI Notes on no public page ---
-   The preview tool and the audit have a card in the hub's Sign-in required
-   section, where every bar's Sign-in tools link lands. A card is a promise about
-   what the tool is: the preview one must say so on its face.
-   AI Notes had one from 20 September to 31 December 2026, when its owner asked for
-   every mention of it to go: it is for his own use. The privacy page is the
-   exception. A recording is still sent away when he uses it, and that is the page
-   that says so. */
+/* --- 4b. the sign-in tools' cards on the hub, and AI Notes nowhere else ---------
+   All three have a card in the hub's Sign-in required section, where every bar's
+   Sign-in tools link lands. A card is a promise about what the tool is: the preview
+   one must say so on its face.
+   AI Notes is for its owner's own use. On 31 December 2026 he asked for every mention
+   of it to go, and the next day for its card to come back, so that he can see it and
+   open it. So the card is there and nothing else is: not in the notice at the foot of
+   the hub, and not on any other public page. The privacy page is the exception. A
+   recording is sent away when he uses it, and that is the page that says so. */
 const hub = read(path.join(root, "index.html"));
 // HTML comments removed first, as check 5 does for the robots tag: a card that
 // has been commented out is not a card, and commenting a block out is the
@@ -454,9 +455,14 @@ function hubCard(href) {
   const own = fs.existsSync(videoPages) ? fs.readdirSync(videoPages).filter((d) => fs.existsSync(path.join(videoPages, d, "index.html"))) : [];
   const pages = TOOLS.concat(CONTENT).filter((p) => p.dir !== "privacy").map((p) => [p.name, path.join(root, p.dir, "index.html")])
     .concat(own.map((d) => [`Video page /videos/${d}/`, path.join(videoPages, d, "index.html")]), [["404.html", path.join(root, "404.html")]]);
+  const card = hubCard(GATED.href) || "";
+  const signIn = hubLive ? hubLive.slice(hubLive.indexOf('id="sign-in"')) : "";
+  if (hub && (!card || !signIn.slice(0, signIn.indexOf("</ul>")).includes(card))) {
+    problems.push(`${GATED.name}: has no card in the hub's Sign-in required section. That is how its owner opens it.`);
+  }
   for (const [name, file] of pages) {
-    const live = stripComments((read(file) || "").replace(/<!--[\s\S]*?-->/g, ""));
-    if (/ai[\s-]*notes/i.test(live)) problems.push(`${name}: mentions ${GATED.name}. It is its owner's own tool, and he asked for no public page to name it or link to it. The privacy page is the only exception.`);
+    const live = stripComments((read(file) || "").replace(/<!--[\s\S]*?-->/g, "").replace(card, ""));
+    if (/ai[\s-]*notes/i.test(live)) problems.push(`${name}: mentions ${GATED.name}. It is its owner's own tool: apart from its card on the hub, he asked for no public page to name it or link to it. The privacy page is the only exception.`);
   }
 }
 
@@ -843,6 +849,6 @@ function report() {
     process.exit(1);
   }
 
-  console.log("\n  Site check passed: hub and eight public tools, one bar on every page, caches in step, content pages wired,\n  the audit and the implant preview listed on the hub, AI Notes on no public page, and all three gated.\n");
+  console.log("\n  Site check passed: hub and eight public tools, one bar on every page, caches in step, content pages wired,\n  the three sign-in tools listed on the hub, AI Notes named on no other public page, and all three gated.\n");
   process.exit(0);
 }
