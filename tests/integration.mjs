@@ -5071,6 +5071,21 @@ async function testNothingLostOrAdded() {
   inAll('the gap list is one line for each empty field, and not the checklist again',
     /"gaps" is a SHORT list: one plain-English line for each of the twelve fields.*Only two other things belong in it:.*are checklist lines, not gaps/);
 
+  /* A model answers the keys in turn. Asked for the gaps after the checklist, it has
+     everything that was not said in front of it, and writes it out again. */
+  ok('the gaps are asked for after the fields they are about, and before the checklist', every.every(([, s]) => {
+    const shape = s.slice(s.indexOf('## OUTPUT')), at = (k) => shape.indexOf(`\n  "${k}":`);
+    return at('plan') > -1 && at('plan') < at('teeth') && at('teeth') < at('gaps') && at('gaps') < at('questions') && at('questions') < at('checklist');
+  }));
+  inAll('and nothing in the checklist asks for its findings to be written as gaps too',
+    /The page shows the dentist every null here, in words of its own: never write one into "gaps" as well/);
+  /* The sedation record was described in its own section and left out of this list, which
+     says that every key below must appear. */
+  const KEYS = [...pm.FIELDS, ...pm.DICTATED_FIELDS].map(([k]) => k).concat(['teeth', 'gaps', 'questions', 'radiographs', 'implantLog', 'laLog', 'sedation',
+    'diagnoses', 'planItems', 'optionsOffered', 'checklist', 'speakers', 'speakerConfidence', 'sources', 'bpe', 'perioDiagnosis', 'actions']);
+  const shapeKeys = [...every[0][1].slice(every[0][1].indexOf('## OUTPUT')).matchAll(/^ {2}"([A-Za-z]+)":/gm)].map((m) => m[1]);
+  ok('every key of a note is asked for, each once', JSON.stringify([...shapeKeys].sort()) === JSON.stringify([...KEYS].sort()), shapeKeys.join(', '));
+
   /* The instructions must not hand the model a name for what was not named. */
   const PATHWAY = /two[- ]week[- ](?:wait|rule|referral|pathway)|\b2ww\b|suspicion of cancer|suspected cancer/i;
   ok('no instruction and no checklist supplies the name of a cancer referral pathway',

@@ -457,6 +457,11 @@ export const NOTE_STYLE_RULES = {
 };
 export const NOTE_STYLES = Object.keys(NOTE_STYLE_RULES);
 
+/* The ORDER of the keys under "## OUTPUT" is part of the instructions: a model
+   answers them in turn, with what it has just written in front of it. Since 1
+   January 2027 the gaps come straight after the fields they are about, and before
+   the checklist. They used to come after it, and Claude Sonnet 4.6, having just
+   gone through everything that was not said, wrote it all out again as gaps. */
 export function buildSystemPrompt(consultTypeKey, length, style) {
   const type = consultType(consultTypeKey);
   const checklist = checklistSection(consultTypeKey);
@@ -1115,10 +1120,13 @@ Every key below must appear, even where it does not apply to this appointment: u
   "radiographicFindings": string | null,
   "treatmentToday": string | null,
   "plan": string | null,
+  "teeth": string[],
+  "gaps": string[],
+  "questions": [ { "gap": string, "field": string, "ask": string } ],
   "radiographs": { "views": string | null, "justification": string | null, "quality": "A" | "N" | null, "fault": string | null, "quotes": string[] } | null,
   "implantLog": object[],
   "laLog": [ { "agent": string | null, "strength": string | null, "amount": string | null, "technique": string | null, "site": string | null, "batch": string | null, "notes": string | null, "quotes": string[] } ],
-  "teeth": string[],
+  "sedation": { ...the keys given under SEDATION RECORD } | null,
   "diagnoses": [ { "tooth": string | null, "diagnosis": string | null, "notes": string | null, "source": "discussed" | "dictated", "quotes": string[] } ],
   "planItems": [ { "tooth": string | null, "treatment": string | null, "notes": string | null, "source": "discussed" | "dictated", "quotes": string[] } ],
   "optionsOffered": [ { "forWhat": string | null, "option": string | null, "notes": string | null, "source": "discussed" | "dictated", "quotes": string[] } ],
@@ -1126,8 +1134,6 @@ Every key below must appear, even where it does not apply to this appointment: u
   "speakers": { "S1": "clinician" | "patient" | "other", ... },
   "speakerConfidence": "high" | "medium" | "low",
   "sources": { "<field>": [ { "start": string, "quotes": string[] } ], ... },
-  "gaps": string[],
-  "questions": [ { "gap": string, "field": string, "ask": string } ],
   "bpe": { "UR": string | null, "UA": string | null, "UL": string | null, "LR": string | null, "LA": string | null, "LL": string | null, "named": boolean, "quotes": string[] } | null,
   "perioDiagnosis": { "disease": string | null, "extent": string | null, "stage": string | null, "grade": string | null, "stability": string | null, "riskFactors": string | null, "quotes": string[] } | null,
   "actions": [ { "text": string, "quotes": string[] } ]
@@ -1140,7 +1146,7 @@ function checklistSection(consultTypeKey) {
     return 'No procedure checklist applies to this consult type. Return "checklist": {}.';
   }
   const lines = items.map((i) => `- "${i.key}": ${i.ask}`).join('\n');
-  return `For this consult type, report against each item below. For each key, if the transcript contains it, give a SHORT quote or paraphrase (under 20 words) as evidence. If it does not, give null. This is the only place the model looks for what was NOT said; report honestly — a null here becomes a gap the dentist will see.
+  return `For this consult type, report against each item below. For each key, if the transcript contains it, give a SHORT quote or paraphrase (under 20 words) as evidence. If it does not, give null. This is the only place where you look for what was NOT said, so report honestly. The page shows the dentist every null here, in words of its own: never write one into "gaps" as well.
 
 Rules: evidence must come from the CLINICIAN's speech unless the item says otherwise. An item that says "said or dictated" may be found in the conversation OR in the dictation; every other item only in the conversation. Do not treat the patient raising something as the clinician having named it. Do not infer: "we went through the risks" is null for every specific risk. Every key must appear.
 
