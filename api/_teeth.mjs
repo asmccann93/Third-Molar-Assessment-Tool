@@ -138,6 +138,23 @@ export function teethNotSaid(teeth, turns) {
   return { missing: missing.filter((t) => !why(t)), unsure: missing.filter(why).map((t) => ({ tooth: t, why: why(t) })), said };
 }
 
+/* The same question about what is made from a note: a tooth in the letter, the patient
+   summary or the post-op sheet that is in neither the note nor the recording. On 2 January
+   2027 "the one in front" of tooth 48 was 47 in a letter: right, and worked out by the
+   model. Nothing is changed, only pointed at. `what` is what it is in: "this letter". */
+const NOT_A_TOOTH = '(?:percent|per cent|mmol|mmhg|bpm|mm|cm|mg|ml|mcg|g|kg|am|pm|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|cigarettes?|units?|visits?|times|a day|per|in \\d|out of|of \\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)';
+const NUMBERS_IN = new RegExp(`(?<![\\d.,:/\\u00a3-])(?<!\\b(?:aged?|grade|size|about|approximately|around|\\d in) )\\b[1-4][1-8]\\b(?![\\d,.:/]?\\d|(?: ?(?:to|or|-|\\u2013) ?\\d+)?[ -]*(?:${NOT_A_TOOTH}\\b|%))`, 'gi');
+export function teethOnlyIn(text, sources, what) {
+  const words = sources.map(String), named = teethIn(text);
+  const list = [...new Set([...named.map((x) => x.tooth), ...(String(text).match(NUMBERS_IN) || [])])];
+  const only = teethNotSaid(list, words).missing;
+  if (!only.length) return null;
+  // As it is written there: a patient's sheet says "lower left wisdom tooth" and never 38.
+  const shown = [...new Set(only.map((t) => { const x = named.find((y) => y.tooth === t); return x && !/^(?:ur|ul|ll|lr)/.test(x.said) ? `\u201c${x.said}\u201d` : t; }))];
+  const these = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+  return `Check the tooth: ${these} ${shown.length > 1 ? 'are' : 'is'} in ${what}, and in neither your note nor the recording.`;
+}
+
 /* Takes those teeth out of a note, and returns the line the dentist reads about it, or
    null. Until 2 January 2027 it only warned. Then a check came back with "the lower right
    one" as 48 in the list and as "lower right wisdom tooth" in the wording, and the warning

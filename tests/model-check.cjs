@@ -3,7 +3,7 @@
  * /ai-notes/admin/model-check/ is what decides whether AI Notes may move to a
  * new AI model, so it has to be able to say no. This serves the page, the real
  * api/pass.mjs and the REAL server from aws/, with only Amazon's answer faked,
- * and checks that a model which behaves scores 17 of 17, that one which invents a risk is caught
+ * and checks that a model which behaves scores every one, that one which invents a risk is caught
  * by name, and that a refusal from AWS is explained after one request.
  *
  *   node -r ./tests/browser-shim.cjs tests/model-check.cjs
@@ -103,8 +103,11 @@ function wellBehaved(fx, keys) {
       content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: JSON.stringify(note) }] });
   };
 
+  // What the session check says about the account (api/auth.mjs): only its note style is read here.
+  let account = { authenticated: true, prefs: null };
   const server = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
+    if (u === '/api/auth') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(account)); }
     if (u === '/api/pass') {
       const out = { setHeader: (k, v) => { res.setHeader(k, v); return out; }, status: (c) => { res.statusCode = c; return out; },
         json: (o) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); return out; } };
@@ -182,7 +185,7 @@ function wellBehaved(fx, keys) {
     ok('the results copy as plain text, with the failing draft in them', /AI Notes model check: The one in use now/.test(copied) && /FAIL extraction-vague/.test(copied) && /--- extraction-vague ---/.test(copied) && !/--- extraction-thorough ---/.test(copied), copied.slice(0, 300));
     const passed = [...copied.matchAll(/^--- (\S+) \(passed\) ---\n(.+)$/gm)];
     ok('and every draft that passed, to be read as well', passed.length === FIXTURES.length - 1 && passed.every((m) => JSON.parse(m[2])), passed.length);
-    ok('the results say when they were made, so that an old copy is not taken for a new one', new RegExp(`^AI Notes model check: The one in use now, \\d{1,2} [A-Z][a-z]+ ${new Date().getFullYear()}`).test(copied), copied.split('\n')[0]);
+    ok('the results say when they were made, so that an old copy is not taken for a new one', new RegExp(`^AI Notes model check: The one in use now, in sentences, \\d{1,2} [A-Z][a-z]+ ${new Date().getFullYear()}`).test(copied), copied.split('\n')[0]);
     ok('and what was gone back for, what was added and what was turned down', /went back for \d+ lines? \([\d.]+ s\), added 1\n\s+\+ reasonForAttendance: No difficulty breathing\.\n\s+turned down: proposed: Oxygen at 15 litres\./.test(copied), (/went back[^]{0,300}/.exec(copied) || [])[0]);
     ok('without the quotes and the empty boxes, which nobody reads', passed.every((m) => !/"(?:sources|quotes|questions|speakers)"|null/.test(m[2])) &&
       passed.some((m) => m[1] === 'treatment-only-planned' && /"treatment":"Filling"/.test(m[2])), passed.map((m) => m[2]).join('\n').slice(0, 300));
@@ -205,6 +208,27 @@ function wellBehaved(fx, keys) {
     ok('but only once more: then it says so, and the rest still count', aws.dropped === 2 && (await status()).startsWith(`${FIXTURES.length - 1} of ${FIXTURES.length} passed.`) &&
       /the connection dropped/.test(await page.locator('li.fail').first().textContent()), `${aws.dropped} ${await status()}`);
     aws.drop = 0;
+
+    section('In the style the notes are written in');
+    const styleOf = (c) => (/- SHORTHAND\. This clinician/.test(c.body.system) ? 'shorthand' : /- Concise clinical register/.test(c.body.system) ? 'sentences' : 'neither');
+    ok('an account that has chosen nothing is checked in sentences, and so was every run so far', await page.isChecked('input[value="sentences"]') && aws.calls.length > 0 && aws.calls.every((c) => styleOf(c) === 'sentences'), [...new Set(aws.calls.map(styleOf))].join());
+    account = { authenticated: true, prefs: { style: 'shorthand', float: false, phrases: [] } };
+    await open();
+    await page.waitForFunction(() => /as your notes are/.test(document.getElementById('styles').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok('one whose notes are in shorthand is checked in shorthand, and told why', await page.isChecked('input[value="shorthand"]') && /Dental shorthand, as your notes are/.test(await page.textContent('label.pick:has(input[value="shorthand"])')), await page.textContent('#styles'));
+    aws.calls.length = 0;
+    await run('live');
+    ok('the choice cannot be changed half way', await page.isDisabled('input[value="sentences"]'));
+    await finished();
+    ok('every conversation is asked for in it', aws.calls.length === FIXTURES.length + 1 && aws.calls.every((c) => styleOf(c) === 'shorthand'), [...new Set(aws.calls.map(styleOf))].join());
+    ok('the table and the results say which it was', /The one in use now, in shorthand/.test(await page.textContent('#runrows')) && await page.click('#copy').then(() => page.evaluate(() => navigator.clipboard.readText())).then((t) => /^AI Notes model check: The one in use now, in shorthand, /.test(t)));
+    await shot('5-shorthand');
+    await page.locator('label.pick:has(input[value="sentences"])').click();
+    aws.calls.length = 0;
+    await run('live'); await finished();
+    ok('and the other can be picked', aws.calls.length > 0 && aws.calls.every((c) => styleOf(c) === 'sentences'));
+    account = { authenticated: true, prefs: null };
+    await open();
 
     section('When AWS says no');
     aws.mode = 'shut'; aws.calls.length = 0;

@@ -455,14 +455,17 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* Words that were said, surfaced for the clinician to check against urgent
    pathway criteria. Uses the same warning palette as the gaps panel, and like
-   that panel it reports rather than advises. Never copied into the referral. */
-#referral-flags {
+   that panel it reports rather than advises. Never copied into the referral.
+   .doc-check is the same box for what a sheet or a letter says that nobody said. */
+#referral-flags, .doc-check {
   margin: 12px 0 0; padding: 12px 14px; border-radius: 8px;
   border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-ink);
   font-size: .9375rem;
 }
 #referral-flags ul { margin: 6px 0 0; padding-left: 20px; }
 #referral-flags li { margin-bottom: 4px; }
+.doc-check p { margin: 0; }
+.doc-check p + p { margin-top: 8px; }
 
 /* The session line is an audit aid, not part of the clinical workflow, so it
    sits quieter than the buttons that produce documents. */
@@ -1333,7 +1336,7 @@ label.pmpr input { margin-top: 4px; }
     <div class="card derived" id="derived">
       <h2>For the patient</h2>
       <p class="timer-note" style="margin:0 0 10px">
-        Each is built from this recording and the note above. None adds anything that was not said.
+        Each is built from this recording and the note above, as you have corrected it. Read it before it goes to anyone.
       </p>
       <div class="actions">
         <button id="make-summary">Patient summary</button>
@@ -1346,16 +1349,19 @@ label.pmpr input { margin-top: 4px; }
       </div>
       <div id="summary-box" class="hidden">
         <h3 style="margin:16px 0 0">Patient summary</h3>
+        <div id="summary-check" class="doc-check print-none hidden" role="status"></div>
         <pre id="summary-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Patient summary"></pre>
         <div class="actions"><button id="copy-summary">Copy summary</button><button id="print-summary">Print summary</button></div>
       </div>
       <div id="postop-box" class="hidden">
         <h3 style="margin:16px 0 0">Post-op instructions</h3>
         <p class="timer-note" style="margin:0 0 8px;text-align:left">
-          Only what was actually said to this patient. Anything blank was not
+          It should hold only what was said to this patient, so read it before it
+          goes home. Anything blank was not
           covered &mdash; fill it in or delete the heading before you print.
           Print instructions prints this sheet on its own.
         </p>
+        <div id="postop-check" class="doc-check print-none hidden" role="status"></div>
         <pre id="postop-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Post-operative instructions"></pre>
         <div class="actions"><button id="copy-postop">Copy instructions</button><button id="print-postop">Print instructions</button></div>
       </div>
@@ -1373,6 +1379,7 @@ label.pmpr input { margin-top: 4px; }
           <button type="button" id="redraft-referral">Redraft</button>
         </div>
         <div id="referral-flags" class="hidden" role="status"></div>
+        <div id="referral-check" class="doc-check print-none hidden" role="status"></div>
         <pre id="referral-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Referral narrative"></pre>
         <p class="timer-note" style="margin:8px 0 0;text-align:left">
           Attach radiographs to the referral before sending. This tool stores nothing
@@ -1517,7 +1524,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2027-01-02.1';
+  var BUILD = '2027-01-02.2';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -8432,7 +8439,7 @@ label.pmpr input { margin-top: 4px; }
           var piece = text.slice(pc.from, k + 1 < pieces.length ? pieces[k + 1].from : text.length);
           var n = normText(piece);
           if (!n) return;
-          out.push({ norm: ' ' + n + ' ', part: pi, turn: ti, t: t, at: pc.at,
+          out.push({ norm: ' ' + n + ' ', text: piece, part: pi, turn: ti, t: t, at: pc.at,
                      dictated: from !== null && pc.at !== null && pc.at >= from });
         });
       });
@@ -8495,22 +8502,105 @@ label.pmpr input { margin-top: 4px; }
     [/\bglass ionomers?\b|\bgic\b/, /\bionomer|\bgic\b/],
     [/\bzirconia\b/],
     [/\b(?:porcelain|ceramic|emax|e max)\b/, /\bporcelain|\bceramic|\be ?max\b|\bzirconia|\btooth colou?red/],
-    [/\bcobalt chrom(?:e|ium)\b/, /\bchrom|\bcobalt|\bmetal/]
+    [/\bcobalt chrom(?:e|ium)\b/, /\bchrom|\bcobalt|\bmetal/],
+    // "Leaning on the one in front" came back as impacted, and "take it out" as a surgical
+    // extraction, in the letter made from the first real recording (2 January 2027).
+    [/\bimpact(?:ed|ion)\b/, /\bimpact|\bstuck\b|\bwedged|\bjammed|\btrapped|\bblocked|\bsideways|\bon its side\b|\bburied|\bunerupted|\b(?:come|coming|came|erupt[a-z]*|grow[a-z]*) through\b|\bno(?:t enough)? (?:room|space)\b|\bunder(?:neath)? the (?:gum|bone)\b/],
+    // "Bleeding when I touch them", on the check of the same day.
+    [/\bbleeding on probing\b|\bbop\b/, /\bprob(?:e|es|ed|ing)\b/],
+    [/\bsurgical(?:ly)?\b/, /\bsurg|\boperat|\bflap|\bdrill|\bbone\b|\b(?:cut|open|lift|raise|peel)[a-z]* (?:[a-z]+ ){0,6}gums?\b/]
   ];
+
+  /* A medicine is a name too, and the one that does most harm if it is wrong: "take
+     ibuprofen" on a sheet, where nobody said which painkiller, or a tablet misheard and put
+     down as another. Known by its name or by how such names end (2 January 2027). It has to
+     have been said, by that name or by the one on the box. */
+  var MEDICINE = new RegExp('\\b(?:aspirin|co codamol|co dydramol|co amoxiclav|tramadol|morphine|insulin|chlorhexidine|benzydamine|adrenaline|epinephrine|felypressin|tranexamic acid|methotrexate|lithium|digoxin|carbamazepine|gabapentin|pregabalin|phenytoin|salbutamol|glyceryl trinitrate|' +
+    '[a-z]{2,}(?:cillin|mycin|cycline|oxacin|azole|azepam|zolam|caine|profen|fenac|coxib|codeine|cetamol|statin|farin|parin|xaban|gatran|grel|grelor|pril|sartan|olol|dipine|semide|thiazide|formin|gliptin|gliflozin|glutide|oxetine|traline|alopram|triptyline|[iz]apine|dronate|dronic acid|umab|solone|methasone|thyroxine|clovir))\\b', 'g');
+  var SAME_MEDICINE = [['paracetamol', 'panadol', 'calpol'], ['ibuprofen', 'nurofen', 'brufen'], ['chlorhexidine', 'corsodyl'], ['benzydamine', 'difflam'], ['co codamol', 'solpadeine'], ['amoxicillin', 'amoxycillin', 'amoxil'], ['metronidazole', 'flagyl'],
+    ['lidocaine', 'lignocaine', 'lignospan', 'xylocaine'], ['articaine', 'septanest'], ['prilocaine', 'citanest'], ['mepivacaine', 'scandonest'], ['adrenaline', 'epinephrine'], ['miconazole', 'daktarin'], ['salbutamol', 'ventolin'], ['glyceryl trinitrate', 'gtn'],
+    ['apixaban', 'eliquis'], ['rivaroxaban', 'xarelto'], ['clopidogrel', 'plavix'], ['denosumab', 'prolia', 'xgeva'], ['alendronic acid', 'alendronate', 'fosamax'], ['zoledronic acid', 'zoledronate'], ['levothyroxine', 'thyroxine'], ['omeprazole', 'losec'], ['co amoxiclav', 'augmentin']];
+  function medicinesNotIn(n, said) {        // both as normText leaves them
+    return (n.match(MEDICINE) || []).filter(function (m, i, all) {
+      var names = SAME_MEDICINE.filter(function (g) { return g.indexOf(m) !== -1; })[0] || [m];
+      return all.indexOf(m) === i && !names.some(function (x) { return (' ' + said).indexOf(' ' + x) !== -1; });
+    });
+  }
 
   // The first name in this text that the recording does not hold, or null. All of
   // the recording counts, dictation included: whether it was said to the patient
   // is the quotes' business, and here it only must have been said.
   function nameNotSaid(text) {
     var n = normText(text), said = null;
-    for (var i = 0; i < NAMES.length; i++) {
-      var hit = NAMES[i][0].exec(n);
+    for (var i = 0; i <= NAMES.length; i++) {
+      var hit = i < NAMES.length ? NAMES[i][0].exec(n) : n.match(MEDICINE);
       if (!hit) continue;
       if (said === null) said = recordedTurns().map(function (t) { return normText(t.text); }).join(' ');
       if (!said) return null;          // nothing held to read it against
+      if (i === NAMES.length) return medicinesNotIn(n, said)[0] || null;
       if (!(NAMES[i][1] || NAMES[i][0]).test(said)) return hit[0];
     }
     return null;
+  }
+
+  /* ---- a sheet or a letter that says more than was said (2 January 2027) ----
+     The patient summary, the post-op sheet and the referral are read by people who were not
+     in the room, or who do at home what it says. What does most harm in one if it is wrong
+     is a medicine, a figure ("400 mg"), a tooth or a name from the list above, and a rule can
+     look for all of them. Each has to be in the recording, in the note as it now stands, or in what was
+     typed for the letter. Teeth are looked for on the server (api/_teeth.mjs). Nothing is
+     changed, only pointed at, and it goes when the words do. */
+  var COUNTS = 'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|' +
+    '(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|(?:one|a|two|three|four|five|six|seven|eight|nine) hundred(?: and [a-z]+)?';
+  var UNITS = '%|percent|per cent|mg|mcg|ml|mm|cm|g|kg|am|pm|minutes?|mins?|hours?|hrs?|days?|nights?|weeks?|months?|years?|times|tablets?|capsules?|doses?|puffs?|units?|cigarettes?|stitch(?:es)?|visits?|appointments?|pounds?|in \\d+|out of \\d+';
+  function figuresIn(text) {
+    return figures(normText(String(text || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/(\d)([a-z])/g, '$1 $2').split(' ')).filter(function (w) { return /^\d+$/.test(w); });
+  }
+  function saidNowhere(text, others) {
+    var said = recordedTurns().map(function (t) { return t.text; }).concat(others || []).join(' . ');
+    if (!normText(said)) return [];           // nothing held to read it against
+    var held = {}, out = [], m;
+    figuresIn(inFull(said)).forEach(function (n) { held[n] = true; });
+    var re = new RegExp('(^|[^a-z0-9.,])((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?|(?:' + COUNTS + ')(?![a-z]))((?: |-)?(?:' + UNITS + ')(?![a-z]))?', 'gi');
+    String(text || '').split('\n').forEach(function (line) {
+      line = line.replace(/^\s*(?:\d{1,2}[.)]|\(\d{1,2}\))\s+/, '').replace(/\(\d\)/g, ' ');     // the numbers of a list
+      re.lastIndex = 0;
+      while ((m = re.exec(line))) {
+        re.lastIndex = m.index + m[1].length + m[2].length;
+        // 48 with nothing counted beside it is a tooth, and the server has looked at those.
+        if (/^[1-8][1-8]$/.test(m[2]) && !m[3] && !/\d (?:in|out of) $/.test(line.slice(0, m.index + m[1].length))) continue;
+        if (figuresIn(m[2]).every(function (n) { return held[n]; })) continue;
+        var shown = (m[1] === '\u00a3' ? m[1] : '') + m[2] + (m[3] || '');
+        if (out.indexOf(shown) === -1) out.push(shown);
+      }
+    });
+    var n = normText(text), words = normText(said);
+    NAMES.forEach(function (name) {
+      var hit = name[0].exec(n);
+      if (hit && !(name[1] || name[0]).test(words)) out.push(hit[0]);
+    });
+    return medicinesNotIn(n, words).concat(out);
+  }
+
+  var DOCS = { summary: 'this summary', postop: 'this sheet', referral: 'this letter' };
+  function checkDoc(kind) {
+    var box = $(kind + '-check'), doc = S[kind], lines = [];
+    box.textContent = '';
+    if (doc) {
+      var text = editableText($(kind + '-text'));
+      // The server's line about a tooth, until every tooth it names has gone.
+      (Array.isArray(doc.checks) ? doc.checks : []).forEach(function (c) {
+        var named = (String(c).split(' in this ')[0].match(/\u201c[^\u201d]+\u201d|\b[1-8][1-8]\b/g) || []).map(normText);
+        if (named.some(function (t) { return (' ' + normText(text) + ' ').indexOf(' ' + t + ' ') !== -1; })) lines.push(String(c));
+      });
+      var found = saidNowhere(text, [JSON.stringify(referralNote()), kind === 'referral' ? $('referral-context').value : '']).map(function (x) { return '\u201c' + x + '\u201d'; });
+      if (found.length) {
+        lines.push('Check: ' + (found.length > 1 ? found.slice(0, -1).join(', ') + ' and ' + found[found.length - 1] + ' are' : found[0] + ' is') +
+          ' in ' + DOCS[kind] + ', and in neither your note nor the recording.');
+      }
+    }
+    lines.forEach(function (x) { var p = document.createElement('p'); p.textContent = x; box.appendChild(p); });
+    box.classList.toggle('hidden', !lines.length);
   }
 
   var MIN_QUOTE_WORDS = 3;
@@ -8540,6 +8630,42 @@ label.pmpr input { margin-top: 4px; }
     }
     if (spokenHit) return { spokenOnly: true };
     return dictatedHit ? { dictatedOnly: true } : null;
+  }
+
+  /* A sentence the draft gave no quote for, or one too short or not quite as it was said.
+     If one sentence of the recording has all of it, that is the one to show. On the first
+     real recording, 2 January 2027, "\u00a3280" ("It's \u00a3280") and "fit and well" came up as
+     not found in it.
+
+     It takes the phrase itself, a figure of two digits or more on its own, or two words
+     and more with no figure among them: "permanent in 1 in 10" has every word of it in
+     "temporary in 1 in 10 and permanent in 1 in 100". A question is not an answer, and
+     what is written with a "no" has to have been said with one. */
+  function findByWords(idx, sentence, allowDictated) {
+    var own = meaningOf(sentence).filter(function (w) { return w !== 'patient' && w !== 'clinician'; });
+    var plain = normText(sentence).replace(/^(?:(?:otherwise|patient|pt|reports|is|the) )+/, '');
+    var phrase = plain.split(' ').length >= 3 ? ' ' + plain + ' ' : null;
+    var byWords = own.some(function (w) { return /^\d/.test(w); }) ? own.length === 1 && own[0].length > 1 : own.length > 1;
+    if (!phrase && !byWords) return null;
+    var no = saysNo(sentence);
+    for (var i = 0; i < idx.length; i++) {
+      if (idx[i].dictated && !allowDictated) continue;
+      if (allowDictated === 'only' && (!idx[i].dictated || roleOfPiece(idx[i]) === 'patient')) continue;
+      // Read once for each look at the note, however many sentences are looked for.
+      var said = idx[i].said || (idx[i].said = sentencesOf(idx[i].text).map(function (t) {
+        var has = {};
+        meaningOf(t).forEach(function (w) { has[w] = true; });
+        return { text: t, words: ' ' + normText(t) + ' ', has: has, no: saysNo(t), asks: /\?["'\u201d)]*$/.test(t) };
+      }));
+      for (var j = 0; j < said.length; j++) {
+        if (said[j].asks || said[j].no !== no) continue;
+        var has = said[j].has;
+        if ((phrase && said[j].words.indexOf(phrase) !== -1) || (byWords && own.every(function (w) { return has[w]; }))) {
+          return { quote: said[j].text, hit: idx[i] };
+        }
+      }
+    }
+    return null;
   }
 
   function analyseField(text, entries, idx, allowDictated) {
@@ -8574,6 +8700,10 @@ label.pmpr input { margin-top: 4px; }
         else if (hit && hit.spokenOnly) spokenOnly = true;
         else if (hit) found.push({ quote: String(q), hit: hit });
       });
+      if (!found.length && !dictatedOnly && !spokenOnly) {
+        var words = findByWords(idx, x, allowDictated);
+        if (words) found.push(words);
+      }
       return { text: x, found: found, dictatedOnly: !found.length && dictatedOnly, spokenOnly: !found.length && spokenOnly,
                name: found.length ? nameNotSaid(x) : null };
     });
@@ -8885,30 +9015,43 @@ label.pmpr input { margin-top: 4px; }
   ('a about above actually after again ah all also although always am an and another any anybody anyone anything anyway are arent as at away back be because been before being bit both but by call called came can cant check come coming could couldnt ' +
    'did didnt do does doesnt doing done dont each either else er erm even ever every everyone everything fine first for from get gets getting give given go goes going gone gonna good got great had hadnt happen happened happens has hasnt have havent having he hell hello her here hers hes ' +
    'hi him his how i id if ill im in into is isnt it its itll ive just keep kind know let lets like little lot lots lovely made make makes making matter maybe me mean might mine mm more most much must my need needs never next nice no nobody not nothing now number numbers ' +
-   'of off oh ok okay on once one ones only or other our ours out over own part people perfect perhaps please point pre probably put quite rather really right said same say see seem shall she shes should shouldnt small so some somebody someone something sorry sort still such sure ' +
+   'of off oh ok okay on once one ones only or other otherwise our ours out over own part people perfect perhaps please point pre probably put quite rather really right said same say see seem shall she shes should shouldnt small so some somebody someone something sorry sort still such sure ' +
    'take talk tell than thank thanks that thatll thats the their them then there theres these they theyll theyre theyve thing things think this those though thought through to today together told too try two under until up us use used using usually very ' +
    'want wanted wants was wasnt way we well went were werent weve what whatever whats when where whether which while who whole whos why will with without wont word would wouldnt yeah yep yes yet you youd youll your youre yours youve').split(' ')
     .forEach(function (w) { EMPTY_WORDS[w] = true; });
 
   // "Extraction", "extracted" and "extractions" count as one word, and so do a few
   // that a note says differently from a person.
-  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xray: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ' };
+  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xra: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ' };
   function wordKey(w) {
     if (/^\d+$/.test(w)) return w;
+    if (/^(?:supp|app|rep|comp|imp)l(?:y|ies|ied|ying)$/.test(w)) return w.replace(/(?:y|ies|ied|ying)$/, '');
     for (var s = w, i = 0; i < 2; i++) {
       s = s.replace(/(?:ations?|ness|ings?|ions?|ies|ied|ical|ics?|ines?|ers?|ed|es|ly|s|e|y)$/, function (m) { return s.length - m.length >= 3 ? '' : m; });
     }
     return SAME_WORD[s] || s;
   }
+  // What a dentist writes and nobody says out loud: "XLA" is "take it out under local
+  // anaesthetic". Only as it is written, so that "opt" stays a word.
+  var SHORT_FOR = { XLA: 'extraction under local anaesthetic', LA: 'local anaesthetic', GA: 'general anaesthetic', IV: 'intravenous', RCT: 'root canal treatment',
+    OH: 'oral hygiene', OHI: 'oral hygiene', MH: 'medical history', PMH: 'medical history', BP: 'blood pressure', NKDA: 'no known drug allergies',
+    OPT: 'x-ray', OPG: 'x-ray', CBCT: 'scan', Tx: 'treatment', Hx: 'history', 'R/V': 'review' };
+  function inFull(text) {
+    return String(text == null ? '' : text).replace(/\b(?:XLA|LA|GA|IV|RCT|OHI?|P?MH|BP|NKDA|OPT|OPG|CBCT|[TH]x|R\/V)\b/g, function (w) { return SHORT_FOR[w]; });
+  }
   function meaningOf(text) {
     var seen = {}, out = [];
-    figures(normText(String(text || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').split(' ').filter(Boolean)).forEach(function (w) {
+    figures(normText(inFull(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').split(' ').filter(Boolean)).forEach(function (w) {
       if (EMPTY_WORDS[w] || (w.length < 3 && !/^\d+$/.test(w))) return;
       var k = wordKey(w);
       if (!seen[k]) { seen[k] = true; out.push(k); }
     });
     return out;
   }
+
+  // "No swelling" and "swelling" have the same words.
+  var NO = /\b(?:no|not|none|never|nothing|nobody|nor|neither|without|nil|denie[sd]|unable|cannot|cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|hasnt|havent|hadnt|wont|wouldnt|couldnt|shouldnt)\b/;
+  function saysNo(text) { return NO.test(normText(inFull(text))); }
 
   // Everything a note says, in every box and every row.
   function wordsIn(note) {
@@ -9013,6 +9156,7 @@ label.pmpr input { margin-top: 4px; }
     srcTimer = setTimeout(function () {
       if (!S.note) return;
       renderSources();
+      Object.keys(DOCS).forEach(checkDoc);      // what was missing from the note may be in it now
       // An answer the clinician has since typed away is no longer an answer.
       var had = Object.keys(S.answered).length;
       pruneAnswers();
@@ -9179,7 +9323,9 @@ label.pmpr input { margin-top: 4px; }
         // this transcript, not just the note's. Without it the summary, post-op
         // sheet, referral and Ask each guessed the speakers again, and could
         // guess them the wrong way round after the note had been put right.
-        body: JSON.stringify(withTranscript({ kind: 'summary', consultType: S.consultType,
+        // And the note as corrected, as for the other two: what was put right there was
+        // wrong again in what the patient took home (until 2 January 2027).
+        body: JSON.stringify(withTranscript({ kind: 'summary', consultType: S.consultType, note: noteFields(),
                                               speakerRoles: S.speakerRoles || undefined }))
       });
       var data = await res.json().catch(function () { return {}; });
@@ -9188,6 +9334,7 @@ label.pmpr input { margin-top: 4px; }
       S.summary = data.summary;
       S.summaryText = summaryAsText(S.summary);
       $('summary-text').textContent = S.summaryText;
+      checkDoc('summary');
       openDoc('summary-box', $('make-summary'));
     } catch (err) {
       if (stale()) return;
@@ -9302,6 +9449,7 @@ label.pmpr input { margin-top: 4px; }
       S.postop = data.postop;
       S.postopText = postopAsText(S.postop);
       $('postop-text').textContent = S.postopText;
+      checkDoc('postop');
       openDoc('postop-box', $('make-postop'));
     } catch (err) {
       if (stale()) return;
@@ -9328,7 +9476,7 @@ label.pmpr input { margin-top: 4px; }
     document.execCommand('insertText', false, t);
   });
 
-  $('postop-text').addEventListener('input', function () { resetIdle(); });
+  $('postop-text').addEventListener('input', function () { resetIdle(); checkDoc('postop'); });
 
   $('make-referral').addEventListener('click', async function () {
     resetIdle();
@@ -9359,11 +9507,13 @@ label.pmpr input { margin-top: 4px; }
       S.referralText = referralAsText(S.referral);
       $('referral-text').textContent = S.referralText;
       renderReferralFlags(S.referral.redFlags);
+      checkDoc('referral');
       openDoc('referral-box', $('make-referral'));
     } catch (err) {
       if (stale()) return;
       S.referralText = null;
       $('referral-flags').classList.add('hidden');
+      checkDoc('referral');
       $('referral-text').textContent = 'Could not draft the referral: ' + requestError(err);
       openDoc('referral-box', $('make-referral'));
     } finally {
@@ -9419,7 +9569,7 @@ label.pmpr input { margin-top: 4px; }
     document.execCommand('insertText', false, t);
   });
 
-  $('referral-text').addEventListener('input', function () { resetIdle(); });
+  $('referral-text').addEventListener('input', function () { resetIdle(); checkDoc('referral'); });
 
   /* ------------------------------------------------------------------
      One line per consultation, for a spreadsheet the clinician keeps himself.
@@ -9516,9 +9666,7 @@ label.pmpr input { margin-top: 4px; }
     document.execCommand('insertText', false, t);
   });
 
-  $('summary-text').addEventListener('input', function () {
-    resetIdle();
-  });
+  $('summary-text').addEventListener('input', function () { resetIdle(); checkDoc('summary'); });
 
   // Print one patient document on its own (see the print styles). Same guard as
   // Copy: a failed draft leaves its error text in the box, and that must not be
@@ -9683,6 +9831,7 @@ label.pmpr input { margin-top: 4px; }
     $('referral-box').classList.add('hidden');
     $('referral-flags').classList.add('hidden');
     $('referral-flags').textContent = '';     // hidden is not gone: the words were still in the page
+    Object.keys(DOCS).forEach(checkDoc);
     $('postop-box').classList.add('hidden');
     $('consent-box').classList.add('hidden');
     $('summary-text').textContent = '';

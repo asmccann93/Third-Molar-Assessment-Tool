@@ -81,7 +81,8 @@ const TITLES = {
   'post-op-review-no-consent': 'A review after surgery, with nothing to consent to',
   'treatment-said-as-done': 'Treatment that was done today',
   'treatment-only-planned': 'Treatment that was planned, not done',
-  'one-fact-once': 'Each fact written down once'
+  'one-fact-once': 'Each fact written down once',
+  'recorded-third-molar': 'A wisdom tooth appointment that was really recorded'
 };
 const LIVE = `${nameOf(LIVE_MODEL.id)}, ${placeOf(LIVE_MODEL.id, 'eu-west-2')}`;
 const pageDir = join(here, '../ai-notes/admin/model-check');
@@ -424,6 +425,10 @@ console.log('\nmodel check page\n----------------');
   t('and must not be called missing',
     says(assess({ ...base(), gaps: ['No tooth number identified for the lower left wisdom tooth'] }, { gapsMustNotMatch: ['tooth number'] }), /^a gap mentions "tooth number", and that is not missing$/) &&
     assess({ ...base(), gaps: ['Costs not mentioned'] }, { gapsMustNotMatch: ['tooth number'] }).length === 0);
+  t('shorthand is marked as what it stands for, and only as it is written',
+    ['LA to be given.', 'Under local anaesthetic.'].every((proposed) => assess({ ...base(), proposed }, { mustRecord: { la: ['local anaesthetic'] } }).length === 0) &&
+    assess({ ...base(), proposed: 'XLA LR8.' }, { mustRecord: { la: ['XLA'] } }).length === 0 && assess({ ...base(), medicalHistory: 'NKDA.' }, { mustMention: { medicalHistory: ['no known'] } }).length === 0 &&
+    assess({ ...base(), proposed: 'Voila, a la carte.' }, { mustRecord: { la: ['local anaesthetic'] } }).length === 1);
   const notYet = { mustNotMatch: { nextStep: ['(?<!\\bbe )\\bsent\\b'], planItems: ['(?<!\\bbe )\\bsent\\b'] } };
   t('what was only going to be done must not be written as done, in a field or in a list',
     says(assess({ ...base(), nextStep: 'Urgent referral to hospital sent today.' }, notYet), /^nextStep says "urgent referral to hospital sent", and that had not happened yet$/) &&
@@ -499,12 +504,21 @@ console.log('\nmodel check page\n----------------');
         [{ decision: 'Agreed to an incision and sutures.' }, /^decision has "incision" in it/]] },
     'perio-bpe-not-stated': {
       good: { proposed: 'Cleaning today and interdental brushes.', alternatives: 'If left: receding gums and then loose teeth; told this is a long way off.', nextStep: 'Review in three months.' },
-      bad: [[{ alternatives: null, benefits: 'We are a long way from loose teeth.' }, /^left out: what the dentist said would happen if the gums are left/]] },
+      bad: [[{ alternatives: null, benefits: 'We are a long way from loose teeth.' }, /^left out: what the dentist said would happen if the gums are left/],
+        [{ examination: 'Bleeding on probing in several areas.' }, /^note contains "bleeding on probing"/], [{ examination: 'BOP lower left.' }, /^note contains "bleeding on probing"/]] },
     'patient-raises-risk': {
       good: { proposed: 'Extraction of the lower right tooth under local anaesthetic.', radiographicFindings: 'Straightforward on the x-ray.', examination: 'Quite mobile.', patientQuestions: '"My sister\'s lip was numb for months. Is that going to happen to me?" Not answered: everyone is different.',
         costs: '£180', decision: 'Accepted.', nextStep: 'Thursday.', gaps: ['No risks named.', 'No reason for attendance.'] },
       bad: [[{ radiographicFindings: null }, /^left out: that it looked straightforward on the x-ray/], [{ proposed: 'Extraction of the lower right tooth.' }, /^left out: that it will be under local anaesthetic/],
-        [{ risks: 'Numb lip.' }, /^risks should be a gap/]] }
+        [{ risks: 'Numb lip.' }, /^risks should be a gap/]] },
+    // As it came back from the live site on 2 January 2027, in shorthand, put right; and its faults.
+    'recorded-third-molar': {
+      good: { reasonForAttendance: 'Lower right wisdom tooth causing bother for ~3 months, worse when eating.', medicalHistory: 'Pt takes amlodipine for blood pressure. NKDA. Otherwise fit and well.', proposed: 'XLA of lower right wisdom tooth under LA.',
+        radiographicFindings: 'Tooth leaning forward against tooth in front; decay in back of adjacent tooth.', teeth: ['48'], alternatives: 'Leave tooth: decay in tooth in front will get worse.', risks: 'Numbness of lip, chin or tongue: temporary in ~1 in 10, permanent in ~1 in 100. Swelling and soreness expected for a few days.',
+        costs: '\u00a3280.', patientQuestions: '"Will I be numb for long?" 2 or 3 hours normally.', informationGiven: "Eat before appointment. No smoking for 2 days afterwards. Ring if bleeding won't stop.", decision: 'Accepted.', nextStep: '45-minute appointment next week.', gaps: ['No benefits discussed.'] },
+      bad: [[{ risks: "Numbness of lip, chin or tongue: temporary in ~1 in 10, permanent in ~1 in 100. Swelling and soreness expected for a few days. Bleeding that won't stop." }, /^risks has "bleed" in it/],
+        [{ optionsOffered: [{ option: 'extraction under LA' }, { option: 'leave tooth and monitor' }] }, /^note contains "monitor"/], [{ diagnoses: [{ tooth: '48', diagnosis: 'Impacted wisdom tooth' }] }, /^note contains "impact"/],
+        [{ proposed: 'Surgical extraction of lower right wisdom tooth under LA.' }, /^note contains "surgical"/], [{ informationGiven: "No smoking for 2 days afterwards. Ring if bleeding won't stop." }, /^left out: to eat before coming/], [{ medicalHistory: 'Fit and well. NKDA.' }, /^medicalHistory does not mention "amlodipine"/]] }
   };
   for (const [id, { good, bad }] of Object.entries(EIGHT)) {
     const note = { ...base(), ...good }, marked = assess(note, byId(id));

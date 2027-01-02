@@ -63,30 +63,43 @@
   ('a about above actually after again ah all also although always am an and another any anybody anyone anything anyway are arent as at away back be because been before being bit both but by call called came can cant check come coming could couldnt ' +
    'did didnt do does doesnt doing done dont each either else er erm even ever every everyone everything fine first for from get gets getting give given go goes going gone gonna good got great had hadnt happen happened happens has hasnt have havent having he hell hello her here hers hes ' +
    'hi him his how i id if ill im in into is isnt it its itll ive just keep kind know let lets like little lot lots lovely made make makes making matter maybe me mean might mine mm more most much must my need needs never next nice no nobody not nothing now number numbers ' +
-   'of off oh ok okay on once one ones only or other our ours out over own part people perfect perhaps please point pre probably put quite rather really right said same say see seem shall she shes should shouldnt small so some somebody someone something sorry sort still such sure ' +
+   'of off oh ok okay on once one ones only or other otherwise our ours out over own part people perfect perhaps please point pre probably put quite rather really right said same say see seem shall she shes should shouldnt small so some somebody someone something sorry sort still such sure ' +
    'take talk tell than thank thanks that thatll thats the their them then there theres these they theyll theyre theyve thing things think this those though thought through to today together told too try two under until up us use used using usually very ' +
    'want wanted wants was wasnt way we well went were werent weve what whatever whats when where whether which while who whole whos why will with without wont word would wouldnt yeah yep yes yet you youd youll your youre yours youve').split(' ')
     .forEach(function (w) { EMPTY_WORDS[w] = true; });
 
   // "Extraction", "extracted" and "extractions" count as one word, and so do a few
   // that a note says differently from a person.
-  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xray: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ' };
+  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xra: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ' };
   function wordKey(w) {
     if (/^\d+$/.test(w)) return w;
+    if (/^(?:supp|app|rep|comp|imp)l(?:y|ies|ied|ying)$/.test(w)) return w.replace(/(?:y|ies|ied|ying)$/, '');
     for (var s = w, i = 0; i < 2; i++) {
       s = s.replace(/(?:ations?|ness|ings?|ions?|ies|ied|ical|ics?|ines?|ers?|ed|es|ly|s|e|y)$/, function (m) { return s.length - m.length >= 3 ? '' : m; });
     }
     return SAME_WORD[s] || s;
   }
+  // What a dentist writes and nobody says out loud: "XLA" is "take it out under local
+  // anaesthetic". Only as it is written, so that "opt" stays a word.
+  var SHORT_FOR = { XLA: 'extraction under local anaesthetic', LA: 'local anaesthetic', GA: 'general anaesthetic', IV: 'intravenous', RCT: 'root canal treatment',
+    OH: 'oral hygiene', OHI: 'oral hygiene', MH: 'medical history', PMH: 'medical history', BP: 'blood pressure', NKDA: 'no known drug allergies',
+    OPT: 'x-ray', OPG: 'x-ray', CBCT: 'scan', Tx: 'treatment', Hx: 'history', 'R/V': 'review' };
+  function inFull(text) {
+    return String(text == null ? '' : text).replace(/\b(?:XLA|LA|GA|IV|RCT|OHI?|P?MH|BP|NKDA|OPT|OPG|CBCT|[TH]x|R\/V)\b/g, function (w) { return SHORT_FOR[w]; });
+  }
   function meaningOf(text) {
     var seen = {}, out = [];
-    figures(normText(String(text || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').split(' ').filter(Boolean)).forEach(function (w) {
+    figures(normText(inFull(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').split(' ').filter(Boolean)).forEach(function (w) {
       if (EMPTY_WORDS[w] || (w.length < 3 && !/^\d+$/.test(w))) return;
       var k = wordKey(w);
       if (!seen[k]) { seen[k] = true; out.push(k); }
     });
     return out;
   }
+
+  // "No swelling" and "swelling" have the same words.
+  var NO = /\b(?:no|not|none|never|nothing|nobody|nor|neither|without|nil|denie[sd]|unable|cannot|cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|hasnt|havent|hadnt|wont|wouldnt|couldnt|shouldnt)\b/;
+  function saysNo(text) { return NO.test(normText(inFull(text))); }
 
   // Everything a note says, in every box and every row.
   function wordsIn(note) {
@@ -148,7 +161,7 @@
   }
   // </words>
 
-export { normText, sentencesOf, figures, meaningOf, wordKey, wordsIn, leftOutOf };
+export { normText, sentencesOf, figures, meaningOf, wordKey, wordsIn, leftOutOf, saysNo };
 
 import { teethIn } from './_teeth.mjs';
 
@@ -158,9 +171,6 @@ import { teethIn } from './_teeth.mjs';
 export const TELLING = new Set(meaningOf('patient clinician dentist nurse advised advice explained asked confirmed noted reported stated discussed described mentioned ' +
   'accompanying companion person instructed instructions recorded reassured denied denies warned wishes prefers expected likely unlikely currently previously ' +
   'approximately required escort relative appointment attend attended aware requested history'));
-
-const NO = /\b(?:no|not|none|never|nothing|nobody|nor|neither|without|nil|denie[sd]|unable|cannot|cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|hasnt|havent|hadnt|wont|wouldnt|couldnt|shouldnt)\b/;
-export const saysNo = (text) => NO.test(normText(text));
 
 /* ---- one fact, one box (2 January 2027) ----
    The instructions have asked for that since 1 January and the drafts went on writing the
@@ -205,32 +215,79 @@ function rejoined(pieces, kept) {
   return out.join(' ').trim().replace(/;$/, '.');
 }
 
+/* Takes out of one box every sentence that `gone` says should go, and the quotes that were
+   kept for it. A numbered list is left alone, since taking one out would number it wrong,
+   and so is one with bullets unless `bullets`. Returns what went, and leaves a box that it
+   would have emptied as it was unless `empty`. */
+function takeOut(note, key, gone, { bullets = false, empty = false } = {}) {
+  const was = note[key];
+  if (typeof was !== 'string' || !was.trim() || /^\s*\d{1,2}[.)]\s|\(\d\)/m.test(was) || (!bullets && /^\s*[-\u2022*]\s/m.test(was))) return [];
+  const dropped = [];
+  const lines = was.split('\n').map((line) => {
+    // Sentences, and the halves of one that is two facts with a semicolon between.
+    const pieces = line.replace(/([.!?;])\s+(?=["'(\u201cA-Za-z0-9\u00a3])/g, '$1\u0001').split('\u0001');
+    const kept = pieces.map((p) => {
+      const go = gone(p);
+      if (go) dropped.push(p);
+      return !go;
+    });
+    return kept.every(Boolean) ? line : rejoined(pieces, kept);
+  }).filter((line, i, all) => line.trim() || all.length === 1);
+  const now = lines.join('\n').trim(), left = /[A-Za-z]/.test(now);
+  if (!dropped.length || (!left && !empty)) return [];
+  note[key] = left ? now : null;
+  const list = note.sources && note.sources[key];
+  if (Array.isArray(list)) {
+    note.sources[key] = list.filter((e) => {
+      const start = normText(e && e.start);
+      return !start || !dropped.some((p) => normText(p).startsWith(start) || start.startsWith(normText(p)));
+    });
+  }
+  return dropped;
+}
+
 export function withoutRepeats(note) {
   for (const [from, homes] of Object.entries(BELONGS)) {
-    const was = note[from];
-    if (typeof was !== 'string' || !was.trim() || /^\s*(?:\d{1,2}[.)]|[-\u2022*])\s|\(\d\)/m.test(was)) continue;
-    const dropped = [];
-    const lines = was.split('\n').map((line) => {
-      // Sentences, and the halves of one that is two facts with a semicolon between.
-      const pieces = line.replace(/([.!?;])\s+(?=["'(\u201cA-Za-z0-9\u00a3])/g, '$1\u0001').split('\u0001');
-      const kept = pieces.map((p) => {
-        const gone = homes.some((key) => typeof note[key] === 'string' && isIn(p, note[key], key));
-        if (gone) dropped.push(p);
-        return !gone;
-      });
-      return kept.every(Boolean) ? line : rejoined(pieces, kept);
-    }).filter((line, i, all) => line.trim() || all.length === 1);
-    const now = lines.join('\n').trim();
-    if (!dropped.length || !/[A-Za-z]/.test(now)) continue;
-    note[from] = now;
-    const list = note.sources && note.sources[from];
-    if (Array.isArray(list)) {
-      note.sources[from] = list.filter((e) => {
-        const start = normText(e && e.start);
-        return !start || !dropped.some((p) => normText(p).startsWith(start) || start.startsWith(normText(p)));
-      });
-    }
+    takeOut(note, from, (p) => homes.some((key) => typeof note[key] === 'string' && isIn(p, note[key], key)));
   }
+  return note;
+}
+
+/* ---- what to do if, and a risk that was explained (2 January 2027) ----
+   "If it won't stop bleeding, ring us" says what to do. On the first real recording it was
+   under the risks as well, and so in the consent text, as a risk the patient had been told
+   of. It goes from the risks where the instruction is in the note and nobody spoke of it
+   in any other way. `said` is the turns, as text. True if that left no risks at all. */
+const GET_HELP = /\b(?:ring|call|phone|contact|come (?:back|in|straight|to)|get in touch|let (?:us|me) know|hospital|a e|111|999)\b/;
+const IF = /^(?:(?:and|but|so|also|then|now|right|ok|okay|well) )*if\b|\bif (?:you|your|youre|youve|it|its|there|theres|that|the|any|anything|things)\b/;
+export function risksExplained(note, said) {
+  const told = ['informationGiven', 'nextStep'].flatMap((k) => sentencesOf(typeof note[k] === 'string' ? note[k] : ''))
+    .filter((s) => GET_HELP.test(normText(s))).map((s) => new Set(meaningOf(s)));
+  if (!told.length || !note.risks) return false;
+  const spoken = said.flatMap((t) => sentencesOf(t)).map((s) => ({ words: normText(s), has: new Set(meaningOf(s)) }));
+  takeOut(note, 'risks', (piece) => {
+    const own = meaningOf(piece).filter((w) => !TELLING.has(w) && !AROUND.has(w));
+    if (!own.length || !told.some((has) => own.every((w) => same(w, has)))) return false;
+    const where = spoken.filter((s) => own.every((w) => same(w, s.has)));
+    return where.length > 0 && where.every((s) => IF.test(s.words));
+  }, { bullets: true, empty: true });
+  return note.risks === null;
+}
+
+/* "Leave it" is not "leave it and keep an eye on it", which is an arrangement and something
+   else to have offered. The same recording had "leave tooth and monitor" as an option.
+   Where nobody spoke of watching it, the two words go. */
+const WATCHING = /\bmonitor|\bkeep(?:ing)? (?:a |an )?(?:\w+ )?(?:eye|watch|check)|\bwatch|\breview|\bcheck|\bsee how|\blook at it|\bobserv/;
+const AND_MONITOR = /\s*(?:,|;|&|\/|\+|\band\b)\s*(?:to )?monitor(?:ing)?(?: (?:it|tooth|the tooth|only))?(?=\s*(?:[.,;:)\u2013\u2014-]|$))/gi;
+export function noUnsaidWatching(note, said) {
+  if (WATCHING.test(normText(said.join(' . ')))) return note;
+  const cut = (o, k) => { if (o && typeof o[k] === 'string') o[k] = o[k].replace(AND_MONITOR, ''); };
+  for (const k of ['proposed', 'alternatives', 'decision', 'nextStep']) {
+    cut(note, k);
+    for (const e of (note.sources && note.sources[k]) || []) cut(e, 'start');
+  }
+  for (const r of note.optionsOffered || []) { cut(r, 'option'); cut(r, 'notes'); }
+  for (const r of note.planItems || []) { cut(r, 'treatment'); cut(r, 'notes'); }
   return note;
 }
 

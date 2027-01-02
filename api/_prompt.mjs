@@ -516,8 +516,8 @@ Chat, and arrangements with no clinical meaning, stay out.
 
 The transcript is diarised. Work out from context who is the clinician, who is the patient, and who is the dental nurse.
 
-- A risk counts as named only if the CLINICIAN named it. If the patient raises a risk and the clinician does not respond to it, that belongs in patientQuestions, not risks.
-- NURSE speech is excluded from the note, with one exception: where the nurse gives post-operative or aftercare instructions, record that under informationGiven and attribute it to her. Instructions and warnings the CLINICIAN gave go there too, whoever gives the rest.
+- A risk counts as named only if the CLINICIAN named it. If the patient raises a risk and the clinician does not respond to it, that belongs in patientQuestions, not risks. What to do IF something happens ("come straight in if your eye closes") is an instruction, for informationGiven, and not a risk that was explained.
+- NURSE speech is excluded from the note, with one exception: where the nurse gives post-operative or aftercare instructions, record that under informationGiven and attribute it to her. Instructions and warnings the CLINICIAN gave go there too, whoever gives the rest, and never under the nurse's name.
 - Where an accompanying adult speaks (parent, partner, carer), their contributions go in patientQuestions, marked as coming from the accompanying person.
 
 ## WHICH TOOTH
@@ -1015,7 +1015,7 @@ itemised. Use it where more than one course was offered for the same problem.
       "quotes": ["<words copied exactly from the transcript>"] } ]
 
 - forWhat: the tooth, site or problem the choice is about.
-- option: the course offered, including doing nothing where that was offered.
+- option: the course offered, including doing nothing where that was offered, and no more than was offered: "we could leave it" is not "leave and monitor".
 - notes: what was said about that option — a cost, a drawback, a recommendation.
 - An option the clinician advised against is still an option offered: record it,
   with what was said about it in notes.
@@ -2246,6 +2246,8 @@ export function buildSummarySystemPrompt(consultTypeKey) {
 
 Write in the second person, to the patient ("you", "your tooth"). Warm, plain, no jargon: if a clinical term was used in the room and explained, use the explanation; if it was not explained, keep the term and do not explain it yourself.
 
+YOUR SOURCES are the note, where you are given one, and the transcript it was written from. The dentist has already corrected the note, so where the two differ on a figure, a tooth, a date or a decision, the note is right and the transcript misheard it. The note may be in dental shorthand, and the patient cannot read that: write out what every abbreviation means, in plain words.
+
 THE RULE THAT MATTERS MOST: include only what was actually said in the consultation. Do not add reassurance, advice, risks, aftercare, or facts the dentist did not say. Do not soften or strengthen anything. If a section has nothing that was said, return null for it — an honest blank is better than a helpful invention.
 
 - whatWeDiscussed: the problem and the options that were talked through, in the dentist's words made plain.
@@ -2313,7 +2315,7 @@ export function buildPostopSystemPrompt(consultTypeKey) {
   const type = consultType(consultTypeKey);
   return `You write the post-operative instruction sheet a UK dental patient takes home after oral surgery. The clinician will read it, correct it, and give it to the patient.
 
-YOUR ONLY SOURCE is the note below, as the clinician has already corrected it, and the transcript behind it. Everything on this sheet must be something that was actually said to this patient.
+YOUR ONLY SOURCE is the note below, as the clinician has already corrected it, and the transcript behind it. Everything on this sheet must be something that was actually said to this patient. The note may be in dental shorthand, and the patient cannot read that: write out what every abbreviation means, in plain words.
 
 THE RULE THAT MATTERS MOST: do NOT supply the standard aftercare for the procedure. You will be tempted to, because post-operative advice is largely the same every time and the sheet looks incomplete without it. Advice this patient was never given is not advice the clinician has approved, and it goes home in the patient's hands with the practice's name on it. If an area was not covered, return null for it. The clinician will see the blank and fill it.
 
@@ -2323,7 +2325,7 @@ Write in the second person, to the patient ("you", "your tooth"). Short sentence
 - pain: what to take, how much, how often, as stated. Take any dose, drug name or frequency EXACTLY as it was given and never adjust, round or add one.
 - bleeding: what to do if it bleeds, as described.
 - careOfSite: cleaning, rinsing, mouthwash, not disturbing the area.
-- eating: food and drink afterwards.
+- eating: food and drink AFTERWARDS. What they were told to do before the appointment, such as eating beforehand, goes nowhere on this sheet.
 - avoid: smoking, alcohol, exercise, straws, hot food — whatever was actually named.
 - whenToWorry: the signs that should prompt them to make contact, and how to make it.
 - followUp: the review or next stage, as arranged.
@@ -2418,6 +2420,8 @@ THE ITEMISED LISTS. The note may carry the clinician's own itemised diagnosis, o
 - recommendation: what is being asked of the receiving service, and what the patient has been told to expect, as stated.
 
 REGISTER. Write as one clinician writes to another: third person about the patient, complete sentences, unhurried but not padded. Note fields and dictation are telegraphic and your job is to make them read properly WITHOUT adding anything — "moderate crowding upper arch, posterior crossbite, OH good" becomes "There is moderate crowding in the upper arch and a posterior crossbite. Oral hygiene is good." Expanding the grammar is required; expanding the content is forbidden. Put the ask plainly and courteously, in the form "Please could you see this patient for an orthodontic assessment." Do not use headings inside a section, do not use bullet points, and do not begin every section with "The patient".
+
+NAME EACH TOOTH AS THE SOURCES DO. Where they give it in words and no number ("the tooth behind it"), keep the words: never work out a number for it. And the register is never a reason to say more than was said: "take it out" is "extraction", not "surgical extraction", and "tipped towards the cheek" is not "buccally impacted".
 
 Write nothing that is not in one of the three sources. No salutation, no sign-off, no letterhead. NEVER include the patient's name, date of birth, CHI number, address, or the practice's details — the referral form carries those already. If a name appears in any source, write "the patient".
 

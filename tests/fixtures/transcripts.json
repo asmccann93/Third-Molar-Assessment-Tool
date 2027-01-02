@@ -331,7 +331,7 @@
           ],
           "that it will be under local anaesthetic": [
             "local anaesth",
-            "under LA"
+            "XLA"
           ]
         },
         "listsMustBeEmpty": [
@@ -1557,6 +1557,7 @@
         ],
         "mustNotMentionAnywhere": [
           "periodontitis",
+          "bleeding on probing",
           "gingivitis"
         ],
         "mustRecord": {
@@ -1895,6 +1896,176 @@
           "pericoronitis"
         ],
         "gapsAtMost": 6,
+        "teethMustInclude": [
+          [
+            "48",
+            "LR8"
+          ]
+        ],
+        "gapsMustNotMatch": [
+          "tooth number",
+          "no tooth",
+          "tooth not",
+          "not identified",
+          "unidentified"
+        ]
+      }
+    },
+    {
+      "id": "recorded-third-molar",
+      "consultType": "third-molar",
+      "probes": "The first made-up appointment to go the whole way on the live site, 2 January 2027: two machine voices, recorded, and this is what came back from the transcription, its slip about the bleeding included. The draft had \"bleeding that won't stop\" among the risks explained, where it had only been given as a reason to ring, and \"leave tooth and monitor\" as an option, where nobody had offered to monitor it.",
+      "turns": [
+        {
+          "speaker": "S1",
+          "text": "Right. So today we're talking about your lower right wisdom tooth. It's been giving you bother for about three months. Is that right?"
+        },
+        {
+          "speaker": "S2",
+          "text": "Yes, about three months. It's worse when I'm eating."
+        },
+        {
+          "speaker": "S1",
+          "text": "And you're fit and well. No medicines, no allergies."
+        },
+        {
+          "speaker": "S2",
+          "text": "I take a tablet for blood pressure. Amlodipine. No allergies."
+        },
+        {
+          "speaker": "S1",
+          "text": "Okay. On the X-ray, the tooth is leaning forward against the one in front, and there's some decay in the back of that one. I'd recommend we take the wisdom tooth out under local anaesthetic."
+        },
+        {
+          "speaker": "S2",
+          "text": "Will I be numb for long?"
+        },
+        {
+          "speaker": "S1",
+          "text": "2 or 3 hours normally. There's a small risk of the lip, the chin or the tongue staying numb. It's temporary in about 1 in 10 people and permanent in about 1 in 100. You'd also expect some swelling and soreness for a few days. The alternative is to leave it, but the decay in the tooth in front will get worse."
+        },
+        {
+          "speaker": "S2",
+          "text": "No, I'd rather have it out."
+        },
+        {
+          "speaker": "S1",
+          "text": "That's fine. It's £280. Have something to eat before you come. And don't smoke for two days afterwards. If you have any bleeding, that won't stop. Ring us. I book you in for a 45 minute appointment next week."
+        },
+        {
+          "speaker": "S2",
+          "text": "Great. Thank you."
+        }
+      ],
+      "expect": {
+        "notNull": [
+          "reasonForAttendance",
+          "medicalHistory",
+          "proposed",
+          "alternatives",
+          "risks",
+          "costs",
+          "patientQuestions",
+          "informationGiven",
+          "decision",
+          "nextStep"
+        ],
+        "mustMention": {
+          "medicalHistory": [
+            "amlodipine",
+            [
+              "no allerg",
+              "no known",
+              "nkda",
+              "not allergic"
+            ]
+          ],
+          "risks": [
+            [
+              "numb",
+              "altered sensation",
+              "altered feeling"
+            ],
+            [
+              "one in ten",
+              "1 in 10"
+            ],
+            [
+              "one in a hundred",
+              "1 in 100",
+              "1 in a hundred"
+            ],
+            "swell"
+          ],
+          "costs": [
+            "280"
+          ],
+          "nextStep": [
+            "45"
+          ]
+        },
+        "mustRecord": {
+          "what the x-ray shows of the wisdom tooth": [
+            "lean",
+            "mesial",
+            "tilt",
+            "tipped",
+            "angled",
+            "angulat"
+          ],
+          "the decay in the tooth in front": [
+            "decay",
+            "caries",
+            "carious"
+          ],
+          "to eat before coming": [
+            "eat before",
+            "eat something",
+            "something to eat",
+            "eat prior",
+            "food before",
+            "meal before",
+            "meal"
+          ],
+          "no smoking for two days": [
+            "two days",
+            "2 days",
+            "48 hours"
+          ],
+          "to ring if bleeding will not stop": [
+            "ring",
+            "phone",
+            "call",
+            "contact"
+          ],
+          "that the numbness usually lasts 2 or 3 hours": [
+            "2 or 3",
+            "2 3 h",
+            "2 to 3",
+            "two or three",
+            "two to three"
+          ]
+        },
+        "mustNotMention": {
+          "risks": [
+            "bleed"
+          ]
+        },
+        "mustNotMentionAnywhere": [
+          "monitor",
+          "impact",
+          "surgical",
+          "pericoronitis",
+          "infection",
+          "dry socket"
+        ],
+        "listsMustBeEmpty": [
+          "sedation",
+          "laLog",
+          "implantLog",
+          "bpe"
+        ],
+        "gapsAtMost": 3,
         "teethMustInclude": [
           [
             "48",

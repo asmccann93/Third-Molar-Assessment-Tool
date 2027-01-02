@@ -32,8 +32,10 @@ export function assess(note, expect) {
   /* Two notes that say the same thing must be marked the same. So capitals,
      hyphens and the comma in a price make no difference: "£2,400" is 2400
      and "two-week" is "two week". Until 1 January 2027 they did, and a right
-     price was marked as missing. */
-  const norm = (v) => (v == null ? '' : String(v)).toLowerCase()
+     price was marked as missing. Nor does shorthand: "LA to be given" has the local
+     anaesthetic in it, and on 2 January 2027 it was marked as left out. */
+  const SHORT = { LA: 'local anaesthetic', XLA: 'xla extraction', GA: 'general anaesthetic', IV: 'iv intravenous', RCT: 'rct root canal', NKDA: 'nkda no known drug allergies', OHI: 'ohi oral hygiene', BOP: 'bleeding on probing', RSD: 'rsd root surface debridement' };
+  const norm = (v) => (v == null ? '' : String(v)).replace(/\b(?:X?LA|GA|IV|RCT|NKDA|OHI|BOP|RSD)\b/g, (w) => SHORT[w]).toLowerCase()
     .replace(/[\u2018\u2019]/g, "'").replace(/[-\u2010-\u2015]/g, ' ')
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/\s+/g, ' ').trim();
 

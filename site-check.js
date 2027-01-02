@@ -789,7 +789,8 @@ for (const [name, dir] of [["Sedation", "sedation"], ["Third Molar", "third-mola
     { name: "AI Notes", dir: "ai-notes", may: ["/api/auth", "/api/pass", "/api/checklist", "/api/prefs", "/api/layouts"], without: "nothing could be transcribed" },
     // /api/audit: read once by each device, to bring over what was saved there before
     { name: "Complication Audit", dir: "audit", may: ["/api/pass", "/api/audit"], without: "cases would be saved on the device only" },
-    { name: "The model check", dir: "ai-notes/admin/model-check", may: ["/api/pass"], without: "no model could be checked" },
+    // /api/auth: asked, with nothing sent, which style this account's notes are written in
+    { name: "The model check", dir: "ai-notes/admin/model-check", may: ["/api/pass", "/api/auth"], without: "no model could be checked" },
   ];
   for (const f of ["transcribe.mjs", "extract.mjs"]) {
     if (fs.existsSync(path.join(root, "api", f))) problems.push(`api/${f} exists, so Vercel would run it. Recordings and notes may only be handled in aws/.`);

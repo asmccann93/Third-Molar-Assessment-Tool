@@ -99,6 +99,7 @@
     <h2>Run a check</h2>
     <p>Each of the <span id="count"></span> conversations is drafted exactly as AI Notes would draft it. The draft must keep what was said, and must not add a risk, a diagnosis, a dose or a decision that nobody mentioned.</p>
     <fieldset id="models"><legend>Which model?</legend></fieldset>
+    <fieldset id="styles"><legend>Written how?</legend></fieldset>
     <div class="actions">
       <button type="button" class="primary" id="go">Run the check</button>
       <button type="button" class="hidden" id="stop">Stop</button>
@@ -148,6 +149,14 @@
     ['sonnet-5-5', 'Claude Sonnet 5.5, in London', 'Newer still, but on 1 January 2027 AWS had not opened it to this account.']
   ];
 
+  /* How the notes are written: what this account has chosen in AI Notes, unless the other
+     is picked here. Until 2 January 2027 every check was written in sentences, and the
+     notes it stood for were in shorthand. */
+  var STYLES = [
+    ['sentences', 'Short sentences', '\u201cPatient takes amlodipine.\u201d'],
+    ['shorthand', 'Dental shorthand', '\u201cPt takes amlodipine. XLA under LA.\u201d']
+  ];
+
   /* Every conversation run together, about as many words as a 25 minute
      consultation. It makes no sense as an appointment and is not marked: it is
      here for the time it takes. A draft that takes longer than five minutes is
@@ -160,18 +169,33 @@
   var AT_ONCE = 4;
   var SLOW_S = 240;
 
-  var S = { run: 0, busy: false, key: null, label: '', rows: {}, lock: null };
+  var S = { run: 0, busy: false, key: null, style: 'sentences', label: '', rows: {}, lock: null };
 
   /* ---- the page ---- */
   $('count').textContent = String(FIXTURES.length);
-  MODELS.forEach(function (m, i) {
-    var label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span'), b = document.createElement('b'), note = document.createElement('span');
-    label.className = 'pick';
-    input.type = 'radio'; input.name = 'model'; input.value = m[0]; input.checked = i === 0;
-    b.textContent = m[1]; note.textContent = m[2];
-    text.appendChild(b); text.appendChild(note); label.appendChild(input); label.appendChild(text);
-    $('models').appendChild(label);
-  });
+  function choices(list, name, box) {
+    list.forEach(function (m, i) {
+      var label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span'), b = document.createElement('b'), note = document.createElement('span');
+      label.className = 'pick';
+      input.type = 'radio'; input.name = name; input.value = m[0]; input.checked = i === 0;
+      b.textContent = m[1]; note.textContent = m[2];
+      text.appendChild(b); text.appendChild(note); label.appendChild(input); label.appendChild(text);
+      $(box).appendChild(label);
+    });
+  }
+  choices(MODELS, 'model', 'models');
+  choices(STYLES, 'style', 'styles');
+  var picks = function () { return document.querySelectorAll('input[name=model], input[name=style]'); };
+  var picked = function (name) { return document.querySelector('input[name=' + name + ']:checked').value; };
+  // The one this account's notes are written in, unless one has been chosen already.
+  var chosen = false;
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=style]'), function (i) { i.addEventListener('change', function () { chosen = true; }); });
+  fetch('/api/auth', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    var own = d && d.prefs && d.prefs.style === 'shorthand' ? 'shorthand' : 'sentences', input = document.querySelector('input[name=style][value=' + own + ']');
+    if (!d || !d.prefs) return;
+    if (!chosen && !S.busy) input.checked = true;
+    input.parentNode.querySelector('b').textContent += ', as your notes are';
+  }).catch(function () {});
 
   function say(kind, title, text, words) {
     var box = $('status');
@@ -252,7 +276,7 @@
     for (var tries = 0; tries < 2 && !res && run === S.run; tries++) {
       began = Date.now();
       try {
-        res = await askServer({ check: S.key, consultType: fx.consultType, turns: fx.turns, length: 'standard', style: 'sentences', features: FEATURES });
+        res = await askServer({ check: S.key, consultType: fx.consultType, turns: fx.turns, length: 'standard', style: S.style, features: FEATURES });
         data = await res.json();
       } catch (e) { if (!res || res.ok) { res = null; data = {}; } }
     }
@@ -290,7 +314,7 @@
     pass = null;
     $('go').disabled = true; $('stop').classList.remove('hidden'); $('again').classList.add('hidden'); $('copy').classList.add('hidden');
     $('copied').textContent = '';
-    Array.prototype.forEach.call(document.querySelectorAll('input[name=model]'), function (i) { i.disabled = true; });
+    Array.prototype.forEach.call(picks(), function (i) { i.disabled = true; });
     $('results').classList.remove('hidden');
     $('results-title').textContent = S.label;
     list.forEach(function (fx) { S.rows[fx.id] = { state: 'waiting' }; draw(fx); });
@@ -334,7 +358,7 @@
     S.busy = false;
     letGo();
     $('go').disabled = false; $('stop').classList.add('hidden');
-    Array.prototype.forEach.call(document.querySelectorAll('input[name=model]'), function (i) { i.disabled = false; });
+    Array.prototype.forEach.call(picks(), function (i) { i.disabled = false; });
     var any = ALL.some(function (f) { return S.rows[f.id] && S.rows[f.id].state === 'fail'; });
     $('again').classList.toggle('hidden', !any);
     $('copy').classList.toggle('hidden', !ALL.some(function (f) { return S.rows[f.id] && S.rows[f.id].failures; }));
@@ -420,8 +444,9 @@
 
   $('go').addEventListener('click', function () {
     if (S.busy) return;
-    S.key = document.querySelector('input[name=model]:checked').value;
-    S.label = MODELS.filter(function (m) { return m[0] === S.key; })[0][1];
+    S.key = picked('model');
+    S.style = picked('style');
+    S.label = MODELS.filter(function (m) { return m[0] === S.key; })[0][1] + ', in ' + (S.style === 'shorthand' ? 'shorthand' : 'sentences');
     S.rows = {}; $('list').textContent = '';
     go(ALL);
   });

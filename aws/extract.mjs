@@ -40,9 +40,9 @@ import { buildSystemPrompt, buildUserMessage, parseNote, readAnswer, FIELDS, DIC
          cleanDiagnoses, cleanPlanItems, cleanOptionItems,
          cleanPerioDiagnosis, perioDiagnosisAny, perioDiagnosisAsText } from '../api/_prompt.mjs';
 import { checklistGaps, checklistIsDraft } from '../api/_checklists.mjs';
-import { takeOutUnsaidTeeth } from '../api/_teeth.mjs';
+import { takeOutUnsaidTeeth, teethOnlyIn } from '../api/_teeth.mjs';
 import { linesToAsk, buildSecondLookSystemPrompt, buildSecondLookUserMessage, readSecondLook, withAdded } from '../api/_second.mjs';
-import { withoutRepeats, tidyGaps } from '../api/_wording.mjs';
+import { withoutRepeats, risksExplained, noUnsaidWatching, tidyGaps } from '../api/_wording.mjs';
 import { liveModel, trialModel, fitRequest, explainRefusal, modelIsShut, nameOf, placeOf } from './_models.mjs';
 import { ask } from './_ask.mjs';
 import { signRequest } from './_sign.mjs';
@@ -125,6 +125,28 @@ export function instructionsId() {
       .digest('hex').slice(0, 8);
   }
   return wording;
+}
+
+// The boxes of the corrected note that hold what was said to the patient, and only those.
+// Dictated ones were said to the record: since 27 September 2026 nothing that goes home is
+// even shown them, the treatment record included.
+function toldToPatient(body) {
+  const incoming = body?.note && typeof body.note === 'object' && !Array.isArray(body.note) ? body.note : {};
+  const note = {};
+  for (const [key] of FIELDS) {
+    const v = incoming[key];
+    if (typeof v === 'string' && v.trim()) note[key] = v.trim().slice(0, 4000);
+  }
+  return note;
+}
+
+// A tooth in a sheet or a letter that is in neither the note nor the recording, as a line
+// for the dentist above it. Never a change to what it says.
+function toothChecked(doc, what, note, said, context = '') {
+  const text = Object.values(doc).filter((v) => typeof v === 'string').join('\n');
+  const line = teethOnlyIn(text, [...Object.values(note).map((v) => (typeof v === 'string' ? v : JSON.stringify(v))), context, ...said.map((t) => t.text)], what);
+  if (line) doc.checks = [line];
+  return doc;
 }
 
 export default async function handler(req, res) {
@@ -248,35 +270,32 @@ export default async function handler(req, res) {
 
     // A second product from the same transcript: the take-home summary for the
     // patient. Same processor, same rules; no new data goes anywhere.
+    //
+    // With the note, since 2 January 2027. Until then it was written from the recording
+    // alone, so a figure or a tooth the dentist had put right in the note was wrong again
+    // in what the patient took home.
     if (body?.kind === 'summary') {
+      const note = toldToPatient(body);
+      const words = buildUserMessage(transcript, pauses, roles, { note: false, parts: partCount });
       const raw = await invokeModel({
         anthropic_version: 'bedrock-2023-05-31',
         max_tokens: 2048,
         temperature: 0,
         system: buildSummarySystemPrompt(consultType),
-        messages: [{ role: 'user', content: buildUserMessage(transcript, pauses, roles, { note: false, parts: partCount }) }]
+        messages: [{ role: 'user', content: Object.keys(note).length ? buildReferralUserMessage(note, '', words) : words }]
       }, creds, arrivedAt, model);
       if (raw?.stop_reason === 'max_tokens') {
         return res.status(502).json({ error: 'response_truncated', detail: 'The summary was cut off. Try again.' });
       }
       const text = (raw?.content || []).filter((b) => b && b.type === 'text').map((b) => b.text).join('');
-      return res.status(200).json({ status: 'done', summary: parseSummary(text) });
+      return res.status(200).json({ status: 'done', summary: toothChecked(parseSummary(text), 'this summary', note, said) });
     }
 
     // The sheet the surgical patient takes home. Built from the corrected note
     // like the referral, and for the same reason: the clinician has already
     // checked it, so the instructions inherit checked content.
     if (body?.kind === 'postop') {
-      const incoming = body?.note && typeof body.note === 'object' && !Array.isArray(body.note) ? body.note : {};
-      const note = {};
-      for (const [key] of [...FIELDS, ...DICTATED_FIELDS]) {
-        // Dictated fields were said to the record, not to the patient, and the
-        // post-op prompt already forbids dictation; since 27 September 2026
-        // they are not sent at all, the treatment record included.
-        if (DICTATED_FIELDS.some(([d]) => d === key)) continue;
-        const v = incoming[key];
-        if (typeof v === 'string' && v.trim()) note[key] = v.trim().slice(0, 4000);
-      }
+      const note = toldToPatient(body);
       if (!Object.keys(note).length) {
         return res.status(400).json({ error: 'empty_postop_source', detail: 'Draft the note first — the instructions are built from it.' });
       }
@@ -291,7 +310,7 @@ export default async function handler(req, res) {
         return res.status(502).json({ error: 'response_truncated', detail: 'The instructions were cut off. Try again.' });
       }
       const text = (raw?.content || []).filter((b) => b && b.type === 'text').map((b) => b.text).join('');
-      return res.status(200).json({ status: 'done', postop: parsePostop(text) });
+      return res.status(200).json({ status: 'done', postop: toothChecked(parsePostop(text), 'this sheet', note, said) });
     }
 
     // A third product, and the only one built from the CORRECTED note rather
@@ -372,7 +391,7 @@ export default async function handler(req, res) {
         return res.status(502).json({ error: 'response_truncated', detail: 'The referral was cut off. Try again.' });
       }
       const text = (raw?.content || []).filter((b) => b && b.type === 'text').map((b) => b.text).join('');
-      return res.status(200).json({ status: 'done', referral: parseReferral(text) });
+      return res.status(200).json({ status: 'done', referral: toothChecked(parseReferral(text), 'this letter', note, said, context) });
     }
 
     const payload = {
@@ -452,6 +471,11 @@ export default async function handler(req, res) {
       again.ms = Date.now() - from;
     }
     withoutRepeats(note);
+    {
+      const words = said.map((t) => t.text);
+      noUnsaidWatching(note, words);
+      if (risksExplained(note, words) && !notApplicableFields(consultType).includes('risks')) note.gaps.push('No risks of the treatment were explained.');
+    }
     note.gaps = tidyGaps(note.gaps, { dictated: dictationRequested, paused: pauses.length > 0, teeth: note.teeth });
 
     // A tooth that nothing in the recording names (1 January 2027): out of the lists and

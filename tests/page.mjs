@@ -3660,6 +3660,8 @@ await testCoveredElsewhere();
 await testSources();
 await testNamesNobodySaid();
 await testLeftOut();
+await testFoundByItsWords();
+await testSaidNowhere();
 await testRecordMore();
 await testRecordMoreGuards();
 await testExtraRecordingRetry();
@@ -5379,7 +5381,9 @@ async function testNamesNobodySaid() {
     ['Neuralgia', 'nerve pain'], ['Abscess 46', 'a gum boil'], ['MRONJ', 'the M R O N J we talked about'], ['Osteonecrosis', 'a bit of the jaw bone can die'], ['Oral candidiasis', 'a fungal infection'],
     ['Atrial fibrillation', 'I have AF'], ['Epilepsy', 'I take fits'], ['Osteoporosis', 'thinning bones'], ['Angina', 'angina'], ['Atrial fibrillation', 'an irregular heartbeat'], ['2WW referral', 'a two-week wait'],
     ['Composite/filling to 36', 'a white filling'], ['Composite 11', 'a tooth-coloured filling'], ['Amalgam 46', 'the old silver filling'], ['Glass ionomer', 'glass ionomer'], ['GIC 75', 'an ionomer'],
-    ['Zirconia crown', 'zirconia'], ['Porcelain crown', 'a ceramic crown'], ['Emax crown', 'e.max'], ['Ceramic crown', 'zirconia'], ['Cobalt chrome denture', 'the chrome one']
+    ['Zirconia crown', 'zirconia'], ['Porcelain crown', 'a ceramic crown'], ['Emax crown', 'e.max'], ['Ceramic crown', 'zirconia'], ['Cobalt chrome denture', 'the chrome one'],
+    ['Impacted 48', 'it is stuck behind the other one'], ['Mesioangular impaction', 'there is not enough room for it'], ['Surgical extraction 48', 'a small operation'], ['Removed surgically', 'we lift back a bit of the gum'],
+    ['Bleeding on probing lower left', 'when I run the probe round'], ['BOP 30%', 'bleeding when I probe']
   ];
   const silent = PLAIN.filter(([n]) => !fires(n, 'we had a chat about the weather')).map(([n]) => n);
   ok('every one of them is noticed when nobody said it', silent.length === 0, silent.join(', '));
@@ -5390,6 +5394,16 @@ async function testNamesNobodySaid() {
   const ORDINARY = ['Two sutures placed.', 'To be seen within two weeks.', 'Altered sensation of the lip, temporary 1 in 10.', 'Swelling, bruising, limited opening.', 'Recurrent infection of the gum.',
     'Patient anxious about treatment.', 'Extraction of 38 under local anaesthetic.', 'Bleeding gums.', 'Ulcer on the tongue, firm edges.', 'Bone loss around the implant.',
     'Filling to lower left 6.', 'Crown upper right 5.', 'Partial denture, acrylic.'];
+  /* Medicines: by name or by how such names end, and under the name on the box. */
+  const meds = new Function(`const normText = (v) => String(v).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); ${src.slice(src.indexOf('  var MEDICINE = '), src.indexOf('  // The first name in this text that the recording'))}; return (note, said) => medicinesNotIn(normText(note), normText(said));`)();
+  const KNOWN = 'aspirin paracetamol ibuprofen co-codamol dihydrocodeine naproxen? diclofenac celecoxib amoxicillin co-amoxiclav metronidazole clarithromycin doxycycline clindamycin ciprofloxacin chlorhexidine benzydamine miconazole nystatin aciclovir midazolam diazepam lidocaine articaine adrenaline warfarin dalteparin apixaban dabigatran clopidogrel ticagrelor prednisolone dexamethasone ramipril losartan bisoprolol amlodipine furosemide bendroflumethiazide metformin sitagliptin dapagliflozin semaglutide fluoxetine sertraline citalopram amitriptyline olanzapine alendronic-acid denosumab levothyroxine simvastatin omeprazole insulin methotrexate lithium'
+    .split(' ').filter((x) => !/\?$/.test(x)).map((x) => x.replace('alendronic-acid', 'alendronic acid'));
+  const blind = KNOWN.filter((m) => JSON.stringify(meds(`Pt takes ${m} daily.`, 'a tablet')) !== JSON.stringify([m.replace('-', ' ')]) || meds(`Pt takes ${m} daily.`, `I take ${m}.`).length);
+  ok('a medicine nobody named is noticed, and one somebody did is not', blind.length === 0, blind.join(', '));
+  ok('the name on the box counts, either way round', meds('Ibuprofen.', 'some Nurofen').length === 0 && meds('Corsodyl, chlorhexidine.', 'Corsodyl').length === 0 && meds('Lidocaine.', 'lignocaine').length === 0 && meds('Panadol', 'x').length === 0 && meds('Ibuprofen. Ibuprofen.', 'paracetamol').length === 1);
+  const everything = JSON.parse(readFileSync(new URL('./fixtures/transcripts.json', import.meta.url), 'utf8')).fixtures.flatMap((f) => f.turns.map((t) => t.text)).join(' ') + ' Seen on 3 April. Saline rinse. Spartan, performing, medicine, fine, routine, sequestrum, comparison, anaesthetic, haemostatic, alcohol, control, cholesterol.';
+  ok('no ordinary word is taken for one', JSON.stringify(meds(everything, '').sort()) === JSON.stringify(['amlodipine', 'amoxicillin', 'ibuprofen', 'midazolam', 'paracetamol', 'ramipril']), meds(everything, '').join(', '));
+
   ok('and ordinary sentences in a note are never stopped at', ORDINARY.every((x) => !fires(x, 'nothing of the kind')), ORDINARY.filter((x) => fires(x, 'nothing of the kind')).join(' | '));
 }
 
@@ -5498,10 +5512,129 @@ async function testLeftOut() {
   const quiet = others.filter(([id, note, re]) => !look(note, talk[id]).some((x) => re.test(x))).map(([id, , re]) => `${id} ${re}`);
   ok('so is each thing they lost from the others', quiet.length === 0, quiet.join(' | '));
 
+  // His notes are in shorthand, and nobody says "XLA".
+  const short = look({ proposed: 'XLA lower right wisdom tooth under LA recommended.', medicalHistory: 'NKDA. BP controlled.' },
+    [{ speaker: 'S1', text: "I'd recommend we take the wisdom tooth out under local anaesthetic. No allergies to any drugs you know of. And your blood pressure is controlled." }]);
+  ok('XLA, LA, NKDA and BP are read as what they stand for', short.length === 0, JSON.stringify(short));
+  ok('but only as they are written: \u201copt\u201d is a word', W.meaningOf('You could opt for a crown').includes('opt') && !W.meaningOf('OPT taken').includes('opt'), JSON.stringify(W.meaningOf('OPT taken')));
+  ok('and an abbreviation with a \u201cno\u201d in it says no', W.saysNo('NKDA') && !W.saysNo('LA'));
+
   const F = (t) => W.figures(W.normText(t).split(' ')).join(' ');
   const SUMS = { 'three hundred and forty': '340', 'sixteen hundred and fifty': '1650', 'two thousand four hundred': '2400', 'a hundred and eighty': '180', 'forty-five minutes': '45 minutes', 'one in a hundred': '1 in 100', 'twenty-four hours': '24 hours',
     'seventy-three pounds twenty': '73 pounds 20', 'five hundred milligrams': '500 milligrams', 'three hundred and then some': '300 and then some', 'two or three days': '2 or 3 days', 'four thousand five hundred and ten': '4510' };
   ok('numbers said as words are read as figures', Object.entries(SUMS).every(([a, b]) => F(a) === b), Object.entries(SUMS).filter(([a, b]) => F(a) !== b).map(([a]) => `${a}: ${F(a)}`).join('; '));
+}
+
+/* 2 January 2027: the first recording to go the whole way on the live site. "\u00a3280" and
+   "fit and well" were in it and shown as not found in it. */
+async function testFoundByItsWords() {
+  section('What is in the recording is not called missing');
+  const spoken = [
+    { speaker: 'S1', start: 1, end: 5, text: "And you're fit and well. Are you on warfarin tablets at all?" },
+    { speaker: 'S2', start: 6, end: 11, text: "No, nothing like that. I'm nervous. I keep pigeons." },
+    { speaker: 'S1', start: 12, end: 19, text: "That's fine. It's \u00a3280. Expect some swelling and a stiff jaw." },
+    { speaker: 'S1', start: 20, end: 28, text: 'The lip can stay numb. Temporary in 1 in 10 people and permanent in 1 in 100.' },
+    { speaker: 'S1', start: 60, end: 66, text: 'Dictation. Buccal flap raised and two sutures placed.' }
+  ];
+  // As they came back: a quote of two words, which proves nothing by itself, or none.
+  const note = note27({ speakers: { S1: 'clinician', S2: 'patient' }, costs: '\u00a3280.',
+    sources: { costs: [{ start: '\u00a3280.', quotes: ["It's \u00a3280"] }], medicalHistory: [], patientFactors: [], risks: [], examination: [] },
+    medicalHistory: 'Otherwise fit and well. Pt on warfarin tablets.', patientFactors: 'Nervous. Keeps pigeons and nervous.',
+    risks: 'Swelling and stiff jaw. No swelling or stiff jaw. Permanent in 1 in 10. Permanent in 1 in 100. Buccal flap raised.', examination: 'Buccal flap raised.' });
+  const ctx = await boot({ onFetch: async (e) => {
+    if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns: spoken });
+    if (e.url.includes('/api/extract')) return json200({ status: 'done', note });
+  } });
+  const { doc, win } = ctx;
+  armStart(doc, win); await tick();
+  click($(doc, 'start')); await tick(60);
+  pinDictation(win, 50);
+  click($(doc, 'dictate')); await tick(20);
+  click($(doc, 'stop')); await settle(doc);
+  // Each sentence of a box, and the words of the recording shown under it.
+  const shown = (key) => {
+    const w = fieldWrap(doc, key), tog = w.querySelector('.src-toggle');
+    if (tog.getAttribute('aria-expanded') !== 'true') click(tog);
+    return fieldWrap(doc, key).querySelector('.src-list').textContent;
+  };
+  ok('a price on its own is found in the sentence that gave it', /1 of 1/.test(fieldWrap(doc, 'costs').querySelector('.src-toggle').textContent) && /\u201cIt's \u00a3280\.\u201d/.test(shown('costs')), shown('costs'));
+  ok('so is a phrase, with \u201cotherwise\u201d in front of it', /\u201cAnd you're fit and well\.\u201d/.test(shown('medicalHistory')), shown('medicalHistory'));
+  ok('a question is not an answer', /1 of 2/.test(fieldWrap(doc, 'medicalHistory').querySelector('.src-toggle').textContent) && !/Are you on warfarin/.test(shown('medicalHistory')), shown('medicalHistory'));
+  ok('one word is not enough, and nor are words from two sentences', /0 of 2/.test(fieldWrap(doc, 'patientFactors').querySelector('.src-toggle').textContent), shown('patientFactors'));
+  const listed = [...$(doc, 'sourcecheck-list').children].map((li) => li.textContent).filter((t) => /risks/i.test(t));
+  ok('the opposite, a figure said about something else, and what was only dictated are still listed',
+    listed.length === 3 && /No swelling or stiff jaw/.test(listed[0]) && /Permanent in 1 in 10\./.test(listed[1]) && /Buccal flap raised/.test(listed[2]), JSON.stringify(listed));
+  ok('and the box for the examination may rest on the dictation', /1 of 1/.test(fieldWrap(doc, 'examination').querySelector('.src-toggle').textContent));
+}
+
+/* The same recording: the letter had a tooth, "impacted" and "surgical extraction" in it that
+   nobody had said, and nothing looked. The post-op sheet goes home with the patient. */
+async function testSaidNowhere() {
+  section('What a sheet or a letter says that nobody said');
+  const spoken = [
+    { speaker: 'S1', start: 1, text: 'Your lower left wisdom tooth is leaning on the one in front. I would take it out.' },
+    { speaker: 'S1', start: 8, text: 'Take two paracetamol four times a day. You might be sore for two or three days. It is a hundred and eighty pounds. The lip can stay numb in 1 in 100.' },
+    { speaker: 'S2', start: 16, text: 'Fine.' }
+  ];
+  const none = { expect: null, pain: null, bleeding: null, careOfSite: null, eating: null, avoid: null, whenToWorry: null, followUp: null };
+  const made = {
+    postop: { ...none, expect: 'You may be sore for 2 or 3 days.', pain: 'Take two paracetamol four times a day, and ibuprofen 400 mg with food.', bleeding: 'Bite on a damp pad for twenty minutes.' },
+    summary: { whatWeDiscussed: '1. Your lower left wisdom tooth, which is leaning on the one in front.\n2. The lip can stay numb in 1 in 25.', whatYouDecided: 'One of the options was to take it out.', whatHappensNext: 'It will cost \u00a3180. The appointment takes 45 minutes. A crown would be \u00a31,250.50, or 1.5 times that.', whatToExpect: null, yourQuestions: null },
+    referral: { situation: '(1) 38 is impacted against 37, which is sound.', background: null, assessment: null, recommendation: 'Please could you see this patient for surgical extraction of 38.', redFlags: [], checks: ['Check the tooth: 37 is in this letter, and in neither your note nor the recording.'] }
+  };
+  const sent = {};
+  let fail = false;
+  const ctx = await boot({ onFetch: async (e, opts) => {
+    if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns: spoken });
+    if (e.url.includes('/api/extract')) {
+      const b = JSON.parse(opts.body);
+      if (!b.kind) return json200({ status: 'done', note: note27({ proposed: 'Removal of lower left wisdom tooth.', speakers: { S1: 'clinician', S2: 'patient' }, sources: {} }) });
+      sent[b.kind] = b;
+      if (fail) return { ok: false, status: 502, json: async () => ({ error: 'x' }) };
+      return json200({ status: 'done', [b.kind]: made[b.kind] });
+    }
+  } });
+  const { doc, win } = ctx;
+  let copied = '';
+  win.navigator.clipboard.writeText = async (t) => { copied = t; };
+  win.confirm = () => true;
+  await toDraft(ctx);
+  const line = (k) => $(doc, `${k}-check`).textContent, hidden = (k) => $(doc, `${k}-check`).classList.contains('hidden');
+  const edit = (id, from, to) => { const p = $(doc, id); p.textContent = p.textContent.replace(from, to); p.dispatchEvent(new win.Event('input', { bubbles: true })); };
+  ok('(nothing is on show before there is a sheet)', ['summary', 'postop', 'referral'].every((k) => hidden(k) && line(k) === ''));
+
+  click($(doc, 'make-postop')); await tick(80);
+  ok('a medicine, a dose and a time that nobody gave are pointed at above the post-op sheet, and what was said is not',
+    line('postop') === 'Check: \u201cibuprofen\u201d, \u201c400 mg\u201d and \u201ctwenty minutes\u201d are in this sheet, and in neither your note nor the recording.' && !hidden('postop'), line('postop'));
+  click($(doc, 'copy-postop')); await tick(10);
+  ok('it is not copied with the sheet, or printed', /400 mg/.test(copied) && !/Check:/.test(copied) && $(doc, 'postop-check').classList.contains('print-none'));
+  edit('postop-text', ', and ibuprofen 400 mg with food', '');
+  ok('what is taken out of the sheet leaves the line', line('postop') === 'Check: \u201ctwenty minutes\u201d is in this sheet, and in neither your note nor the recording.', line('postop'));
+  const info = fieldWrap(doc, 'informationGiven').querySelector('pre');
+  info.textContent = 'To bite on a damp pad for 20 minutes.';
+  info.dispatchEvent(new win.Event('input', { bubbles: true })); await tick(500);
+  ok('and what he adds to the note is no longer missing, in figures or in words', hidden('postop') && line('postop') === '', line('postop'));
+
+  click($(doc, 'make-summary')); await tick(80);
+  ok('the summary is asked for with the note as he has corrected it', sent.summary.note && sent.summary.note.informationGiven === 'To bite on a damp pad for 20 minutes.', JSON.stringify(sent.summary.note));
+  ok('a wrong chance and a wrong length are pointed at, and not the numbers of a list, the price or \u201cone of\u201d',
+    line('summary') === 'Check: \u201c25\u201d, \u201c45 minutes\u201d, \u201c\u00a31,250.50\u201d and \u201c1.5 times\u201d are in this summary, and in neither your note nor the recording.', line('summary'));
+
+  click($(doc, 'make-referral')); await tick(80);
+  const rows = () => [...$(doc, 'referral-check').children].map((p) => p.textContent);
+  ok('a letter has the tooth the server found, and the names that nobody used', JSON.stringify(rows()) === JSON.stringify([made.referral.checks[0],
+    'Check: \u201cimpacted\u201d and \u201csurgical\u201d are in this letter, and in neither your note nor the recording.']), JSON.stringify(rows()));
+  edit('referral-text', 'against 37', 'against the tooth in front');
+  ok('with that tooth gone, so is the line about it', rows().length === 1 && /impacted/.test(rows()[0]), JSON.stringify(rows()));
+  $(doc, 'referral-context').value = 'Impacted. Needs a surgical approach.';
+  click($(doc, 'redraft-referral')); await tick(80);
+  ok('what he typed for the letter counts as said', JSON.stringify(rows()) === JSON.stringify([made.referral.checks[0]]), JSON.stringify(rows()));
+
+  fail = true;
+  click($(doc, 'redraft-referral')); await tick(80);
+  ok('a letter that could not be drafted has no lines about it', hidden('referral') && /Could not draft the referral/.test($(doc, 'referral-text').textContent), line('referral'));
+  click($(doc, 'clear')); await tick(30);
+  ok('Clear takes every one of them off the page', ['summary', 'postop', 'referral'].every((k) => hidden(k) && line(k) === ''));
 }
 
 async function testRecordMore() {
