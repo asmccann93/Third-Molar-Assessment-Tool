@@ -145,6 +145,11 @@
   }
   .tool-name{font-family:var(--serif);font-size:20px;font-weight:600;color:var(--ink);line-height:1.25;}
   .tool-desc{display:block;font-size:14.5px;line-height:1.65;color:var(--soft);margin:8px 0 0;}
+  /* The sign-in tools have a name and no description: their owner is the only one who
+     uses them, and he asked for it (2 January 2027). So the name sits level with its icon. */
+  .names a.tool{align-items:center;padding-top:13px;padding-bottom:13px;}
+  .names .tool-icon{margin-top:0;}
+  @media (max-width:480px){ .names a.tool{padding-right:34px;} }   /* "Implant Case Assessment" on one line */
 
   .infobox{background:var(--tint-soft);border:1px solid var(--chip-line);border-radius:8px;padding:16px 18px;margin:0;}
   .infobox p{margin:0;font-size:14px;line-height:1.65;color:var(--soft);}
@@ -499,7 +504,7 @@
     </li>
   </ul>
   <h2 class="tools-head" id="sign-in">Sign-in required</h2>
-  <ul class="tools">
+  <ul class="tools names">
     <li>
       <a class="tool" href="/audit/">
         <span class="tool-icon"><svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg' aria-hidden='true' focusable='false'><rect width='100' height='100' rx='22' fill='#0F2F63'/><rect x='24' y='54' width='13' height='22' rx='2.5' fill='#FFFFFF'/><rect x='43.5' y='40' width='13' height='36' rx='2.5' fill='#FFFFFF'/><rect x='63' y='26' width='13' height='50' rx='2.5' fill='#FFFFFF'/><path d='M20 80 H80' stroke='#1E4D9B' stroke-width='4.5' stroke-linecap='round'/></svg></span>
@@ -507,8 +512,6 @@
           <span class="tool-top">
             <span class="tool-name">Complication Audit</span><span class="vh">. Sign-in required.</span>
           </span>
-          <span class="tool-desc">Your surgical and sedation outcomes, saved to your account, with your
-          complication rates beside the figures you quote patients.</span>
         </span>
       </a>
     </li>
@@ -519,10 +522,6 @@
           <span class="tool-top">
             <span class="tool-name">Implant Case Assessment</span><span class="vh">. Sign-in required.</span>
           </span>
-          <span class="tool-desc">Records the site, the patient factors and the measurements, which can
-          be taken from the CBCT in the page, and rates the case surgically and prosthodontically
-          as straightforward, advanced or complex. For its author's own patients, and open only
-          to him.</span>
         </span>
       </a>
     </li>
@@ -533,8 +532,6 @@
           <span class="tool-top">
             <span class="tool-name">AI Notes</span><span class="vh">. Sign-in required.</span>
           </span>
-          <span class="tool-desc">Records a consent discussion and drafts a structured note from it for
-          the clinician to check and correct before it goes in the record.</span>
         </span>
       </a>
     </li>

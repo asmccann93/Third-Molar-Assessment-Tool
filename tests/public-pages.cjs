@@ -78,6 +78,10 @@ const server = http.createServer((req, res) => {
     ok('and says how visits are counted', /Vercel Web Analytics/.test(await page.textContent('main')));
     ok('and that the public tools keep what is entered on the device', /The public tools keep what you enter on\s+your device/.test(await page.textContent('main')));
     ok('the three sign-in tools are listed, in the Sign-in required section (AI Notes back at its owner\'s request, 1 January 2027)', JSON.stringify(listed.slice(OPEN.length)) === JSON.stringify(['audit', 'implant', 'ai-notes']) && JSON.stringify(await page.$$eval('#sign-in + ul a.tool', (a) => a.map((x) => x.getAttribute('href')))) === JSON.stringify(['/audit/', '/implant/', '/ai-notes/']), listed.join());
+    ok('and have a name and no description, where every other card has both (2 January 2027)', JSON.stringify(await page.$$eval('#sign-in + ul a.tool', (a) => a.map((x) => x.querySelector('.tool-body').textContent.replace(/\s+/g, ' ').trim()))) === JSON.stringify(['Complication Audit. Sign-in required.', 'Implant Case Assessment. Sign-in required.', 'AI Notes. Sign-in required.']) &&
+      (await page.$$eval('main a.tool', (a) => a.filter((x) => x.querySelector('.tool-desc')).length)) === OPEN.length, await page.innerText('#sign-in + ul'));
+    const level = await page.$$eval('#sign-in + ul a.tool', (a) => a.map((x) => { const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(mid(x.querySelector('.tool-icon')) - mid(x.querySelector('.tool-name'))); }));
+    ok('each name sits level with its icon', level.length === 3 && level.every((d) => d <= 2), level.join());
     ok('AI Notes is named on its card and nowhere else on the page', (await page.innerText('a.tool[href="/ai-notes/"]')).includes('AI Notes') && !/AI Notes/i.test((await page.innerText('body')).replace(await page.innerText('a.tool[href="/ai-notes/"]'), '')), (await page.innerText('body')).match(/.{0,60}AI Notes.{0,60}/gi));
     ok('the notice at the foot does not mention the audit either (31 December 2026)', !/audit/i.test(await page.innerText('#data')), await page.innerText('#data'));
     ok('and lists the sign-in tools where every bar sends you', (await page.locator('#sign-in').count()) === 1 && (await page.locator('nav.ostb a[href="/#sign-in"]').count()) === 1);
@@ -188,7 +192,7 @@ const server = http.createServer((req, res) => {
       ok(`${href} opens with its title`, resp.status() === 200 && (await page.textContent('h1')).trim() === title);
     }
     await page.goto(base + '/about/', { waitUntil: 'load' });
-    ok('the about page does not mention AI Notes', !/AI Notes/i.test(await page.innerText('body')) && /Both are under/.test(await page.innerText('body')));
+    ok('the about page does not mention the sign-in tools, apart from the link in the bar', !/AI Notes|implant case|complication audit/i.test(await page.innerText('body')) && (await page.innerText('main')).length > 2000 && !/sign-in/i.test(await page.innerText('main')));
     ok('the about page covers every public tool, the leaflets and the videos',
       (await page.locator('.tool-about').count()) === 10);
     ok('with dates, and no version numbers', !/\b\d+\.\d+\.\d+\b|[Vv]ersion \d+\.\d/.test((await page.textContent('.prose')).replace(/V1\.1\. 2020/g, '')) && (await page.locator('.tool-about .ver', { hasText: /(Updated|New on) \d+ December 2026/ }).count()) === 10);

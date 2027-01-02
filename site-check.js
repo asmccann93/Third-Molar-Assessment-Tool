@@ -434,8 +434,9 @@ if (notFoundBar) checkBar("404.html", notFoundBar, null);
 
 /* --- 4b. the sign-in tools' cards on the hub, and AI Notes nowhere else ---------
    All three have a card in the hub's Sign-in required section, where every bar's
-   Sign-in tools link lands. A card is a promise about what the tool is: the implant
-   one must say on its face whose patients it is for.
+   Sign-in tools link lands. A card gives the tool's name and no description: their
+   owner is the only one who uses them, and he asked for that on 2 January 2027. Whose
+   patients the implant tool is for is said at the top of its own page (check 5).
    AI Notes is for its owner's own use. On 31 December 2026 he asked for every mention
    of it to go, and the next day for its card to come back, so that he can see it and
    open it. So the card is there and nothing else is: not in the notice at the foot of
@@ -460,6 +461,9 @@ function hubCard(href) {
   if (hub && (!card || !signIn.slice(0, signIn.indexOf("</ul>")).includes(card))) {
     problems.push(`${GATED.name}: has no card in the hub's Sign-in required section. That is how its owner opens it.`);
   }
+  for (const t of [GATED].concat(AUTHORS_OWN, SIGNED_IN)) {
+    if (/tool-desc/.test(hubCard(t.href) || "")) problems.push(`${t.name}: its card on the hub has a description. Its owner asked for the name alone.`);
+  }
   for (const [name, file] of pages) {
     const live = stripComments((read(file) || "").replace(/<!--[\s\S]*?-->/g, "").replace(card, ""));
     if (/ai[\s-]*notes/i.test(live)) problems.push(`${name}: mentions ${GATED.name}. It is its owner's own tool: apart from its card on the hub, he asked for no public page to name it or link to it. The privacy page is the only exception.`);
@@ -474,7 +478,7 @@ function hubCard(href) {
    and a name on its own list. Absent is fine. Present means: noindex on, out of
    the sitemap, gated in middleware.js with its own list, headers in vercel.json,
    NO offline cache, nothing stored, a complete bar of its own, a card on the hub,
-   and the words that say whose patients it is for, on the page and on the card.
+   and the words on its own page that say whose patients it is for.
    Opening it to other dentists is not a matter of moving the entry into TOOLS:
    see implant/README.md. */
 for (const tool of AUTHORS_OWN) {
@@ -533,8 +537,6 @@ for (const tool of AUTHORS_OWN) {
   const card = hubCard(tool.href);
   if (hub && !card) {
     problems.push(`${tool.name}: has no card on the hub. It is in the bar only, which scrolls out of sight on a phone.`);
-  } else if (card && !/author's own patients/.test(card.replace(/\s+/g, " "))) {
-    problems.push(`${tool.name}: its hub card does not say that it is for its author's own patients, so it reads as a tool for any dentist.`);
   } else if (card && !/Sign-in required/.test(card)) {
     problems.push(`${tool.name}: its hub card does not say a sign-in is required, so the passcode prompt will look like a fault.`);
   }

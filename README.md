@@ -457,6 +457,8 @@ owner's own tool. On 31 December 2026 he asked for every mention of it to go, an
 1 January 2027 for its card to come back to the Sign-in required section, beside the
 audit's and the implant tool's, so that he can see it. Not in the notice at the
 foot of the hub, and not on the About page. The gate is the control, not the link.
+All three cards give a name and no description, and the About page does not describe
+them (2 January 2027): he is the only one who uses them.
 `site-check.js` fails if the card goes, or if a public page names it anywhere else. The
 privacy page is the exception: it says what happens to a recording. It is still kept
 out of `sitemap.xml`.
