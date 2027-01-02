@@ -428,6 +428,7 @@ console.log('\nmodel check page\n----------------');
   t('shorthand is marked as what it stands for, and only as it is written',
     ['LA to be given.', 'Under local anaesthetic.'].every((proposed) => assess({ ...base(), proposed }, { mustRecord: { la: ['local anaesthetic'] } }).length === 0) &&
     assess({ ...base(), proposed: 'XLA LR8.' }, { mustRecord: { la: ['XLA'] } }).length === 0 && assess({ ...base(), medicalHistory: 'NKDA.' }, { mustMention: { medicalHistory: ['no known'] } }).length === 0 &&
+    ['Amoxicillin 500mg TDS x5 days.', 'For \u00d75 days.', 'TDS x5/7.'].every((proposed) => assess({ ...base(), proposed }, { mustRecord: { days: ['5 days', '5/7'] } }).length === 0) &&
     assess({ ...base(), proposed: 'Voila, a la carte.' }, { mustRecord: { la: ['local anaesthetic'] } }).length === 1);
   const notYet = { mustNotMatch: { nextStep: ['(?<!\\bbe )\\bsent\\b'], planItems: ['(?<!\\bbe )\\bsent\\b'] } };
   t('what was only going to be done must not be written as done, in a field or in a list',

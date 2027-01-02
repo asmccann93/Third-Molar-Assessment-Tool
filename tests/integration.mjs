@@ -5278,6 +5278,8 @@ async function testSecondLook() {
   const turnedDown = {
     'a figure nobody said': [{ line: good[3].line, box: 'costs', text: '\u00a3450.' }],
     'a dose nobody said': [{ line: good[0].line, box: 'proposed', text: 'Midazolam 5 mg through a cannula in the hand.' }],
+    // Until 2 January 2027 a dose with no space in it was not seen as a figure.
+    'one with no space in it, or a length of time in shorthand': [{ line: good[0].line, box: 'proposed', text: 'Midazolam 5mg through a cannula in the hand.' }, { line: good[0].line, box: 'proposed', text: 'Midazolam through a cannula in the hand for 9/7.' }, { line: good[0].line, box: 'proposed', text: 'Midazolam through a cannula in the hand TDS.' }],
     'a drug nobody said': [{ line: good[0].line, box: 'proposed', text: 'Cannula in the hand, with fentanyl, propofol and oxygen.' }],
     'a \u201cno\u201d that nobody said': [{ line: good[3].line, box: 'costs', text: 'Not \u00a3410.' }],
     'a line that was not in the list': [{ line: 99, box: 'costs', text: '\u00a3410.' }, { line: 0, box: 'costs', text: '\u00a3410.' }, { box: 'costs', text: '\u00a3410.' }],
@@ -5291,6 +5293,18 @@ async function testSecondLook() {
   for (const [what, add] of Object.entries(turnedDown)) { const n = (await go(add)).note; if (n.proposed !== DRAFT.proposed || n.costs !== null || n.plan || n.informationGiven !== null) through.push(`${what}: ${JSON.stringify([n.proposed, n.costs, n.plan, n.informationGiven])}`); }
   ok(`turned down: ${Object.keys(turnedDown).join('; ')}`, through.length === 0, through.join(' | '));
   ok('one fact is added once, however many times it comes', (await go([good[4], good[4], { ...good[4], text: 'The patient is very nervous with needles.' }])).note.patientFactors === 'Very nervous with needles.');
+
+  // A prescription with its length left off holds most of the line, and is gone back for all the same.
+  {
+    const script = [...turns, { speaker: 'S1', text: 'Amoxicillin, five hundred milligrams, three times a day for a week and two days, so nine days.', start: 70, end: 78 }];
+    const draft = { ...DRAFT, informationGiven: 'Amoxicillin 500mg TDS for a week.' };
+    await go([], { draft, body: { turns: script } });
+    const at = number('Amoxicillin');
+    const fixed = (await go([{ line: at, box: 'informationGiven', text: 'Amoxicillin 500 mg three times a day for 9 days.' }], { draft, body: { turns: script } })).note.informationGiven;
+    ok('a prescription that has lost its length is gone back for, and what comes back is not taken for a repeat', at > 0 && fixed === 'Amoxicillin 500mg TDS for a week. Amoxicillin 500 mg three times a day for 9 days.', `${at} ${fixed}`);
+    const again = (await go([{ line: at, box: 'informationGiven', text: 'Amoxicillin 500 mg three times a day.' }], { draft, body: { turns: script } })).note.informationGiven;
+    ok('one that brings nothing new still is', again === draft.informationGiven, again);
+  }
 
   // Whatever goes wrong, the first draft stands.
   const wrong = { 'an answer that is not JSON': 'Nothing is missing.', 'the wrong shape': '{"add":"costs"}', 'an empty answer': '', 'an answer cut off': () => answer(JSON.stringify({ add: good }), { stop_reason: 'max_tokens' }),

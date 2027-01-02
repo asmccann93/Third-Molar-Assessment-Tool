@@ -5395,7 +5395,7 @@ async function testNamesNobodySaid() {
     'Patient anxious about treatment.', 'Extraction of 38 under local anaesthetic.', 'Bleeding gums.', 'Ulcer on the tongue, firm edges.', 'Bone loss around the implant.',
     'Filling to lower left 6.', 'Crown upper right 5.', 'Partial denture, acrylic.'];
   /* Medicines: by name or by how such names end, and under the name on the box. */
-  const meds = new Function(`const normText = (v) => String(v).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); ${src.slice(src.indexOf('  var MEDICINE = '), src.indexOf('  // The first name in this text that the recording'))}; return (note, said) => medicinesNotIn(normText(note), normText(said));`)();
+  const meds = new Function(`const normText = (v) => String(v).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); ${src.slice(src.indexOf('  // Medicines, by name or by how'), src.indexOf('  /* What is worth a look before the rest'))} ${src.slice(src.indexOf('  var SAME_MEDICINE = '), src.indexOf('  // The first name in this text that the recording'))}; return (note, said) => medicinesNotIn(normText(note), normText(said));`)();
   const KNOWN = 'aspirin paracetamol ibuprofen co-codamol dihydrocodeine naproxen? diclofenac celecoxib amoxicillin co-amoxiclav metronidazole clarithromycin doxycycline clindamycin ciprofloxacin chlorhexidine benzydamine miconazole nystatin aciclovir midazolam diazepam lidocaine articaine adrenaline warfarin dalteparin apixaban dabigatran clopidogrel ticagrelor prednisolone dexamethasone ramipril losartan bisoprolol amlodipine furosemide bendroflumethiazide metformin sitagliptin dapagliflozin semaglutide fluoxetine sertraline citalopram amitriptyline olanzapine alendronic-acid denosumab levothyroxine simvastatin omeprazole insulin methotrexate lithium'
     .split(' ').filter((x) => !/\?$/.test(x)).map((x) => x.replace('alendronic-acid', 'alendronic acid'));
   const blind = KNOWN.filter((m) => JSON.stringify(meds(`Pt takes ${m} daily.`, 'a tablet')) !== JSON.stringify([m.replace('-', ' ')]) || meds(`Pt takes ${m} daily.`, `I take ${m}.`).length);
@@ -5517,6 +5517,19 @@ async function testLeftOut() {
     [{ speaker: 'S1', text: "I'd recommend we take the wisdom tooth out under local anaesthetic. No allergies to any drugs you know of. And your blood pressure is controlled." }]);
   ok('XLA, LA, NKDA and BP are read as what they stand for', short.length === 0, JSON.stringify(short));
   ok('but only as they are written: \u201copt\u201d is a word', W.meaningOf('You could opt for a crown').includes('opt') && !W.meaningOf('OPT taken').includes('opt'), JSON.stringify(W.meaningOf('OPT taken')));
+  // The prescription in the check of 2 January 2027, in shorthand: it was listed as not in the draft.
+  const same = [['500mg TDS 5/7', 'five hundred milligrams, three times a day for five days'], ['400 mg QDS', 'four hundred milligrams four times a day'], ['BD for 2/52', 'twice a day for two weeks'], ['R/V 3/12', 'review in three months'], ['2.2ml', 'two point two millilitres'],
+    ['TDS x5/7', 'three times a day for five days'], ['\u00d75 days', 'five days'], ['every 6 hrs', 'every six hours'], ['20 mins', 'twenty minutes'], ['LL6', 'lower left six'], ['UR 7', 'upper right seven'], ['TTP', 'tender to percussion'], ['RSD lower left', 'root surface debridement lower left']]
+    .filter(([a, b]) => JSON.stringify(W.meaningOf(a).sort()) !== JSON.stringify(W.meaningOf(b).sort())).map(([a, b]) => `${a}: ${W.meaningOf(a)} / ${W.meaningOf(b)}`);
+  ok('so are a dose, how often, how long and a tooth', same.length === 0, same.join(' | '));
+  ok('and a date, a reading or a score is not a length of time', !W.meaningOf('BP 128/84 on 14/12/2026, 4/5, 110/70.').some((w) => /^(?:day|week|month)$/.test(w)), W.meaningOf('BP 128/84 on 14/12/2026, 4/5, 110/70.').join());
+  ok('a prescription in shorthand is found in the draft, and one with the wrong length is not',
+    look({ proposed: 'Amoxicillin 500mg TDS 5/7.' }, [{ speaker: 'S1', text: 'Amoxicillin, five hundred milligrams, three times a day for five days.' }]).length === 0 &&
+    look({ proposed: 'Amoxicillin.' }, [{ speaker: 'S1', text: 'Amoxicillin, five hundred milligrams, three times a day for five days.' }]).length === 1);
+  const COURSE = [{ speaker: 'S1', text: 'Amoxicillin, five hundred milligrams, three times a day for five days.' }, { speaker: 'S1', text: 'The swelling should be down in two or three days.' }];
+  ok('so is one that has lost only the dose, only how often or only how long, though most of it is there',
+    [['Amoxicillin 500mg TDS. Swelling should be down in 2 or 3 days.', true], ['Amoxicillin TDS 5/7. Swelling should be down in 2 or 3 days.', true], ['Amoxicillin 500mg 5/7. Swelling should be down in 2 days.', true], ['Amoxicillin 500mg TDS 5/7. Swelling should be down in 2 or 3 days.', false]]
+      .every(([proposed, lost]) => look({ proposed }, COURSE).some((x) => /Amoxicillin/.test(x)) === lost));
   ok('and an abbreviation with a \u201cno\u201d in it says no', W.saysNo('NKDA') && !W.saysNo('LA'));
 
   const F = (t) => W.figures(W.normText(t).split(' ')).join(' ');

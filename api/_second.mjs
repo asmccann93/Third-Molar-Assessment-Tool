@@ -179,7 +179,8 @@ export function readSecondLook(answer, lines, said, note, hadDictation) {
     // Said already, in this draft or a moment ago.
     const there = [...sentences, ...out.map((x) => x.text)].some((s) => {
       const has = new Set(meaningOf(s));
-      return saysNo(s) === saysNo(text) && own.filter((w) => has.has(w)).length >= own.length * 0.85;
+      // Nearly all of it is there, and no figure is what is missing.
+      return saysNo(s) === saysNo(text) && own.filter((w) => has.has(w)).length >= own.length * 0.85 && own.every((w) => has.has(w) || !/^\d+$/.test(w));
     });
     if (there) continue;
     out.push({ box: a.box, text: /[.!?]["'\u201d)]?$/.test(text) ? text : `${text}.`, quote: line.text });

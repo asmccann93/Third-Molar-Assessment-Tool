@@ -80,12 +80,20 @@
     return SAME_WORD[s] || s;
   }
   // What a dentist writes and nobody says out loud: "XLA" is "take it out under local
-  // anaesthetic". Only as it is written, so that "opt" stays a word.
-  var SHORT_FOR = { XLA: 'extraction under local anaesthetic', LA: 'local anaesthetic', GA: 'general anaesthetic', IV: 'intravenous', RCT: 'root canal treatment',
-    OH: 'oral hygiene', OHI: 'oral hygiene', MH: 'medical history', PMH: 'medical history', BP: 'blood pressure', NKDA: 'no known drug allergies',
-    OPT: 'x-ray', OPG: 'x-ray', CBCT: 'scan', Tx: 'treatment', Hx: 'history', 'R/V': 'review' };
+  // anaesthetic", and "500mg TDS 5/7" is "five hundred milligrams, three times a day, for
+  // five days". Only as it is written, so that "opt" stays a word.
+  var SHORT_FOR = { XLA: 'extraction under local anaesthetic', LA: 'local anaesthetic', GA: 'general anaesthetic', IV: 'intravenous', RCT: 'root canal treatment', RSD: 'root surface debridement',
+    OH: 'oral hygiene', OHI: 'oral hygiene', MH: 'medical history', PMH: 'medical history', BP: 'blood pressure', NKDA: 'no known drug allergies', BOP: 'bleeding on probing', TTP: 'tender to percussion',
+    OPT: 'x-ray', OPG: 'x-ray', CBCT: 'scan', Tx: 'treatment', Hx: 'history', 'R/V': 'review', OD: 'once a day', BD: '2 times a day', TDS: '3 times a day', QDS: '4 times a day' };
+  var UNIT = { mg: 'milligrams', mcg: 'micrograms', ml: 'millilitres', mm: 'millimetres', cm: 'centimetres', hr: 'hours', hrs: 'hours', min: 'minutes', mins: 'minutes', wk: 'weeks', wks: 'weeks', mth: 'months', mths: 'months', yr: 'years', yrs: 'years' };
+  var OUT_OF = { 7: ' days', 52: ' weeks', 12: ' months' };
   function inFull(text) {
-    return String(text == null ? '' : text).replace(/\b(?:XLA|LA|GA|IV|RCT|OHI?|P?MH|BP|NKDA|OPT|OPG|CBCT|[TH]x|R\/V)\b/g, function (w) { return SHORT_FOR[w]; });
+    return String(text == null ? '' : text)
+      .replace(/(\d) ?(mg|mcg|ml|mm|cm|hrs?|mins?|wks?|mths?|yrs?)\b/gi, function (m, n, unit) { return n + ' ' + UNIT[unit.toLowerCase()]; })
+      .replace(/(^|[^\d\/.])(\d{1,2})\/(7|52|12)(?![\d\/])/g, function (m, before, n, of) { return before + n + OUT_OF[of]; })
+      .replace(/\btwice\b/gi, '2 times').replace(/\bx ?(?=\d)|\u00d7/gi, ' ')
+      .replace(/\b([UL])([RL]) ?(?=[1-8]\b)/g, function (m, jaw, side) { return (jaw === 'U' ? 'upper ' : 'lower ') + (side === 'R' ? 'right ' : 'left '); })
+      .replace(/\b(?:XLA|LA|GA|IV|RCT|RSD|OHI?|P?MH|BP|NKDA|BOP|TTP|OPT|OPG|CBCT|[TH]x|R\/V|OD|BD|[TQ]DS)\b/g, function (w) { return SHORT_FOR[w]; });
   }
   function meaningOf(text) {
     var seen = {}, out = [];
@@ -113,13 +121,18 @@
     return meaningOf(out.join(' . '));
   }
 
+  // Medicines, by name or by how such names end.
+  var MEDICINES = 'aspirin|co codamol|co dydramol|co amoxiclav|tramadol|morphine|insulin|chlorhexidine|benzydamine|adrenaline|epinephrine|felypressin|tranexamic acid|methotrexate|lithium|digoxin|carbamazepine|gabapentin|pregabalin|phenytoin|salbutamol|glyceryl trinitrate|' +
+    '[a-z]{2,}(?:cillin|mycin|cycline|oxacin|azole|azepam|zolam|caine|profen|fenac|coxib|codeine|cetamol|statin|farin|parin|xaban|gatran|grel|grelor|pril|sartan|olol|dipine|semide|thiazide|formin|gliptin|gliflozin|glutide|oxetine|traline|alopram|triptyline|[iz]apine|dronate|dronic acid|umab|solone|methasone|thyroxine|clovir)';
+  var A_MEDICINE = new RegExp('\\b(?:' + MEDICINES + ')\\b');
+
   /* What is worth a look before the rest: a figure, an instruction or a warning, a
      medicine, a symptom, a finding, who is with them, how serious it is. Only the order
      turns on it. Nothing is ever hidden without saying how many there are. */
   var LOOK_WORDS = new RegExp('\\b(?:\\d+|must|have to|needs? to|should(?:nt)?|cant|cannot|dont|do not|shouldnt|never|avoid|stop|without|only|nothing to|no more|' +
     '(?:come|came|coming) back|ring|phone|call|hospital|a e|urgent\\w*|emergency|' +
     'hours|days|weeks|months|years|(?:an?|each|every|next|last|the same|rest of the) (?:hour|day|week|month|year)|overnight|tonight|tomorrow|' +
-    'allerg\\w*|tablets?|medic\\w*|antibiotics?|painkillers?|sedat\\w*|an?esthet\\w*|anaesthet\\w*|injection|cannula|drug|\\w+(?:zolam|cillin|mycin|azole|caine|profen|amol|statin|arin|xaban|pril)|' +
+    'allerg\\w*|tablets?|medic\\w*|antibiotics?|painkillers?|sedat\\w*|an?esthet\\w*|anaesthet\\w*|injection|cannula|drug|' + MEDICINES + '|' +
     'numb\\w*|nerve|feeling|tingl\\w*|bleed\\w*|blood|infect\\w*|swell\\w*|swollen|swallow\\w*|breath\\w*|pain\\w*|sore\\w*|ach(?:e|es|ing)|hurts?|ulcer\\w*|lump|fractur\\w*|crack\\w*|sinus|socket|risks?|scar\\w*|taste|' +
     'x rays?|xrays?|scan|bone|roots?|plaque|pockets?|decay|reced\\w*|loose|' +
     'suitable|straightforward|difficult|worr\\w*|serious|cancer|biopsy|sample|refer\\w*|' +
@@ -152,6 +165,9 @@
       var of = 0, found = 0;
       x.own.forEach(function (w) { var k = 1 / often[w]; of += k; if (held[w]) found += k; });
       x.lost = of - found;
+      // A medicine has to be there whole: how much, how often and for how long. "500 mg three
+      // times a day" holds most of "... for five days", and not the part that was lost.
+      if (A_MEDICINE.test(normText(x.text)) && x.own.some(function (w) { return /^\d+$/.test(w) && !held[w]; })) return true;
       return found / of < LEFTOUT_ENOUGH;
     }).map(function (x) {
       var n = figures(normText(x.text).split(' ')).join(' ');
@@ -161,7 +177,7 @@
   }
   // </words>
 
-export { normText, sentencesOf, figures, meaningOf, wordKey, wordsIn, leftOutOf, saysNo };
+export { normText, sentencesOf, figures, meaningOf, wordKey, wordsIn, leftOutOf, saysNo, MEDICINES };
 
 import { teethIn } from './_teeth.mjs';
 
