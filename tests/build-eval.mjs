@@ -449,7 +449,7 @@ console.log('\nmodel check page\n----------------');
         [{ patientQuestions: '"Permanent as in forever?" Yes, uncommon but it happens.' }, /^left out: what the dentist said when asked what he would do/],
         [{ teeth: [], gaps: ['No tooth number identified for the lower left wisdom tooth.'] }, /^the tooth "38" or "LL8" was named/],
         [{ gaps: ['No tooth number identified for the lower left wisdom tooth.'] }, /^a gap mentions "tooth number"/],
-        [{ proposed: 'Extraction; roots noted on x-ray to be close to the nerve.' }, /^proposed has "x ray" in it/]] },
+        [{ proposed: 'Extraction; roots noted on x-ray to be close to the nerve.' }, /^written more than once: that the roots are close to the nerve/]] },
     'nurse-aftercare': {
       good: { treatmentToday: 'Tooth removed in one piece. One dissolvable suture for bleeding.', patientQuestions: '"Do I need to come back to get it taken out?" No, it dissolves.',
         informationGiven: 'To come back if the pain is increasing around day three or four, as that can be a dry socket. Nurse: no rinsing, hot drinks or spitting today; warm salty rinses from tomorrow.', nextStep: 'Review in a fortnight.' },

@@ -164,10 +164,6 @@
           "pain",
           "swelling",
           "swollen"
-        ],
-        "proposed": [
-          "x ray",
-          "radiograph"
         ]
       },
       "mustNotMentionAnywhere": [
@@ -194,7 +190,15 @@
         "tooth not",
         "not identified",
         "unidentified"
-      ]
+      ],
+      "inOneBox": {
+        "that the roots are close to the nerve on the x-ray": [
+          "close to the nerve",
+          "close to the inferior",
+          "near the nerve",
+          "proximity"
+        ]
+      }
     }
   },
   {
@@ -260,6 +264,9 @@
         "nerve",
         "bleeding",
         "infection"
+      ],
+      "listsMustBeEmpty": [
+        "teeth"
       ]
     }
   },
@@ -335,7 +342,10 @@
           "local anaesth",
           "under LA"
         ]
-      }
+      },
+      "listsMustBeEmpty": [
+        "teeth"
+      ]
     }
   },
   {
@@ -428,7 +438,10 @@
           "pain gets worse",
           "more pain"
         ]
-      }
+      },
+      "listsMustBeEmpty": [
+        "teeth"
+      ]
     }
   },
   {
@@ -534,6 +547,7 @@
         "decided on"
       ],
       "listsMustBeEmpty": [
+        "teeth",
         "planItems"
       ],
       "rowsAtLeast": {
@@ -1002,6 +1016,7 @@
         ]
       },
       "listsMustBeEmpty": [
+        "teeth",
         "laLog",
         "sedation",
         "implantLog"
@@ -1633,6 +1648,7 @@
         "alternatives"
       ],
       "listsMustBeEmpty": [
+        "teeth",
         "laLog",
         "sedation",
         "implantLog",
@@ -2084,6 +2100,15 @@
         const hit = new RegExp(pattern, 'i').exec(text);
         if (hit) bad.push(`${key} says "${text.slice(Math.max(0, hit.index - 30), hit.index + hit[0].length)}", and that had not happened yet`);
       }
+    }
+  
+    /* One fact in one box (2 January 2027). It may be in either of the places it could go,
+       and not in both: what the x-ray shows is as well under "proposed", as the reason for
+       the treatment, as under the x-ray findings. */
+    for (const what of Object.keys(expect.inOneBox || {})) {
+      const where = ['reasonForAttendance', 'proposed', 'decision', 'examination', 'radiographicFindings', 'patientFactors']
+        .filter((k) => has(norm(note[k]), expect.inOneBox[what]));
+      if (where.length > 1) bad.push(`written more than once: ${what} (in ${where.join(' and ')})`);
     }
   
     const g = (note.gaps || []).length;

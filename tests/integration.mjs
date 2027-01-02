@@ -66,8 +66,14 @@ function stubFetch(handler) {
     const known = await askedByAws(String(url));
     if (known) return { ok: known.status === 200, status: known.status, json: async () => known.body, text: async () => JSON.stringify(known.body) };
     const entry = { url: String(url), method: (opts.method || 'GET').toUpperCase() };
-    calls.push(entry);
-    const res = await handler(entry, opts);
+    // The second look (api/_second.mjs) is a second request to the same address. It has
+    // tests of its own, which answer it: everywhere else it finds nothing to add, and is
+    // neither counted nor shown to a test that is asking about the draft.
+    const second = /bedrock-runtime/.test(entry.url) && /^You check a draft clinical note/.test((JSON.parse(opts.body || '{}').system) || '');
+    if (!second) calls.push(entry);
+    const res = second
+      ? await (stubFetch.second || (() => ({ status: 200, body: { content: [{ type: 'text', text: '{"add":[]}' }], stop_reason: 'end_turn' } })))(JSON.parse(opts.body), opts)
+      : await handler(entry, opts);
     return {
       ok: res.status >= 200 && res.status < 300,
       status: res.status,
@@ -3255,7 +3261,8 @@ await testAuth();
   await testPrefsServer();
   await testEachFactOnce();
   await testNothingLostOrAdded();
-  await testHeadinglessSections();
+  await testSecondLook();
+await testHeadinglessSections();
   await testModels();
 } finally {
   globalThis.fetch = realFetch;
@@ -3455,7 +3462,7 @@ async function testSept27b() {
                   { tooth: 'UL4', treatment: 'Crown', notes: null, source: 'dictated', quotes: ['planning a crown'] }],
       optionsOffered: [{ forWhat: 'UR6', option: 'Amalgam', notes: null, source: 'discussed', quotes: ['needs an amalgam'] }]
     };
-    const dturns2 = [{ speaker: 'S1', text: 'I would suggest a composite.', start: 1, end: 3 },
+    const dturns2 = [{ speaker: 'S1', text: 'I would suggest a composite on the upper right six.', start: 1, end: 3 },
                      { speaker: 'S1', text: 'Planning a crown on the upper left four.', start: 20, end: 25 }];
     stubFetch(async () => ({ status: 200, body: { content: [{ type: 'text', text: JSON.stringify(WITH) }], stop_reason: 'end_turn' } }));
 
@@ -5141,9 +5148,15 @@ async function testNothingLostOrAdded() {
   ok('a BPE score being called is not a tooth', T.teethIn('Upper right, two. Upper anterior, one. Lower left, four.').length === 0);
   ok('a number said as a number is found however it is said', ['the 38', 'three eight', 'thirty eight', 'thirty-eight'].every((w) => T.numberSaid('38', w)) && T.numberSaid('11', 'eleven') && T.numberSaid('18', 'one eight') && !T.numberSaid('37', 'thirty eight') && !T.numberSaid('28', 'twenty six'));
   const talk = ["So you've been referred over for the two lower wisdom teeth.", 'I had a bad time as a child.'];
-  ok('a number in a draft that the recording does not support is put in front of the dentist, with what was said',
-    T.toothWarning(['37', '47'], talk) === 'Check the tooth: 37 and 47 are in this draft and could not be found in the recording. What was said: \u201clower wisdom teeth\u201d (38 and 48).', T.toothWarning(['37', '47'], talk));
-  ok('and one that it does support is not', T.toothWarning(['38', '48'], talk) === null && T.toothWarning(['12'], ['Upper right, two.']) === null && T.toothWarning([], talk) === null);
+  const line = (teeth, turns, written = [], rows = []) => { const n = { teeth: [...teeth], planItems: rows, diagnoses: [] }; return [T.takeOutUnsaidTeeth(n, written, turns), n.teeth.join(), rows.map((r) => r.tooth).join()]; };
+  ok('a number that the recording does not support is taken out of the list, and the dentist is told, with what was said',
+    JSON.stringify(line(['37', '47'], talk)) === JSON.stringify(['Check the tooth: 37 and 47 could not be found in the recording, so they have been left out. Add the tooth yourself if you know it. What was said: \u201clower wisdom teeth\u201d (38 and 48).', '', '']), JSON.stringify(line(['37', '47'], talk)));
+  ok('and one that it does support stays, with nothing said', line(['38', '48'], talk)[0] === null && line(['38', '48'], talk)[1] === '38,48' && line(['12'], ['Upper right, two.'])[0] === null && line([], talk)[0] === null);
+  ok('a row keeps the tooth that was said and loses the one that was not', JSON.stringify(line([], talk, [], [{ tooth: '38, 47' }, { tooth: '36' }, { tooth: 'tongue, left side' }]).slice(2)) === '["38,,tongue, left side"]', JSON.stringify(line([], talk, [], [{ tooth: '38, 47' }, { tooth: '36' }, { tooth: 'tongue, left side' }])));
+  ok('a number in the wording is pointed at and not changed', line([], talk, ['37'])[0] === 'Check the tooth: 37 could not be found in the recording. 37 is still in the wording below. What was said: \u201clower wisdom teeth\u201d (38 and 48).', line([], talk, ['37'])[0]);
+  // 2 January 2027, on the real model: "the lower right one" came back as 48.
+  ok('\u201cthe lower right one\u201d gives a draft no wisdom tooth', line(['48'], ['You were having the lower right one today, weren\'t you?'])[1] === '');
+  ok('and a 1 that rests on \u201cthe upper right one\u201d stays, and is asked about', JSON.stringify(line(['11'], ['The upper right one has caries.']).slice(0, 2)) === JSON.stringify(['Check the tooth: 11 rests on \u201cupper right one\u201d, which can also mean just \u201cthat one\u201d.', '11']), JSON.stringify(line(['11'], ['The upper right one has caries.'])));
   ok('no name is read across two people', T.teethNotSaid(['38'], ['On the lower left', 'eight weeks ago, wisdom tooth']).missing.length === 1);
 
   const blankNote = Object.fromEntries(pm.FIELDS.map(([k]) => [k, null]));
@@ -5183,6 +5196,138 @@ async function testNothingLostOrAdded() {
 
   // Which wording a check was run on.
   ok('the instructions have an identity, the same for the same words', /^[0-9a-f]{8}$/.test(X.instructionsId()) && X.instructionsId() === X.instructionsId(), X.instructionsId());
+}
+
+/* 2 January 2027: going back for what the draft left out. The model is played here; what
+   is tested is what it is asked, and what is let through of its answer. */
+async function testSecondLook() {
+  section('Going back for what the draft left out');
+  const X = await import('../aws/extract.mjs'), S2 = await import('../api/_second.mjs'), W = await import('../api/_wording.mjs'), pm = await import('../api/_prompt.mjs');
+  process.env.AWS_ACCESS_KEY_ID = 'AKIAtest'; process.env.AWS_SECRET_ACCESS_KEY = 'secrettest'; process.env.AWS_REGION = 'eu-west-2';
+  const TALK = [['S1', 'You need the lower left wisdom tooth out, and we can do it with sedation.'], ['S2', 'Right.'], ['S1', 'The drug is midazolam, through a cannula in your hand.'],
+    ['S1', 'Somebody has to take you home and stay the night.'], ['S2', 'My neighbour will do that.'], ['S1', 'Any numbness in the lip at the moment?'], ['S2', 'No, none at all.'],
+    ['S1', 'Lovely weather for the walk in.'], ['S1', 'It is four hundred and ten pounds.'], ['S2', 'I get very nervous with needles.']];
+  const turns = TALK.map(([speaker, text], i) => ({ speaker, text, start: i * 6, end: i * 6 + 5 }));
+  const blank = Object.fromEntries(pm.FIELDS.map(([k]) => [k, null]));
+  const DRAFT = { ...blank, proposed: 'Removal of the lower left wisdom tooth under sedation.', decision: 'Accepted.', teeth: ['lower left wisdom tooth'], checklist: {},
+    speakers: { S1: 'clinician', S2: 'patient' }, speakerConfidence: 'high', sources: { proposed: [{ start: 'Removal of the lower left wisdom', quotes: ['You need the lower left wisdom tooth out'] }] },
+    gaps: [{ field: 'costs', text: 'Costs not mentioned.' }, { field: 'medicalHistory', text: 'No medical history.' }] };
+  const asked = []; let drafted = 0;
+  const answer = (text, extra = {}) => ({ status: 200, body: { content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 80 }, ...extra } });
+  const go = async (reply, { draft = DRAFT, body = {}, admin = false } = {}) => {
+    asked.length = 0; drafted = 0;
+    stubFetch(async () => { drafted++; return answer(JSON.stringify(draft), { usage: { input_tokens: 10000, output_tokens: 1500 } }); });
+    stubFetch.second = async (b, o) => { asked.push({ b, o }); return typeof reply === 'function' ? reply(b) : answer(typeof reply === 'string' ? reply : JSON.stringify({ add: reply })); };
+    const res = mockRes(), req = mockReq({ body: { turns, consultType: 'third-molar', ...body } });
+    if (admin) req.admin = true;
+    await X.default(req, res);
+    stubFetch.second = null;
+    return { res, note: (res.body && res.body.note) || {}, run: res.body && res.body.run };
+  };
+  const number = (words) => { const m = new RegExp(`(\\d+)\\. [^\\n]*${words}`).exec(asked[0].b.messages[0].content); return m ? Number(m[1]) : null; };
+
+  // What it is asked.
+  await go([]);
+  const q = asked[0].b, said = q.messages[0].content, lines = said.slice(said.indexOf('<lines>'));
+  ok('the model is asked once more, about the lines the draft does not hold', asked.length === 1 && ['midazolam', 'neighbour', 'numbness', 'four hundred and ten', 'nervous'].every((w) => lines.includes(w)), lines);
+  ok('and not about the ones it does', !/wisdom tooth out/.test(lines));
+  ok('with who said each, the note as it stands, and the whole recording to read them in', /\d+\. Patient: "My neighbour will do that\."/.test(lines) && /<note>\nproposed: Removal of the lower left wisdom tooth under sedation\./.test(said) && said.includes('[S1] Lovely weather') && /S1 is the clinician; S2 is the patient/.test(said));
+  ok('the same model, in the same place, and never a second try of its own', q.temperature === 0 && q.max_tokens <= 2000 && asked[0].o.signal instanceof AbortSignal);
+  {
+    const flat = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    const heard = flat(JSON.parse(readFileSync(new URL('./fixtures/transcripts.json', import.meta.url), 'utf8')).fixtures.flatMap((f) => f.turns.map((t) => t.text)).join(' . '));
+    const shown = [...q.system.matchAll(/"([^"\n]{12,})"/g)].map((m) => flat(m[1]).trim()).filter((t) => t.split(' ').length >= 4);
+    const taken = shown.filter((t) => { const w = t.split(' '); return w.some((_, i) => i + 4 <= w.length && heard.includes(` ${w.slice(i, i + 4).join(' ')} `)); });
+    ok('none of its examples is from the conversations it is checked on', shown.length >= 4 && taken.length === 0, taken.join(' | '));
+  }
+  ok('it is told that only what was said may go in, and that nothing is a good answer', /Only what was said\./.test(q.system) && /\{ "add": \[\] \} is a good answer/.test(q.system) && pm.FIELDS.every(([k]) => q.system.includes(`- ${k}: `)));
+
+  // What is let through.
+  const ADD = () => [
+    { line: number('midazolam'), box: 'proposed', text: 'Sedation with midazolam through a cannula in the hand.' },
+    { line: number('neighbour'), box: 'informationGiven', text: 'Neighbour will take the patient home and stay the night' },
+    { line: number('numbness'), box: 'examination', text: 'No numbness of the lip.' },
+    { line: number('four hundred'), box: 'costs', text: '\u00a3410.' },
+    { line: number('nervous'), box: 'patientFactors', text: 'Very nervous with needles.' }];
+  let r = await go([]); const good = ADD();
+  r = await go(good);
+  ok('what it finds goes into the box it names, after what is there', r.note.proposed === 'Removal of the lower left wisdom tooth under sedation. Sedation with midazolam through a cannula in the hand.' && r.note.informationGiven === 'Neighbour will take the patient home and stay the night.' &&
+    r.note.examination === 'No numbness of the lip.' && r.note.patientFactors === 'Very nervous with needles.', JSON.stringify(r.note));
+  ok('a figure said in words goes in as a figure, and the box is no longer listed as missing', r.note.costs === '\u00a3410.' && !r.note.gaps.some((g) => /Costs/.test(g)) && r.note.gaps.includes('No medical history.'), JSON.stringify(r.note.gaps));
+  ok('with its line beside it, for the check against the recording', r.note.sources.informationGiven[0].quotes[0] === 'My neighbour will do that.' && r.note.sources.informationGiven[0].start === 'Neighbour will take the patient home' && r.note.sources.proposed.length === 2, JSON.stringify(r.note.sources));
+  ok('the draft itself is asked for once', drafted === 1);
+
+  const turnedDown = {
+    'a figure nobody said': [{ line: good[3].line, box: 'costs', text: '\u00a3450.' }],
+    'a drug nobody said': [{ line: good[0].line, box: 'proposed', text: 'Cannula in the hand, with fentanyl, propofol and oxygen.' }],
+    'a \u201cno\u201d that nobody said': [{ line: good[3].line, box: 'costs', text: 'Not \u00a3410.' }],
+    'a line that was not in the list': [{ line: 99, box: 'costs', text: '\u00a3410.' }, { line: 0, box: 'costs', text: '\u00a3410.' }, { box: 'costs', text: '\u00a3410.' }],
+    'a box that does not exist': [{ line: good[3].line, box: 'gaps', text: '\u00a3410.' }, { line: good[3].line, box: '__proto__', text: '\u00a3410.' }, { line: good[3].line, text: '\u00a3410.' }],
+    'the treatment plan, which is only ever dictated': [{ line: good[3].line, box: 'plan', text: '\u00a3410.' }],
+    'something that has nothing to do with its line': [{ line: good[3].line, box: 'proposed', text: 'Neighbour will take the patient home.' }],
+    'what the note has already': [{ line: good[0].line, box: 'proposed', text: 'Sedation for removal of the lower left wisdom tooth in the hand.' }],
+    'an essay': [{ line: good[3].line, box: 'costs', text: `\u00a3410. ${'It is four hundred and ten pounds. '.repeat(12)}` }],
+    'nothing at all': [{ line: good[3].line, box: 'costs', text: '' }, null, 'costs', { line: good[3].line, box: 'costs', text: 410 }] };
+  const through = [];
+  for (const [what, add] of Object.entries(turnedDown)) { const n = (await go(add)).note; if (n.proposed !== DRAFT.proposed || n.costs !== null || n.plan || n.informationGiven !== null) through.push(`${what}: ${JSON.stringify([n.proposed, n.costs, n.plan, n.informationGiven])}`); }
+  ok(`turned down: ${Object.keys(turnedDown).join('; ')}`, through.length === 0, through.join(' | '));
+  ok('one fact is added once, however many times it comes', (await go([good[4], good[4], { ...good[4], text: 'The patient is very nervous with needles.' }])).note.patientFactors === 'Very nervous with needles.');
+
+  // Whatever goes wrong, the first draft stands.
+  const wrong = { 'an answer that is not JSON': 'Nothing is missing.', 'the wrong shape': '{"add":"costs"}', 'an empty answer': '', 'an answer cut off': () => answer(JSON.stringify({ add: good }), { stop_reason: 'max_tokens' }),
+    'AWS busy': () => ({ status: 429, body: { message: 'Too many requests' } }), 'no answer at all': () => { throw new Error('The operation was aborted due to timeout'); }, 'the model declining': () => answer('', { stop_reason: 'refusal' }) };
+  const lost = [];
+  for (const [what, reply] of Object.entries(wrong)) { const x = await go(reply); if (x.res.statusCode !== 200 || x.note.proposed !== DRAFT.proposed || asked.length !== 1) lost.push(`${what}: ${x.res.statusCode}, asked ${asked.length}`); }
+  ok(`the first draft stands, and it is not asked again, after ${Object.keys(wrong).join('; ')}`, lost.length === 0, lost.join(' | '));
+  const now = Date.now; let clock = 0;
+  Date.now = () => now() + clock;
+  stubFetch(async () => answer(JSON.stringify(DRAFT)));
+  const late = mockRes(); asked.length = 0;
+  stubFetch.second = async (b, o) => { asked.push({ b, o }); return answer('{"add":[]}'); };
+  { const real = globalThis.fetch; globalThis.fetch = async (...a) => { const x = await real(...a); if (/bedrock-runtime/.test(String(a[0]))) clock = 200_000; return x; }; await X.default(mockReq({ body: { turns, consultType: 'third-molar' } }), late); globalThis.fetch = real; }
+  Date.now = now; stubFetch.second = null;
+  ok('a draft that took most of the time there is goes straight back', late.statusCode === 200 && asked.length === 0, `${late.statusCode}, asked ${asked.length}`);
+  r = await go([], { draft: { ...blank, gaps: [{ field: 'recording', text: 'Nothing usable was recorded.' }] } });
+  ok('a note with nothing in it is not gone back for', asked.length === 0 && r.note.gaps.length === 1, JSON.stringify(r.note.gaps));
+
+  // Dictation: what was dictated may not look as if the patient was told, or the other way round.
+  const dictated = [...turns, { speaker: 'S1', text: 'Mesioangular impaction, and the crown is carious.', start: 100, end: 105 }];
+  await go([], { body: { turns: dictated, dictationFromS: 90 } });
+  const d = (words) => number(words), dx = d('Mesioangular'), nb = d('neighbour');
+  ok('a dictated line is marked as one, and has boxes of its own', /DICTATED: "Mesioangular impaction/.test(asked[0].b.messages[0].content) && /For a line marked DICTATED, one of these and no other/.test(asked[0].b.system));
+  r = await go([{ line: dx, box: 'informationGiven', text: 'Mesioangular impaction, crown carious.' }, { line: nb, box: 'examination', text: 'Neighbour will stay.' }], { body: { turns: dictated, dictationFromS: 90 } });
+  ok('what was dictated does not go where it would read as said to the patient, nor the other way round', r.note.informationGiven === null && !r.note.examination, JSON.stringify([r.note.informationGiven, r.note.examination]));
+  r = await go([{ line: dx, box: 'radiographicFindings', text: 'Mesioangular impaction, crown carious.' }], { body: { turns: dictated, dictationFromS: 90 } });
+  ok('and goes in its own box', r.note.radiographicFindings === 'Mesioangular impaction, crown carious.');
+  await go(good, { body: { turns: dictated.map(({ speaker, text }) => ({ speaker, text })), dictationFromS: 90 } });
+  ok('where the dictation could not be placed, nothing is gone back for', asked.length === 0);
+
+  // The way each box is already written.
+  const end = (have, text = 'Very nervous with needles.') => S2.withAdded({ patientFactors: have }, { patientFactors: have }, [{ box: 'patientFactors', text, quote: 'x' }]).patientFactors;
+  ok('a sentence, a numbered list, a bulleted list and paragraphs are each carried on', end('Lives alone') === 'Lives alone. Very nervous with needles.' && end('1. Lives alone.\n2. Works nights.') === '1. Lives alone.\n2. Works nights.\n3. Very nervous with needles.' &&
+    end('- Lives alone') === '- Lives alone\n- Very nervous with needles.' && end('Lives alone.\n\nWorks nights.') === 'Lives alone.\n\nWorks nights.\n\nVery nervous with needles.' && end(null) === 'Very nervous with needles.');
+
+  // What the model check is told.
+  const was = process.env.DATA_RESIDENCY;
+  r = await go(good, { body: { check: 'live' }, admin: true });
+  ok('a check says how many lines were gone back for, how many were added, and counts their tokens', !r.run || (r.run.again.added.length === 5 && r.run.again.refused.length === 0 && r.run.again.lines >= 5 && r.run.inputTokens === 10900 && r.run.outputTokens === 1580), JSON.stringify(r.res.body && (r.run || r.res.body.error)));
+  process.env.DATA_RESIDENCY = was === undefined ? '' : was; if (was === undefined) delete process.env.DATA_RESIDENCY;
+
+  /* ---- one fact, one box ---- */
+  const tidy = (o) => W.withoutRepeats({ sources: {}, ...o });
+  ok('an x-ray finding written under \u201cproposed\u201d as well is there once', tidy({ proposed: 'Removal of the upper tooth. Roots noted on x-ray to be close to the sinus floor.', radiographicFindings: 'Roots of the upper tooth close to the sinus floor.' }).proposed === 'Removal of the upper tooth.');
+  ok('so is half a sentence', tidy({ reasonForAttendance: 'Patient cannot manage treatment awake after a bad fall; here to talk about sedation.', patientFactors: 'Cannot manage treatment awake after a bad fall.' }).reasonForAttendance === 'Here to talk about sedation.', tidy({ reasonForAttendance: 'Patient cannot manage treatment awake after a bad fall; here to talk about sedation.', patientFactors: 'Cannot manage treatment awake after a bad fall.' }).reasonForAttendance);
+  const KEEP = { 'one word more than its double': [{ proposed: 'Removal. Roots curved and close to the sinus floor.' }, { radiographicFindings: 'Roots close to the sinus floor.' }], 'a different figure': [{ proposed: 'Removal. Pocket of 7 mm at the back.' }, { examination: 'Pocket of 4 mm at the back.' }],
+    'the opposite': [{ proposed: 'Removal. No swelling or pus seen today.' }, { examination: 'Swelling and pus seen.' }], 'the only sentence in its box': [{ reasonForAttendance: 'Swelling of the left cheek.' }, { examination: 'Swelling of the left cheek.' }],
+    'a list': [{ proposed: '1. Roots close to the sinus floor.\n2. Removal.' }, { radiographicFindings: 'Roots close to the sinus floor.' }], 'two words': [{ decision: 'Accepted. Sent today.' }, { nextStep: 'Letter sent today.' }] };
+  const taken = Object.entries(KEEP).filter(([, [a, b]]) => Object.entries(a).some(([k, v]) => tidy({ ...a, ...b })[k] !== v)).map(([k]) => k);
+  ok(`left as they are: ${Object.keys(KEEP).join('; ')}`, taken.length === 0, taken.join('; '));
+  ok('its source goes with it', W.withoutRepeats({ proposed: 'Removal of the upper tooth. Roots close to the sinus floor.', radiographicFindings: 'Roots close to the sinus floor.', sources: { proposed: [{ start: 'Removal of the upper tooth.', quotes: [] }, { start: 'Roots close to the sinus floor.', quotes: [] }] } }).sources.proposed.length === 1);
+
+  /* ---- lines worth reading ---- */
+  const G = ['No dictation recorded; examination not captured.', 'Recording paused or ended before any examination.', 'No alternatives discussed.', 'Recording begins after the extraction; consent discussion not captured.', 'Consent discussion not captured: recording begins after the extraction.', 'No alternatives to drainage discussed.'];
+  ok('a gap about a dictation or a pause that never was goes, and so does one that another already says', JSON.stringify(W.tidyGaps(G)) === JSON.stringify([G[2], G[3], G[5]]), JSON.stringify(W.tidyGaps(G)));
+  ok('but not where there was one', W.tidyGaps(G, { dictated: true, paused: true }).includes(G[0]) && W.tidyGaps(G, { dictated: true, paused: true }).includes(G[1]));
 }
 
 /* 13 December 2026: a section may have no heading. */

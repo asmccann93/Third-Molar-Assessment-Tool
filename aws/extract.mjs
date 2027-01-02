@@ -28,7 +28,7 @@
 // unrecognised combination is rejected before any request is signed, not after.
 
 import { createHash } from 'node:crypto';
-import { buildSystemPrompt, buildUserMessage, parseNote, FIELDS, DICTATED_FIELDS, CONSULT_TYPES, notApplicableFields,
+import { buildSystemPrompt, buildUserMessage, parseNote, readAnswer, FIELDS, DICTATED_FIELDS, CONSULT_TYPES, notApplicableFields,
          buildSummarySystemPrompt, parseSummary, buildAskSystemPrompt,
          buildReferralSystemPrompt, buildReferralUserMessage, parseReferral,
          buildPostopSystemPrompt, parsePostop, asText, pauseMarker, partMarker, SPEAKER_LABEL,
@@ -40,7 +40,9 @@ import { buildSystemPrompt, buildUserMessage, parseNote, FIELDS, DICTATED_FIELDS
          cleanDiagnoses, cleanPlanItems, cleanOptionItems,
          cleanPerioDiagnosis, perioDiagnosisAny, perioDiagnosisAsText } from '../api/_prompt.mjs';
 import { checklistGaps, checklistIsDraft } from '../api/_checklists.mjs';
-import { toothWarning } from '../api/_teeth.mjs';
+import { takeOutUnsaidTeeth } from '../api/_teeth.mjs';
+import { linesToAsk, buildSecondLookSystemPrompt, buildSecondLookUserMessage, readSecondLook, withAdded } from '../api/_second.mjs';
+import { withoutRepeats, tidyGaps } from '../api/_wording.mjs';
 import { liveModel, trialModel, fitRequest, explainRefusal, modelIsShut, nameOf, placeOf } from './_models.mjs';
 import { ask } from './_ask.mjs';
 import { signRequest } from './_sign.mjs';
@@ -59,6 +61,10 @@ const MAX_TURNS = 4000;
 // Recordings in one consultation (27 September 2026): the first, and up to two
 // more made later in the same appointment.
 const MAX_PARTS = 3;
+// The second look: not begun once this much of the 300 s has gone, and given up on after
+// this long. The longest draft takes about 205 s, and then there is none.
+const SECOND_LOOK_UNTIL_MS = 180_000;
+const SECOND_LOOK_MS = 30_000;
 const RESIDENCY = (process.env.DATA_RESIDENCY || 'uk').toLowerCase();
 const BPE_C = '(?:[0-4]\\*?|X|-)';
 const BPE_LINE = new RegExp(`^${BPE_C} ${BPE_C} ${BPE_C} / ${BPE_C} ${BPE_C} ${BPE_C} \\(UR UA UL / LR LA LL\\)$`);
@@ -114,7 +120,8 @@ let wording = null;
 export function instructionsId() {
   if (!wording) {
     wording = createHash('sha256')
-      .update(Object.keys(CONSULT_TYPES).map((t) => buildSystemPrompt(t, 'standard', 'sentences')).join('\n'))
+      .update([...Object.keys(CONSULT_TYPES).map((t) => buildSystemPrompt(t, 'standard', 'sentences')),
+        buildSecondLookSystemPrompt(false), buildSecondLookSystemPrompt(true)].join('\n'))
       .digest('hex').slice(0, 8);
   }
   return wording;
@@ -201,7 +208,7 @@ export default async function handler(req, res) {
     }
     const built = buildTranscript(rawParts);
     if (!built) return res.status(400).json({ error: 'empty_transcript' });
-    const { transcript, pauses, dictationRequested, dictationLocated, dictationInexact } = built;
+    const { transcript, said, pauses, dictationRequested, dictationLocated, dictationInexact } = built;
     const partCount = rawParts.length;
 
     // A speaker mapping the clinician corrected by hand. Untrusted input:
@@ -399,17 +406,59 @@ export default async function handler(req, res) {
       .map((block) => block.text)
       .join('');
 
-    const note = parseNote(text, consultType); // throws on malformed output
+    let note = parseNote(text, consultType); // throws on malformed output
     assertShape(note, consultType); // and on output of the wrong shape
+
+    // What the draft left out, asked about once and added (_second.mjs, 2 January 2027).
+    // Not where a dictation could not be placed: nothing then says which side of it a
+    // line was on. Whatever goes wrong here costs the note nothing.
+    const again = { lines: 0, added: [], refused: [], ms: 0, inputTokens: 0, outputTokens: 0 };
+    if (!dictationRequested || dictationLocated) {
+      const from = Date.now();
+      try {
+        const lines = from - arrivedAt < SECOND_LOOK_UNTIL_MS ? linesToAsk(note, said) : [];
+        again.lines = lines.length;
+        if (lines.length) {
+          const reply = await invokeModel({
+            anthropic_version: 'bedrock-2023-05-31',
+            max_tokens: 2000,
+            temperature: 0,
+            system: buildSecondLookSystemPrompt(dictationRequested),
+            messages: [{ role: 'user', content: buildSecondLookUserMessage(
+              buildUserMessage(transcript, pauses, roles, { note: false, json: false, parts: partCount }), note, lines) }]
+          }, creds, -Infinity, model, AbortSignal.timeout(SECOND_LOOK_MS));
+          again.inputTokens = Number(reply?.usage?.input_tokens) || 0;
+          again.outputTokens = Number(reply?.usage?.output_tokens) || 0;
+          if (reply?.stop_reason !== 'max_tokens') {
+            const words = (reply?.content || []).filter((b) => b && b.type === 'text').map((b) => b.text).join('');
+            const found = readAnswer(words, ['add']);
+            const added = readSecondLook(found, lines, said, note, dictationRequested);
+            again.refused = (Array.isArray(found.add) ? found.add : [])
+              .map((a) => `${a && a.box}: ${a && a.text}`.slice(0, 300))
+              .filter((t) => !added.some((a) => t.startsWith(`${a.box}: ${a.text.replace(/\.$/, '')}`)));
+            if (added.length) {
+              const fuller = parseNote(JSON.stringify(withAdded(readAnswer(text, FIELDS.map(([k]) => k)), note, added)), consultType);
+              assertShape(fuller, consultType);
+              note = fuller;
+              again.added = added.map((a) => `${a.box}: ${a.text}`);
+            }
+          }
+        }
+      } catch (e) {
+        // The first draft stands. Never the payload in a log: R11.
+        console.warn('extract: second look not used:', String((e && e.message) || e).slice(0, 120));
+      }
+      again.ms = Date.now() - from;
+    }
+    withoutRepeats(note);
+    note.gaps = tidyGaps(note.gaps, { dictated: dictationRequested, paused: pauses.length > 0 });
 
     // A number for a tooth that nothing in the recording supports (1 January 2027). The
     // lists, and the places in the text where a number can only be a tooth.
     {
-      const numbers = (v) => String(v || '').match(/\b[1-8][1-8]\b/g) || [];
       const inText = (v) => [...String(v || '').matchAll(/\b(?:tooth|teeth|XLA|RCT|(?:extraction|removal|extract|remove)(?: of)?|(?:filling|crown|composite|amalgam|root canal(?: treatment)?) (?:to|on|in|of))\s+([1-8][1-8])\b/gi)].map((m) => m[1]);
-      const inDraft = [...note.teeth, ...[...note.diagnoses, ...note.planItems].flatMap((r) => numbers(r.tooth)),
-        ...[...FIELDS, ...DICTATED_FIELDS].flatMap(([k]) => inText(note[k]))];
-      const warning = toothWarning(inDraft, rawParts.flatMap((p) => p.turns.map((t) => String((t && t.text) || ''))));
+      const warning = takeOutUnsaidTeeth(note, [...FIELDS, ...DICTATED_FIELDS].flatMap(([k]) => inText(note[k])),
+        rawParts.flatMap((p) => p.turns.map((t) => String((t && t.text) || ''))));
       if (warning) note.gaps.unshift(warning);
     }
 
@@ -645,8 +694,10 @@ export default async function handler(req, res) {
         model: nameOf(model.id), place: placeOf(model.id, REGION), effort: model.effort,
         instructions: instructionsId(),
         ms: Date.now() - askedAt,
-        inputTokens: Number(used.input_tokens) || 0,
-        outputTokens: Number(used.output_tokens) || 0
+        inputTokens: (Number(used.input_tokens) || 0) + again.inputTokens,
+        outputTokens: (Number(used.output_tokens) || 0) + again.outputTokens,
+        // What was added and what was turned down, in full: these conversations are made up.
+        again: { lines: again.lines, added: again.added, refused: again.refused, ms: again.ms }
       } });
     }
     return res.status(200).json({ status: 'done', note });
@@ -711,7 +762,9 @@ function assertShape(note, consultType) {
 
 /* ---------- Bedrock ---------- */
 
-async function invokeModel(payload, creds, arrivedAt = Date.now(), model = LIVE) {
+/* `arrivedAt` is when the request came in, which decides whether there is time to try
+   again; -Infinity is "never". `signal` gives up on an answer that is taking too long. */
+async function invokeModel(payload, creds, arrivedAt = Date.now(), model = LIVE, signal = undefined) {
   const host = `bedrock-runtime.${REGION}.amazonaws.com`;
 
   // TWO different paths, deliberately. This is the whole subtlety of SigV4 here.
@@ -772,7 +825,7 @@ async function invokeModel(payload, creds, arrivedAt = Date.now(), model = LIVE)
       extraHeaders: { 'content-type': 'application/json', accept: 'application/json' }
     });
     try {
-      r = await ask(`https://${host}${wirePath}`, { method: 'POST', headers: h, body: bodyText });
+      r = await ask(`https://${host}${wirePath}`, { method: 'POST', headers: h, body: bodyText, ...(signal ? { signal } : {}) });
     } catch (e) {
       if (timeToRetry(attempt)) { await sleep(waits[attempt]); continue; }
       throw new Error('Could not reach the drafting service: ' + String((e && e.message) || e).slice(0, 200));
@@ -851,6 +904,7 @@ function buildTranscript(rawParts) {
   const MARKER = '[DICTATION \u2014 the clinician alone, after the patient left. Everything below is dictated to the record, not conversation.]';
   const hasWords = (s) => /[\p{L}\p{N}]/u.test(s);
   const lines = [];
+  const said = [];            // the same words with nothing in between: who, and which side of a dictation
   const markLines = new Set();
   const allPauses = [];
   let budget = MAX_TURNS;
@@ -894,6 +948,9 @@ function buildTranscript(rawParts) {
     ].sort((a, b) => a.atS - b.atS);
     marks.forEach((m) => markLines.add(m.line));
     let next = 0;               // the first marker not yet placed
+    let dictated = false;
+    const place = (m) => { lines.push(m.line); if (m.dictation) dictated = true; };
+    const say = (speaker, text) => { lines.push(`[${speaker}] ${text}`); said.push({ speaker, text, dictated }); };
     let sawTimes = false;
 
     for (const t of turns) {
@@ -908,7 +965,7 @@ function buildTranscript(rawParts) {
       const start = Number.isFinite(t.start) ? t.start : null;
       const end = Number.isFinite(t.end) ? t.end : null;
       if (start !== null) sawTimes = true;
-      while (next < marks.length && start !== null && start >= marks[next].atS) lines.push(marks[next++].line);
+      while (next < marks.length && start !== null && start >= marks[next].atS) place(marks[next++]);
 
       // A marker that falls INSIDE this turn: speech runs on across the Dictate
       // press or the pause. Split the turn at the first word starting at or
@@ -925,27 +982,27 @@ function buildTranscript(rawParts) {
           const w = words.find((x) => x.at >= from && x.start >= m.atS);
           if (!w) break;   // every word left began before it: it goes before the next turn
           const head = text.slice(from, w.at).trim();
-          if (hasWords(head)) lines.push(`[${speaker}] ${head}`);
+          if (hasWords(head)) say(speaker, head);
           from = w.at;
         } else if (m.dictation) {
           dictationInexact = true;
         }
-        lines.push(m.line);
+        place(m);
         next++;
       }
       const rest = text.slice(from).trim();
-      if (hasWords(rest)) lines.push(`[${speaker}] ${rest}`);
+      if (hasWords(rest)) say(speaker, rest);
     }
     // Dictate pressed, or a pause taken, after every turn had started (e.g. no
     // speech after): still say so, so the model does not look for dictation
     // that is not there.
-    if (sawTimes) while (next < marks.length) lines.push(marks[next++].line);
+    if (sawTimes) while (next < marks.length) place(marks[next++]);
     if (dictationFromS !== null && !sawTimes) dictationLocated = false;
   });
 
   const transcript = lines.join('\n');
   if (!transcript || lines.every((l) => markLines.has(l))) return null;
-  return { transcript, pauses: allPauses, dictationRequested, dictationLocated, dictationInexact };
+  return { transcript, said, pauses: allPauses, dictationRequested, dictationLocated, dictationInexact };
 }
 
 function wordStarts(words, text) {

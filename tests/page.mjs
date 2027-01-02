@@ -5462,14 +5462,14 @@ async function testLeftOut() {
   click($(doc, 'clear')); await tick(20); await toDraft(ctx);
   ok('an empty note does not list the whole conversation', box().classList.contains('hidden'), box().textContent);
 
-  /* The page's own comparison over the made-up conversations: a good note of each leaves
-     out nothing that matters, and each loss the model checks really had is listed. */
-  const src = pageScript(), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
-  const pm = await import('../api/_prompt.mjs');
-  const leftOut = new Function('S', 'FIELDS', 'DICTATED_FIELDS', 'hasText', 'recordedTurns', cut('  function normText(v) {', '  // Every stretch of speech a quote may come from') +
-    cut('  function sentencesOf(text) {', '  function analyseField(') + cut('  var NUMBER_ONES', '  var leftOutOpen = false;') + '\nreturn leftOut();');
-  const look = (note, talk) => leftOut({ note, parts: [{ turns: talk }] }, pm.FIELDS, pm.DICTATED_FIELDS, (v) => typeof v === 'string' && v.trim() !== '',
-    () => talk.map((t) => ({ part: 0, who: t.speaker, text: t.text, when: 'none' }))).filter((x) => x.look).map((x) => x.text);
+  /* The comparison itself, over the made-up conversations: a good note of each leaves out
+     nothing that matters, and each loss the model checks really had is listed. The server
+     uses the same lines of code, to go back for what its draft left out. */
+  const words = (s) => { const a = s.indexOf('  // <words>\n'), b = s.indexOf('  // </words>\n'); return a > 0 && b > a ? s.slice(a, b) : null; };
+  const onPage = words(pageScript()), onServer = words(readFileSync(new URL('../api/_wording.mjs', import.meta.url), 'utf8'));
+  ok('the page and the server compare words with the same code, character for character', !!onPage && onPage === onServer && onPage.length > 6000, `${onPage && onPage.length}, ${onServer && onServer.length}`);
+  const W = await import('../api/_wording.mjs');
+  const look = (note, talk) => W.leftOutOf(note, talk.map((t) => ({ who: t.speaker, text: t.text }))).filter((x) => x.look).map((x) => x.text);
   const talk = Object.fromEntries(JSON.parse(readFileSync(new URL('./fixtures/transcripts.json', import.meta.url), 'utf8')).fixtures.map((f) => [f.id, f.turns]));
   const SEDATION = { proposed: 'Both lower wisdom teeth to be removed surgically, same visit, under IV sedation with midazolam through a cannula in the hand or arm. Not a general anaesthetic: awake but very relaxed, remembers almost nothing. Assessed as suitable.',
     reasonForAttendance: 'Referred for both lower wisdom teeth and wants to be asleep for it. Bad time as a child.', alternatives: 'Awake with local anaesthetic, or leaving them and treating flare-ups.',
@@ -5490,11 +5490,15 @@ async function testLeftOut() {
     ['materiality-musician', { risks: 'Altered sensation of the lip and chin.', patientFactors: 'Plays the clarinet.' }, /can't promise you it would come back/],
     ['patient-raises-risk', { proposed: 'Extraction of the lower right tooth.', examination: 'Mobile.' }, /Straightforward enough on the x-ray/],
     ['perio-bpe-not-stated', { proposed: 'Cleaning and interdental brushes.', examination: 'Gums bleeding round the back on the lower left. Plaque at the gumline.', benefits: 'A long way from loose teeth.' }, /receding gums/],
-    ['post-op-review-no-consent', { reasonForAttendance: 'Review. First two days rough, fine since Wednesday.', examination: 'Healing nicely, no infection.' }, /numbness of the lip or the chin/]];
+    ['post-op-review-no-consent', { reasonForAttendance: 'Review. First two days rough, fine since Wednesday.', examination: 'Healing nicely, no infection.' }, /numbness of the lip or the chin/],
+    // And the three of 2 January.
+    ['emergency-swelling', { informationGiven: 'To go to A&E if unable to swallow own saliva.', examination: 'Reduced mouth opening.' }, /difficulty with your breathing/],
+    ['undecided-with-partner', { patientQuestions: 'What if I just leave it?', decision: 'Wants to think it over.' }, /self-conscious/],
+    ['sedation-discussed-never-given', { proposed: 'IV sedation with midazolam. A consultation only, to discuss and confirm suitability.' }, /suitable, which you are/]];
   const quiet = others.filter(([id, note, re]) => !look(note, talk[id]).some((x) => re.test(x))).map(([id, , re]) => `${id} ${re}`);
   ok('so is each thing they lost from the others', quiet.length === 0, quiet.join(' | '));
 
-  const F = new Function(cut('  function normText(v) {', '  // Every stretch of speech a quote may come from') + cut('  var NUMBER_ONES', '  // Words that are in every conversation') + '\nreturn (t) => figures(normText(t).split(" ")).join(" ");')();
+  const F = (t) => W.figures(W.normText(t).split(' ')).join(' ');
   const SUMS = { 'three hundred and forty': '340', 'sixteen hundred and fifty': '1650', 'two thousand four hundred': '2400', 'a hundred and eighty': '180', 'forty-five minutes': '45 minutes', 'one in a hundred': '1 in 100', 'twenty-four hours': '24 hours',
     'seventy-three pounds twenty': '73 pounds 20', 'five hundred milligrams': '500 milligrams', 'three hundred and then some': '300 and then some', 'two or three days': '2 or 3 days', 'four thousand five hundred and ten': '4510' };
   ok('numbers said as words are read as figures', Object.entries(SUMS).every(([a, b]) => F(a) === b), Object.entries(SUMS).filter(([a, b]) => F(a) !== b).map(([a]) => `${a}: ${F(a)}`).join('; '));

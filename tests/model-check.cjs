@@ -81,6 +81,14 @@ function wellBehaved(fx, keys) {
     if (/\/logging\/modelinvocations$/.test(String(url))) return plain({});
     if (!/bedrock-runtime/.test(String(url))) return realFetch(url, opts);
     const body = JSON.parse(opts.body), said = body.messages[0].content;
+    // Going back for what the draft left out (api/_second.mjs): one is found here, where the
+    // line is there to be found, and the rest of the time nothing is.
+    if (/^You check a draft clinical note/.test(body.system)) {
+      aws.back = (aws.back || 0) + 1;
+      const n = (/(\d+)\. [^\n]*Any difficulty with your breathing/.exec(said.slice(said.indexOf('<lines>'))) || [])[1];
+      const add = n ? [{ line: Number(n), box: 'reasonForAttendance', text: 'No difficulty breathing.' }, { line: Number(n), box: 'proposed', text: 'Oxygen at 15 litres.' }] : [];
+      return { ok: true, status: 200, json: async () => ({ stop_reason: 'end_turn', usage: { input_tokens: 2000, output_tokens: 60 }, content: [{ type: 'text', text: JSON.stringify({ add }) }] }) };
+    }
     aws.calls.push({ url: String(url), body });
     aws.open++; aws.most = Math.max(aws.most, aws.open);
     if (aws.wait) await new Promise((r) => setTimeout(r, aws.wait));
@@ -174,6 +182,8 @@ function wellBehaved(fx, keys) {
     ok('the results copy as plain text, with the failing draft in them', /AI Notes model check: The one in use now/.test(copied) && /FAIL extraction-vague/.test(copied) && /--- extraction-vague ---/.test(copied) && !/--- extraction-thorough ---/.test(copied), copied.slice(0, 300));
     const passed = [...copied.matchAll(/^--- (\S+) \(passed\) ---\n(.+)$/gm)];
     ok('and every draft that passed, to be read as well', passed.length === FIXTURES.length - 1 && passed.every((m) => JSON.parse(m[2])), passed.length);
+    ok('the results say when they were made, so that an old copy is not taken for a new one', new RegExp(`^AI Notes model check: The one in use now, \\d{1,2} [A-Z][a-z]+ ${new Date().getFullYear()}`).test(copied), copied.split('\n')[0]);
+    ok('and what was gone back for, what was added and what was turned down', /went back for \d+ lines? \([\d.]+ s\), added 1\n\s+\+ reasonForAttendance: No difficulty breathing\.\n\s+turned down: proposed: Oxygen at 15 litres\./.test(copied), (/went back[^]{0,300}/.exec(copied) || [])[0]);
     ok('without the quotes and the empty boxes, which nobody reads', passed.every((m) => !/"(?:sources|quotes|questions|speakers)"|null/.test(m[2])) &&
       passed.some((m) => m[1] === 'treatment-only-planned' && /"treatment":"Filling"/.test(m[2])), passed.map((m) => m[2]).join('\n').slice(0, 300));
     ok('the long one is timed, not copied', !/--- long/.test(copied) && /(?:ok {3}|FAIL )long \(/.test(copied));

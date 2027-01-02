@@ -1517,7 +1517,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2027-01-01.4';
+  var BUILD = '2027-01-02.1';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -8393,12 +8393,6 @@ label.pmpr input { margin-top: 4px; }
     return out;
   }
 
-  function normText(v) {
-    var t = String(v == null ? '' : v);
-    try { t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
-    return t.toLowerCase().replace(/[\u2018\u2019\u02bc`\u00b4']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  }
-
   // Every stretch of speech a quote may come from, normalised: one turn, cut
   // where a pause or the Dictate press fell inside it. A turn can run across
   // either (the same voice carrying on, and paused time does not exist in the
@@ -8546,17 +8540,6 @@ label.pmpr input { margin-top: 4px; }
     }
     if (spokenHit) return { spokenOnly: true };
     return dictatedHit ? { dictatedOnly: true } : null;
-  }
-
-  function sentencesOf(text) {
-    var out = [];
-    String(text || '').split(/\n+/).forEach(function (line) {
-      line.replace(/([.!?])\s+(?=["'(A-Z0-9])/g, '$1\u0001').split('\u0001').forEach(function (x) {
-        x = x.trim();
-        if (/[A-Za-z0-9]/.test(x)) out.push(x);
-      });
-    });
-    return out;
   }
 
   function analyseField(text, entries, idx, allowDictated) {
@@ -8840,12 +8823,32 @@ label.pmpr input { margin-top: 4px; }
      Every model check that day lost something, and never the same thing twice: the
      escort and the fasting, then the name of the drug, then "no numbness". Asking the
      AI harder moved the hole and did not close it. So each sentence of the recording is
-     looked for in the note as it stands, by rule and with no AI, and the ones that are
-     not there are listed in the words that were said. On those three checks it listed
-     about one sentence in five, and every loss that had been found by reading.
+     looked for in the note as it stands, by rule and with no AI.
 
-     It says nothing about the draft being right. A line leaves as soon as the note holds
-     it, whoever wrote it there. */
+     The server does it once, to go back for what its own draft left out. The page does it
+     again each time the note changes, and lists what is still not there in the words that
+     were said. It says nothing about the draft being right.
+
+     THE SAME LINES ARE IN api/_wording.mjs, which the server uses, and a test compares the
+     two: change both. There is no build step that could share them. */
+  // <words>
+  function normText(v) {
+    var t = String(v == null ? '' : v);
+    try { t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+    return t.toLowerCase().replace(/[\u2018\u2019\u02bc`\u00b4']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function sentencesOf(text) {
+    var out = [];
+    String(text || '').split(/\n+/).forEach(function (line) {
+      line.replace(/([.!?])\s+(?=["'(A-Z0-9])/g, '$1\u0001').split('\u0001').forEach(function (x) {
+        x = x.trim();
+        if (/[A-Za-z0-9]/.test(x)) out.push(x);
+      });
+    });
+    return out;
+  }
+
   var NUMBER_ONES = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
     fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
   var NUMBER_TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
@@ -8907,15 +8910,15 @@ label.pmpr input { margin-top: 4px; }
     return out;
   }
 
-  // Everything the note says, in every box and every row, as it stands now.
-  function noteWords() {
+  // Everything a note says, in every box and every row.
+  function wordsIn(note) {
     var out = [];
     (function walk(v, k) {
-      if (v === null || v === undefined || /^(?:quotes|source|sources|named|gaps|questions|notSaid|actions|speakers|speakerConfidence|notApplicable|checklistDraft|sedationDraft)$/.test(k)) return;
+      if (v === null || v === undefined || /^(?:quotes|source|sources|named|gaps|questions|notSaid|actions|speakers|speakerConfidence|notApplicable|checklist|checklistDraft|sedationDraft)$/.test(k)) return;
       if (Array.isArray(v)) { v.forEach(function (x) { walk(x, k); }); return; }
       if (typeof v === 'object') { Object.keys(v).forEach(function (kk) { walk(v[kk], kk); }); return; }
       if (typeof v !== 'boolean') out.push(String(v));
-    })(S.note, '');
+    })(note, '');
     return meaningOf(out.join(' . '));
   }
 
@@ -8929,28 +8932,30 @@ label.pmpr input { margin-top: 4px; }
     'numb\\w*|nerve|feeling|tingl\\w*|bleed\\w*|blood|infect\\w*|swell\\w*|swollen|swallow\\w*|breath\\w*|pain\\w*|sore\\w*|ach(?:e|es|ing)|hurts?|ulcer\\w*|lump|fractur\\w*|crack\\w*|sinus|socket|risks?|scar\\w*|taste|' +
     'x rays?|xrays?|scan|bone|roots?|plaque|pockets?|decay|reced\\w*|loose|' +
     'suitable|straightforward|difficult|worr\\w*|serious|cancer|biopsy|sample|refer\\w*|' +
+    'self conscious|nervous|anxious|scared|frighten\\w*|terrified|embarrass\\w*|afraid|phobi\\w*|' +
     'daughter|son|wife|husband|partner|mum|mother|dad|father|sister|brother|carer|friend|' +
     'heart|stroke|pregnan\\w*|diabet\\w*|asthma|epilep\\w*|liver|kidneys?|smok\\w*|vap\\w*|alcohol|drink\\w*|pints?|units)\\b', 'g');
   var ABOUT_TALKING = /\bi (?:need|have|want|ve got) to (?:\w+ )?(?:tell|talk|ask|say|go|find|know|look)\b|\bgive me\b|\blet me (?:have a )?(?:look|see|find)\b/;
 
   var LEFTOUT_ENOUGH = 0.6;    // of a sentence's own words, somewhere in the note
-  var LEFTOUT_SHOWN = 6;       // how many are on show before the button
 
-  function leftOut() {
-    if (!S.note || !FIELDS.concat(DICTATED_FIELDS).some(function (f) { return hasText(S.note[f[0]]); })) return [];
+  /* `turns` is the recording in order, each turn with its text. What comes back is the
+     sentences the note does not seem to hold, each with its turn, its place in the
+     recording (`n`) and how much in it is worth a look (`look`, 0 for chat). */
+  function leftOutOf(note, turns) {
     var held = {}, often = {}, all = [];
-    noteWords().forEach(function (w) { held[w] = true; });
-    recordedTurns().forEach(function (t) {
+    wordsIn(note).forEach(function (w) { held[w] = true; });
+    turns.forEach(function (t) {
       sentencesOf(t.text).forEach(function (text) {
         var own = meaningOf(text);
         own.forEach(function (w) { often[w] = (often[w] || 0) + 1; });
-        all.push({ text: text, turn: t, own: own });
+        all.push({ n: all.length, text: text, turn: t, own: own });
       });
     });
     return all.filter(function (x) {
       if (!x.own.length || normText(x.text).split(' ').length < 3) return false;
       // Scores being called out are in the grid.
-      if (S.note.bpe && /^(?:upper|lower) (?:right|left|anterior|front|middle) (?:is )?(?:a )?(?:zero|nought|one|two|three|four|[0-4]|x|star| )+$/.test(normText(x.text))) return false;
+      if (note.bpe && /^(?:upper|lower) (?:right|left|anterior|front|middle) (?:is )?(?:a )?(?:zero|nought|one|two|three|four|[0-4]|x|star| )+$/.test(normText(x.text))) return false;
       // A word said once carries more than one said all through: "bleeding gums become
       // receding gums" is not in a note that says only that the gums bleed.
       var of = 0, found = 0;
@@ -8962,6 +8967,15 @@ label.pmpr input { margin-top: 4px; }
       x.look = ABOUT_TALKING.test(n) ? 0 : (n.match(LOOK_WORDS) || []).length;
       return x;
     });
+  }
+  // </words>
+
+  var LEFTOUT_SHOWN = 6;       // how many are on show before the button
+
+  // A line leaves as soon as the note holds it, whoever wrote it there.
+  function leftOut() {
+    if (!S.note || !FIELDS.concat(DICTATED_FIELDS).some(function (f) { return hasText(S.note[f[0]]); })) return [];
+    return leftOutOf(S.note, recordedTurns());
   }
 
   var leftOutOpen = false;

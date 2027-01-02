@@ -108,24 +108,45 @@ export function numberSaid(tooth, words) {
 }
 
 /* Teeth in a draft that nothing in the recording names, and the ones it does name.
-   `turns` is the speech, one string a turn, so that no name is read across two people. */
+   `turns` is the speech, one string a turn, so that no name is read across two people.
+
+   "The upper right one" is how a dentist says tooth 11, and how anybody says "that
+   tooth": a 1 that rests on nothing else is `unsure`, and is the dentist's to settle. */
 export function teethNotSaid(teeth, turns) {
-  const said = [], any = new Set();
+  const said = [], any = new Set(), one = new Map();
   for (const words of turns) {
     for (const x of teethIn(words)) if (!said.some((y) => y.tooth === x.tooth)) said.push(x);
     for (const x of teethIn(words, true)) any.add(x.tooth);
+    for (const m of clean(words).matchAll(new RegExp(` (?:${JAWS} ${SIDES}|${SIDES} ${JAWS})${SIDE_OF} (?:one|1)(?= )`, 'g'))) {
+      one.set(fdi(quad(m[1] || m[4], m[2] || m[3]), 1), m[0].trim());
+    }
   }
   const missing = [...new Set(teeth)].filter((t) => IS_FDI.test(t) && !any.has(t) && !turns.some((w) => numberSaid(t, w)));
-  return { missing, said };
+  return { missing: missing.filter((t) => !one.has(t)), unsure: missing.filter((t) => one.has(t)).map((t) => ({ tooth: t, said: one.get(t) })), said };
 }
 
-/* The line the dentist reads about it, or null. */
-export function toothWarning(teeth, turns) {
-  const { missing, said } = teethNotSaid(teeth, turns);
-  if (!missing.length) return null;
+/* Takes those teeth out of a note's list of teeth and out of its rows, and returns the
+   line the dentist reads about it, or null. Until 2 January 2027 it only warned: a check
+   came back with "the lower right one" as 48, the warning above it and the 48 still there
+   to be pasted. A number left out has to be typed in by somebody who knows. `written` is
+   the numbers in the wording of the draft, which is never changed, only pointed at. */
+export function takeOutUnsaidTeeth(note, written, turns) {
+  const inRow = (r) => String((r && r.tooth) || '').match(/\b[1-8][1-8]\b/g) || [];
+  const rows = [...(note.diagnoses || []), ...(note.planItems || [])];
+  const { missing, unsure, said } = teethNotSaid([...(note.teeth || []), ...rows.flatMap(inRow), ...written], turns);
+  const which = unsure.map((u) => `Check the tooth: ${u.tooth} rests on \u201c${u.said}\u201d, which can also mean just \u201cthat one\u201d.`).join(' ');
+  if (!missing.length) return which || null;
+  const gone = (t) => missing.includes(t);
+  const listed = (note.teeth || []).some(gone) || rows.some((r) => inRow(r).some(gone));
+  note.teeth = (note.teeth || []).filter((t) => !gone(t));
+  for (const r of rows) if (inRow(r).some(gone)) r.tooth = inRow(r).filter((t) => !gone(t)).join(', ') || null;
   const and = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0]);
   const heard = [];
   for (const x of said) { const h = heard.find((y) => y.said === x.said); if (h) h.teeth.push(x.tooth); else heard.push({ said: x.said, teeth: [x.tooth] }); }
-  return `Check the tooth: ${and(missing)} ${missing.length > 1 ? 'are' : 'is'} in this draft and could not be found in the recording.` +
-    (heard.length ? ` What was said: ${heard.slice(0, 4).map((h) => `\u201c${h.said}\u201d (${and(h.teeth)})`).join('; ')}.` : '');
+  const many = missing.length > 1, stays = missing.filter((t) => written.includes(t));
+  return `Check the tooth: ${and(missing)} could not be found in the recording` +
+    (listed ? `, so ${many ? 'they have' : 'it has'} been left out. Add the tooth yourself if you know it.` : '.') +
+    (stays.length ? ` ${and(stays)} ${stays.length > 1 ? 'are' : 'is'} still in the wording below.` : '') +
+    (heard.length ? ` What was said: ${heard.slice(0, 4).map((h) => `\u201c${h.said}\u201d (${and(h.teeth)})`).join('; ')}.` : '') +
+    (which ? ` ${which}` : '');
 }

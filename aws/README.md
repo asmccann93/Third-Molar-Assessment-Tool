@@ -34,8 +34,8 @@ the site, may not be sent any of it, and `site-check.js` fails if either page wo
 | `connect.mjs` | Writes the address into the two pages and their security headers. |
 | `pack.sh` | Makes the zip. |
 
-It also uses `api/_pass.mjs`, `api/_prompt.mjs`, `api/_checklists.mjs`, `api/_teeth.mjs`
-and `api/_audit.mjs`, which are packed with it.
+It also uses `api/_pass.mjs`, `api/_prompt.mjs`, `api/_checklists.mjs`, `api/_teeth.mjs`,
+`api/_wording.mjs`, `api/_second.mjs` and `api/_audit.mjs`, which are packed with it.
 
 ## Setting it up
 

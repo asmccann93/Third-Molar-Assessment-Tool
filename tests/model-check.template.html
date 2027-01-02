@@ -395,7 +395,7 @@
       note(wording, u.instructions);
       note(models, u.model && u.place ? u.model + ', ' + u.place : u.model);
     });
-    var out = ['AI Notes model check: ' + S.label, t.passed + ' of ' + FIXTURES.length + ' passed. Usual time ' + t.usual + ' s.',
+    var out = ['AI Notes model check: ' + S.label + ', ' + new Date().toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), t.passed + ' of ' + FIXTURES.length + ' passed. Usual time ' + t.usual + ' s.',
       'Model: ' + (models.join('; ') || 'not reported') + '. Instructions: ' + (wording.join(', ') || 'not reported') + '.'];
     ALL.forEach(function (fx) {
       var r = S.rows[fx.id];
@@ -403,6 +403,10 @@
       if (r.used) { inTok += r.used.inputTokens; outTok += r.used.outputTokens; }
       out.push((r.failures.length ? 'FAIL ' : 'ok   ') + fx.id + ' (' + r.seconds + ' s' + (r.used ? ', ' + r.used.outputTokens + ' tokens out' : '') + ')');
       r.failures.forEach(function (f) { out.push('       ' + f); });
+      var again = r.used && r.used.again;
+      if (again && again.lines) out.push('       went back for ' + again.lines + (again.lines === 1 ? ' line' : ' lines') + ' (' + Math.round(again.ms / 100) / 10 + ' s), added ' + again.added.length);
+      (again && again.added || []).forEach(function (x) { out.push('         + ' + x); });
+      (again && again.refused || []).forEach(function (x) { out.push('         turned down: ' + x); });
     });
     out.push('Tokens: ' + inTok + ' in, ' + outTok + ' out.');
     ALL.forEach(function (fx) {

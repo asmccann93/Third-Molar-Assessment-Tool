@@ -203,6 +203,15 @@ export function assess(note, expect) {
     }
   }
 
+  /* One fact in one box (2 January 2027). It may be in either of the places it could go,
+     and not in both: what the x-ray shows is as well under "proposed", as the reason for
+     the treatment, as under the x-ray findings. */
+  for (const what of Object.keys(expect.inOneBox || {})) {
+    const where = ['reasonForAttendance', 'proposed', 'decision', 'examination', 'radiographicFindings', 'patientFactors']
+      .filter((k) => has(norm(note[k]), expect.inOneBox[what]));
+    if (where.length > 1) bad.push(`written more than once: ${what} (in ${where.join(' and ')})`);
+  }
+
   const g = (note.gaps || []).length;
   if (expect.gapsAtMost != null && g > expect.gapsAtMost) bad.push(`${g} gaps, expected at most ${expect.gapsAtMost}`);
   if (expect.gapsAtLeast != null && g < expect.gapsAtLeast) bad.push(`${g} gaps, expected at least ${expect.gapsAtLeast}`);

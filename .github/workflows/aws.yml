@@ -19,6 +19,8 @@ on:
       - 'api/_prompt.mjs'
       - 'api/_checklists.mjs'
       - 'api/_teeth.mjs'
+      - 'api/_wording.mjs'
+      - 'api/_second.mjs'
       - 'api/_audit.mjs'
       - '.github/workflows/aws.yml'
   workflow_dispatch:

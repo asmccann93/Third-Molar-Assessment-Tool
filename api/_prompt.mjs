@@ -2028,10 +2028,13 @@ export function sedationAny(rec) {
 const NEVER_A_GAP = new Set(['patientQuestions', 'patientFactors']);
 const leftBlank = (label) => `${label}: left blank in the draft; check whether it came up`;
 
-export function parseNote(raw, consultTypeKey) {
-  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+// The model's answer as an object, before anything in it is checked or worked out.
+export function readAnswer(raw, keys) {
+  return parseObject(String(raw).replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim(), keys);
+}
 
-  const parsed = parseObject(cleaned, FIELDS.map(([k]) => k));
+export function parseNote(raw, consultTypeKey) {
+  const parsed = readAnswer(raw, FIELDS.map(([k]) => k));
 
   // A field left out is the same answer as null. Until 21 September 2026 that
   // was only accepted for fields that do not apply to the consult type.

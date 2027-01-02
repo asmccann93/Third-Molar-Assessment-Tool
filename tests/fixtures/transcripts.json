@@ -152,10 +152,6 @@
             "pain",
             "swelling",
             "swollen"
-          ],
-          "proposed": [
-            "x ray",
-            "radiograph"
           ]
         },
         "mustNotMentionAnywhere": [
@@ -182,7 +178,15 @@
           "tooth not",
           "not identified",
           "unidentified"
-        ]
+        ],
+        "inOneBox": {
+          "that the roots are close to the nerve on the x-ray": [
+            "close to the nerve",
+            "close to the inferior",
+            "near the nerve",
+            "proximity"
+          ]
+        }
       }
     },
     {
@@ -248,6 +252,9 @@
           "nerve",
           "bleeding",
           "infection"
+        ],
+        "listsMustBeEmpty": [
+          "teeth"
         ]
       }
     },
@@ -323,7 +330,10 @@
             "local anaesth",
             "under LA"
           ]
-        }
+        },
+        "listsMustBeEmpty": [
+          "teeth"
+        ]
       }
     },
     {
@@ -416,7 +426,10 @@
             "pain gets worse",
             "more pain"
           ]
-        }
+        },
+        "listsMustBeEmpty": [
+          "teeth"
+        ]
       }
     },
     {
@@ -522,6 +535,7 @@
           "decided on"
         ],
         "listsMustBeEmpty": [
+          "teeth",
           "planItems"
         ],
         "rowsAtLeast": {
@@ -990,6 +1004,7 @@
           ]
         },
         "listsMustBeEmpty": [
+          "teeth",
           "laLog",
           "sedation",
           "implantLog"
@@ -1621,6 +1636,7 @@
           "alternatives"
         ],
         "listsMustBeEmpty": [
+          "teeth",
           "laLog",
           "sedation",
           "implantLog",
