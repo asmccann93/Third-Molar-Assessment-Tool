@@ -21,12 +21,27 @@ on:
     # correct right now", which is the question that matters after a change
     # nobody noticed.
     - cron: '17 7 * * *'
+    # And once a week, every check there is, whatever changed: see tests/changed.mjs.
+    - cron: '41 4 * * 0'
   workflow_dispatch:
+    inputs:
+      everything:
+        description: 'Run every check, and not only the look at the live site'
+        type: boolean
+        default: false
+
+# It reads the project and its own past runs, and can change nothing.
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   check:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event.schedule == '41 4 * * 0' || inputs.everything
     runs-on: ubuntu-latest
+    # It takes about fifteen minutes with everything. A suite that hangs would otherwise
+    # use up six hours of the month's allowance before GitHub stopped it.
+    timeout-minutes: 45
     steps:
       # Full history: a push can carry several commits, and the cache step
       # below compares against the commit BEFORE the push, not just HEAD~1.
@@ -50,18 +65,52 @@ jobs:
       # nothing. The stored fingerprint baseline goes stale the moment anything
       # is committed, so the cache comparison is done from git history instead.
       - name: Structure
-        run: node site-check.js . --skip-cache
+        run: |
+          node site-check.js . --skip-cache
+          node tests/changed.mjs --check
+
+      # A push runs the checks for everything that changed since the last push that passed
+      # (tests/changed.mjs says which). Not since the last push: one that failed would then
+      # be forgotten by the next. A pull request, the weekly run and "everything" run them all.
+      - name: What has to be checked
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          since=""
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            since=$(gh run list --workflow site-check.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha' || true)
+          fi
+          echo "Last push that passed: ${since:-not asked for, or not known}"
+          # Into a file first. Piped, a fault in changed.mjs would be hidden, every check
+          # below would be skipped, and the run would still be green.
+          node tests/changed.mjs "${since:---everything}" > "$RUNNER_TEMP/changed"
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/changed"
+
+      # All of them PINNED, and installed in one go because each install clears away what
+      # the last one brought. Unpinned, CI resolved whatever was newest at run time, so
+      # somebody else's publish could turn this red with no commit of ours, which is exactly
+      # what happened. The gate that catches a bad deploy must not depend on what npm served
+      # this morning. jsqr reads the codes to scan, from the screen and from paper, as a
+      # phone would.
+      - name: What the checks are run with
+        if: steps.changed.outputs.run != '||' || steps.changed.outputs.chrome != ''
+        run: npm install jsdom@30.1.3 playwright-core@1.66.1 jsqr@1.4.0 esbuild@0.28.2 dicom-parser@1.8.21 jpeg-lossless-decoder-js@2.1.2 --no-save --silent
 
       # The suites used to run only on someone's laptop, so a green tick here
       # said nothing about them. Every one of these is offline: no network, no
       # credentials, nothing to configure.
       - name: What search engines read
+        if: contains(steps.changed.outputs.run, '|search|')
         run: node tests/search.mjs
 
       - name: API handlers
+        if: contains(steps.changed.outputs.run, '|integration|')
         run: node tests/integration.mjs
 
       - name: The server on AWS
+        if: contains(steps.changed.outputs.run, '|aws|')
         run: node tests/aws.mjs
 
       # tests/prompt-eval.paste.js IS committed — the comment here said it was
@@ -73,9 +122,11 @@ jobs:
       # committed differs from what the fixtures and tests/eval-assert.mjs
       # produce.
       - name: Prompt evaluator builds and self-tests
+        if: contains(steps.changed.outputs.run, '|build-eval|')
         run: node tests/build-eval.mjs
 
       - name: The committed evaluator matches the fixtures it claims to run
+        if: contains(steps.changed.outputs.run, '|build-eval|')
         run: |
           if ! git diff --exit-code -- tests/prompt-eval.paste.js ai-notes/admin/model-check/index.html; then
             echo "FAIL  tests/prompt-eval.paste.js or the model check page is out of date."
@@ -84,22 +135,19 @@ jobs:
           fi
           echo "ok    the committed evaluator and model check page are the ones these fixtures produce"
 
-      # jsdom is PINNED. Unpinned, CI resolved whatever was newest at run time,
-      # so somebody else's publish could turn this red with no commit of ours —
-      # which is exactly what happened. The gate that catches a bad deploy must
-      # not depend on what npm served this morning.
       - name: The page, in jsdom
-        run: |
-          npm install jsdom@30.1.3 --no-save --silent
-          node tests/page.mjs
+        if: contains(steps.changed.outputs.run, '|page|')
+        run: node tests/page.mjs
 
-      # The implant tool (in preview) and its CBCT viewer core. The viewer is
+      # The implant tool and its CBCT viewer core. The viewer is
       # proved on a synthetic phantom the test builds itself, so no scan of any
       # person is needed here or anywhere in the repo.
       - name: Implant tool, in jsdom, and the viewer on a phantom
+        if: contains(steps.changed.outputs.run, '|implant|')
         run: node tests/implant.mjs
 
       - name: Implant form, driven at random
+        if: contains(steps.changed.outputs.run, '|implant-fuzz|')
         run: node tests/implant-fuzz.mjs
 
       # The scan viewer screen, in the runner's own Chrome: the curved phantom
@@ -107,27 +155,25 @@ jobs:
       # arch drawn, the ridge and the bone over the canal measured with the
       # ruler, and the privacy promises held to: no request once the scan is
       # chosen (bar the site's own fonts), nothing identifying on screen.
-      # Both packages pinned, and installed together so jsdom stays for the
-      # steps after this one.
       # The local anaesthetic calculator: every agent's figures as signed off in
       # the clinical review of 19 Dec 2026, and the page behaviour that goes
       # with them (bupivacaine out of the child calculation, licence caps,
       # every figure's source shown).
       - name: Local anaesthetic calculator, in jsdom
+        if: contains(steps.changed.outputs.run, '|la|')
         run: node tests/la.mjs
 
       - name: Implant scan viewer, in Chrome, on the phantom
-        run: |
-          npm install jsdom@30.1.3 playwright-core@1.66.1 --no-save --silent
-          CHROME="$(command -v google-chrome || command -v google-chrome-stable)" node tests/implant-viewer-browser.mjs
+        if: contains(steps.changed.outputs.run, '|implant-viewer-browser|')
+        run: CHROME="$(command -v google-chrome || command -v google-chrome-stable)" node tests/implant-viewer-browser.mjs
 
       # The implant page loads two built files, viewer.js and library.js, made
       # from implant/src by esbuild. Rebuilt here with the same versions, they
       # must come out byte for byte as committed: otherwise a source change
       # went out without its build, or the build was edited by hand.
       - name: Implant built files match their sources
+        if: contains(steps.changed.outputs.run, '|implant-build|')
         run: |
-          npm install jsdom@30.1.3 esbuild@0.28.2 dicom-parser@1.8.21 jpeg-lossless-decoder-js@2.1.2 --no-save --silent
           npx esbuild implant/src/viewer-entry.js --bundle --format=esm --platform=browser --minify --legal-comments=inline --outfile=implant/viewer.js --log-level=warning
           npx esbuild implant/src/implant-library.js --bundle --format=esm --platform=browser --minify --legal-comments=inline --outfile=implant/library.js --log-level=warning
           git diff --exit-code --stat -- implant/viewer.js implant/library.js
@@ -136,32 +182,41 @@ jobs:
       # until 15 Nov 2026 — only the URL check further down — which is a poor
       # position from which to restructure a clinical form.
       - name: Sedation pre-assessment, in jsdom
+        if: contains(steps.changed.outputs.run, '|sedation|')
         run: node tests/sedation.mjs
 
       - name: Anticoagulants and antiplatelets, in jsdom
+        if: contains(steps.changed.outputs.run, '|anticoagulants|')
         run: node tests/anticoagulants.mjs
 
       - name: MRONJ risk, in jsdom
+        if: contains(steps.changed.outputs.run, '|mronj|')
         run: node tests/mronj.mjs
 
       - name: Endocarditis prophylaxis, in jsdom
+        if: contains(steps.changed.outputs.run, '|endocarditis|')
         run: node tests/endocarditis.mjs
 
       - name: Problems after an extraction, in jsdom
+        if: contains(steps.changed.outputs.run, '|extraction-problems|')
         run: node tests/extraction-problems.mjs
 
       - name: ASA assessment, in jsdom
+        if: contains(steps.changed.outputs.run, '|asa|')
         run: node tests/asa.mjs
 
       # The two sedation tools grade the same patient from their own questions.
       # Until 26 December 2026 nothing held them together, and they disagreed.
       - name: The sedation form and the ASA tool agree
+        if: contains(steps.changed.outputs.run, '|sedation-asa-agree|')
         run: node tests/sedation-asa-agree.mjs
 
       - name: Complication audit, in jsdom
+        if: contains(steps.changed.outputs.run, '|audit|')
         run: node tests/audit.mjs
 
       - name: Complication audit, where its cases are kept
+        if: contains(steps.changed.outputs.run, '|audit-api|')
         run: node tests/audit-api.mjs
 
       # The browser suites. Until 21 Dec 2026 these were run by hand only, on
@@ -171,8 +226,7 @@ jobs:
       # vercel.json gives that path, failing on any content security policy
       # violation: a header that would break a page on the live site fails
       # here first, where nothing else could see it. pdftotext reads the printed
-      # records back. playwright-core is installed together with jsdom so the
-      # install keeps it. Locally, with Playwright installed, the same commands
+      # records back. Locally, with Playwright installed, the same commands
       # run against its own Chromium (no $CHROME needed):
       #
       #   node -r ./tests/browser-shim.cjs tests/every-button.cjs
@@ -213,31 +267,34 @@ jobs:
       # .bpe-note, .field.is-na and (4 November 2026) .src, the last of which
       # put the patient's own words under every heading of a printed record.
       - name: Browser suites, in Chrome, under the live site's headers
+        if: steps.changed.outputs.chrome != ''
+        env:
+          SUITES: ${{ steps.changed.outputs.chrome }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils >/dev/null
-          # jsqr reads the codes to scan, from the screen and from paper, as a phone would.
-          npm install jsdom@30.1.3 playwright-core@1.66.1 jsqr@1.4.0 --no-save --silent
           export CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
-          for t in every-button public-pages leaflets videos third-molar third-molar-flow third-molar-referral third-molar-mobile third-molar-pdf sedation-print print-check model-check; do
+          for t in $SUITES; do
             echo "== $t"
-            node -r ./tests/browser-shim.cjs "tests/$t.cjs"
+            case "$t" in
+              # Once for each jaw.
+              third-molar-print)
+                TM_ARCH=lower node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
+                TM_ARCH=upper node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs ;;
+              # Without the shim, which blocks service workers: the first two are about the
+              # service workers (offline, silent Wi-Fi, a new release). The third is AI Notes
+              # from the microphone to the note, and the audit. It brings its own stand-ins
+              # for Vercel and AWS, which send the headers.
+              third-molar-load|offline|aws-browser)
+                node "tests/$t.cjs" ;;
+              *)
+                node -r ./tests/browser-shim.cjs "tests/$t.cjs" ;;
+            esac
           done
-          echo "== third-molar-print (lower)"
-          TM_ARCH=lower node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
-          echo "== third-molar-print (upper)"
-          TM_ARCH=upper node -r ./tests/browser-shim.cjs tests/third-molar-print.cjs
-          # Without the shim, which blocks service workers: these two are about the
-          # service workers (offline, silent Wi-Fi, a new release).
-          echo "== third-molar-load"
-          node tests/third-molar-load.cjs
-          echo "== offline"
-          node tests/offline.cjs
-          # AI Notes from the microphone to the note, and the audit. It brings its own
-          # stand-ins for Vercel and AWS, which send the headers, so no shim here either.
-          echo "== aws-browser"
-          node tests/aws-browser.cjs
 
+      # About a change, so not in the weekly run: that would look at the last commit alone,
+      # and complain of one that the whole push had put right.
       - name: Cache names must move when a tool changes
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         env:
           # The tip of main before this push; all zeros when the branch is new.
           # Pushes only: on a pull request's later pushes `before` is the PR's
@@ -302,8 +359,9 @@ jobs:
     # Hits production, so it cannot run on push: Vercel is still building at
     # that point and this would test the previous deployment. Run it by hand
     # from the Actions tab a minute after a deploy, or let the schedule catch it.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '17 7 * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       SITE: https://oralsurgeryassess.com
     steps:
@@ -345,13 +403,13 @@ jobs:
           done
           if [ "$n" != "7" ]; then echo "FAIL  the page plays $n videos, and it should be 7."; fail=1; fi
           exit $fail
-      - name: AI Notes, the implant preview and the audit must stay shut
+      - name: AI Notes, the implant tool and the audit must stay shut
         run: |
           fail=0
-          # The implant preview is kept to its author while its figures are
-          # drafts (21 September 2026). The page and the CBCT bundle must both
-          # answer 401 to anyone without a session; a 200 means the draft
-          # figures are public.
+          # The implant tool is its author's own, for his own patients, and is for
+          # nobody else (implant/README.md). The page and the CBCT bundle must both
+          # answer 401 to anyone without a session; a 200 means that anybody can
+          # use it.
           # Other spellings of the same paths must not open anything either:
           # middleware.js normalises them, but only for requests the matcher
           # sends it, and whether Vercel's matcher decodes %-escapes or folds

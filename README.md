@@ -66,10 +66,26 @@ create directories. To add a file to a new folder, use **Add file → Create new
 file** and type the path with a slash (`api/example.mjs`) — that creates the
 folder — then upload the rest to `/upload/main/<folder>`.
 
-**The copy on GitHub.** GitHub Pages is on for this repository, so GitHub also
-publishes every push at github.io, with no sign-in in front of anything.
-`_config.yml` leaves every file out of that copy, so it is empty. Keep the file
-for as long as Pages is on. Vercel takes no notice of it.
+**The copy on GitHub.** GitHub Pages is switched on for this repository. While the
+project is public, GitHub also publishes every push at github.io, with no sign-in in
+front of anything. `_config.yml` leaves every file out of that copy, so it is empty.
+Keep the file, private or not: it is what makes the project safe to open up again.
+Vercel takes no notice of it.
+
+**If the project is private.** Two things then matter on the free plans.
+
+- *Whose name a commit is in.* Vercel puts a private project's commit live only if its
+  author is the GitHub account connected to the owner's Vercel account (Account
+  settings, Authentication). So every commit is in Aiden McCann's name, and its message
+  says where Claude wrote it. It says so in a sentence, not in a `Co-Authored-By` line:
+  Vercel does not count Claude as a second person, but people have reported that the
+  line can stop a commit. One that Vercel refuses leaves the live site as it was.
+- *How long the checks take.* GitHub gives the owner of private projects $12 of computer
+  time a month, which is 2,000 minutes of these checks. Once it is used up nothing runs
+  until the next month, unless a card is on the account, and that includes putting a new
+  version of the AI Notes server on AWS. So a push runs the checks for what it changed,
+  and everything runs once a week. `tests/changed.mjs` decides, and a new test or a new
+  tool has to be added to its list.
 
 **Ordering matters.** `vercel.json` declares a `functions` block naming specific
 files. Vercel fails the build when a `functions` pattern matches nothing, so
@@ -169,9 +185,11 @@ looks fine and the damage appears later on someone else's device.
    every box on the page follows. Give any new page that takes patient details the
    same tag, and add it to the list in check 7.
 
-CI runs the same script on every push, plus a git-history cache comparison. A
-daily canary job hits production and asserts the five public tools return 200 and
-`/ai-notes/` returns 401.
+CI runs the same script on every push, plus a git-history cache comparison and the
+tests for whatever changed (`node tests/changed.mjs BEFORE` says which those are).
+Every test runs on a Sunday, or when **Site check** is run by hand with "Run every
+check" ticked. A daily canary job hits production and asserts that the public pages
+return 200 and that AI Notes, the implant tool and the audit return 401.
 
 ---
 
@@ -410,9 +428,9 @@ server is given its own by AWS (`aws/README.md`). `SPEECHMATICS_API_KEY`,
 `DATA_RESIDENCY` are not used here any more, and should be deleted if they are still in
 Vercel.
 
-`.env.example` lists these with no values. **This repo is public**, so never put
-a real `.env` in an upload folder — `.gitignore` protects `git add`, not the web
-uploader.
+`.env.example` lists these with no values. Never put a real `.env` in an upload
+folder, whether the project is public or private: `.gitignore` protects `git add`, not
+the web uploader, and what has once been uploaded stays in the history.
 
 ### Changing the AI model
 

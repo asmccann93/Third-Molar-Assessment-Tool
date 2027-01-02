@@ -359,7 +359,7 @@ section('The set-up file and what is sent to AWS');
 
 section('How GitHub puts it there');
 {
-  // This project is public, and so are the logs of what GitHub does for it.
+  // Whoever can see this project can see the logs of what GitHub does for it.
   const w = text('.github/workflows/aws.yml').replace(/^\s*#.*$/gm, '');
   const uses = w.match(/aws lambda [\s\S]*?(?=\n\s*\n|\n {6}- name)/g) || [];
   ok('AWS answers with every setting the function has, the Speechmatics key among them, and only the code\'s fingerprint is shown',
