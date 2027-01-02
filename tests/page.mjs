@@ -6334,6 +6334,35 @@ async function testTodo() {
 
 async function testDraftChecklistNotice() {
   section('An unreviewed checklist says so');
+  {
+    // With nothing missing the page used to be silent, which reads as an all-clear.
+    let note = { notSaid: [], checklistDraft: true };
+    const ctx = await boot({ onFetch: async (e) => {
+      if (e.url.includes('/api/transcribe')) return json200({ status: 'done', turns: longTurns() });
+      if (e.url.includes('/api/extract')) return json200({ status: 'done', note: note27(note) });
+    } });
+    const { doc } = ctx;
+    const hidden = (id) => $(doc, id).classList.contains('hidden');
+    await toDraft(ctx);
+    ok('with nothing missing from it, it still says that it has not been reviewed', !hidden('notsaid') && !hidden('notsaid-none') && /not been reviewed yet/.test($(doc, 'notsaid-none').textContent) &&
+      $(doc, 'notsaid-title').textContent === 'Nothing missing from the checklist' && hidden('notsaid-draft') && hidden('notsaid-said') && hidden('notrec'), $(doc, 'notsaid-title').textContent);
+    click($(doc, 'clear')); await tick(20);
+    ok('and Clear takes that away', hidden('notsaid') && hidden('notsaid-none'));
+    note = { notSaid: [], checklistDraft: false };
+    await toDraft(ctx);
+    ok('a reviewed one with nothing missing says nothing', hidden('notsaid') && hidden('notsaid-none'));
+    click($(doc, 'clear')); await tick(20);
+    note = { notSaid: ['Not recorded: recall interval.'], checklistDraft: true };
+    await toDraft(ctx);
+    for (let i = 0; i < 30 && hidden('notsaid'); i++) await tick(100);
+    ok('with something missing it is the other notice that shows', hidden('notsaid-none') && !hidden('notsaid-draft'));
+    const li = [...$(doc, 'notrec-list').children][0];
+    click(li.querySelector('.cover-btn'));
+    const f = [...$(doc, 'notrec-list').children][0].querySelector('.cover-form');
+    f.querySelector('input').value = 'Recall card';
+    click(f.querySelector('.add')); await tick(10);
+    ok('and with all of it marked as covered the box goes, as it always did', hidden('notsaid') && hidden('notsaid-none'));
+  }
   let draft = true;
   const ctx = await boot({
     onFetch: async (e) => {

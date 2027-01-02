@@ -1234,6 +1234,10 @@ label.pmpr input { margin-top: 4px; }
         This checklist is a first draft that has not been reviewed yet. If an item does not fit this
         appointment, leave it: nothing on this list goes into the note unless you put it there.
       </p>
+      <p class="lead hidden" id="notsaid-none">
+        Everything on the checklist for this type of appointment was found. But the list is a first draft
+        that has not been reviewed yet, so it may not look for everything you would expect.
+      </p>
       <div id="notsaid-said">
         <p class="lead">
           These are things the checklist for this procedure looked for and did not find in the recording.
@@ -1524,7 +1528,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2027-01-02.3';
+  var BUILD = '2027-01-02.4';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -6746,7 +6750,18 @@ label.pmpr input { margin-top: 4px; }
     $('notrec-list').textContent = '';
     // Shown with the list, under it, whenever the checklist is an unreviewed draft.
     $('notsaid-draft').classList.toggle('hidden', !(note && note.checklistDraft));
-    if (!items.length) { box.classList.add('hidden'); return; }
+    // Nothing missing from a list that nobody has been through is not an all-clear, and until
+    // 2 January 2027 the page said nothing at all then. Ones he has marked as covered are his.
+    var none = !items.length && !!(note && note.checklistDraft) && !(Array.isArray(note.notSaid) && note.notSaid.length);
+    $('notsaid-none').classList.toggle('hidden', !none);
+    if (!items.length) {
+      box.classList.toggle('hidden', !none);
+      $('notsaid-draft').classList.add('hidden');
+      $('notsaid-said').classList.add('hidden');
+      $('notrec').classList.add('hidden');
+      $('notsaid-title').textContent = 'Nothing missing from the checklist';
+      return;
+    }
     box.classList.remove('hidden');
     var isRec = function (t) { return /^Not recorded\b/.test(t); };
     var said = items.filter(function (t) { return !isRec(t); });
@@ -9916,6 +9931,7 @@ label.pmpr input { margin-top: 4px; }
     $('notsaid-list').textContent = '';
     $('notsaid').classList.add('hidden');
     $('notsaid-draft').classList.add('hidden');
+    $('notsaid-none').classList.add('hidden');
     $('notrec-list').textContent = '';
     $('todo-list').textContent = '';
     $('todo').classList.add('hidden');
