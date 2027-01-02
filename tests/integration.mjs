@@ -5084,7 +5084,8 @@ async function testNothingLostOrAdded() {
   ok('and no instruction asks for FDI numbers any more', every.every(([, s]) => !/\bFDI\b/.test(s)), every.filter(([, s]) => /\bFDI\b/.test(s)).map(([n]) => n).join(', '));
   inAll('and the gap rule says the same', /never identified\. WHICH TOOTH says what counts/);
   inAll('a finding told to the patient is written once', /What is written here is not written again in proposed\..*it is in examination or radiographicFindings, and is not said again here/);
-  inAll('and so is what makes this patient different', /"patientFactors": what this patient, or somebody with them, said about themselves that changes the advice.*Here and nowhere else.*What the clinician said about patients in general is not one, and most have none: null/);
+  inAll('and so is what makes this patient different', /"patientFactors": what this patient, or somebody with them, said about themselves that changes the advice.*Here and nowhere else.*What the clinician said about patients in general is not one, and nor is anything you can only guess from a question.*Most patients have none: null/);
+  inAll('a tooth nobody named is called by its jaw and its side, in the text too', /Nor does "the upper left one": write it as "the upper left tooth", in the text too, and never as a wisdom tooth/);
   inAll('and a spoken instruction counts as much as a leaflet', /An instruction that was spoken counts exactly as much as a leaflet that was handed over/);
   inAll('and when to come back, and the clinician\'s own warning when the nurse gave the rest',
     /when to come back, ring, or go to hospital, and what for: informationGiven.*Instructions and warnings the CLINICIAN gave go there too, whoever gives the rest/);
@@ -5128,7 +5129,7 @@ async function testNothingLostOrAdded() {
   ok('the examples of a word that says too much are not from the test conversations',
     ['the nerve in that tooth has died', "it's been bothering me", "i'll get you seen quickly", 'apical periodontitis', "it doesn't hurt", "the gum's a bit angry",
       "i'll write to your doctor", 'nitrous oxide, breathed through a small mask', 'a good candidate for this', 'this should be an easy one', "there isn't much bone", 'upper right wisdom', 'upper wisdom teeth',
-      'lower left 7', 'upper left first molar', "the one that's been playing up", 'a back one on the left', 'they are a singer', 'lower left 35', 'a new crown', 'zirconia'].every((x) =>
+      'lower left 7', 'upper left first molar', "the one that's been playing up", 'a back one on the left', 'they are a singer', 'can i still swim', 'the upper left one', 'lower left 35', 'a new crown', 'zirconia'].every((x) =>
       every[0][1].toLowerCase().replace(/\s+/g, ' ').includes(x) && !said.includes(x)));
 
   /* ---- the number of a tooth is worked out by rule ---- */
@@ -5148,14 +5149,22 @@ async function testNothingLostOrAdded() {
   ok('a BPE score being called is not a tooth', T.teethIn('Upper right, two. Upper anterior, one. Lower left, four.').length === 0);
   ok('a number said as a number is found however it is said', ['the 38', 'three eight', 'thirty eight', 'thirty-eight'].every((w) => T.numberSaid('38', w)) && T.numberSaid('11', 'eleven') && T.numberSaid('18', 'one eight') && !T.numberSaid('37', 'thirty eight') && !T.numberSaid('28', 'twenty six'));
   const talk = ["So you've been referred over for the two lower wisdom teeth.", 'I had a bad time as a child.'];
-  const line = (teeth, turns, written = [], rows = []) => { const n = { teeth: [...teeth], planItems: rows, diagnoses: [] }; return [T.takeOutUnsaidTeeth(n, written, turns), n.teeth.join(), rows.map((r) => r.tooth).join()]; };
+  const line = (teeth, turns, text = '', rows = []) => { const n = { teeth: [...teeth], planItems: rows, diagnoses: [], proposed: text }; return [T.takeOutUnsaidTeeth(n, ['proposed', 'risks'], turns), n.teeth.join(), rows.map((r) => r.tooth).join(), n.proposed]; };
   ok('a number that the recording does not support is taken out of the list, and the dentist is told, with what was said',
-    JSON.stringify(line(['37', '47'], talk)) === JSON.stringify(['Check the tooth: 37 and 47 could not be found in the recording, so they have been left out. Add the tooth yourself if you know it. What was said: \u201clower wisdom teeth\u201d (38 and 48).', '', '']), JSON.stringify(line(['37', '47'], talk)));
+    JSON.stringify(line(['37', '47'], talk).slice(0, 3)) === JSON.stringify(['Check the tooth: 37 and 47 could not be found in the recording, so they have been left out. Add the tooth yourself if you know it. What was said: \u201clower wisdom teeth\u201d (38 and 48).', '', '']), JSON.stringify(line(['37', '47'], talk)));
   ok('and one that it does support stays, with nothing said', line(['38', '48'], talk)[0] === null && line(['38', '48'], talk)[1] === '38,48' && line(['12'], ['Upper right, two.'])[0] === null && line([], talk)[0] === null);
-  ok('a row keeps the tooth that was said and loses the one that was not', JSON.stringify(line([], talk, [], [{ tooth: '38, 47' }, { tooth: '36' }, { tooth: 'tongue, left side' }]).slice(2)) === '["38,,tongue, left side"]', JSON.stringify(line([], talk, [], [{ tooth: '38, 47' }, { tooth: '36' }, { tooth: 'tongue, left side' }])));
-  ok('a number in the wording is pointed at and not changed', line([], talk, ['37'])[0] === 'Check the tooth: 37 could not be found in the recording. 37 is still in the wording below. What was said: \u201clower wisdom teeth\u201d (38 and 48).', line([], talk, ['37'])[0]);
+  ok('a row keeps the tooth that was said and loses the one that was not', line([], talk, '', [{ tooth: '38, 47' }, { tooth: '36' }, { tooth: 'tongue, left side' }])[2] === '38,,tongue, left side', JSON.stringify(line([], talk, '', [{ tooth: '38, 47' }, { tooth: '36' }, { tooth: 'tongue, left side' }])));
+  ok('a number in the wording is pointed at and not changed', line([], talk, 'Removal of 37.')[0] === 'Check the tooth: 37 could not be found in the recording. 37 is still in the wording below. What was said: \u201clower wisdom teeth\u201d (38 and 48).' && line([], talk, 'Removal of 37.')[3] === 'Removal of 37.', line([], talk, 'Removal of 37.')[0]);
   // 2 January 2027, on the real model: "the lower right one" came back as 48.
-  ok('\u201cthe lower right one\u201d gives a draft no wisdom tooth', line(['48'], ['You were having the lower right one today, weren\'t you?'])[1] === '');
+  const ONE = ['You were having the lower right one today, weren\'t you?', 'On the x-ray it looks straightforward.'];
+  const made = line(['48'], ONE, 'Extraction of the lower right wisdom tooth. Lower right wisdom tooth is mobile.', [{ tooth: '48', treatment: 'Extraction of lower right wisdom tooth' }]);
+  ok('\u201cthe lower right one\u201d gives a draft no wisdom tooth: not in the list, not in a row, and not in the wording', made[1] === '' && made[2] === '' && made[3] === 'Extraction of the lower right tooth. Lower right tooth is mobile.' &&
+    made[0] === 'Check the tooth: 48 could not be found in the recording, so it has been left out. Add the tooth yourself if you know it.', JSON.stringify(made));
+  ok('where that kind of tooth was said, and not which, the wording stays and is pointed at', line(['48'], ['It is one of your wisdom teeth.'], 'Removal of the lower right wisdom tooth.').slice(0, 2).join('|') ===
+    'Check the tooth: 48 could not be found in the recording, so it has been left out. Add the tooth yourself if you know it. 48 is still in the wording below.|', JSON.stringify(line(['48'], ['It is one of your wisdom teeth.'], 'Removal of the lower right wisdom tooth.')));
+  ok('words said apart in one breath are put together, and asked about', JSON.stringify(line(['38'], ['It is the wisdom tooth, the one at the bottom, over on the left.']).slice(0, 2)) === JSON.stringify(['Check the tooth: 38 was put together from words said apart.', '38']) &&
+    line(['38'], ['The wisdom tooth at the bottom, on the left or the right?'])[1] === '' && line(['38'], ['That wisdom tooth at the bottom.', 'On the left.'])[1] === '', JSON.stringify(line(['38'], ['It is the wisdom tooth, the one at the bottom, over on the left.'])));
+  ok('a time is not taken for a tooth, nor the wrong side for the right one', line(['46'], ONE, 'Lower right 6 weeks ago; lower left wisdom tooth out.')[3] === 'Lower right 6 weeks ago; lower left tooth out.', line(['46'], ONE, 'Lower right 6 weeks ago; lower left wisdom tooth out.')[3]);
   ok('and a 1 that rests on \u201cthe upper right one\u201d stays, and is asked about', JSON.stringify(line(['11'], ['The upper right one has caries.']).slice(0, 2)) === JSON.stringify(['Check the tooth: 11 rests on \u201cupper right one\u201d, which can also mean just \u201cthat one\u201d.', '11']), JSON.stringify(line(['11'], ['The upper right one has caries.'])));
   ok('no name is read across two people', T.teethNotSaid(['38'], ['On the lower left', 'eight weeks ago, wisdom tooth']).missing.length === 1);
 
@@ -5259,6 +5268,7 @@ async function testSecondLook() {
 
   const turnedDown = {
     'a figure nobody said': [{ line: good[3].line, box: 'costs', text: '\u00a3450.' }],
+    'a dose nobody said': [{ line: good[0].line, box: 'proposed', text: 'Midazolam 5 mg through a cannula in the hand.' }],
     'a drug nobody said': [{ line: good[0].line, box: 'proposed', text: 'Cannula in the hand, with fentanyl, propofol and oxygen.' }],
     'a \u201cno\u201d that nobody said': [{ line: good[3].line, box: 'costs', text: 'Not \u00a3410.' }],
     'a line that was not in the list': [{ line: 99, box: 'costs', text: '\u00a3410.' }, { line: 0, box: 'costs', text: '\u00a3410.' }, { box: 'costs', text: '\u00a3410.' }],
@@ -5317,6 +5327,12 @@ async function testSecondLook() {
   const tidy = (o) => W.withoutRepeats({ sources: {}, ...o });
   ok('an x-ray finding written under \u201cproposed\u201d as well is there once', tidy({ proposed: 'Removal of the upper tooth. Roots noted on x-ray to be close to the sinus floor.', radiographicFindings: 'Roots of the upper tooth close to the sinus floor.' }).proposed === 'Removal of the upper tooth.');
   ok('so is half a sentence', tidy({ reasonForAttendance: 'Patient cannot manage treatment awake after a bad fall; here to talk about sedation.', patientFactors: 'Cannot manage treatment awake after a bad fall.' }).reasonForAttendance === 'Here to talk about sedation.', tidy({ reasonForAttendance: 'Patient cannot manage treatment awake after a bad fall; here to talk about sedation.', patientFactors: 'Cannot manage treatment awake after a bad fall.' }).reasonForAttendance);
+  // As the model wrote them on 2 January 2027, and as this first left them.
+  ok('what is left begins with a capital and ends with a full stop', tidy({ reasonForAttendance: 'Referred about two front teeth. Patient unable to tolerate dental treatment awake after a bad fall; main concern was being sedated for it.', patientFactors: 'Patient reports being unable to tolerate dental treatment awake after a bad fall.' }).reasonForAttendance === 'Referred about two front teeth. Main concern was being sedated for it.' &&
+    tidy({ reasonForAttendance: 'Here about sedation; cannot manage treatment awake after a bad fall. Referred by own dentist.', patientFactors: 'Cannot manage treatment awake after a bad fall.' }).reasonForAttendance === 'Here about sedation. Referred by own dentist.',
+    JSON.stringify(tidy({ reasonForAttendance: 'Here about sedation; cannot manage treatment awake after a bad fall. Referred by own dentist.', patientFactors: 'Cannot manage treatment awake after a bad fall.' }).reasonForAttendance));
+  ok('a comment round a fact does not make it a new one, nor does another form of the word', tidy({ proposed: 'Removal. The roots are sitting close to the sinus floor, which is the main risk factor discussed.', radiographicFindings: 'Roots sitting close to the sinus floor.' }).proposed === 'Removal.' &&
+    tidy({ reasonForAttendance: 'Sore tooth. Plays the trumpet at a professional level.', patientFactors: 'Professional trumpeter, plays every night.' }).reasonForAttendance === 'Sore tooth.');
   const KEEP = { 'one word more than its double': [{ proposed: 'Removal. Roots curved and close to the sinus floor.' }, { radiographicFindings: 'Roots close to the sinus floor.' }], 'a different figure': [{ proposed: 'Removal. Pocket of 7 mm at the back.' }, { examination: 'Pocket of 4 mm at the back.' }],
     'the opposite': [{ proposed: 'Removal. No swelling or pus seen today.' }, { examination: 'Swelling and pus seen.' }], 'the only sentence in its box': [{ reasonForAttendance: 'Swelling of the left cheek.' }, { examination: 'Swelling of the left cheek.' }],
     'a list': [{ proposed: '1. Roots close to the sinus floor.\n2. Removal.' }, { radiographicFindings: 'Roots close to the sinus floor.' }], 'two words': [{ decision: 'Accepted. Sent today.' }, { nextStep: 'Letter sent today.' }] };
@@ -5325,6 +5341,12 @@ async function testSecondLook() {
   ok('its source goes with it', W.withoutRepeats({ proposed: 'Removal of the upper tooth. Roots close to the sinus floor.', radiographicFindings: 'Roots close to the sinus floor.', sources: { proposed: [{ start: 'Removal of the upper tooth.', quotes: [] }, { start: 'Roots close to the sinus floor.', quotes: [] }] } }).sources.proposed.length === 1);
 
   /* ---- lines worth reading ---- */
+  ok('the server uses both rules', await (async () => {
+    const n = (await go([], { draft: { ...DRAFT, proposed: 'Removal of the lower left wisdom tooth under sedation. Roots curved round the nerve.', radiographicFindings: 'Roots curved round the nerve.', gaps: [{ field: 'recording', text: 'No dictation recorded; examination not captured.' }, { field: 'photograph', text: 'No photograph taken.' }, { field: 'medicalHistory', text: 'No medical history.' }] } })).note;
+    return n.proposed === 'Removal of the lower left wisdom tooth under sedation.' && !n.gaps.some((g) => /dictation|photograph/.test(g)) && n.gaps.includes('No medical history.');
+  })());
+  ok('a tooth worked out from \u201cboth\u201d is not missing', W.tidyGaps(["Teeth identified as 'both lower wisdom teeth': left and right inferred from 'both'."], { teeth: ['38', '48'] }).length === 0 && W.tidyGaps(["Teeth identified as 'both lower wisdom teeth': left and right inferred."], { teeth: ['38'] }).length === 1 && W.tidyGaps(['Lower left six and lower right six both said; which was treated is not clear.'], { teeth: ['36', '46'] }).length === 1);
+  ok('that treatment was not said to be done is worth knowing, whatever else the line says', W.tidyGaps(['Treatment (drainage) not recorded as completed; no dictation present.']).length === 1 && W.tidyGaps(['Findings came only from what the patient was told; no dictation.']).length === 0);
   const G = ['No dictation recorded; examination not captured.', 'Recording paused or ended before any examination.', 'No alternatives discussed.', 'Recording begins after the extraction; consent discussion not captured.', 'Consent discussion not captured: recording begins after the extraction.', 'No alternatives to drainage discussed.'];
   ok('a gap about a dictation or a pause that never was goes, and so does one that another already says', JSON.stringify(W.tidyGaps(G)) === JSON.stringify([G[2], G[3], G[5]]), JSON.stringify(W.tidyGaps(G)));
   ok('but not where there was one', W.tidyGaps(G, { dictated: true, paused: true }).includes(G[0]) && W.tidyGaps(G, { dictated: true, paused: true }).includes(G[1]));

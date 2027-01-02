@@ -412,7 +412,7 @@ export default async function handler(req, res) {
     // What the draft left out, asked about once and added (_second.mjs, 2 January 2027).
     // Not where a dictation could not be placed: nothing then says which side of it a
     // line was on. Whatever goes wrong here costs the note nothing.
-    const again = { lines: 0, added: [], refused: [], ms: 0, inputTokens: 0, outputTokens: 0 };
+    const again = { lines: 0, added: [], refused: [], problem: null, ms: 0, inputTokens: 0, outputTokens: 0 };
     if (!dictationRequested || dictationLocated) {
       const from = Date.now();
       try {
@@ -446,18 +446,18 @@ export default async function handler(req, res) {
         }
       } catch (e) {
         // The first draft stands. Never the payload in a log: R11.
-        console.warn('extract: second look not used:', String((e && e.message) || e).slice(0, 120));
+        again.problem = String((e && e.message) || e).slice(0, 120);
+        console.warn('extract: second look not used:', again.problem);
       }
       again.ms = Date.now() - from;
     }
     withoutRepeats(note);
-    note.gaps = tidyGaps(note.gaps, { dictated: dictationRequested, paused: pauses.length > 0 });
+    note.gaps = tidyGaps(note.gaps, { dictated: dictationRequested, paused: pauses.length > 0, teeth: note.teeth });
 
-    // A number for a tooth that nothing in the recording supports (1 January 2027). The
-    // lists, and the places in the text where a number can only be a tooth.
+    // A tooth that nothing in the recording names (1 January 2027): out of the lists and
+    // the rows, out of the wording where it can be, and the dentist is told.
     {
-      const inText = (v) => [...String(v || '').matchAll(/\b(?:tooth|teeth|XLA|RCT|(?:extraction|removal|extract|remove)(?: of)?|(?:filling|crown|composite|amalgam|root canal(?: treatment)?) (?:to|on|in|of))\s+([1-8][1-8])\b/gi)].map((m) => m[1]);
-      const warning = takeOutUnsaidTeeth(note, [...FIELDS, ...DICTATED_FIELDS].flatMap(([k]) => inText(note[k])),
+      const warning = takeOutUnsaidTeeth(note, [...FIELDS, ...DICTATED_FIELDS].map(([k]) => k),
         rawParts.flatMap((p) => p.turns.map((t) => String((t && t.text) || ''))));
       if (warning) note.gaps.unshift(warning);
     }
@@ -697,7 +697,7 @@ export default async function handler(req, res) {
         inputTokens: (Number(used.input_tokens) || 0) + again.inputTokens,
         outputTokens: (Number(used.output_tokens) || 0) + again.outputTokens,
         // What was added and what was turned down, in full: these conversations are made up.
-        again: { lines: again.lines, added: again.added, refused: again.refused, ms: again.ms }
+        again: { lines: again.lines, added: again.added, refused: again.refused, problem: again.problem, ms: again.ms }
       } });
     }
     return res.status(200).json({ status: 'done', note });

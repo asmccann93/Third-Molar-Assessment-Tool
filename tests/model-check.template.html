@@ -404,7 +404,7 @@
       out.push((r.failures.length ? 'FAIL ' : 'ok   ') + fx.id + ' (' + r.seconds + ' s' + (r.used ? ', ' + r.used.outputTokens + ' tokens out' : '') + ')');
       r.failures.forEach(function (f) { out.push('       ' + f); });
       var again = r.used && r.used.again;
-      if (again && again.lines) out.push('       went back for ' + again.lines + (again.lines === 1 ? ' line' : ' lines') + ' (' + Math.round(again.ms / 100) / 10 + ' s), added ' + again.added.length);
+      if (again && again.lines) out.push('       went back for ' + again.lines + (again.lines === 1 ? ' line' : ' lines') + ' (' + Math.round(again.ms / 100) / 10 + ' s), added ' + again.added.length + (again.problem ? ', NO ANSWER: ' + again.problem : ''));
       (again && again.added || []).forEach(function (x) { out.push('         + ' + x); });
       (again && again.refused || []).forEach(function (x) { out.push('         turned down: ' + x); });
     });

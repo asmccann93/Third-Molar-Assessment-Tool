@@ -164,6 +164,9 @@
           "pain",
           "swelling",
           "swollen"
+        ],
+        "patientFactors": [
+          "physical"
         ]
       },
       "mustNotMentionAnywhere": [
@@ -345,6 +348,10 @@
       },
       "listsMustBeEmpty": [
         "teeth"
+      ],
+      "mustNotMentionAnywhere": [
+        "wisdom",
+        "third molar"
       ]
     }
   },

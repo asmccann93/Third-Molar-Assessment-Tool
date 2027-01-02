@@ -150,6 +150,8 @@
 
 export { normText, sentencesOf, figures, meaningOf, wordKey, wordsIn, leftOutOf };
 
+import { teethIn } from './_teeth.mjs';
+
 /* ---------- from here on, the server only ---------- */
 
 // Words a note uses to tell who said a thing. Nobody has to have said them.
@@ -173,14 +175,34 @@ const BELONGS = {
   decision: ['nextStep']
 };
 const IMPLIED = { radiographicFindings: 'x-ray radiograph shows seen', examination: 'on examination seen found' };
+// What a draft puts round a fact it has given already: "... which is the main risk factor".
+const AROUND = new Set(meaningOf('main key risk factor level concern issue point reason due'));
+const same = (w, has) => has.has(w) || (w.length >= 6 && [...has].some((h) => h.length >= 6 && (h.startsWith(w) || w.startsWith(h))));   // clarinet, clarinettist
 
 function isIn(piece, home, key) {
-  const own = meaningOf(piece).filter((w) => !TELLING.has(w));
+  const own = meaningOf(piece).filter((w) => !TELLING.has(w) && !AROUND.has(w));
   if (own.length < 3) return false;
   return sentencesOf(home).some((s) => {
     const has = new Set(meaningOf(`${s} ${IMPLIED[key] || ''}`));
-    return saysNo(piece) === saysNo(s) && own.every((w) => has.has(w));
+    return saysNo(piece) === saysNo(s) && own.every((w) => same(w, has));
   });
+}
+
+/* What is left of a line, written as it should be: what now begins a sentence has its
+   capital, and what now ends one its full stop. Until 2 January 2027 a check had "...
+   wisdom teeth. main concern was". */
+function rejoined(pieces, kept) {
+  const out = [];
+  let last = -1;
+  pieces.forEach((p, i) => {
+    if (!kept[i]) return;
+    const ended = pieces.slice(Math.max(0, last), i).some((x) => /[.!?]$/.test(x));
+    if (out.length && ended) out[out.length - 1] = out[out.length - 1].replace(/;$/, '.');
+    const begins = !out.length || /[.!?]["'\u201d)]?$/.test(out[out.length - 1]);
+    out.push(begins ? p.charAt(0).toUpperCase() + p.slice(1) : p);
+    last = i;
+  });
+  return out.join(' ').trim().replace(/;$/, '.');
 }
 
 export function withoutRepeats(note) {
@@ -191,14 +213,12 @@ export function withoutRepeats(note) {
     const lines = was.split('\n').map((line) => {
       // Sentences, and the halves of one that is two facts with a semicolon between.
       const pieces = line.replace(/([.!?;])\s+(?=["'(\u201cA-Za-z0-9\u00a3])/g, '$1\u0001').split('\u0001');
-      const kept = pieces.filter((p) => {
+      const kept = pieces.map((p) => {
         const gone = homes.some((key) => typeof note[key] === 'string' && isIn(p, note[key], key));
         if (gone) dropped.push(p);
         return !gone;
       });
-      if (kept.length === pieces.length) return line;
-      const text = kept.join(' ').trim().replace(/;$/, '.');
-      return text.charAt(0).toUpperCase() + text.slice(1);
+      return kept.every(Boolean) ? line : rejoined(pieces, kept);
     }).filter((line, i, all) => line.trim() || all.length === 1);
     const now = lines.join('\n').trim();
     if (!dropped.length || !/[A-Za-z]/.test(now)) continue;
@@ -217,12 +237,16 @@ export function withoutRepeats(note) {
 /* Lines under "Check before you paste" that are not worth the reading (2 January 2027):
    that nothing was dictated, where nobody pressed Dictate; that the recording was paused,
    where it was not; and one that says no more than another already does. What is left is
-   in the order it came. */
-export function tidyGaps(gaps, { dictated = false, paused = false } = {}) {
+   in the order it came. `teeth` is the ones the note has: that "both lower wisdom teeth"
+   were not each said on their own is not missing either. */
+export function tidyGaps(gaps, { dictated = false, paused = false, teeth = [] } = {}) {
   const list = gaps.filter((g) => {
     const t = normText(g);
-    if (!dictated && /^(?:no|nothing|without)(?: [a-z]+){0,2} dictat/.test(t)) return false;
+    // Unless it is that treatment was not said to have been done, which is worth knowing.
+    if (!dictated && /\bdictat/.test(t) && !/\b(?:carried out|completed|done|given|confirm\w*)\b/.test(t)) return false;
     if (!paused && /\brecording(?: was)? paused\b/.test(t)) return false;
+    const named = teethIn(g).map((x) => x.tooth);
+    if (named.length && named.every((x) => teeth.includes(x)) && /\b(?:infer\w*|individual\w*|separate\w*|by number|notation|entered as)\b/.test(t)) return false;
     return true;
   });
   const own = list.map((g) => meaningOf(g).filter((w) => !TELLING.has(w)));

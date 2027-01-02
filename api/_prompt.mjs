@@ -537,7 +537,8 @@ and the tooth reaches this note through a spoken conversation and a transcript.
   wisdom teeth" is two entries: "upper right wisdom tooth", "upper left wisdom
   tooth".
 - "The one that's been playing up" and "a back one on the left" do not identify a
-  tooth.
+  tooth. Nor does "the upper left one": write it as "the upper left tooth", in the
+  text too, and never as a wisdom tooth, a molar or any other kind that nobody said.
 - Teeth mentioned only in passing — a history of extractions, a tooth the
   patient asked about but which is not being treated — do NOT belong here.
 - Never infer a tooth from the consult type. A third molar consultation does not
@@ -1112,7 +1113,9 @@ Write each fact once, in the field whose definition fits it best, and nowhere el
   themselves that changes the advice: their work, what they do, their
   circumstances, what they are afraid of. Here and nowhere else. Beside their
   question, a word is enough ("asked because they are a singer"). What the
-  clinician said about patients in general is not one, and most have none: null.
+  clinician said about patients in general is not one, and nor is anything you can
+  only guess from a question: "Can I still swim?" does not say that they swim. Most
+  patients have none: null.
 - "patientQuestions": the patient's question in their words and the answer given.
   Where the answer named a risk that is in risks, do not give the full explanation
   in both: its detail belongs in risks, and the answer here can be short.
@@ -2188,6 +2191,8 @@ export function parseNote(raw, consultTypeKey) {
     const field = String(g.field || ''), text = g.text.trim();
     if (/\b(?:recordings?|paus(?:e|es|ed|ing)|dictat\w*|transcri\w*|microphone)\b/i.test(text)) { named.add(field); return text; }
     if (NEVER_A_GAP.has(field)) return null;
+    // "No photograph taken", under no field there is: the checklist's business.
+    if (field !== 'teeth' && field !== 'recording' && !FIELDS.some(([k]) => k === field)) return null;
     if (FIELDS.some(([k]) => k === field) && !blank(parsed[field])) return null;
     if (field === 'teeth' && teethIn(text).length) return null;         // "...for the lower left wisdom tooth"
     named.add(field);

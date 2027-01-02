@@ -107,45 +107,85 @@ export function numberSaid(tooth, words) {
   return q === 1 ? t.includes(` ${TEENS[n]} `) : t.includes(` ${TENS[q]} ${ONES[n]} `);
 }
 
+// Was this kind of tooth said at all, whichever one it was? "Wisdom tooth", "an eight".
+const KIND = [null].concat([1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+  const names = NAMES.filter(([, d]) => d === n).map(([w]) => w);
+  return new RegExp(` (?:${[...names, `(?:${ONES[n]}|${n})(?:s|es)?\\b${COUNTED}`].join('|')})(?= )`);
+}));
+const kindSaid = (n, words) => KIND[n].test(clean(words));
+
 /* Teeth in a draft that nothing in the recording names, and the ones it does name.
    `turns` is the speech, one string a turn, so that no name is read across two people.
 
-   "The upper right one" is how a dentist says tooth 11, and how anybody says "that
-   tooth": a 1 that rests on nothing else is `unsure`, and is the dentist's to settle. */
+   Some are `unsure`, and the dentist's to settle: "the upper right one" is how a dentist
+   says tooth 11 and how anybody says "that tooth", and "the wisdom tooth at the bottom,
+   over on the left" is 38 put together from separate words. */
 export function teethNotSaid(teeth, turns) {
   const said = [], any = new Set(), one = new Map();
   for (const words of turns) {
     for (const x of teethIn(words)) if (!said.some((y) => y.tooth === x.tooth)) said.push(x);
     for (const x of teethIn(words, true)) any.add(x.tooth);
     for (const m of clean(words).matchAll(new RegExp(` (?:${JAWS} ${SIDES}|${SIDES} ${JAWS})${SIDE_OF} (?:one|1)(?= )`, 'g'))) {
-      one.set(fdi(quad(m[1] || m[4], m[2] || m[3]), 1), m[0].trim());
+      one.set(fdi(quad(m[1] || m[4], m[2] || m[3]), 1), `rests on \u201c${m[0].trim()}\u201d, which can also mean just \u201cthat one\u201d`);
     }
   }
+  const apart = (t) => t[0] <= '4' && turns.some((w) => {
+    const c = clean(w), up = / (?:upper|top)(?= )/.test(c), low = / (?:lower|bottom)(?= )/.test(c), left = / left(?= )/.test(c), right = / right (?:hand|side)(?= )| (?:on|the|at the|your) right(?= )/.test(c);
+    return kindSaid(Number(t[1]), w) && (t[0] <= '2' ? up && !low : low && !up) && (t[0] === '2' || t[0] === '3' ? left && !right : right && !left);
+  });
   const missing = [...new Set(teeth)].filter((t) => IS_FDI.test(t) && !any.has(t) && !turns.some((w) => numberSaid(t, w)));
-  return { missing: missing.filter((t) => !one.has(t)), unsure: missing.filter((t) => one.has(t)).map((t) => ({ tooth: t, said: one.get(t) })), said };
+  const why = (t) => one.get(t) || (apart(t) ? 'was put together from words said apart' : null);
+  return { missing: missing.filter((t) => !why(t)), unsure: missing.filter(why).map((t) => ({ tooth: t, why: why(t) })), said };
 }
 
-/* Takes those teeth out of a note's list of teeth and out of its rows, and returns the
-   line the dentist reads about it, or null. Until 2 January 2027 it only warned: a check
-   came back with "the lower right one" as 48, the warning above it and the 48 still there
-   to be pasted. A number left out has to be typed in by somebody who knows. `written` is
-   the numbers in the wording of the draft, which is never changed, only pointed at. */
-export function takeOutUnsaidTeeth(note, written, turns) {
+/* Takes those teeth out of a note, and returns the line the dentist reads about it, or
+   null. Until 2 January 2027 it only warned. Then a check came back with "the lower right
+   one" as 48 in the list and as "lower right wisdom tooth" in the wording, and the warning
+   above them: both still there to be pasted. So the number goes from the list and the rows,
+   and where nobody said that kind of tooth at all, the wording goes back to what is known:
+   "the lower right tooth". Where they did, the wording stays and is pointed at. A tooth
+   left out has to be put in by somebody who knows.
+
+   `keys` are the boxes that are text. */
+export function takeOutUnsaidTeeth(note, keys, turns) {
   const inRow = (r) => String((r && r.tooth) || '').match(/\b[1-8][1-8]\b/g) || [];
   const rows = [...(note.diagnoses || []), ...(note.planItems || [])];
+  // Every place with words in it that could name a tooth, each read and written the same way.
+  const places = keys.filter((k) => typeof note[k] === 'string').map((k) => [note, k]);
+  for (const list of ['diagnoses', 'planItems', 'optionsOffered', 'actions']) {
+    for (const r of Array.isArray(note[list]) ? note[list] : []) {
+      for (const k of ['treatment', 'diagnosis', 'forWhat', 'option', 'notes', 'text']) if (r && typeof r[k] === 'string') places.push([r, k]);
+    }
+  }
+  // A number in the wording, only where it can be nothing but a tooth.
+  const numbers = (v) => [...v.matchAll(/\b(?:tooth|teeth|XLA|RCT|(?:extraction|removal|extract|remove)(?: of)?|(?:filling|crown|composite|amalgam|root canal(?: treatment)?) (?:to|on|in|of))\s+([1-8][1-8])\b/gi)].map((m) => m[1]);
+  const written = places.flatMap(([o, k]) => [...numbers(o[k]), ...teethIn(o[k]).map((x) => x.tooth)]);
   const { missing, unsure, said } = teethNotSaid([...(note.teeth || []), ...rows.flatMap(inRow), ...written], turns);
-  const which = unsure.map((u) => `Check the tooth: ${u.tooth} rests on \u201c${u.said}\u201d, which can also mean just \u201cthat one\u201d.`).join(' ');
+  const which = unsure.map((u) => `Check the tooth: ${u.tooth} ${u.why}.`).join(' ');
   if (!missing.length) return which || null;
+
   const gone = (t) => missing.includes(t);
-  const listed = (note.teeth || []).some(gone) || rows.some((r) => inRow(r).some(gone));
+  let left = (note.teeth || []).some(gone) || rows.some((r) => inRow(r).some(gone));
   note.teeth = (note.teeth || []).filter((t) => !gone(t));
   for (const r of rows) if (inRow(r).some(gone)) r.tooth = inRow(r).filter((t) => !gone(t)).join(', ') || null;
+  for (const t of missing) {
+    const n = Number(t[1]);
+    if (t[0] > '4' || turns.some((w) => kindSaid(n, w))) continue;
+    const names = [...NAMES.filter(([, d]) => d === n).map(([w]) => w), ONES[n], String(n)].join('|');
+    const jaw = t[0] <= '2' ? 'upper|top' : 'lower|bottom', side = t[0] === '2' || t[0] === '3' ? 'left' : 'right';
+    const name = new RegExp(`\\b((?:${jaw})[ -]${side}(?: hand)?(?: side)?)[ -](?:${names})\\b(?! ?(?:mm|weeks?|days?|months?|years?|hours?|visits?))`, 'gi');
+    for (const [o, k] of places) {
+      const now = o[k].replace(name, (m, where) => `${where} ${/teeth$|s$/i.test(m) ? 'teeth' : 'tooth'}`);
+      if (now !== o[k]) { o[k] = now; left = true; }
+    }
+  }
   const and = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0]);
   const heard = [];
   for (const x of said) { const h = heard.find((y) => y.said === x.said); if (h) h.teeth.push(x.tooth); else heard.push({ said: x.said, teeth: [x.tooth] }); }
-  const many = missing.length > 1, stays = missing.filter((t) => written.includes(t));
+  const many = missing.length > 1, still = new Set(places.flatMap(([o, k]) => [...numbers(o[k]), ...teethIn(o[k]).map((x) => x.tooth)]));
+  const stays = missing.filter((t) => still.has(t));
   return `Check the tooth: ${and(missing)} could not be found in the recording` +
-    (listed ? `, so ${many ? 'they have' : 'it has'} been left out. Add the tooth yourself if you know it.` : '.') +
+    (left ? `, so ${many ? 'they have' : 'it has'} been left out. Add the tooth yourself if you know it.` : '.') +
     (stays.length ? ` ${and(stays)} ${stays.length > 1 ? 'are' : 'is'} still in the wording below.` : '') +
     (heard.length ? ` What was said: ${heard.slice(0, 4).map((h) => `\u201c${h.said}\u201d (${and(h.teeth)})`).join('; ')}.` : '') +
     (which ? ` ${which}` : '');
