@@ -285,10 +285,10 @@ if (sitemap && sitemap.includes(GATED.dir)) {
   }
 }
 
-const PREVIEW = [{ name: "Implant", dir: "implant", href: "/implant/", gate: "IMPLANT_USERS" }];
+const AUTHORS_OWN = [{ name: "Implant", dir: "implant", href: "/implant/", gate: "IMPLANT_USERS" }];
 
 /* Gated tools whose purpose is to keep records in the browser (22 December
-   2026: the complication audit). Unlike AI Notes and the implant preview they
+   2026: the complication audit). Unlike AI Notes and the implant tool they
    DO use local storage, by design, so that rule does not apply; everything else
    about a gated page does. */
 const SIGNED_IN = [{ name: "Complication Audit", dir: "audit", href: "/audit/" }];
@@ -367,7 +367,7 @@ async function checkHubWorker() {
      deeper (a .png under it included, which the asset rule would otherwise
      take), and the whole of /api/. As a navigation and as a subresource. */
   const hands_off = [];
-  for (const gated of [GATED].concat(PREVIEW, SIGNED_IN)) {
+  for (const gated of [GATED].concat(AUTHORS_OWN, SIGNED_IN)) {
     const bare = gated.href.replace(/\/$/, "");
     hands_off.push(bare, gated.href, gated.href + "index.html", gated.href + "icon.png", bare + "?x=1");
   }
@@ -434,8 +434,8 @@ if (notFoundBar) checkBar("404.html", notFoundBar, null);
 
 /* --- 4b. the sign-in tools' cards on the hub, and AI Notes nowhere else ---------
    All three have a card in the hub's Sign-in required section, where every bar's
-   Sign-in tools link lands. A card is a promise about what the tool is: the preview
-   one must say so on its face.
+   Sign-in tools link lands. A card is a promise about what the tool is: the implant
+   one must say on its face whose patients it is for.
    AI Notes is for its owner's own use. On 31 December 2026 he asked for every mention
    of it to go, and the next day for its card to come back, so that he can see it and
    open it. So the card is there and nothing else is: not in the notice at the foot of
@@ -466,26 +466,27 @@ function hubCard(href) {
   }
 }
 
-/* --- 5. tools in preview ----------------------------------------------------
-   A tool being built lives at its final path but is not yet a member of TOOLS.
-   Since 20 September 2026 a preview tool IS linked from every switcher, at the
-   clinical lead's request, and since that evening it is also GATED: a valid
-   passcode plus a name on its own list. Listed but shut, in other words, which
-   is why the link is allowed to exist at all. Absent is fine. Present means:
-   noindex on, out of the sitemap, gated in middleware.js with its own list,
-   headers in vercel.json, NO offline cache, nothing stored, a complete bar of
-   its own, a link in every other bar, and a card on the hub carrying its tags.
-   At launch, move the entry into TOOLS and delete it from here. */
-for (const tool of PREVIEW) {
+/* --- 5. its author's own tools -----------------------------------------------
+   The implant tool was a preview until January 2027. Its author now uses it for
+   his own patients, and it is for nobody else: software that checks the size of
+   an implant is likely to be a medical device, and what lets one dentist make
+   and use his own is that it goes to no one else. So it stays GATED: signed in,
+   and a name on its own list. Absent is fine. Present means: noindex on, out of
+   the sitemap, gated in middleware.js with its own list, headers in vercel.json,
+   NO offline cache, nothing stored, a complete bar of its own, a card on the hub,
+   and the words that say whose patients it is for, on the page and on the card.
+   Opening it to other dentists is not a matter of moving the entry into TOOLS:
+   see implant/README.md. */
+for (const tool of AUTHORS_OWN) {
   const index = read(path.join(root, tool.dir, "index.html"));
   if (!index) { notes.push(`${tool.name}: not present in this tree, skipped`); continue; }
   // HTML comments removed first: a robots tag that has been commented out is not a robots tag.
   const live = index.replace(/<!--[\s\S]*?-->/g, "");
   if (!/<meta name="robots" content="noindex/.test(live)) {
-    problems.push(`${tool.name}: is in preview but has no noindex meta tag. It would be indexed before its content is reviewed.`);
+    problems.push(`${tool.name}: has no noindex meta tag. It is its author's own tool and is not offered to anyone.`);
   }
   if (sitemap && sitemap.includes(tool.href)) {
-    problems.push(`${tool.name}: is in preview but listed in sitemap.xml.`);
+    problems.push(`${tool.name}: is its author's own tool but listed in sitemap.xml.`);
   }
   /* Gated since 20 September 2026, so it is checked the way AI Notes is: it
      must keep NO offline copy. A cached page opens without the passcode on any
@@ -503,7 +504,7 @@ for (const tool of PREVIEW) {
   const mw = read(path.join(root, "middleware.js"));
   if (mw) {
     if (!mw.includes(`'${tool.href}:path*'`)) {
-      problems.push(`${tool.name}: middleware.js does not gate ${tool.href}. The preview would be open to anyone with the link.`);
+      problems.push(`${tool.name}: middleware.js does not gate ${tool.href}. It would be open to anyone with the link.`);
     }
     if (!mw.includes(tool.gate)) {
       problems.push(`${tool.name}: middleware.js no longer names ${tool.gate}, so nothing restricts which signed-in person may open it.`);
@@ -519,25 +520,29 @@ for (const tool of PREVIEW) {
     if (new RegExp(`\\b${api}\\b`).test(code)) problems.push(`${tool.name}: index.html references ${api}. It promises to store nothing.`);
   }
   checkBar(tool.name, navBar(index), SIGN_IN);
-  // The banner is what tells a colleague the figures are drafts. It is the
-  // whole reason the tool can be listed at all while it is in preview.
-  const banner = live.match(/<div class="preview"[^>]*>([\s\S]*?)<\/div>/);
-  if (!banner || !/not for clinical use/i.test(banner[1]) || !/draft/i.test(banner[1])) {
-    problems.push(`${tool.name}: is listed on the hub but its preview banner is gone. Restore it, or launch the tool properly (move it into TOOLS).`);
+  // Whose patients it is for, where he sees it each time, and the scan viewer's state
+  // beside it: the page fills that in from VIEWER_CHECKED, which is empty or a date.
+  const banner = live.match(/<div class="own"[^>]*>([\s\S]*?)<\/div>/);
+  if (!banner || !/own patients only/i.test(banner[1]) || !/id="viewer-state"/.test(banner[1])) {
+    problems.push(`${tool.name}: no longer says at the top of the page whose patients it is for, and whether its scan viewer has been checked.`);
+  }
+  const checked = code.match(/var VIEWER_CHECKED = "([^"]*)";/);
+  if (!checked || (checked[1] && !/^\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d$/.test(checked[1]))) {
+    problems.push(`${tool.name}: VIEWER_CHECKED must be empty, or the date the scan viewer was compared with CS 3D Imaging.`);
   }
   const card = hubCard(tool.href);
   if (hub && !card) {
     problems.push(`${tool.name}: has no card on the hub. It is in the bar only, which scrolls out of sight on a phone.`);
-  } else if (card && !/class="tool-tag preview"/.test(card)) {
-    problems.push(`${tool.name}: its hub card does not carry the Preview tag, so it reads as a finished tool.`);
+  } else if (card && !/author's own patients/.test(card.replace(/\s+/g, " "))) {
+    problems.push(`${tool.name}: its hub card does not say that it is for its author's own patients, so it reads as a tool for any dentist.`);
   } else if (card && !/Sign-in required/.test(card)) {
     problems.push(`${tool.name}: its hub card does not say a sign-in is required, so the passcode prompt will look like a fault.`);
   }
-  notes.push(`${tool.name}: in preview, gated (noindex, not in the sitemap, no offline copy, reached from every bar through Sign-in tools, tagged on the hub)`);
+  notes.push(`${tool.name}: its author's own, gated (noindex, not in the sitemap, no offline copy, reached from every bar through Sign-in tools; scan viewer ${checked && checked[1] ? "checked " + checked[1] : "not checked yet"})`);
 }
 
 /* --- 5b. gated tools that keep records on the device ---------------------------
-   Gated exactly like the preview (middleware matcher and its own restriction,
+   Gated exactly like the implant tool (middleware matcher and its own restriction,
    noindex, out of the sitemap, robots, a gated header block, NO offline copy of
    the page, a complete bar, linked from every other bar, a hub card that says
    a sign-in is needed, and not in the public footer). Local storage is allowed:
@@ -611,7 +616,7 @@ const UTILITY = [
   const headers = read(path.join(root, "vercel.json")) || "";
   let headerRules = [];
   try { headerRules = JSON.parse(headers).headers || []; } catch { /* reported by Vercel, not here */ }
-  const allBars = TOOLS.concat([GATED], PREVIEW, SIGNED_IN).map((t) => ({ name: t.name, bar: navBar(read(path.join(root, t.dir, "index.html"))) }))
+  const allBars = TOOLS.concat([GATED], AUTHORS_OWN, SIGNED_IN).map((t) => ({ name: t.name, bar: navBar(read(path.join(root, t.dir, "index.html"))) }))
     .concat([{ name: "404.html", bar: notFoundBar }]);
   for (const page of UTILITY) {
     const index = read(path.join(root, page.dir, "index.html"));
@@ -745,12 +750,12 @@ const UTILITY = [
    GitHub Pages is on for this repository, so every push is also published at
    github.io, by GitHub, with none of the sign-in that middleware.js provides on
    Vercel. _config.yml leaves every file out of that copy; until it was added,
-   anyone with the address could open the implant preview there. The exact line
+   anyone with the address could open the implant tool there. The exact line
    is wanted: a shorter list would publish whatever it forgot. */
 {
   const conf = read(path.join(root, "_config.yml"));
   const lines = (conf || "").split("\n").map((l) => l.replace(/#.*$/, "").trim()).filter(Boolean);
-  if (!conf) problems.push('GitHub copy: _config.yml is missing. GitHub would publish the whole site again at github.io, with no sign-in in front of AI Notes, the implant preview and the audit.');
+  if (!conf) problems.push('GitHub copy: _config.yml is missing. GitHub would publish the whole site again at github.io, with no sign-in in front of AI Notes, the implant tool and the audit.');
   else if (lines.length !== 1 || lines[0] !== 'exclude: ["*"]') problems.push('GitHub copy: _config.yml must hold the one setting exclude: ["*"] and nothing else. Anything it lets through is published at github.io with no sign-in.');
   else notes.push("GitHub copy: _config.yml keeps every file out of it");
   if (fs.existsSync(path.join(root, ".nojekyll"))) problems.push("GitHub copy: a .nojekyll file makes GitHub ignore _config.yml and publish everything at github.io, with no sign-in. Delete it.");

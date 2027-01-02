@@ -56,7 +56,7 @@ const RESTRICTED = {
         ? null
         : allowed.length ? 'This tool is not available to you at the moment.' : 'This tool is closed: no one is on its access list yet.';
     },
-    blurb: 'It is a preview: every clinical figure in it is a draft awaiting review, so it is kept to its author until that review is done.'
+    blurb: 'It is its author\u2019s own planning tool, for his own patients, so it is kept to him.'
   },
   '/audit/': {
     name: 'Complication Audit',

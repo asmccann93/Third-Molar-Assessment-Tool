@@ -3,19 +3,17 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<!-- PREVIEW: listed on the hub and in every switcher bar as "Implant
-     (preview)", passcode-gated to its author (IMPLANT_USERS), and not to be
-     indexed until the clinical content has been reviewed. At launch: remove this robots line, add the og/twitter tags,
-     change the label to "Implant" everywhere, drop the Preview tag from the
-     hub card, move the entry to TOOLS in site-check.js, and add the page to
-     the sitemap. -->
+<!-- Its author's own tool, for his own patients: behind the sign-in and open
+     only to the initials in IMPLANT_USERS (middleware.js), never indexed, and
+     not offered to anyone else. See implant/README.md before opening it to
+     other dentists: that is a different thing in law, not a switch. -->
 <meta name="robots" content="noindex, nofollow" />
 <meta name="description" content="Structured assessment for a single-tooth dental implant: site, patient factors, the clinician's own CBCT measurements and clearance checks, ending in a plan summary." />
 <link rel="canonical" href="https://oralsurgeryassess.com/implant/" />
 <meta name="author" content="Aiden McCann" />
 <meta name="theme-color" content="#0F2F63" />
 <meta name="color-scheme" content="light only" />
-<title>PREVIEW — Implant Case Assessment</title>
+<title>Implant Case Assessment</title>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <style>
   /* Self-hosted fonts, added 21 Aug 2026. Previously these came from Google's
@@ -258,8 +256,8 @@
 </style>
 <style>
   /* Implant tool additions, on the same tokens as ASA. */
-  .preview{background:#FDF9EF;border-bottom:1px solid #E8D5A8;color:#5A4300;font-size:13.5px;line-height:1.5;padding:9px clamp(16px,4vw,32px);}
-  .preview strong{color:#3D2E00;}
+  .own{background:#FDF9EF;border-bottom:1px solid #E8D5A8;color:#5A4300;font-size:13.5px;line-height:1.5;padding:9px clamp(16px,4vw,32px);}
+  .own strong{color:#3D2E00;}
   .fits{margin:6px 0 18px;padding:12px 14px;border-radius:8px;background:var(--tint-soft);border:1px solid var(--chip-line);font-size:14.5px;color:var(--ink);}
   .fits:empty{display:none;}
   .lib{margin:0 0 18px;}.librow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;}.librow .sel{min-width:0;flex:1 1 160px;}
@@ -341,7 +339,6 @@
   details.letter summary{cursor:pointer;font-weight:600;}
   .lettertext{white-space:pre-wrap;word-wrap:break-word;font-family:var(--mono);font-size:13px;line-height:1.55;margin:12px 0;color:var(--ink);}
   @media print{
-    body.print-letter .preview{display:none !important;}
     body.print-letter .shell > *:not(#letter){display:none !important;}
     body.print-letter #letter.noprint{display:block !important;border:none;padding:0;margin:0;}
     body.print-letter #letter summary, body.print-letter #letter .helper, body.print-letter #letter .nav{display:none !important;}
@@ -350,8 +347,8 @@
     .shots{grid-template-columns:1fr 1fr;}
     .shot{border-color:#999;}
   }
-  /* The preview banner prints: a plan on paper must say it came from a draft tool. */
-  @media print{.preview{border:1px solid #999;}}
+  /* On paper the plan itself says what was measured in the viewer, and whether that was checked. */
+  @media print{.own{display:none !important;}}
 </style>
 <style id="ostb-one">
   /* One bar (23 Dec 2026): a single line at every width. Narrow screens
@@ -408,20 +405,19 @@
   <a href="/videos/">Videos</a>
   <a href="/#sign-in" aria-current="true">Sign-in tools</a>
 </nav>
-<script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script><div class="preview" role="note"><strong>Preview — not for clinical use.</strong> The clinical figures were confirmed on 19 and 20 December 2026, but the tool is still a draft and has not been released.</div>
+<script>/* ostbFit: centre the current entry when the bar scrolls sideways */(function(){var n=document.querySelector("nav.ostb");if(!n)return;function f(){var c=n.querySelector("[aria-current]");if(!c||n.scrollWidth<=n.clientWidth)return;n.scrollLeft=Math.max(0,c.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}f();addEventListener("orientationchange",function(){setTimeout(f,300);});})();</script><div class="own" role="note"><strong>For Aiden McCann’s own patients only.</strong><span id="viewer-state"></span></div>
 <div id="root"></div>
 <script>
 /* ============================================================
    Implant Case Assessment — oralsurgeryassess.com/implant/
    Developed by Aiden McCann.
 
-   PREVIEW. Listed in the bar and on the hub, but behind the passcode and
-   open only to the initials in IMPLANT_USERS (middleware.js), and not
-   indexed. Its clinical figures were reviewed and confirmed by the
-   clinical lead on 19 December 2026, against US and European guidance
-   where it exists (the record is the "Evidence basis" tab of the proposal
-   doc). Nothing here is to be used for a real patient until the tool is
-   launched and this banner is gone.
+   For its author's own patients. Behind the sign-in, open only to the
+   initials in IMPLANT_USERS (middleware.js), and not indexed. Its clinical
+   figures were reviewed and confirmed by the clinical lead on 19 and 20
+   December 2026, against US and European guidance where it exists (the
+   record is the "Evidence basis" tab of the proposal doc). It was a
+   preview, not for clinical use, until January 2027.
 
    A structured assessment for a single-tooth implant: the site, the
    patient, the measurements the clinician took from their own CBCT,
@@ -432,6 +428,18 @@
    Deliberately holds no patient identifiers, writes nothing to
    storage, and sends nothing anywhere.
    ============================================================ */
+
+/* The scan viewer and the software it has to agree with. Empty until the clinical lead
+   has measured three sites on scans of his own in both and they agreed within 0.2 mm; then
+   the date, as it is to be read ("5 January 2027"). Until then everything measured in the
+   viewer says so wherever it goes: on the page, in the plan, and in the letter. */
+var VIEWER_CHECKED = "";
+var VIEWER_CAUTION = "The scan viewer has not been checked against CS 3D Imaging yet. Confirm what was measured in it there, or in Romexis.";
+function viewerState() {
+  return VIEWER_CHECKED ? " Scan viewer checked against CS 3D Imaging, " + VIEWER_CHECKED + "."
+    : " The scan viewer is still being checked, so measure in CS 3D Imaging or Romexis and type the figures in.";
+}
+document.getElementById("viewer-state").textContent = viewerState();
 
 /* ---------- Sites. Single teeth, FDI, third molars excluded. ---------- */
 var SITES = [17,16,15,14,13,12,11,21,22,23,24,25,26,27,47,46,45,44,43,42,41,31,32,33,34,35,36,37];
@@ -1255,7 +1263,8 @@ function coverHTML() {
       'your notes, and a referral letter.</p>' +
     '<div class="infobox"><p><strong>Measure on the scan.</strong> On a computer, you can open the CBCT export here and take ' +
       'the measurements on it with a ruler, then try implants from the Southern Implants library on the cross-section. ' +
-      'Or type the measurements you took in your own software. On a phone, type them.</p></div>' +
+      'Or type the measurements you took in your own software. On a phone, type them.' +
+      (VIEWER_CHECKED ? '' : ' <strong>It is still being checked against CS 3D Imaging, so do not plan from it yet.</strong>') + '</p></div>' +
     '<div class="infobox"><p>Nothing reads the scan for you. Every measurement is yours: two points you place, or a figure ' +
       'you type. The tool records it and checks it against the clearances set out in the summary.</p></div>' +
     '<div class="infobox"><p>Nothing is saved. This tool holds no patient identifiers, stores nothing on the device, and ' +
@@ -1529,6 +1538,12 @@ function sectionHTML() {
 /* Where a measurement came from: the ruler in the scan viewer put it there,
    and it has not been changed since. */
 function fromScan(k) { return !!(answers._scan && answers._scan[k] !== undefined && String(answers[k]) === answers._scan[k]); }
+/* Is there anything from the viewer in this plan, while the viewer has not been checked? */
+function viewerUnchecked(r) {
+  if (VIEWER_CHECKED) return false;
+  var sp = viewerPlan();
+  return shots.length > 0 || !!(sp && sp.items.length) || Object.keys(MEASURE_NAMES).some(function (k) { return r.measures[k] !== null && fromScan(k); });
+}
 function measureText(k, r) { return measureName(k, r.site) + ": " + r.measures[k] + " mm" + (fromScan(k) ? " (measured on the scan in this tool)" : ""); }
 /* The implant by name, when it was chosen from the library and its size has
    not been changed since. */
@@ -1670,7 +1685,7 @@ function measureName(k, s) {
 function planText(r) {
   var L = [];
   L.push("IMPLANT CASE ASSESSMENT");
-  L.push("PREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE");
+  if (viewerUnchecked(r)) L.push("CHECK: " + VIEWER_CAUTION);
   if (r.site) L.push("Site: " + r.site.tooth + " — " + siteLine(r.site));
   else L.push("Site: not selected");
   if (r.hard.length) L.push("Complexity: " + r.rating);
@@ -1714,7 +1729,7 @@ function letterDate() {
 function letterText(r) {
   var L = [];
   L.push("REFERRAL FOR IMPLANT ASSESSMENT");
-  L.push("PREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE");
+  if (viewerUnchecked(r)) L.push("CHECK BEFORE SENDING: " + VIEWER_CAUTION);
   L.push("");
   L.push("To: " + BLANK);
   L.push("Date: " + letterDate());
@@ -1910,6 +1925,7 @@ function resultHTML() {
   var out = headerHTML() + railHTML();
   out += '<span class="eyebrow">Plan summary</span><h2 class="res" tabindex="-1">' +
     (r.site ? "Implant at " + r.site.tooth : "Implant plan") + '</h2>';
+  if (viewerUnchecked(r)) out += '<div class="card warn"><p class="setting"><strong>Check what came from the scan.</strong> ' + esc(VIEWER_CAUTION) + '</p></div>';
 
   if (r.hard.length) {
     out += '<div class="card alert"><p class="grade">Outside routine placement</p><div class="gradesub">One or more findings mean this case should not go ahead as a routine placement. What each one needs:</div><ul class="because">';
@@ -2045,7 +2061,8 @@ function scanBoxHTML() {
   if (!scanCapable()) return '<p class="helper">On a computer, you can open the CBCT in this page and take these measurements with a ruler.</p>';
   return '<div class="scanbox noprint"><button type="button" class="btn" id="scan-open" data-act="scan"' + (scanOpening ? " disabled" : "") + '>' +
     (scanOpening ? "Opening the viewer…" : "Measure on the scan") + '</button>' +
-    '<p>Opens your CBCT export here, on this computer. It is not uploaded. The ruler fills these boxes, and you can still type or correct them.</p>' +
+    '<p>Opens your CBCT export here, on this computer. It is not uploaded. The ruler fills these boxes, and you can still type or correct them.' +
+      (VIEWER_CHECKED ? '' : ' <strong>Still being checked: compare it with CS 3D Imaging, and do not plan from it yet.</strong>') + '</p>' +
     (scanError ? '<p class="err" role="alert">' + esc(scanError) + '</p>' : '') + '</div>';
 }
 /* The boxes the ruler can fill at this site, with the names the plan uses. */

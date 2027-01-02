@@ -80,7 +80,7 @@ const activeAdmins = (users, except) =>
 
 // Initials that the environment already gives powers to. A colleague created
 // with the owner's initials, before the owner has an account of his own,
-// would walk straight into the implant preview and (while APP_USERS is set)
+// would walk straight into the implant tool and (while APP_USERS is set)
 // the admin page. Only the person already signed in under those initials may
 // create an account with them: the owner adding himself.
 function reservedInitials() {

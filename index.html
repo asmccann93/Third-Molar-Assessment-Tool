@@ -145,11 +145,6 @@
   }
   .tool-name{font-family:var(--serif);font-size:20px;font-weight:600;color:var(--ink);line-height:1.25;}
   .tool-desc{display:block;font-size:14.5px;line-height:1.65;color:var(--soft);margin:8px 0 0;}
-  /* A card can carry one short tag: what a clinician needs to know before they
-     tap it (a sign-in, or draft figures). tool-top already spaces it right. */
-  .tool-tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;
-    color:var(--navy);background:var(--chip-bg);border:1px solid var(--chip-line);border-radius:999px;padding:3px 9px;white-space:nowrap;}
-  .tool-tag.preview{color:#8A5200;background:#FDF3E3;border-color:#EBD3A8;}
 
   .infobox{background:var(--tint-soft);border:1px solid var(--chip-line);border-radius:8px;padding:16px 18px;margin:0;}
   .infobox p{margin:0;font-size:14px;line-height:1.65;color:var(--soft);}
@@ -523,12 +518,11 @@
         <span class="tool-body">
           <span class="tool-top">
             <span class="tool-name">Implant Case Assessment</span><span class="vh">. Sign-in required.</span>
-            <span class="tool-tag preview">Preview</span>
           </span>
           <span class="tool-desc">Records the site, the patient factors and the measurements, which can
           be taken from the CBCT in the page, and rates the case surgically and prosthodontically
-          as straightforward, advanced or complex. A preview, not yet for clinical use, and open
-          only to its author until it is released.</span>
+          as straightforward, advanced or complex. For its author's own patients, and open only
+          to him.</span>
         </span>
       </a>
     </li>

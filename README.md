@@ -22,7 +22,7 @@ Developed by Aiden McCann.
 /aftercare/             Patient leaflets        index.html
 /videos/                Patient information videos  index.html + seven .mp4 and .jpg files
 /videos/<id>/           One video on a page of its own (seven)  index.html
-/implant/               Implant Case Assessment — PREVIEW, passcode-gated, author only
+/implant/               Implant Case Assessment — its author's own, gated to him
 /audit/                 Complication Audit — sign-in gated, admins only
 /ai-notes/              AI Notes  — PRIVATE, sign-in gated
 /ai-notes/admin/        Staff accounts — admins only (add, new setup link, disable, delete)
@@ -437,7 +437,7 @@ the intended behaviour if a device is lost.
 **AI Notes has a card on the hub, and no other public page mentions it.** It is its
 owner's own tool. On 31 December 2026 he asked for every mention of it to go, and on
 1 January 2027 for its card to come back to the Sign-in required section, beside the
-audit's and the implant preview's, so that he can see it. Not in the notice at the
+audit's and the implant tool's, so that he can see it. Not in the notice at the
 foot of the hub, and not on the About page. The gate is the control, not the link.
 `site-check.js` fails if the card goes, or if a public page names it anywhere else. The
 privacy page is the exception: it says what happens to a recording. It is still kept

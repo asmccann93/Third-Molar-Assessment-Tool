@@ -1,20 +1,27 @@
 # Implant Case Assessment — `/implant/`
 
-**Status: preview, behind sign-in, author only.** Linked from the hub and every
-switcher bar as "Implant (preview)", but since 21 September 2026 it sits behind the
-same sign-in as AI Notes *and* an allow-list: `middleware.js` lets through only the
-initials named in the `IMPLANT_USERS` environment variable (`AM`). Anyone else who
-signs in gets a 403 page saying it is not available to them; if `IMPLANT_USERS` is
-unset, nobody gets in. It keeps no offline copy while gated. `noindex` and out of the
-sitemap. `site-check.js` (check 5, and 3e for the hub worker) enforces all of this.
+**Status: its author's own tool, for his own patients (January 2027; a preview, not
+for clinical use, until then).** It has a card in the hub's "Sign-in required" section
+and sits behind the same sign-in as AI Notes *and* an allow-list: `middleware.js` lets
+through only the initials named in the `IMPLANT_USERS` environment variable (`AM`).
+Anyone else who signs in gets a 403 page saying it is not available to them; if
+`IMPLANT_USERS` is unset, nobody gets in. It keeps no offline copy while gated.
+`noindex` and out of the sitemap. `site-check.js` (check 5, and 3e for the hub worker)
+enforces all of this.
+
+**The scan viewer is not to be planned from yet.** `VIEWER_CHECKED`, at the top of the
+script, is empty until the clinical lead has measured three sites on scans of his own in
+the viewer and in CS 3D Imaging and they agree within 0.2 mm; then it is the date. While
+it is empty the page says so at the top, on the opening page and beside the button that
+opens the viewer, and a plan or a letter with anything from the viewer in it begins with
+a line saying to confirm it in CS 3D Imaging or Romexis.
 
 **Clinical figures confirmed 19 December 2026**, and those added on 20 December
 for the plan around the implant the same day. The clinical lead reviewed every
 question, score, threshold and piece of advice (v0.2.0-preview), against US and
 European guidance where it exists. The record of what each rests on is the
 "Evidence basis" tab of the proposal doc; the tool's own advice text carries no
-citations. All figures live in `FIGURES` at the top of the script. The tool stays
-in preview, behind the gate, until the launch checklist below is done.
+citations. All figures live in `FIGURES` at the top of the script.
 
 **Two ratings, ITI SAC structure (v0.3.0-preview, 19 December 2026).** The case
 gets a surgical and a prosthodontic rating, each Straightforward, Advanced or
@@ -136,7 +143,7 @@ nudged, can click anywhere on the drawn tooth. Keyboard: one Tab stop, arrows
 move along and between the arches, Enter or Space chooses; moving never
 chooses. The Chrome suite taps the middle of every tooth on a 360 px phone.
 
-**Scan viewer screen (19 December 2026, not yet tried on a real scan).** On a
+**Scan viewer screen (19 December 2026; tried on real scans 2 January 2027, see Tests).** On a
 computer, the Bone and space step offers "Measure on the scan". It loads
 `viewer.js` and opens a full-screen viewer over the form: the clinician chooses
 the CBCT export (folder, zip of it, or single file; or drops the folder or zip
@@ -183,7 +190,7 @@ viewer, keeping the scan; on the form, Back and Forward move between steps,
 and the step bar's chips jump to any step. The
 scan is read in the page and nothing of it leaves it: no file or folder name is
 shown, and closing the scan or starting again drops it. Proved so far on
-synthetic phantoms only. Next: real scans (ToothFairy), then the clinical
+synthetic phantoms in the tests, and on two real scans by hand. Next: the clinical
 lead's comparison against CS 3D Imaging on his own computer.
 
 ## Files
@@ -252,6 +259,18 @@ npm install playwright-core@1.66.1 --no-save
 CHROME=/path/to/chrome node tests/implant-viewer-browser.mjs [screenshot-folder]
 ```
 
+**Real scans, 2 January 2027 (not in the repo).** Two scans of real people that are free
+to use, from the sample data of 3D Slicer: `DZ-CBCT` (0.25 mm voxels, both jaws, tilted 5
+to 6 degrees in the scanner) and `PreDentalSurgery` (0.5 mm, another machine). Each was
+written out as DICOM by pydicom, and the first also as one multi-frame file, uncompressed
+and as lossless JPEG by GDCM: the three forms CS 3D Imaging exports. All opened, the
+largest (667 x 667 x 433) in 2 seconds. On each an arch was drawn and the ridge measured
+with the ruler, buccal to lingual at three heights and crest to lower border, and each
+reading was worked out again from the original file by SimpleITK, with none of this code:
+69 readings, the largest difference 0.11 mm, all within 0.2 mm. What that does not show is
+that a file from the clinical lead's own CS 8100 is read the same way, which is what his
+comparison is for.
+
 ## Third-party
 
 `viewer.js` includes [dicom-parser](https://github.com/cornerstonejs/dicomParser)
@@ -263,14 +282,29 @@ The decoder stops a pixel or two early when the image's end marker falls inside
 its read-ahead. `padBeforeEnd()` in the viewer core puts fill bits before the
 marker so it never does; the tests fail without it.
 
-## Launch checklist
+## What is left, and what opening it to others would take
 
-1. ~~Clinical content reviewed and signed off; figures confirmed.~~ Done 19 December 2026.
-2. Take `/implant/` out of `RESTRICTED` in `middleware.js` (and out of its matcher, if it is to be public), delete `IMPLANT_USERS`, restore an offline `sw.js` with an `imp-` cache, and put `implant` back in the CI cache-bump loop (with its `viewer.js` rule).
-3. Remove the preview banner and the `robots` meta; add the og and twitter tags.
-4. Change the switcher label on every page from `Implant (preview)` to `Implant`
-   (hub, four tools, AI Notes, 404 and the implant page itself), and drop the
-   `Preview` tag from the hub card.
-5. Move the entry from `PREVIEW` to `TOOLS` in `site-check.js`; add it to `sitemap.xml`. It is already on the hub; in the CI canary, move it from the must-stay-shut step to the must-stay-open one, and drop the `Sign-in required` tag from the hub card.
-6. Scan viewer: opened and measured on real scans (ToothFairy, then the clinical lead's own CS 8100 exports on his computer), and three sites compared against CS 3D Imaging, agreeing within 0.2 mm. Until then the viewer is not to be relied on for any measurement.
-7. ~~The figures added on 20 December 2026 confirmed by the clinical lead~~ (done 20 December 2026): the immediate placement criteria, the sinus floor elevation and grafting thresholds and healing times, the placement and loading intervals, the documentation levels, and the loading cautions (`FIGURES.immediate` to `FIGURES.gbrStagedMonths`, `IMMEDIATE`, `GBR`, `ITI_DOC`).
+For its author's own use:
+
+1. ~~Clinical content reviewed and signed off; figures confirmed.~~ Done 19 December 2026, and for
+   those added on 20 December the same day: the immediate placement criteria, the sinus floor
+   elevation and grafting thresholds and healing times, the placement and loading intervals, the
+   documentation levels, and the loading cautions (`FIGURES.immediate` to `FIGURES.gbrStagedMonths`,
+   `IMMEDIATE`, `GBR`, `ITI_DOC`).
+2. ~~Scan viewer opened and measured on real scans.~~ Done 2 January 2027 (Tests, above).
+3. Three sites on his own CS 8100 exports, measured in the viewer and in CS 3D Imaging, agreeing within
+   0.2 mm. Then put the date in `VIEWER_CHECKED`. Nothing else has to change.
+4. His record of it as a device made in-house: what it is for, why, how it was tested, what could go
+   wrong, and how problems are logged.
+
+For other dentists, which is a different thing and not planned. The MHRA's guidance on software says
+that it is most likely a medical device if it is meant to influence treatment, and gives the size of an
+implant as an example. Its exemption for a health institution's own devices (December 2025, updated
+January 2026) holds only while the device is used on the premises of whoever made it and goes to no
+other legal entity. So before the gate comes off: a settled view of whether it is a device, and if it
+is, registration and a UKCA or CE mark. Only then the mechanics: take `/implant/` out of `RESTRICTED`
+in `middleware.js` and out of its matcher, delete `IMPLANT_USERS`, give `sw.js` back an `imp-` cache
+and the CI cache-bump loop its `implant` entry, drop the `robots` meta, add the og and twitter tags,
+move the entry from `AUTHORS_OWN` to `TOOLS` in `site-check.js`, add it to `sitemap.xml`, move its card
+out of "Sign-in required", and move it from the must-stay-shut step of the canary to the
+must-stay-open one.

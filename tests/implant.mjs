@@ -55,11 +55,13 @@ const $ = (doc, sel) => doc.querySelector(sel);
 const click = (el) => el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click', { bubbles: true }));
 
 /* ------------------------------------------------------------------ */
-section('Preview status and the promise to store nothing');
+section('Whose tool it is, and the promise to store nothing');
 {
-  ok('the page is not to be indexed while it is a preview',
+  ok('the page is not to be indexed',
     /<meta name="robots" content="noindex, nofollow"/.test(html.replace(/<!--[\s\S]*?-->/g, '')));
-  ok('and it says on screen that it is not for clinical use', /Preview[^<]*not for clinical use/.test(html));
+  const top = boot().doc.querySelector('.own').textContent;
+  ok('it says at the top whose patients it is for, and that the scan viewer is still being checked', /^For Aiden McCann\u2019s own patients only\. The scan viewer is still being checked, so measure in CS 3D Imaging or Romexis and type the figures in\.$/.test(top), top);
+  ok('and nowhere that it is a preview', !/preview/i.test(html.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '')));
   const code = html.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
   const stores = ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie'].filter((a) => code.includes(a));
   ok('it references no browser storage', stores.length === 0, stores.join(', '));
@@ -211,10 +213,36 @@ section('Nothing entered is silently ignored');
   ok('an invalid measurement is named in the copied plan', /Not used, not valid measurements: Space between the adjacent teeth/.test(t), t);
   const t2 = L.planText(L.evaluate({ tooth: 26, ht: '8' }));
   ok('the copied height names what it was measured to', /Available bone height, crest to the sinus floor: 8 mm/.test(t2), t2);
-  ok('and the copied plan says it came from an unreleased preview', /PREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE/.test(t2));
+  ok('a plan with nothing in it from the scan viewer has no warning about it', /^IMPLANT CASE ASSESSMENT\nSite: 26/.test(t2) && !/CHECK/.test(t2), t2.slice(0, 120));
   const border = L.evaluate({ tooth: 41, ht: '10', len: '11' }).checks.find((c) => c.key === 'ht');
   ok('a lower incisor reads "the bone above the inferior border"', /above the inferior border/.test(border.text), border.text);
-  ok('the preview banner is not hidden when printing', !/@media print\{\.preview\{display:none/.test(html));
+}
+
+section('What came from the scan viewer, until the viewer has been checked');
+{
+  /* January 2027: the form is in use, and the viewer is not to be planned from until three
+     sites measured in it agree with CS 3D Imaging. So whatever it measured says so wherever
+     it goes, and what was typed in does not. */
+  const WARN = /The scan viewer has not been checked against CS 3D Imaging yet\. Confirm what was measured in it there, or in Romexis\./;
+  const typed = { tooth: 36, ht: '14', bl: '8.1' }, ruled = { ...typed, _scan: { bl: '8.1' } };
+  const { L, win, doc } = boot({ desktop: true });
+  const both = (a) => { const r = L.evaluate(a); win.answers = a; return [L.planText(r), L.letterText(r)]; };
+  const see = (a) => { Object.keys(win.answers).forEach((k) => delete win.answers[k]); Object.assign(win.answers, a); return both(win.answers); };
+  let [plan, letter] = see(typed);
+  ok('figures typed in carry no warning, in the plan or the letter', !WARN.test(plan) && !WARN.test(letter));
+  [plan, letter] = see(ruled);
+  ok('one measured in the viewer puts it at the head of the plan, and of the letter', /^IMPLANT CASE ASSESSMENT\nCHECK: The scan viewer/.test(plan) && /^REFERRAL FOR IMPLANT ASSESSMENT\nCHECK BEFORE SENDING: The scan viewer/.test(letter), plan.slice(0, 200));
+  [plan] = see({ ...ruled, bl: '8.4' });
+  ok('and it goes when the figure is typed over', !WARN.test(plan));
+  const page = html.replace('var VIEWER_CHECKED = "";', 'var VIEWER_CHECKED = "5 January 2027";');
+  const done = new JSDOM(page, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://oralsurgeryassess.com/implant/', beforeParse(w) { w.scrollTo = () => {}; w.matchMedia = mediaFor(DEVICES.desktop); } }).window;
+  const D = done.__implant, cover = done.document.querySelector('#root').textContent;
+  ok('once it has been, the page says when, and nothing warns', page !== html && done.document.querySelector('.own').textContent === 'For Aiden McCann\u2019s own patients only. Scan viewer checked against CS 3D Imaging, 5 January 2027.' &&
+    !/being checked/.test(cover) && (() => { Object.assign(done.answers, ruled); return !WARN.test(D.planText(D.evaluate(done.answers))) && !WARN.test(D.letterText(D.evaluate(done.answers))); })(), done.document.querySelector('.own').textContent);
+  ok('until then the opening page and the button that opens the viewer both say not to plan from it', /do not plan from it yet/.test(boot({ desktop: true }).doc.querySelector('#root').textContent) && (() => {
+    const b = boot({ desktop: true }); click($(b.doc, '[data-act="begin"]')); const s = $(b.doc, '#tooth'); s.value = '36'; s.dispatchEvent(new b.win.Event('change', { bubbles: true }));
+    for (let i = 0; i < 2; i++) click($(b.doc, '[data-act="next"]'));
+    return /do not plan from it yet/.test($(b.doc, '.scanbox').textContent); })());
 }
 
 section('Every advisory is complete');
@@ -587,7 +615,7 @@ section('Referral letter');
   const { L } = boot();
   const a = { tooth: 46, smoking: 'heavy', perio: 'stable', sinus: undefined, md: '9', bl: '8', ht: '14', dia: '4.5', len: '10', km: 'narrow', antires: 'osteo' };
   const t = L.letterText(L.evaluate(a));
-  ok('the letter is headed as a referral, and carries the preview status', /^REFERRAL FOR IMPLANT ASSESSMENT\nPREVIEW: UNRELEASED TOOL, NOT FOR CLINICAL USE/.test(t), t.slice(0, 120));
+  ok('the letter is headed as a referral, and a colleague reads nothing about the tool above it', /^REFERRAL FOR IMPLANT ASSESSMENT\n\nTo: /.test(t), t.slice(0, 120));
   ok('the recipient is left blank for the referrer', /\nTo: _{20,}\n/.test(t));
   ok('the patient name, date of birth, CHI and address are blank lines: the tool takes none',
     /\nPatient name: _{20,}\n/.test(t) && /\nDate of birth: _{10,} {3}CHI: _{10,}\n/.test(t) && /\nAddress: _{20,}\n/.test(t));
