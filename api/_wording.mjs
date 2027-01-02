@@ -65,12 +65,15 @@
    'hi him his how i id if ill im in into is isnt it its itll ive just keep kind know let lets like little lot lots lovely made make makes making matter maybe me mean might mine mm more most much must my need needs never next nice no nobody not nothing now number numbers ' +
    'of off oh ok okay on once one ones only or other otherwise our ours out over own part people perfect perhaps please point pre probably put quite rather really right said same say see seem shall she shes should shouldnt small so some somebody someone something sorry sort still such sure ' +
    'take talk tell than thank thanks that thatll thats the their them then there theres these they theyll theyre theyve thing things think this those though thought through to today together told too try two under until up us use used using usually very ' +
-   'want wanted wants was wasnt way we well went were werent weve what whatever whats when where whether which while who whole whos why will with without wont word would wouldnt yeah yep yes yet you youd youll your youre yours youve').split(' ')
+   'want wanted wants was wasnt way we well went were werent weve what whatever whats when where whether which while who whole whos why will with without wont word would wouldnt yeah yep yes yet you youd youll your youre yours youve ' +
+   // Filler that was asked about as if it mattered. "Number" was read as "numb" (2 January 2027).
+   'real taking ways number numbers').split(' ')
     .forEach(function (w) { EMPTY_WORDS[w] = true; });
 
   // "Extraction", "extracted" and "extractions" count as one word, and so do a few
   // that a note says differently from a person.
-  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xra: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ' };
+  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xra: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ',
+    swollen: 'swell', bled: 'ble', scarr: 'scar', dizzi: 'dizz', drowsi: 'drow', unsteadi: 'unstead', sick: 'nausea', nauseou: 'nausea', break: 'fractur', broken: 'fractur', brok: 'fractur' };
   function wordKey(w) {
     if (/^\d+$/.test(w)) return w;
     if (/^(?:supp|app|rep|comp|imp)l(?:y|ies|ied|ying)$/.test(w)) return w.replace(/(?:y|ies|ied|ying)$/, '');
@@ -95,12 +98,14 @@
       .replace(/\b([UL])([RL]) ?(?=[1-8]\b)/g, function (m, jaw, side) { return (jaw === 'U' ? 'upper ' : 'lower ') + (side === 'R' ? 'right ' : 'left '); })
       .replace(/\b(?:XLA|LA|GA|IV|RCT|RSD|OHI?|P?MH|BP|NKDA|BOP|TTP|OPT|OPG|CBCT|[TH]x|R\/V|OD|BD|[TQ]DS)\b/g, function (w) { return SHORT_FOR[w]; });
   }
-  function meaningOf(text) {
+  // `all` keeps a word each time it comes, which is what an order is read from.
+  function meaningOf(text, all) {
     var seen = {}, out = [];
-    figures(normText(inFull(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').split(' ').filter(Boolean)).forEach(function (w) {
+    // A batch number is said "B, four five two one" and written B4521.
+    figures(normText(inFull(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').replace(/\b([a-z]{1,2})(\d{3,})\b/g, '$1 $2').split(' ').filter(Boolean)).forEach(function (w) {
       if (EMPTY_WORDS[w] || (w.length < 3 && !/^\d+$/.test(w))) return;
       var k = wordKey(w);
-      if (!seen[k]) { seen[k] = true; out.push(k); }
+      if (all || !seen[k]) { seen[k] = true; out.push(k); }
     });
     return out;
   }
@@ -109,12 +114,17 @@
   var NO = /\b(?:no|not|none|never|nothing|nobody|nor|neither|without|nil|denie[sd]|unable|cannot|cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|hasnt|havent|hadnt|wont|wouldnt|couldnt|shouldnt)\b/;
   function saysNo(text) { return NO.test(normText(inFull(text))); }
 
+  // What a box says by being the box it is: nobody writes "the radiograph shows" under
+  // Radiographic findings, or "batch number" in the batch column.
+  var SAID_BY_BOX = { radiographicFindings: 'x-ray radiograph shows', batch: 'batch', lot: 'lot', examination: 'examination', costs: 'cost price', laLog: 'local anaesthetic' };
+
   // Everything a note says, in every box and every row.
   function wordsIn(note) {
     var out = [];
     (function walk(v, k) {
       if (v === null || v === undefined || /^(?:quotes|source|sources|named|gaps|questions|notSaid|actions|speakers|speakerConfidence|notApplicable|checklist|checklistDraft|sedationDraft)$/.test(k)) return;
-      if (Array.isArray(v)) { v.forEach(function (x) { walk(x, k); }); return; }
+      if (SAID_BY_BOX.hasOwnProperty(k) && String(v).trim()) out.push(SAID_BY_BOX[k]);
+      if (Array.isArray(v)) { v.forEach(function (x) { walk(x, ''); }); return; }
       if (typeof v === 'object') { Object.keys(v).forEach(function (kk) { walk(v[kk], kk); }); return; }
       if (typeof v !== 'boolean') out.push(String(v));
     })(note, '');
@@ -129,16 +139,21 @@
   /* What is worth a look before the rest: a figure, an instruction or a warning, a
      medicine, a symptom, a finding, who is with them, how serious it is. Only the order
      turns on it. Nothing is ever hidden without saying how many there are. */
-  var LOOK_WORDS = new RegExp('\\b(?:\\d+|must|have to|needs? to|should(?:nt)?|cant|cannot|dont|do not|shouldnt|never|avoid|stop|without|only|nothing to|no more|' +
+  var LOOK_WORDS = new RegExp('\\b(?:\\d+|must|ha(?:ve|s) to|needs? to|should(?:nt)?|cant|cannot|dont|do not|shouldnt|never|avoid|stop|without|only|nothing to|no more|' +
     '(?:come|came|coming) back|ring|phone|call|hospital|a e|urgent\\w*|emergency|' +
     'hours|days|weeks|months|years|(?:an?|each|every|next|last|the same|rest of the) (?:hour|day|week|month|year)|overnight|tonight|tomorrow|' +
     'allerg\\w*|tablets?|medic\\w*|antibiotics?|painkillers?|sedat\\w*|an?esthet\\w*|anaesthet\\w*|injection|cannula|drug|' + MEDICINES + '|' +
     'numb\\w*|nerve|feeling|tingl\\w*|bleed\\w*|blood|infect\\w*|swell\\w*|swollen|swallow\\w*|breath\\w*|pain\\w*|sore\\w*|ach(?:e|es|ing)|hurts?|ulcer\\w*|lump|fractur\\w*|crack\\w*|sinus|socket|risks?|scar\\w*|taste|' +
+    'unstead\\w*|dizz\\w*|drows\\w*|sleepy|groggy|faint\\w*|sick\\w*|nause\\w*|vomit\\w*|bruis\\w*|stiff\\w*|fever|temperature|rash|' +
     'x rays?|xrays?|scan|bone|roots?|plaque|pockets?|decay|reced\\w*|loose|' +
     'suitable|straightforward|difficult|worr\\w*|serious|cancer|biopsy|sample|refer\\w*|' +
     'self conscious|nervous|anxious|scared|frighten\\w*|terrified|embarrass\\w*|afraid|phobi\\w*|' +
     'daughter|son|wife|husband|partner|mum|mother|dad|father|sister|brother|carer|friend|' +
     'heart|stroke|pregnan\\w*|diabet\\w*|asthma|epilep\\w*|liver|kidneys?|smok\\w*|vap\\w*|alcohol|drink\\w*|pints?|units)\\b', 'g');
+  // What can go wrong, or how they will feel. One of these that is nowhere in the note is
+  // worth a look by itself: "you'll be unsteady afterwards, so somebody must take you home" was
+  // as good as in a note that had only the second half.
+  var AFTER_EFFECT = /^(?:unsteady|dizzy|dizziness|drowsy|drowsiness|sleepy|groggy|faint|sick|sickness|nausea|vomit|vomiting|bruise|bruised|bruising|swollen|swelling|numb|numbness|tingling|bleed|bleeding|bled|infected|infection|sore|soreness|stiff|stiffness|fracture|fractured|break|sinus|fever|temperature|rash|scar|scarring|taste)$/;
   var ABOUT_TALKING = /\bi (?:need|have|want|ve got) to (?:\w+ )?(?:tell|talk|ask|say|go|find|know|look)\b|\bgive me\b|\blet me (?:have a )?(?:look|see|find)\b/;
 
   var LEFTOUT_ENOUGH = 0.6;    // of a sentence's own words, somewhere in the note
@@ -156,8 +171,19 @@
         all.push({ n: all.length, text: text, turn: t, own: own });
       });
     });
+    // "Any new tablets?" is in "I'm on warfarin now". After a yes or a no it is not: then the
+    // question holds the fact. `clinician` on a turn is who asked, where that is known. "Any bad
+    // taste?" with nothing of it in the note is listed all the same, and not "Is it still
+    // sore?", which "it aches at night" answers.
+    function answered(x) {
+      if (!x.turn.clinician || !/\?["'\u201d)]*$/.test(x.text)) return false;
+      var i = turns.indexOf(x.turn) + 1;
+      if (i >= turns.length || turns[i].clinician || /^(?:no|nope|nah|none|not|never|nothing|yes|yeah|yep|yup|i do|i dont|i have|i havent)\b/.test(normText(turns[i].text))) return false;
+      return meaningOf(turns[i].text).some(function (w) { return x.own.indexOf(w) === -1; });
+    }
     return all.filter(function (x) {
-      if (!x.own.length || normText(x.text).split(' ').length < 3) return false;
+      var effect = normText(x.text).split(' ').some(function (w) { return AFTER_EFFECT.test(w) && !held[wordKey(w)]; });
+      if (!x.own.length || normText(x.text).split(' ').length < 3 || (answered(x) && (!effect || / sore /.test(' ' + normText(x.text) + ' ')))) return false;
       // Scores being called out are in the grid.
       if (note.bpe && /^(?:upper|lower) (?:right|left|anterior|front|middle) (?:is )?(?:a )?(?:zero|nought|one|two|three|four|[0-4]|x|star| )+$/.test(normText(x.text))) return false;
       // A word said once carries more than one said all through: "bleeding gums become
@@ -168,7 +194,7 @@
       // A medicine has to be there whole: how much, how often and for how long. "500 mg three
       // times a day" holds most of "... for five days", and not the part that was lost.
       if (A_MEDICINE.test(normText(x.text)) && x.own.some(function (w) { return /^\d+$/.test(w) && !held[w]; })) return true;
-      return found / of < LEFTOUT_ENOUGH;
+      return effect || found / of < LEFTOUT_ENOUGH;
     }).map(function (x) {
       var n = figures(normText(x.text).split(' ')).join(' ');
       x.look = ABOUT_TALKING.test(n) ? 0 : (n.match(LOOK_WORDS) || []).length;
@@ -191,14 +217,19 @@ export const TELLING = new Set(meaningOf('patient clinician dentist nurse advise
 /* ---- one fact, one box (2 January 2027) ----
    The instructions have asked for that since 1 January and the drafts went on writing the
    x-ray finding under "proposed" as well, and the audition under "reason" as well. So the
-   plain cases are settled here. A sentence goes from one of the three boxes that sum things
-   up when one sentence in the box it belongs in has every word of it. Nothing is reworded,
+   plain cases are settled here. A sentence goes from one of the boxes that sum things up
+   when one sentence in the box it belongs in has every word of it. Nothing is reworded,
    no box is emptied, a list is left alone, and a sentence with one word more than its
    double stays: a repeat is a nuisance, and a fact lost is not. */
 const BELONGS = {
   reasonForAttendance: ['radiographicFindings', 'examination', 'medicalHistory', 'patientFactors'],
   proposed: ['radiographicFindings', 'examination', 'patientFactors'],
-  decision: ['nextStep']
+  decision: ['nextStep'],
+  // Being told when to come back is the next step, and "it came out in one piece" is the
+  // treatment: a check on 2 January 2027 had both of them twice. The second made-up
+  // recording had its one x-ray finding in three places.
+  informationGiven: ['treatmentToday', 'nextStep'],
+  examination: ['radiographicFindings']
 };
 const IMPLIED = { radiographicFindings: 'x-ray radiograph shows seen', examination: 'on examination seen found' };
 // What a draft puts round a fact it has given already: "... which is the main risk factor".
@@ -307,17 +338,192 @@ export function noUnsaidWatching(note, said) {
   return note;
 }
 
+/* ---- what was seen, and what it is called (2 January 2027) ----
+   "Examination. Fractured palatal cusp, deep caries, tender to percussion" came back with
+   Examination findings empty and all of it in the diagnosis list, and in the next draft of
+   the same words with all of it in both. Tenderness is a finding: it belongs in the
+   examination, and a record whose examination is blank reads as if nobody looked.
+
+   So where the examination is empty and the diagnosis list has a finding of that kind, the
+   rows go into the examination as they were dictated. Then the findings leave the list,
+   which keeps what the trouble is called. Nothing leaves it that is not in the examination
+   or the x-ray findings. Where there was a dictation only its own rows count, because the
+   page marks the examination as dictated. */
+const SIGN = /\b(?:tender\w*|percussion|palpation|TTP|mobil(?:e|ity)|radiolucen\w*|radiopac\w*|(?:un|non-?|not )?responsive|(?:no )?response to)\b/i;
+const piecesOf = (v) => String(v || '').split(/\s*[;,]\s*(?![^()]*\))/).map((x) => x.trim()).filter(Boolean);
+export function findingsApart(note, hadDictation) {
+  const rows = Array.isArray(note.diagnoses) ? note.diagnoses : [];
+  const mine = rows.filter((r) => r && typeof r.diagnosis === 'string' && (!hadDictation || r.source === 'dictated'));
+  const text = (k) => (typeof note[k] === 'string' ? note[k].trim() : '');
+  if (!text('examination')) {
+    const seen = mine.filter((r) => piecesOf(r.diagnosis).some((p) => SIGN.test(p) && !isHeld(p, [text('radiographicFindings')])));
+    if (seen.length) {
+      const lines = seen.map((r) => `${r.tooth ? `${r.tooth}: ` : ''}${r.diagnosis.trim().replace(/[.;,\s]+$/, '')}.`);
+      note.examination = lines.join('\n');
+      if (note.sources && typeof note.sources === 'object') {
+        note.sources.examination = seen.map((r, i) => ({ start: lines[i].split(/\s+/).slice(0, 8).join(' '), quotes: Array.isArray(r.quotes) ? r.quotes.slice(0, 3) : [] }));
+      }
+    }
+  }
+  const homes = [text('examination'), text('radiographicFindings')];
+  for (const r of mine) {
+    const all = piecesOf(r.diagnosis), kept = all.filter((p) => !(SIGN.test(p) && isHeld(p, homes)));
+    if (kept.length === all.length) continue;
+    if (kept.length) r.diagnosis = kept.join('; ');
+    else if (!r.notes || isHeld(r.notes, homes)) r.gone = true;
+  }
+  if (rows.some((r) => r && r.gone)) note.diagnoses = rows.filter((r) => !(r && r.gone));
+  return note;
+}
+// Every word of it that counts, somewhere in these boxes.
+function isHeld(piece, homes) {
+  const has = new Set(homes.flatMap((h) => meaningOf(h))), own = meaningOf(piece);
+  return own.length > 0 && own.every((w) => same(w, has));
+}
+
+/* The local anaesthetic has a table of its own, to the millilitre and the batch number. The
+   treatment box had it as well, in both drafts of the second made-up recording. It goes from
+   there where one row of the table has every word of it. */
+const ABOUT_LA = new Set(meaningOf('local anaesthetic injection cartridge batch lot'));
+export function anaestheticOnce(note) {
+  const rows = (Array.isArray(note.laLog) ? note.laLog : []).map((r) => new Set(meaningOf(['agent', 'strength', 'amount', 'technique', 'site', 'batch', 'notes'].map((k) => (r && r[k]) || '').join(' . '))));
+  if (rows.length) {
+    takeOut(note, 'treatmentToday', (p) => {
+      const own = meaningOf(p).filter((w) => !TELLING.has(w) && !ABOUT_LA.has(w));
+      return (own.length >= 3 || /^\W*(?:batch|lot)\b/i.test(p)) && own.length > 0 && rows.some((has) => own.every((w) => has.has(w)));
+    });
+  }
+  return note;
+}
+
+/* ---- that something was not said is a gap (2 January 2027) ----
+   "No treatment not discussed." and "No mention of leaving the tooth." were the last words
+   under Alternatives, and so in the consent text that the patient signs. They are about the
+   appointment and not part of it, so they go to the list above the note. Only from the boxes
+   about the conversation, and only a sentence that says nothing else: "On warfarin, dose not
+   mentioned" has the warfarin in it. `said` is the turns as text: if anybody did say that they
+   had not discussed it, it stays. */
+const THE_TALK = ['proposed', 'alternatives', 'risks', 'benefits', 'costs', 'informationGiven', 'decision', 'nextStep'];
+const NOT_TALKED_OF = /^\s*(?:no (?:mention|discussion) (?:was made )?of\b[^.;,:()\u2013\u2014]*|(?![^.;]*\b(?:clinician|patient|pt|dentist|nurse)\b)[^.;,:()\u2013\u2014]*\b(?:not|never) (?:specifically |explicitly )?(?:discussed|mentioned|stated|documented))(?: (?:at|in|during|on) [^.;,:()\u2013\u2014]*)?\s*[.;]?\s*$/i;
+const SAID_NOT_TALKED_OF = /\b(?:not|never|havent|hasnt|hadnt|didnt) (?:[a-z]+ ){0,2}(?:discuss|mention|talk|rais|spoken)/;
+export const LEFT_ALONE = /\bno treatment\b|\b(?:leav(?:e|ing)|do(?:ing)? nothing)\b/i;
+export function absencesApart(note, said) {
+  if (SAID_NOT_TALKED_OF.test(normText(said.join(' . ')))) return note;
+  for (const key of THE_TALK) {
+    for (const p of takeOut(note, key, (x) => NOT_TALKED_OF.test(x), { empty: true })) {
+      note.gaps.push(LEFT_ALONE.test(p) ? 'Leaving it alone was not mentioned as an option.' : p.trim().replace(/;$/, '.'));
+    }
+  }
+  return note;
+}
+
+/* ---- a name nobody said (2 January 2027) ----
+   The page has pointed at these since 1 January (NAMES, in ai-notes/index.html) and the drafts
+   went on having them. "Recurrent infections (pericoronitis implied by pt's account)", for a
+   tooth whose infections were all anybody spoke of. "Bleeding on probing", for gums that bled
+   when they were touched. "Surgical extraction", in the letter from the first real recording,
+   for "take it out". A diagnosis, the result of a test and the kind of operation are the
+   dentist's to give, and a record that has one he never gave is wrong however likely it is.
+
+   So where nobody said the name and somebody said the plain word for it, the plain word goes
+   in. Where nobody said that either, nothing is touched and the page still points at it. A
+   name in an aside goes with the aside: "(pericoronitis)", "(pericoronitis implied by ...)".
+   Only ever for the name's sake. "No allergies (implied)" keeps its doubt, since without it
+   the note would be surer than the appointment was.
+
+   `said` is what counts as having said the name, and must be the same as on the page:
+   tests/page.mjs holds the two together. `needs` is the plain word. */
+export const TERMS = [
+  // "Each flare-up is a course of antibiotics" is flare-ups, and "it keeps getting infected" an infection.
+  { name: /\bperi[- ]?coronitis\b/gi, said: /\bperi ?coronitis\b/, needs: /\binfect|\bflar/, plain: (words, before) => {
+    const again = /\b(?:recurrent|repeated|multiple|(?:episodes?|bouts?) of) $/i.test(before);
+    return /\bflar/.test(words) && (again || !/\binfect/.test(words)) ? (again ? 'flare-ups' : 'flare-up') : 'infection';
+  } },
+  { name: /\b[Bb]leeding on probing\b|\bBOP\b(?![ :=]*\d)/g, said: /\bprob(?:e|es|ed|ing)\b/, needs: /\bbl(?:eed|ed\b|ood)/, plain: () => 'bleeding' },
+  { name: /(?<!\bnon[- ])\bsurgical(?:ly)? (?=(?:XLA|extract|remov)\w*)/gi, needs: /./, plain: () => '',
+    said: /\bsurg|\boperat|\bflap|\bdrill|\bburs?\b|\bsection|\bdivid|\bincis|\bbone\b|\bosteot|\bcoronectom|\b(?:cut|open|lift|raise|peel)[a-z]* (?:[a-z]+ ){0,6}gums?\b/ },
+  { name: /\b(?:urgent )?(?:(?:two|2)[- ]week[- ](?:wait|rule)|2WW)\b(?: (referral|pathway)\b)?/gi, needs: /\burgent/, plain: (words, before, m, what) => `urgent ${what || 'referral'}`,
+    said: /\b(?:two|2) week (?:wait|rule|referral|pathway)\b|\b2ww\b/ }
+];
+// A condition by how its name ends, which is enough to know that an aside is a diagnosis.
+const A_CONDITION = /\b[a-z]{4,}(?:itis|osis|oma|algia|plakia)\b/g;
+const WORKED_OUT = /\b(?:implied|inferred|presum(?:ed|ably)|suggest(?:s|ed|ing|ive)|probabl[ey]|possibl[ey]|likely|consistent with)\b/i;
+const ONLY_A_NAME = /^(?:i ?e |ie |recurrent |repeated |acute |chronic |mild |probable |possible |likely |query )*$/;
+// "Implied by pt's account": what such a thing is worked out from, and no fact of its own.
+const GROUNDS = /^(?:(?:by|from|with|on|of|the|to|this|is|as|in|and|pts?|patients?|s|account|history|description|symptoms?|described|clinicians?|words?|said|reported|presentation|given|clinically|only|not|stated|named|confirmed) )*$/;
+
+// Is this aside there for a name that nobody said, and for nothing else? "Likely cellulitis,
+// spreading to the eye" is two things, and only the first of them goes.
+function asideForAName(inside, words) {
+  const n = normText(inside);
+  const term = TERMS.slice(0, 1).find((x) => inside.search(x.name) !== -1 && !x.said.test(words));
+  const others = (n.match(A_CONDITION) || []).filter((w) => !words.replace(/ /g, '').includes(w));   // "peri coronitis" is the word too
+  if (!term && !others.length) return false;
+  // Words quoted from the recording are grounds, whatever is in them.
+  const plain = normText(inside.replace(/(^|\s)['"\u2018\u201c][^]*$/, '$1')).replace(/\bperi coronitis\b/g, '');
+  const rest = others.concat('pericoronitis').reduce((t, w) => t.split(w).join(''), plain).replace(/ +/g, ' ').trim();
+  return ONLY_A_NAME.test(rest ? `${rest} ` : '') ||
+    (WORKED_OUT.test(inside) && GROUNDS.test(`${rest.replace(new RegExp(WORKED_OUT.source, 'gi'), ' ').replace(/ +/g, ' ').trim()} `.replace(/^ $/, '')));
+}
+function asideAsSaid(whole, inside, words, close) {
+  const parts = /(?:^|\s)['"\u2018\u201c]/.test(inside) ? [inside] : inside.split(/\s*[,;]\s*/);
+  const kept = parts.filter((x) => !asideForAName(x, words));
+  return kept.length === parts.length ? whole : kept.length ? ` (${kept.join(', ')}${close}` : '';
+}
+const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+
+// One stretch of text as it should read. `part` is the first few words of a sentence, as the
+// quotes are kept under, which can stop in the middle of an aside.
+function inWordsSaid(text, words, part) {
+  let t = text.replace(/ ?\(([^()]*)\)/g, (m, inside) => asideAsSaid(m, inside, words, ')'))
+    .replace(/(?:[,;]| [\u2013\u2014-]) ([^.,;()\u2013\u2014]*)(?=[.,;]|$)/g, (m, inside) => (WORKED_OUT.test(inside) && asideForAName(inside, words) ? '' : m));
+  if (part) t = t.replace(/ ?\(([^()]*)$/, (m, inside) => asideAsSaid(m, inside, words, ''));
+  for (const x of TERMS) {
+    if (x.said.test(words) || !x.needs.test(words)) continue;
+    const from = t;
+    t = from.replace(x.name, (...a) => {
+      const m = a[0], at = a.slice(1).find((v) => typeof v === 'number');
+      const plain = x.plain(words, from.slice(0, at), ...a);
+      // A capital where there was one, and for "BOP" and "2WW" where a sentence begins.
+      const begins = /^[A-Z][a-z]/.test(m) || (/^[A-Z0-9]{2}/.test(m) && /(?:^|[.!?:]\s+|\n\s*(?:[-\u2022*]\s+)?)$/.test(from.slice(0, at)));
+      return begins ? capital(plain) || '\u0001' : plain;
+    }).replace(/\u0001(.)/g, (m, c) => c.toUpperCase());
+  }
+  return t;
+}
+export function onlyNamesSaid(o, sources) {
+  const words = normText(sources.join(' . '));
+  if (!words) return o;
+  const put = (x, k, part) => { if (x && typeof x[k] === 'string') x[k] = inWordsSaid(x[k], words, part) || x[k]; };
+  for (const k of Object.keys(o)) put(o, k);
+  for (const list of ['diagnoses', 'planItems', 'optionsOffered', 'actions']) {
+    for (const r of Array.isArray(o[list]) ? o[list] : []) for (const k of ['diagnosis', 'treatment', 'forWhat', 'option', 'notes', 'text']) put(r, k);
+  }
+  for (const list of Object.values((o.sources && typeof o.sources === 'object' && o.sources) || {})) for (const e of Array.isArray(list) ? list : []) put(e, 'start', true);
+  return o;
+}
+
+// What is missing, and no examples of it: "No risks discussed, e.g. effect on abutment teeth"
+// was a gap in a note that had the load on those teeth in it (2 January 2027).
+export function withoutExamples(gap) {
+  const EG = '(?:e\\.? ?g\\.?|for example|for instance|such as)(?=[\\s,:])';
+  const t = String(gap).replace(new RegExp(`\\s*\\(${EG}[^()]*\\)`, 'gi'), '').replace(new RegExp(`\\s*[,;:\\u2013\\u2014-]+\\s*${EG}[^]*$`, 'i'), '').trim();
+  return normText(t).split(' ').length < 2 || t === String(gap).trim() ? gap : t.replace(/[.,;:]*$/, '.');
+}
+
 /* Lines under "Check before you paste" that are not worth the reading (2 January 2027):
    that nothing was dictated, where nobody pressed Dictate; that the recording was paused,
    where it was not; and one that says no more than another already does. What is left is
    in the order it came. `teeth` is the ones the note has: that "both lower wisdom teeth"
    were not each said on their own is not missing either. */
-export function tidyGaps(gaps, { dictated = false, paused = false, teeth = [] } = {}) {
-  const list = gaps.filter((g) => {
+export function tidyGaps(gaps, { dictated = false, paused = false, teeth = [], parts = 1 } = {}) {
+  const list = gaps.map(withoutExamples).filter((g) => {
     const t = normText(g);
     // Unless it is that treatment was not said to have been done, which is worth knowing.
     if (!dictated && /\bdictat/.test(t) && !/\b(?:carried out|completed|done|given|confirm\w*)\b/.test(t)) return false;
     if (!paused && /\brecording(?: was)? paused\b/.test(t)) return false;
+    // The page says above the list that it was drafted from two recordings, and what that means.
+    if (parts > 1 && /\b(?:between|interval|time passed)\b/.test(t) && /\brecordings?\b/.test(t)) return false;
     const named = teethIn(g).map((x) => x.tooth);
     if (named.length && named.every((x) => teeth.includes(x)) && /\b(?:infer\w*|individual\w*|separate\w*|by number|notation|entered as)\b/.test(t)) return false;
     return true;

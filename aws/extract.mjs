@@ -42,7 +42,7 @@ import { buildSystemPrompt, buildUserMessage, parseNote, readAnswer, FIELDS, DIC
 import { checklistGaps, checklistIsDraft } from '../api/_checklists.mjs';
 import { takeOutUnsaidTeeth, teethOnlyIn } from '../api/_teeth.mjs';
 import { linesToAsk, buildSecondLookSystemPrompt, buildSecondLookUserMessage, readSecondLook, withAdded } from '../api/_second.mjs';
-import { withoutRepeats, risksExplained, noUnsaidWatching, tidyGaps } from '../api/_wording.mjs';
+import { withoutRepeats, findingsApart, anaestheticOnce, absencesApart, LEFT_ALONE, onlyNamesSaid, risksExplained, noUnsaidWatching, tidyGaps, withoutExamples } from '../api/_wording.mjs';
 import { liveModel, trialModel, fitRequest, explainRefusal, modelIsShut, nameOf, placeOf } from './_models.mjs';
 import { ask } from './_ask.mjs';
 import { signRequest } from './_sign.mjs';
@@ -142,9 +142,12 @@ function toldToPatient(body) {
 
 // A tooth in a sheet or a letter that is in neither the note nor the recording, as a line
 // for the dentist above it. Never a change to what it says.
+// A clinical name that is in neither goes back to the plain word for it, as in the note.
 function toothChecked(doc, what, note, said, context = '') {
+  const sources = [...Object.values(note).map((v) => (typeof v === 'string' ? v : JSON.stringify(v))), context, ...said.map((t) => t.text)];
+  onlyNamesSaid(doc, sources);
   const text = Object.values(doc).filter((v) => typeof v === 'string').join('\n');
-  const line = teethOnlyIn(text, [...Object.values(note).map((v) => (typeof v === 'string' ? v : JSON.stringify(v))), context, ...said.map((t) => t.text)], what);
+  const line = teethOnlyIn(text, sources, what);
   if (line) doc.checks = [line];
   return doc;
 }
@@ -470,13 +473,19 @@ export default async function handler(req, res) {
       }
       again.ms = Date.now() - from;
     }
-    withoutRepeats(note);
+    // Names first: what follows compares words, and "infection" twice is one fact.
     {
       const words = said.map((t) => t.text);
+      onlyNamesSaid(note, words);
+      findingsApart(note, dictationRequested && dictationLocated);
+      withoutRepeats(note);
+      anaestheticOnce(note);
+      absencesApart(note, words);
       noUnsaidWatching(note, words);
       if (risksExplained(note, words) && !notApplicableFields(consultType).includes('risks')) note.gaps.push('No risks of the treatment were explained.');
     }
-    note.gaps = tidyGaps(note.gaps, { dictated: dictationRequested, paused: pauses.length > 0, teeth: note.teeth });
+    note.gaps = tidyGaps(note.gaps, { dictated: dictationRequested, paused: pauses.length > 0, teeth: note.teeth, parts: partCount });
+    for (const q of Array.isArray(note.questions) ? note.questions : []) if (q && typeof q.gap === 'string') q.gap = withoutExamples(q.gap);
 
     // A tooth that nothing in the recording names (1 January 2027): out of the lists and
     // the rows, out of the wording where it can be, and the dentist is told.
@@ -495,6 +504,8 @@ export default async function handler(req, res) {
     // did not say this". Merging them into one list would attach the wrong
     // instruction to the wrong kind of gap — see the two leads on the page.
     note.notSaid = checklistGaps(consultType, note.checklist);
+    // The checklist says it better, where it has it: "Not offered: leaving the tooth (or why not)."
+    if (note.notSaid.some((x) => LEFT_ALONE.test(x))) note.gaps = note.gaps.filter((g) => g !== 'Leaving it alone was not mentioned as an option.');
     delete note.checklist;        // internal; the gaps are the product
     // A first-draft checklist nobody has reviewed yet: the page says so.
     note.checklistDraft = checklistIsDraft(consultType);

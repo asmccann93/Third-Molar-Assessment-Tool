@@ -984,6 +984,8 @@ async function testDerivedAndDictation() {
   ok('a field the note did not capture is shown as blank, not filled', /Costs discussed: \[not recorded in the consultation\]/.test(consent));
   ok('and it carries no identifiers by design', /carries no identifiers by design/.test(consent));
   ok('dictated content stays out of the consent text', !/Straumann/.test(consent));
+  // 2 January 2027: the patient signs under it, so a heading may not say what nobody did.
+  ok('no heading says that leaving it was discussed: only the text under it can', /\nAlternatives discussed: /.test(consent) && !/no treatment:/i.test(consent) && !/no treatment/i.test([...doc.querySelectorAll('#fields h3')].map((h) => h.textContent).join()), consent.slice(0, 300));
 
   // Patient summary: a second call, same transcript, same dictation point.
   click($(doc, 'make-summary'));
@@ -3661,6 +3663,7 @@ await testSources();
 await testNamesNobodySaid();
 await testLeftOut();
 await testFoundByItsWords();
+await testTheSecondRecording();
 await testSaidNowhere();
 await testRecordMore();
 await testRecordMoreGuards();
@@ -5404,6 +5407,17 @@ async function testNamesNobodySaid() {
   const everything = JSON.parse(readFileSync(new URL('./fixtures/transcripts.json', import.meta.url), 'utf8')).fixtures.flatMap((f) => f.turns.map((t) => t.text)).join(' ') + ' Seen on 3 April. Saline rinse. Spartan, performing, medicine, fine, routine, sequestrum, comparison, anaesthetic, haemostatic, alcohol, control, cholesterol.';
   ok('no ordinary word is taken for one', JSON.stringify(meds(everything, '').sort()) === JSON.stringify(['amlodipine', 'amoxicillin', 'ibuprofen', 'midazolam', 'paracetamol', 'ramipril']), meds(everything, '').join(', '));
 
+  /* The server puts the plain word back for a few of them (2 January 2027). What counts as
+     having said the name has to be the same in both places. */
+  const { TERMS } = await import('../api/_wording.mjs');
+  const HEARD = ['pericoronitis', 'a bit of peri coronitis', 'it gets infected', 'when I run the probe round', 'I am probing', 'they bleed', 'your gums', 'a surgical one', 'a small operation', 'raise a flap', 'with the drill', 'a bur', 'section the roots',
+    'divide it', 'an incision', 'some bone', 'an osteotomy', 'a coronectomy', 'lift back a bit of the gum', 'cut the gum', 'my tooth split', 'take it out', 'the two-week wait', 'a 2 week rule', '2WW', 'an urgent referral', 'in two weeks'];
+  const unlike = ['pericoronitis', 'bleeding on probing', 'surgical extraction', 'two week wait'].flatMap((name, i) => {
+    const [n, as] = names.find(([re]) => re.test(name));
+    return HEARD.filter((h) => (as || n).test(norm(h)) !== TERMS[i].said.test(norm(h))).map((h) => `${name}: ${h}`);
+  });
+  ok('the server and the page agree on what it is to have said one', TERMS.length === 4 && unlike.length === 0, unlike.join(' | '));
+
   ok('and ordinary sentences in a note are never stopped at', ORDINARY.every((x) => !fires(x, 'nothing of the kind')), ORDINARY.filter((x) => fires(x, 'nothing of the kind')).join(' | '));
 }
 
@@ -5512,6 +5526,27 @@ async function testLeftOut() {
   const quiet = others.filter(([id, note, re]) => !look(note, talk[id]).some((x) => re.test(x))).map(([id, , re]) => `${id} ${re}`);
   ok('so is each thing they lost from the others', quiet.length === 0, quiet.join(' | '));
 
+  // The ones of 2 January, where who was speaking is known.
+  const ask = (note, ...talk) => W.leftOutOf(note, talk.map(([who, text]) => ({ who, text, clinician: who === 'S1' }))).filter((x) => x.look).map((x) => x.text);
+  const TABLETS = ['S1', 'Any new tablets or medicines?'];
+  ok('a question whose answer is in the note is not asked about', ask({ medicalHistory: 'On warfarin since October.' }, TABLETS, ['S2', "I'm on warfarin now. Since October."]).length === 0,
+    JSON.stringify(ask({ medicalHistory: 'On warfarin since October.' }, TABLETS, ['S2', "I'm on warfarin now. Since October."])));
+  ok('after a yes or a no it is, and after nothing, and where the patient asked it',
+    [[TABLETS, ['S2', 'No.']], [TABLETS, ['S2', 'Yes, a few.']], [TABLETS], [TABLETS, ['S1', 'Right, the x-ray.']], [['S2', 'Will it affect my tablets?'], ['S1', 'The warfarin is fine.']]]
+      .every((talk) => ask({ medicalHistory: 'Warfarin is fine.', radiographicFindings: 'x' }, ...talk).some((x) => /tablets/.test(x))));
+  ok('and so is one about a symptom that the note says nothing of', ask({ reasonForAttendance: 'Swollen for three days, now down.' }, ['S1', 'Any bad taste, any swelling coming back?'], ['S2', 'It was swollen for three days and then it went down.']).length === 1 &&
+    ask({ reasonForAttendance: 'Swollen for three days, now down. No bad taste.' }, ['S1', 'Any bad taste, any swelling coming back?'], ['S2', 'It was swollen for three days and then it went down.']).length === 0);
+  ok('so is one where who was speaking is not known', look({ medicalHistory: 'On warfarin since October.' }, [{ speaker: 'S1', text: TABLETS[1] }, { speaker: 'S2', text: "I'm on warfarin now. Since October." }]).length === 1);
+  const HOME = [{ speaker: 'S1', text: 'You will be unsteady afterwards, so a responsible adult has to take you home and stay with you.' }];
+  ok('an after-effect that is nowhere in the note is listed, though most of its sentence is there', look({ informationGiven: 'Responsible adult to take them home and stay.' }, HOME).length === 1 && look({ informationGiven: 'Unsteady afterwards: responsible adult to take them home and stay.' }, HOME).length === 0);
+  const BOXES = { radiographicFindings: 'Radiolucency on palatal root.', laLog: [{ agent: 'Lidocaine', batch: 'B4521' }], costs: '\u00a3195.', examination: 'Tender.' };
+  const inBoxes = look(BOXES, ['The radiograph shows a radiolucency on the palatal root.', 'Batch number B 4521.', 'The cost is a hundred and ninety-five pounds.', 'On examination it is tender.'].map((text) => ({ speaker: 'S1', text })));
+  ok('what a box says by being that box does not have to be written in it', inBoxes.length === 0, JSON.stringify(inBoxes));
+  ok('a box that is empty says nothing', look({ proposed: 'Crown.', radiographicFindings: null, laLog: [] }, [{ speaker: 'S1', text: 'The radiograph was taken under local anaesthetic.' }]).length === 1);
+  const KIN = ['swelling swollen swells', 'bleeding bled', 'broke broken fractured', 'scar scarring', 'dizzy dizziness', 'drowsy drowsiness', 'unsteady unsteadiness', 'sick nausea nauseous', 'bruise bruising', 'numb numbness', 'stiff stiffness', 'infected infection'].filter((g) => new Set(g.split(' ').map(W.wordKey)).size !== 1);
+  ok('swollen and swelling are one thing, and so are the other forms of an after-effect', KIN.length === 0 && W.wordKey('sore') !== W.wordKey('swollen') && W.wordKey('bruise') !== W.wordKey('broke'), KIN.map((g) => g.split(' ').map(W.wordKey).join()).join(' | '));
+  ok('a batch number is one thing, said or written, and \u201cnumber\u201d is not \u201cnumb\u201d', W.meaningOf('B4521').join() === W.meaningOf('B 4521').join() && !W.meaningOf('batch number').includes(W.wordKey('numb')), JSON.stringify([W.meaningOf('B4521'), W.meaningOf('batch number')]));
+
   // His notes are in shorthand, and nobody says "XLA".
   const short = look({ proposed: 'XLA lower right wisdom tooth under LA recommended.', medicalHistory: 'NKDA. BP controlled.' },
     [{ speaker: 'S1', text: "I'd recommend we take the wisdom tooth out under local anaesthetic. No allergies to any drugs you know of. And your blood pressure is controlled." }]);
@@ -5547,11 +5582,13 @@ async function testFoundByItsWords() {
     { speaker: 'S2', start: 6, end: 11, text: "No, nothing like that. I'm nervous. I keep pigeons." },
     { speaker: 'S1', start: 12, end: 19, text: "That's fine. It's \u00a3280. Expect some swelling and a stiff jaw." },
     { speaker: 'S1', start: 20, end: 28, text: 'The lip can stay numb. Temporary in 1 in 10 people and permanent in 1 in 100.' },
+    { speaker: 'S1', start: 30, end: 38, text: 'I will see you for a review in about six weeks. The stitches go in eight. A soft diet, please, and plenty of rest.' },
     { speaker: 'S1', start: 60, end: 66, text: 'Dictation. Buccal flap raised and two sutures placed.' }
   ];
   // As they came back: a quote of two words, which proves nothing by itself, or none.
   const note = note27({ speakers: { S1: 'clinician', S2: 'patient' }, costs: '\u00a3280.',
-    sources: { costs: [{ start: '\u00a3280.', quotes: ["It's \u00a3280"] }], medicalHistory: [], patientFactors: [], risks: [], examination: [] },
+    sources: { costs: [{ start: '\u00a3280.', quotes: ["It's \u00a3280"] }], medicalHistory: [], patientFactors: [], risks: [], examination: [], nextStep: [], informationGiven: [] },
+    nextStep: 'Review in 6 weeks. Review in 8 weeks.', informationGiven: 'Clinician advised soft diet and rest.',
     medicalHistory: 'Otherwise fit and well. Pt on warfarin tablets.', patientFactors: 'Nervous. Keeps pigeons and nervous.',
     risks: 'Swelling and stiff jaw. No swelling or stiff jaw. Permanent in 1 in 10. Permanent in 1 in 100. Buccal flap raised.', examination: 'Buccal flap raised.' });
   const ctx = await boot({ onFetch: async (e) => {
@@ -5577,7 +5614,87 @@ async function testFoundByItsWords() {
   const listed = [...$(doc, 'sourcecheck-list').children].map((li) => li.textContent).filter((t) => /risks/i.test(t));
   ok('the opposite, a figure said about something else, and what was only dictated are still listed',
     listed.length === 3 && /No swelling or stiff jaw/.test(listed[0]) && /Permanent in 1 in 10\./.test(listed[1]) && /Buccal flap raised/.test(listed[2]), JSON.stringify(listed));
+  // 2 January 2027.
+  ok('a figure and what it is about are found where they were said in one run, and a figure from the next sentence is not', /1 of 2/.test(fieldWrap(doc, 'nextStep').querySelector('.src-toggle').textContent) && /\u201cI will see you for a review in about six weeks\.\u201d/.test(shown('nextStep')), shown('nextStep'));
+  ok('nobody has to have said \u201cclinician advised\u201d', /1 of 1/.test(fieldWrap(doc, 'informationGiven').querySelector('.src-toggle').textContent), shown('informationGiven'));
   ok('and the box for the examination may rest on the dictation', /1 of 1/.test(fieldWrap(doc, 'examination').querySelector('.src-toggle').textContent));
+}
+
+/* 2 January 2027, 09:34: the second made-up recording on the live site, with Dictate. Every word
+   came back right, and the page called its two costs, the INR and the batch number missing,
+   and asked about three questions that the note had the answers to. The dictation began a
+   tenth of a second before the press. The note is as the server gives it now: that is in
+   tests/integration.mjs. */
+async function testTheSecondRecording() {
+  section('The second recording: what was there is not called missing');
+  const PRESS = 70, EXAM = 'Examination. Upper left six. Fractured palatal cusp. Deep caries. Tender to percussion. Radiograph shows a radiolucency on the palatal root. 2.2ml of Articaine 4% with adrenaline 1 in 100,000 buccal infiltration. Batch number B 4521. ' +
+    'Extraction of upper left six with forceps. Two sutures placed. Haemostasis achieved.';
+  const talk = [['S1', 'Morning. So this is the upper left first molar that broke in November. Is it still sore?'], ['S2', "It aches at night and it's sharp on my tongue."], ['S1', 'Any changes to your health? Any new tablets?'],
+    ['S2', "I'm on warfarin now. Since October."], ['S1', 'What was your last INR?'], ['S2', '2.4 yesterday.'], ['S1', 'We can take it out. Or we can do a root canal and a crown, which means three visits.'],
+    ['S1', 'The root canal and crown come to \u00a3760. Taking it out is 195.'], ['S2', "I think I'd like it out."], ['S1', 'The main risks are bleeding a dry socket, and with this one a small chance of an opening into the sinus.']]
+    .map(([speaker, text], i) => ({ speaker, text, start: i * 6, end: i * 6 + 5 }));
+  const words = [...EXAM.matchAll(/\S+/g)].map((m, i) => ({ at: m.index, start: PRESS - 0.1 + i * 0.4 }));
+  const turns = [...talk, { speaker: 'S1', text: EXAM, start: PRESS - 0.1, end: PRESS + 20, words }];
+  const q = (start, ...quotes) => ({ start, quotes });
+  const note = note27({ teeth: ['26'], gaps: ['No benefits of either option discussed.'], speakers: { S1: 'clinician', S2: 'patient' }, speakerConfidence: 'high',
+    reasonForAttendance: 'Upper left first molar broke in November. Aches at night and sharp on tongue.', medicalHistory: 'On warfarin since October. Last INR 2.4 yesterday.',
+    proposed: 'Two options: extraction, or RCT and crown over three visits.', costs: 'XLA \u00a3195. RCT and crown \u00a3760.', alternatives: null, benefits: null, nextStep: null, patientQuestions: null,
+    risks: 'Bleeding; dry socket; small chance of opening into the sinus.', decision: 'Pt chose extraction.', examination: '26: fractured palatal cusp; deep caries; tender to percussion.', radiographicFindings: 'Radiolucency on palatal root of upper left 6.',
+    treatmentToday: 'XLA of upper left 6 with forceps. Two sutures placed. Haemostasis achieved.',
+    laLog: [{ agent: 'Articaine', strength: '4% with adrenaline 1 in 100,000', amount: '2.2ml', technique: 'buccal infiltration', site: null, batch: 'B4521', notes: null, quotes: ['2.2ml of Articaine 4% with adrenaline 1 in 100,000 buccal infiltration'] }],
+    diagnoses: [{ tooth: '26', diagnosis: 'fractured palatal cusp; deep caries', notes: null, source: 'dictated', quotes: ['Fractured palatal cusp. Deep caries. Tender to percussion.'] }],
+    sources: {
+      reasonForAttendance: [q('Upper left first molar broke in November.', 'this is the upper left first molar that broke in November'), q('Aches at night and sharp on tongue.', "It aches at night and it's sharp on my tongue.")],
+      medicalHistory: [q('On warfarin since October.', "I'm on warfarin now. Since October."), q('Last INR 2.4 yesterday.', '2.4 yesterday.')],
+      proposed: [q('Two options: extraction, or RCT and crown', 'we can do a root canal and a crown, which means three visits')],
+      // One entry for the two of them, as it came back.
+      costs: [q('XLA \u00a3195. RCT and crown \u00a3760.', 'Taking it out is 195.', 'The root canal and crown come to \u00a3760.')],
+      risks: [q('Bleeding; dry socket; small chance of opening', 'The main risks are bleeding a dry socket, and with this one a small chance of an opening into the sinus')],
+      decision: [q('Pt chose extraction.', "I think I'd like it out.")], examination: [q('26: fractured palatal cusp; deep caries; tender to', 'Fractured palatal cusp. Deep caries. Tender to percussion.')],
+      radiographicFindings: [q('Radiolucency on palatal root of upper left 6.', 'Radiograph shows a radiolucency on the palatal root.')], treatmentToday: [q('XLA of upper left 6 with forceps.', 'Extraction of upper left six with forceps.')] } });
+  let sent = null, heard = turns;
+  const go = async () => {
+    const ctx = await boot({ onFetch: async (e, o) => {
+      if (e.url.includes('/api/transcribe') && e.method === 'POST') return json200({ status: 'done', turns: heard });
+      if (e.url.includes('/api/extract')) { sent = JSON.parse(o.body); return json200({ status: 'done', note }); }
+    } });
+    armStart(ctx.doc, ctx.win); await tick();
+    click($(ctx.doc, 'start')); await tick(60);
+    pinDictation(ctx.win, PRESS);
+    click($(ctx.doc, 'dictate')); await tick(20);
+    click($(ctx.doc, 'stop')); await settle(ctx.doc);
+    return ctx;
+  };
+  const { doc, win } = await go();
+  const list = (id) => [...$(doc, id).children].map((li) => li.textContent);
+  ok('every sentence and every row is matched to the recording', list('sourcecheck-list').length === 0 && /^Every /.test($(doc, 'sourcecheck-title').textContent), JSON.stringify([$(doc, 'sourcecheck-title').textContent, list('sourcecheck-list')]));
+  const under = (key) => { const w = fieldWrap(doc, key); click(w.querySelector('.src-toggle')); return fieldWrap(doc, key).textContent; };
+  ok('two sentences kept under one source each have it', /2 of 2/.test(under('costs')), under('costs'));
+  ok('figures said in one run count, \u201clast INR 2.4 yesterday\u201d and all', /2 of 2/.test(under('medicalHistory')), under('medicalHistory'));
+  ok('nothing is asked about that the note has', list('leftout-list').length === 0, JSON.stringify(list('leftout-list')));
+  ok('the dictation is counted from the word it began with, a tenth of a second before the press', sent && Math.abs(sent.dictationFromS - (PRESS - 0.1)) < 0.001, String(sent && sent.dictationFromS));
+  click($(doc, 'recorded-toggle')); await tick(10);
+  const last = () => [...$(doc, 'recorded-list').children].pop();
+  ok('and it is shown as dictated, the whole of it', /dictated$/.test(last().textContent) && last().classList.contains('dict') && !/neither/.test($(doc, 'recorded-list').textContent), last().textContent.slice(-80));
+
+  // The batch number is one of the few things on the page that has to be exactly right.
+  note.laLog[0].batch = 'B4512';
+  const wrong = (await go()).doc;
+  ok('a batch number with two figures the wrong way round is still caught', /batch B4512 not found in your dictation/.test($(wrong, 'sourcecheck-list').textContent), $(wrong, 'sourcecheck-list').textContent);
+  note.laLog[0].batch = 'B4521';
+
+  // Pressed in the middle of his own sentence, and while the patient was still agreeing.
+  const atPress = () => Math.abs(sent.dictationFromS - PRESS) < 0.05;
+  const long = EXAM.replace('Examination. ', 'So that is you all set and I will see you next week. Examination. ');
+  heard = [...talk, { speaker: 'S1', text: long, start: PRESS - 4, end: PRESS + 20, words: [...long.matchAll(/\S+/g)].map((m, i) => ({ at: m.index, start: PRESS - 4 + i * 0.3 })) }];
+  await go();
+  ok('speech that began well before the press is not all dictation', atPress(), String(sent.dictationFromS));
+  heard = [...talk, { speaker: 'S2', text: 'Yes, go ahead and take it out.', start: PRESS - 0.5, end: PRESS + 1.5 }, { speaker: 'S1', text: EXAM, start: PRESS + 3, end: PRESS + 20 }];
+  await go();
+  ok('nor is what the patient was saying as it was pressed', atPress(), String(sent.dictationFromS));
+  heard = [...talk, { speaker: 'S1', text: EXAM, start: PRESS + 3, end: PRESS + 20 }];
+  await go();
+  ok('with nobody speaking at the press it is counted from there', atPress(), String(sent.dictationFromS));
 }
 
 /* The same recording: the letter had a tooth, "impacted" and "surgical extraction" in it that

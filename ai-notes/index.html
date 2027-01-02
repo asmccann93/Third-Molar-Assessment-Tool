@@ -1528,7 +1528,7 @@ label.pmpr input { margin-top: 4px; }
      ================================================================== */
   // Shown in the footer and quotable in a governance query: "which build wrote
   // this note?". Bump it with any change that alters what the tool produces.
-  var BUILD = '2027-01-02.4';
+  var BUILD = '2027-01-02.5';
 
   // Two switches read from the query string. The URL is not storage — nothing is
   // remembered between visits — but it lets a surgery keep a home-screen
@@ -1703,7 +1703,7 @@ label.pmpr input { margin-top: 4px; }
     ['reasonForAttendance', 'Reason for attendance',            false],
     ['medicalHistory',      'Relevant medical history',         false],
     ['proposed',            'Treatment proposed',               false],
-    ['alternatives',        'Alternatives, including no treatment', true],
+    ['alternatives',        'Alternatives discussed',           true],
     ['risks',               'Material risks named, per option',  true],
     ['benefits',            'Benefits and realistic expectations', false],
     ['costs',               'Costs discussed',                  false],
@@ -5028,7 +5028,7 @@ label.pmpr input { margin-top: 4px; }
     // in memory only, and Clear, Lock, tab close and the idle timer all destroy
     // it exactly as they destroy everything else.
     var pending = S.pendingPart || { pauses: [], dictationFromS: null };
-    S.parts = S.parts.concat([{ turns: turns, pauses: pending.pauses, dictationFromS: pending.dictationFromS,
+    S.parts = S.parts.concat([{ turns: turns, pauses: pending.pauses, dictationFromS: dictateFrom(pending.dictationFromS, turns),
                                 captureNote: pending.captureNote || null }]);
     S.pendingPart = null;
     if (!more) { await draft(gen); return; }
@@ -5774,6 +5774,22 @@ label.pmpr input { margin-top: 4px; }
      function refuses to place one: a turn that crosses the Dictate press with
      no word timings to cut it by is not claimed as either, because a quote
      from it is reported as not found for exactly that reason. */
+  /* Dictate is pressed with the first word already out. On 2 January 2027 "Examination" was
+     a tenth of a second before the press, so it went to the patient's side and the findings
+     came back with no heading and under the wrong one. Speech that began less than a second
+     before the press and runs on across it began the dictation, where it is the voice that
+     does the talking from there on. A patient's "yes, go ahead" is theirs whenever it was. */
+  function dictateFrom(from, turns) {
+    if (from === null || from === undefined) return null;
+    var much = {}, voice = null, all = (turns || []).filter(function (t) { return t && Number.isFinite(t.start) && Number.isFinite(t.end) && t.end > from; });
+    all.forEach(function (t) {
+      much[t.speaker] = (much[t.speaker] || 0) + t.end - Math.max(t.start, from);
+      if (voice === null || much[t.speaker] > much[voice]) voice = t.speaker;
+    });
+    var began = all.filter(function (t) { return t.start < from && from - t.start <= 1 && t.speaker === voice; })[0];
+    return began ? began.start : from;
+  }
+
   function turnWhen(part, t) {
     var from = (part.dictationFromS === null || part.dictationFromS === undefined) ? null : part.dictationFromS;
     if (from === null) return 'none';
@@ -5795,7 +5811,8 @@ label.pmpr input { margin-top: 4px; }
       (p.turns || []).forEach(function (t) {
         var text = String((t && t.text) || '').trim();
         if (!text) return;
-        out.push({ part: pi, who: speakerName(pi, String((t && t.speaker) || 'UU')),
+        var name = speakerName(pi, String((t && t.speaker) || 'UU'));
+        out.push({ part: pi, who: name, clinician: name === 'Clinician',
                    text: text, when: turnWhen(p, t) });
       });
     });
@@ -5823,8 +5840,8 @@ label.pmpr input { margin-top: 4px; }
         lastPart = t.part;
       }
       var li = document.createElement('li');
-      if (t.when === 'after') li.className = 'dict';
-      if (t.when === 'unplaced' || t.when === 'both') li.className = 'unplaced';
+      if (t.when === 'after' || t.when === 'both') li.className = 'dict';
+      if (t.when === 'unplaced') li.className = 'unplaced';
       var who = document.createElement('span');
       who.className = 'who';
       who.textContent = t.who + ':';
@@ -5834,6 +5851,7 @@ label.pmpr input { margin-top: 4px; }
         var tag = document.createElement('span');
         tag.className = 'when';
         tag.textContent = t.when === 'after' ? 'dictated'
+          : t.when === 'both' ? 'dictated from where you pressed Dictate'
           : 'crosses the Dictate press \u2014 counted as neither';
         li.appendChild(tag);
       }
@@ -7222,8 +7240,9 @@ label.pmpr input { margin-top: 4px; }
     });
     if (!hit) return spoken ? 'found only in the conversation, not in your dictation' : 'not found in your dictation';
     if (hasText(row.batch)) {
-      var b = ' ' + normText(row.batch) + ' ';
-      var inDictation = idx.some(function (pc) { return pc.dictated && roleOfPiece(pc) !== 'patient' && pc.norm.indexOf(b) !== -1; });
+      // "B 4521" in one place and "B4521" in the other are the same number.
+      var b = normText(row.batch).replace(/ /g, '');
+      var inDictation = idx.some(function (pc) { return pc.dictated && roleOfPiece(pc) !== 'patient' && pc.norm.replace(/ /g, '').indexOf(b) !== -1; });
       if (!inDictation) return 'batch ' + String(row.batch).trim() + ' not found in your dictation';
     }
     return null;
@@ -8523,7 +8542,7 @@ label.pmpr input { margin-top: 4px; }
     [/\bimpact(?:ed|ion)\b/, /\bimpact|\bstuck\b|\bwedged|\bjammed|\btrapped|\bblocked|\bsideways|\bon its side\b|\bburied|\bunerupted|\b(?:come|coming|came|erupt[a-z]*|grow[a-z]*) through\b|\bno(?:t enough)? (?:room|space)\b|\bunder(?:neath)? the (?:gum|bone)\b/],
     // "Bleeding when I touch them", on the check of the same day.
     [/\bbleeding on probing\b|\bbop\b/, /\bprob(?:e|es|ed|ing)\b/],
-    [/\bsurgical(?:ly)?\b/, /\bsurg|\boperat|\bflap|\bdrill|\bbone\b|\b(?:cut|open|lift|raise|peel)[a-z]* (?:[a-z]+ ){0,6}gums?\b/]
+    [/\bsurgical(?:ly)?\b/, /\bsurg|\boperat|\bflap|\bdrill|\bburs?\b|\bsection|\bdivid|\bincis|\bbone\b|\bosteot|\bcoronectom|\b(?:cut|open|lift|raise|peel)[a-z]* (?:[a-z]+ ){0,6}gums?\b/]
   ];
 
   /* A medicine is a name too, and the one that does most harm if it is wrong: "take
@@ -8653,14 +8672,22 @@ label.pmpr input { margin-top: 4px; }
 
      It takes the phrase itself, a figure of two digits or more on its own, or two words
      and more with no figure among them: "permanent in 1 in 10" has every word of it in
-     "temporary in 1 in 10 and permanent in 1 in 100". A question is not an answer, and
-     what is written with a "no" has to have been said with one. */
+     "temporary in 1 in 10 and permanent in 1 in 100". With figures, they all have to be there
+     in one run and in that order. A question is not an answer, and what is written with a
+     "no" has to have been said with one. */
+  var tells = null;            // "Clinician advised a soft diet": nobody has to have said the first two
+  function saidBySomebody(w) {
+    tells = tells || meaningOf('patient clinician dentist nurse advised explained confirmed noted reported stated discussed described mentioned');
+    return tells.indexOf(w) === -1;
+  }
   function findByWords(idx, sentence, allowDictated) {
-    var own = meaningOf(sentence).filter(function (w) { return w !== 'patient' && w !== 'clinician'; });
+    var own = meaningOf(sentence).filter(saidBySomebody);
+    var order = meaningOf(sentence, true).filter(saidBySomebody);
+    var run = order.length > 1 && order.some(function (w) { return /^\d/.test(w); }) ? ' ' + order.join(' ') + ' ' : null;
     var plain = normText(sentence).replace(/^(?:(?:otherwise|patient|pt|reports|is|the) )+/, '');
     var phrase = plain.split(' ').length >= 3 ? ' ' + plain + ' ' : null;
     var byWords = own.some(function (w) { return /^\d/.test(w); }) ? own.length === 1 && own[0].length > 1 : own.length > 1;
-    if (!phrase && !byWords) return null;
+    if (!phrase && !byWords && !run) return null;
     var no = saysNo(sentence);
     for (var i = 0; i < idx.length; i++) {
       if (idx[i].dictated && !allowDictated) continue;
@@ -8669,12 +8696,12 @@ label.pmpr input { margin-top: 4px; }
       var said = idx[i].said || (idx[i].said = sentencesOf(idx[i].text).map(function (t) {
         var has = {};
         meaningOf(t).forEach(function (w) { has[w] = true; });
-        return { text: t, words: ' ' + normText(t) + ' ', has: has, no: saysNo(t), asks: /\?["'\u201d)]*$/.test(t) };
+        return { text: t, words: ' ' + normText(t) + ' ', has: has, order: ' ' + meaningOf(t, true).join(' ') + ' ', no: saysNo(t), asks: /\?["'\u201d)]*$/.test(t) };
       }));
       for (var j = 0; j < said.length; j++) {
         if (said[j].asks || said[j].no !== no) continue;
         var has = said[j].has;
-        if ((phrase && said[j].words.indexOf(phrase) !== -1) || (byWords && own.every(function (w) { return has[w]; }))) {
+        if ((phrase && said[j].words.indexOf(phrase) !== -1) || (byWords && own.every(function (w) { return has[w]; })) || (run && said[j].order.indexOf(run) !== -1)) {
           return { quote: said[j].text, hit: idx[i] };
         }
       }
@@ -8698,6 +8725,25 @@ label.pmpr input { margin-top: 4px; }
           pick[i] = j;
           break;
         }
+      }
+    });
+    // One entry for two short sentences, "Extraction \u00a3195. RCT and crown \u00a3760.", is for
+    // both. Until 2 January 2027 both costs were shown as not found in the recording.
+    var plain = sents.map(normText);
+    list.forEach(function (e, j) {
+      var st = normText(e && e.start);
+      for (var i = 0; st && i < plain.length - 1; i++) {
+        if (!plain[i] || st.indexOf(plain[i] + ' ') !== 0) continue;
+        var rest = st.slice(plain[i].length + 1), claimed = [];
+        for (var k = i + 1; rest && k < plain.length; k++) {
+          if (rest === plain[k] || rest.indexOf(plain[k] + ' ') === 0) { claimed.push(k); rest = rest.slice(plain[k].length + 1); }
+          else if (rest.indexOf(' ') !== -1 && plain[k].indexOf(rest) === 0) { claimed.push(k); rest = ''; }
+          else break;
+        }
+        if (!claimed.length || rest) continue;
+        [i].concat(claimed).forEach(function (n) { if (pick[n] === -1) pick[n] = j; });
+        used[j] = true;
+        break;
       }
     });
     // One entry per sentence, in order, is what was asked for: where the first
@@ -9031,12 +9077,15 @@ label.pmpr input { margin-top: 4px; }
    'hi him his how i id if ill im in into is isnt it its itll ive just keep kind know let lets like little lot lots lovely made make makes making matter maybe me mean might mine mm more most much must my need needs never next nice no nobody not nothing now number numbers ' +
    'of off oh ok okay on once one ones only or other otherwise our ours out over own part people perfect perhaps please point pre probably put quite rather really right said same say see seem shall she shes should shouldnt small so some somebody someone something sorry sort still such sure ' +
    'take talk tell than thank thanks that thatll thats the their them then there theres these they theyll theyre theyve thing things think this those though thought through to today together told too try two under until up us use used using usually very ' +
-   'want wanted wants was wasnt way we well went were werent weve what whatever whats when where whether which while who whole whos why will with without wont word would wouldnt yeah yep yes yet you youd youll your youre yours youve').split(' ')
+   'want wanted wants was wasnt way we well went were werent weve what whatever whats when where whether which while who whole whos why will with without wont word would wouldnt yeah yep yes yet you youd youll your youre yours youve ' +
+   // Filler that was asked about as if it mattered. "Number" was read as "numb" (2 January 2027).
+   'real taking ways number numbers').split(' ')
     .forEach(function (w) { EMPTY_WORDS[w] = true; });
 
   // "Extraction", "extracted" and "extractions" count as one word, and so do a few
   // that a note says differently from a person.
-  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xra: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ' };
+  var SAME_WORD = { stitch: 'sutur', tablet: 'medic', numb: 'sensat', alter: 'sensat', inject: 'anaesthet', xra: 'radiograph', felt: 'feel', palpat: 'feel', troubl: 'difficult', written: 'writ', wrote: 'writ',
+    swollen: 'swell', bled: 'ble', scarr: 'scar', dizzi: 'dizz', drowsi: 'drow', unsteadi: 'unstead', sick: 'nausea', nauseou: 'nausea', break: 'fractur', broken: 'fractur', brok: 'fractur' };
   function wordKey(w) {
     if (/^\d+$/.test(w)) return w;
     if (/^(?:supp|app|rep|comp|imp)l(?:y|ies|ied|ying)$/.test(w)) return w.replace(/(?:y|ies|ied|ying)$/, '');
@@ -9061,12 +9110,14 @@ label.pmpr input { margin-top: 4px; }
       .replace(/\b([UL])([RL]) ?(?=[1-8]\b)/g, function (m, jaw, side) { return (jaw === 'U' ? 'upper ' : 'lower ') + (side === 'R' ? 'right ' : 'left '); })
       .replace(/\b(?:XLA|LA|GA|IV|RCT|RSD|OHI?|P?MH|BP|NKDA|BOP|TTP|OPT|OPG|CBCT|[TH]x|R\/V|OD|BD|[TQ]DS)\b/g, function (w) { return SHORT_FOR[w]; });
   }
-  function meaningOf(text) {
+  // `all` keeps a word each time it comes, which is what an order is read from.
+  function meaningOf(text, all) {
     var seen = {}, out = [];
-    figures(normText(inFull(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').split(' ').filter(Boolean)).forEach(function (w) {
+    // A batch number is said "B, four five two one" and written B4521.
+    figures(normText(inFull(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')).replace(/\bx ray(s?)\b/g, 'xray$1').replace(/\b([a-z]{1,2})(\d{3,})\b/g, '$1 $2').split(' ').filter(Boolean)).forEach(function (w) {
       if (EMPTY_WORDS[w] || (w.length < 3 && !/^\d+$/.test(w))) return;
       var k = wordKey(w);
-      if (!seen[k]) { seen[k] = true; out.push(k); }
+      if (all || !seen[k]) { seen[k] = true; out.push(k); }
     });
     return out;
   }
@@ -9075,12 +9126,17 @@ label.pmpr input { margin-top: 4px; }
   var NO = /\b(?:no|not|none|never|nothing|nobody|nor|neither|without|nil|denie[sd]|unable|cannot|cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|hasnt|havent|hadnt|wont|wouldnt|couldnt|shouldnt)\b/;
   function saysNo(text) { return NO.test(normText(inFull(text))); }
 
+  // What a box says by being the box it is: nobody writes "the radiograph shows" under
+  // Radiographic findings, or "batch number" in the batch column.
+  var SAID_BY_BOX = { radiographicFindings: 'x-ray radiograph shows', batch: 'batch', lot: 'lot', examination: 'examination', costs: 'cost price', laLog: 'local anaesthetic' };
+
   // Everything a note says, in every box and every row.
   function wordsIn(note) {
     var out = [];
     (function walk(v, k) {
       if (v === null || v === undefined || /^(?:quotes|source|sources|named|gaps|questions|notSaid|actions|speakers|speakerConfidence|notApplicable|checklist|checklistDraft|sedationDraft)$/.test(k)) return;
-      if (Array.isArray(v)) { v.forEach(function (x) { walk(x, k); }); return; }
+      if (SAID_BY_BOX.hasOwnProperty(k) && String(v).trim()) out.push(SAID_BY_BOX[k]);
+      if (Array.isArray(v)) { v.forEach(function (x) { walk(x, ''); }); return; }
       if (typeof v === 'object') { Object.keys(v).forEach(function (kk) { walk(v[kk], kk); }); return; }
       if (typeof v !== 'boolean') out.push(String(v));
     })(note, '');
@@ -9095,16 +9151,21 @@ label.pmpr input { margin-top: 4px; }
   /* What is worth a look before the rest: a figure, an instruction or a warning, a
      medicine, a symptom, a finding, who is with them, how serious it is. Only the order
      turns on it. Nothing is ever hidden without saying how many there are. */
-  var LOOK_WORDS = new RegExp('\\b(?:\\d+|must|have to|needs? to|should(?:nt)?|cant|cannot|dont|do not|shouldnt|never|avoid|stop|without|only|nothing to|no more|' +
+  var LOOK_WORDS = new RegExp('\\b(?:\\d+|must|ha(?:ve|s) to|needs? to|should(?:nt)?|cant|cannot|dont|do not|shouldnt|never|avoid|stop|without|only|nothing to|no more|' +
     '(?:come|came|coming) back|ring|phone|call|hospital|a e|urgent\\w*|emergency|' +
     'hours|days|weeks|months|years|(?:an?|each|every|next|last|the same|rest of the) (?:hour|day|week|month|year)|overnight|tonight|tomorrow|' +
     'allerg\\w*|tablets?|medic\\w*|antibiotics?|painkillers?|sedat\\w*|an?esthet\\w*|anaesthet\\w*|injection|cannula|drug|' + MEDICINES + '|' +
     'numb\\w*|nerve|feeling|tingl\\w*|bleed\\w*|blood|infect\\w*|swell\\w*|swollen|swallow\\w*|breath\\w*|pain\\w*|sore\\w*|ach(?:e|es|ing)|hurts?|ulcer\\w*|lump|fractur\\w*|crack\\w*|sinus|socket|risks?|scar\\w*|taste|' +
+    'unstead\\w*|dizz\\w*|drows\\w*|sleepy|groggy|faint\\w*|sick\\w*|nause\\w*|vomit\\w*|bruis\\w*|stiff\\w*|fever|temperature|rash|' +
     'x rays?|xrays?|scan|bone|roots?|plaque|pockets?|decay|reced\\w*|loose|' +
     'suitable|straightforward|difficult|worr\\w*|serious|cancer|biopsy|sample|refer\\w*|' +
     'self conscious|nervous|anxious|scared|frighten\\w*|terrified|embarrass\\w*|afraid|phobi\\w*|' +
     'daughter|son|wife|husband|partner|mum|mother|dad|father|sister|brother|carer|friend|' +
     'heart|stroke|pregnan\\w*|diabet\\w*|asthma|epilep\\w*|liver|kidneys?|smok\\w*|vap\\w*|alcohol|drink\\w*|pints?|units)\\b', 'g');
+  // What can go wrong, or how they will feel. One of these that is nowhere in the note is
+  // worth a look by itself: "you'll be unsteady afterwards, so somebody must take you home" was
+  // as good as in a note that had only the second half.
+  var AFTER_EFFECT = /^(?:unsteady|dizzy|dizziness|drowsy|drowsiness|sleepy|groggy|faint|sick|sickness|nausea|vomit|vomiting|bruise|bruised|bruising|swollen|swelling|numb|numbness|tingling|bleed|bleeding|bled|infected|infection|sore|soreness|stiff|stiffness|fracture|fractured|break|sinus|fever|temperature|rash|scar|scarring|taste)$/;
   var ABOUT_TALKING = /\bi (?:need|have|want|ve got) to (?:\w+ )?(?:tell|talk|ask|say|go|find|know|look)\b|\bgive me\b|\blet me (?:have a )?(?:look|see|find)\b/;
 
   var LEFTOUT_ENOUGH = 0.6;    // of a sentence's own words, somewhere in the note
@@ -9122,8 +9183,19 @@ label.pmpr input { margin-top: 4px; }
         all.push({ n: all.length, text: text, turn: t, own: own });
       });
     });
+    // "Any new tablets?" is in "I'm on warfarin now". After a yes or a no it is not: then the
+    // question holds the fact. `clinician` on a turn is who asked, where that is known. "Any bad
+    // taste?" with nothing of it in the note is listed all the same, and not "Is it still
+    // sore?", which "it aches at night" answers.
+    function answered(x) {
+      if (!x.turn.clinician || !/\?["'\u201d)]*$/.test(x.text)) return false;
+      var i = turns.indexOf(x.turn) + 1;
+      if (i >= turns.length || turns[i].clinician || /^(?:no|nope|nah|none|not|never|nothing|yes|yeah|yep|yup|i do|i dont|i have|i havent)\b/.test(normText(turns[i].text))) return false;
+      return meaningOf(turns[i].text).some(function (w) { return x.own.indexOf(w) === -1; });
+    }
     return all.filter(function (x) {
-      if (!x.own.length || normText(x.text).split(' ').length < 3) return false;
+      var effect = normText(x.text).split(' ').some(function (w) { return AFTER_EFFECT.test(w) && !held[wordKey(w)]; });
+      if (!x.own.length || normText(x.text).split(' ').length < 3 || (answered(x) && (!effect || / sore /.test(' ' + normText(x.text) + ' ')))) return false;
       // Scores being called out are in the grid.
       if (note.bpe && /^(?:upper|lower) (?:right|left|anterior|front|middle) (?:is )?(?:a )?(?:zero|nought|one|two|three|four|[0-4]|x|star| )+$/.test(normText(x.text))) return false;
       // A word said once carries more than one said all through: "bleeding gums become
@@ -9134,7 +9206,7 @@ label.pmpr input { margin-top: 4px; }
       // A medicine has to be there whole: how much, how often and for how long. "500 mg three
       // times a day" holds most of "... for five days", and not the part that was lost.
       if (A_MEDICINE.test(normText(x.text)) && x.own.some(function (w) { return /^\d+$/.test(w) && !held[w]; })) return true;
-      return found / of < LEFTOUT_ENOUGH;
+      return effect || found / of < LEFTOUT_ENOUGH;
     }).map(function (x) {
       var n = figures(normText(x.text).split(' ')).join(' ');
       x.look = ABOUT_TALKING.test(n) ? 0 : (n.match(LOOK_WORDS) || []).length;
@@ -9747,7 +9819,9 @@ label.pmpr input { margin-top: 4px; }
       'CONSENT \u2014 record of the discussion' + (typeLabel ? ' (' + typeLabel + ')' : ''),
       '',
       line('Treatment proposed', note.proposed),
-      line('Alternatives discussed, including no treatment', note.alternatives),
+      // Not "including no treatment": the patient signs under this, and only the text can say
+      // whether leaving it was talked about.
+      line('Alternatives discussed', note.alternatives),
       line('Material risks explained', note.risks),
       line('Benefits and realistic expectations', note.benefits),
       line('Patient-specific factors considered', note.patientFactors),

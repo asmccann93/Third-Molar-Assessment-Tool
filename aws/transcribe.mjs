@@ -616,6 +616,21 @@ async function deleteJob(key, jobId) {
 // rather than placed wholesale on one side of it.
 const TURN_SILENCE_S = 1.5;
 
+/* The full stops are the machine's. "Extraction with forceps. Two sutures placed." came back
+   as "... with forceps two. Sutures placed." (2 January 2027), and the record had sutures and
+   no number. Every word was right, so only the stop moves, back to before the number.
+
+   Only where the number cannot belong to what it follows: never after "upper left six",
+   "extracted six" or "grade two", and nothing over six, since forceps have numbers too. The
+   text stays the same length, so only the number's own place in it changes. */
+const COUNT_ALONE = /\b(forceps|elevators?|luxators?|drill|saline|flap|closed|closure|ha?emostasis|achieved|infiltration|block) (one|two|three|four|five|six|[1-6])\. (Sutures?|Stitch(?:es)?|Cartridges?)\b/g;
+function stopsMoved(turn) {
+  const text = turn.text.replace(COUNT_ALONE, (m, done, count, noun) => `${done}. ${count.charAt(0).toUpperCase()}${count.slice(1)} ${noun.toLowerCase()}`);
+  if (text === turn.text) return turn;
+  // Where a word begins in the old text, and the stop now stands in front of it.
+  return { ...turn, text, words: turn.words.map((w) => (/[a-z0-9]/i.test(turn.text[w.at] || '') && text[w.at] === ' ' ? { ...w, at: w.at + 1 } : w)) };
+}
+
 function toTurns(payload) {
   const results = Array.isArray(payload?.results) ? payload.results : [];
   const turns = [];
@@ -650,7 +665,8 @@ function toTurns(payload) {
       const words = t.words.map((w) => ({ at: w.at - lead, start: w.start })).filter((w) => w.at >= 0 && w.at < text.length);
       return { speaker: t.speaker, text, start: t.start, end: t.end, words };
     })
-    .filter((t) => t.text.length > 0);
+    .filter((t) => t.text.length > 0)
+    .map(stopsMoved);
 }
 
 /* ---------- helpers ---------- */

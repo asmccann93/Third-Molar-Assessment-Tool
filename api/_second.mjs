@@ -58,7 +58,8 @@ export function boxesFor(dictatedLine, hadDictation) {
    with most in them that the note has not got. */
 export function linesToAsk(note, said) {
   if (![...FIELDS, ...DICTATED_FIELDS].some(([k]) => typeof note[k] === 'string' && note[k].trim())) return [];
-  const lines = leftOutOf(note, said);
+  const who = note.speakers && typeof note.speakers === 'object' ? note.speakers : {};
+  const lines = leftOutOf(note, said.map((t) => ({ ...t, clinician: who[t.speaker] === 'clinician' })));
   if (lines.length <= MOST_LINES) return lines;
   const most = new Set(lines.slice().sort((a, b) => b.look + b.lost - a.look - a.lost).slice(0, MOST_LINES));
   return lines.filter((x) => most.has(x));

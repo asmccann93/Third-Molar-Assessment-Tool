@@ -704,12 +704,12 @@ async function testExtract() {
   ok('the note is still returned rather than lost', res.statusCode === 200);
 
   // --- dictated fields and implant log survive the shape check ---
-  const dictated = { ...goodNote, examination: 'LL8 partially erupted', radiographicFindings: null, plan: 'Surgical removal under LA',
+  const dictated = { ...goodNote, examination: 'LL8 partially erupted', radiographicFindings: null, plan: 'Removal under LA',
     implantLog: [{ site: '36', system: 'Straumann BLT', diameter: '4.1', length: '10', lot: 'X123', torque: '35', isq: '72', graft: null, notes: null }] };
   bedrockReturning(JSON.stringify(dictated));
   res = mockRes();
   await handler(mockReq({ body: { turns, consultType: 'implant-surgery' } }), res);
-  ok('dictated fields are returned', res.body?.note?.examination === 'LL8 partially erupted' && res.body?.note?.plan === 'Surgical removal under LA');
+  ok('dictated fields are returned', res.body?.note?.examination === 'LL8 partially erupted' && res.body?.note?.plan === 'Removal under LA');
   ok('the implant log is returned as structured rows', res.body?.note?.implantLog?.[0]?.lot === 'X123', JSON.stringify(res.body?.note?.implantLog));
   bedrockReturning(JSON.stringify({ ...goodNote, implantLog: 'Straumann 4.1x10' }));
   res = mockRes();
@@ -1788,7 +1788,7 @@ async function testSweep2() {
   const { default: extract } = await import('../aws/extract.mjs');
   const pm = await import('../api/_prompt.mjs');
   const { checklistGaps } = await import('../api/_checklists.mjs');
-  const { FIELDS } = pm;
+  const { FIELDS, DICTATED_FIELDS } = pm;
   const goodNote = Object.fromEntries(FIELDS.map(([k]) => [k, 'Recorded.']));
   goodNote.gaps = [];
   let sent = null;
@@ -1835,6 +1835,32 @@ async function testSweep2() {
     um.indexOf('see you soon') > -1 && um.indexOf('see you soon') < um.indexOf('[DICTATION') && um.indexOf('[DICTATION') < um.indexOf('Lower left eight'),
     um.slice(um.indexOf('<transcript>'), um.indexOf('</transcript>')));
 
+  /* 2 January 2027: "with forceps. Two sutures placed." came back as "with forceps two.
+     Sutures placed.", and the record had sutures and no number. */
+  const hear = async (script) => {
+    let t = 0;
+    const out = script.match(/[\w']+|[.,?]/g).map((c) => (/^[.,?]$/.test(c) ? pn(c, 'S1') : w(c, (t += 0.4) - 0.4, t - 0.05, 'S1')));
+    stubFetch(async (c) => {
+      if (c.method === 'POST' && c.url.endsWith('/jobs')) return { status: 201, body: { id: 'jobCnt' } };
+      if (c.method === 'GET' && c.url.endsWith('/jobs/jobCnt')) return { status: 200, body: { job: { status: 'done' } } };
+      if (c.method === 'GET' && c.url.includes('/transcript')) return { status: 200, body: { results: out } };
+      return { status: c.method === 'DELETE' ? 200 : 404, body: {} };
+    });
+    const r = mockRes();
+    await transcribe(mockReq({ headers: { 'content-type': 'audio/ogg' }, body: OGG(5000) }), r);
+    return (r.body?.turns || [])[0];
+  };
+  const placed = (t) => t.words.map((x) => t.text.slice(x.at).match(/^[A-Za-z0-9']+/)?.[0]).join(' ') === t.text.replace(/[.,?]/g, '');
+  const sut = await hear('Extraction of upper left six with forceps two. Sutures placed. Haemostasis achieved.');
+  ok('a number left behind by a full stop goes back to what it counts', sut?.text === 'Extraction of upper left six with forceps. Two sutures placed. Haemostasis achieved.', sut?.text);
+  ok('and every word is still found at its place and its time', !!sut && placed(sut) && sut.words.length === 12 && sut.words[7].start === 2.8, JSON.stringify(sut?.words));
+  const block = await hear('Inferior alveolar nerve block 2. Cartridges of lidocaine.');
+  ok('in figures too', block?.text === 'Inferior alveolar nerve block. 2 cartridges of lidocaine.' && placed(block), block?.text);
+  for (const kept of ['Extraction of upper left six. Sutures placed.', 'Extracted six. Sutures placed.', 'With forceps 74. Sutures placed.', 'With forceps seven. Sutures placed.', 'Mobility grade two. Sutures placed.', 'Teeth seven and eight. Stitches placed.', 'Forceps. Two sutures placed.', 'With forceps two. Haemostasis achieved.']) {
+    const t = await hear(kept);
+    ok(`"${kept}" is left as it is`, t?.text === kept && placed(t), t?.text);
+  }
+
   // A turn that still straddles the Dictate press is split at the first word
   // at or after it, where the words came with the turn...
   const straddle = { speaker: 'S1', text: 'see you soon. Lower left eight.', start: 18, end: 20.5,
@@ -1858,6 +1884,48 @@ async function testSweep2() {
     um.slice(um.indexOf('<transcript>'), um.indexOf('</transcript>')));
   ok('and the gap list says the start of the dictation could not be placed exactly',
     /pressed Dictate part-way through[\s\S]*could not be placed exactly/.test(res.body?.note?.gaps?.[0] || ''), JSON.stringify(res.body?.note?.gaps));
+
+  /* The second made-up recording, 2 January 2027, as the live site transcribed and drafted it,
+     through the whole of the server: everything below was wrong in it. */
+  {
+    const T = (speaker, text, start) => ({ speaker, text, start, end: start + 4 });
+    const A = [T('S1', 'Morning. So this is the upper left first molar that broke in November. Is it still sore?', 0), T('S2', "It aches at night and it's sharp on my tongue.", 6),
+      T('S1', "We can take it out. Or we can do a root canal and a crown, which means three visits. Taking it out is 195. The root canal and crown come to \u00a3760.", 12),
+      T('S2', "I think I'd like it out.", 24), T('S1', 'The main risks are bleeding a dry socket, and with this one a small chance of an opening into the sinus.', 30),
+      T('S1', 'Examination. Upper left six. Fractured palatal cusp. Deep caries. Tender to percussion. Radiograph shows a radiolucency on the palatal root. 2.2ml of Articaine 4% with adrenaline 1 in 100,000 buccal infiltration. Batch number B 4521. Extraction of upper left six with forceps. Two sutures placed. Haemostasis achieved.', 70)];
+    const draft = (extra) => ({ ...Object.fromEntries([...FIELDS, ...DICTATED_FIELDS].map(([k]) => [k, null])), teeth: ['upper left first molar'], checklist: { bleeding: 'The main risks are bleeding' }, speakers: { S1: 'clinician', S2: 'patient' }, speakerConfidence: 'high',
+      reasonForAttendance: 'Upper left first molar broke in November.', proposed: 'Options: (1) XLA of upper left first molar; (2) RCT and crown, three visits.', costs: 'XLA: \u00a3195. RCT and crown: \u00a3760.',
+      alternatives: 'RCT and crown offered as alternative to XLA. No treatment not discussed.', risks: 'Bleeding; dry socket; small chance of opening into the sinus.', decision: 'Pt chose XLA.',
+      radiographicFindings: 'Radiolucency on palatal root of upper left six.', treatmentToday: 'XLA of upper left 6 with forceps. Two sutures placed. Haemostasis achieved. Articaine 4% with adrenaline 1 in 100,000, 2.2 ml buccal infiltration; batch number B 4521.',
+      laLog: [{ agent: 'Articaine', strength: '4% with adrenaline 1 in 100,000', amount: '2.2ml', technique: 'buccal infiltration', site: null, batch: 'B4521', notes: null, quotes: ['2.2ml of Articaine 4% with adrenaline 1 in 100,000 buccal infiltration'] }],
+      diagnoses: [{ tooth: 'upper left six', diagnosis: 'fractured palatal cusp; deep caries; tender to percussion; radiolucency on palatal root', notes: null, source: 'dictated', quotes: ['Fractured palatal cusp. Deep caries. Tender to percussion.'] }],
+      planItems: [], optionsOffered: [], sources: { alternatives: [{ start: 'RCT and crown offered as alternative to XLA.', quotes: ['we can do a root canal and a crown'] }, { start: 'No treatment not discussed.', quotes: [] }] },
+      gaps: [{ field: 'benefits', text: 'No benefits discussed, e.g. no more pain at night.' }, { field: 'recording', text: 'Time passed between dictation and second recording; anything discussed then is not captured.' }],
+      questions: [{ gap: 'No benefits discussed, e.g. no more pain at night.', field: 'benefits', ask: 'Were any benefits explained?' }], ...extra });
+    const go = async (note, parts) => {
+      stubFetch(async (c, opts) => ({ status: 200, body: { content: [{ type: 'text', text: /^You check a draft/.test(JSON.parse(opts.body).system) ? '{"add":[]}' : JSON.stringify(note) }], stop_reason: 'end_turn' } }));
+      const r = mockRes();
+      await extract(mockReq({ body: { parts, consultType: 'extraction-surgery', style: 'shorthand', features: ['sedation', 'diagnoses', 'planitems', 'options', 'periodiag', 'treatment', 'bpe', 'todo'] } }), r);
+      return r.body?.note || {};
+    };
+    const parts = [{ turns: A, dictationFromS: 69 }, { turns: [T('S1', 'Right. Bite on this for 20 minutes.', 0)] }];
+    const n = await go(draft({}), parts), all = JSON.stringify(n);
+    ok('the number of an option is not a tooth', !/\b22\b/.test(JSON.stringify(n.gaps) + JSON.stringify(n.teeth)), JSON.stringify([n.teeth, n.gaps]));
+    ok('a blank examination is filled from the findings that went into the diagnosis list', /26: fractured palatal cusp; deep caries; tender to percussion/.test(n.examination || ''), n.examination);
+    ok('with their own words of the dictation behind them', n.sources?.examination?.[0]?.quotes?.[0] === 'Fractured palatal cusp. Deep caries. Tender to percussion.' && (n.examination || '').startsWith(n.sources.examination[0].start), JSON.stringify(n.sources?.examination));
+    ok('and the list keeps what the trouble is called', n.diagnoses?.[0]?.diagnosis === 'fractured palatal cusp; deep caries', JSON.stringify(n.diagnoses));
+    ok('the anaesthetic is in its table and not in the treatment as well', n.treatmentToday === 'XLA of upper left 6 with forceps. Two sutures placed. Haemostasis achieved.' && n.laLog?.[0]?.batch === 'B4521', n.treatmentToday);
+    ok('that something was not discussed is never in the note, so never in the consent text', n.alternatives === 'RCT and crown offered as alternative to XLA.' && n.sources.alternatives.length === 1, n.alternatives);
+    ok('the checklist says it, once', n.notSaid.some((x) => /leaving the tooth/.test(x)) && !/Leaving it alone/.test(all), JSON.stringify(n.gaps));
+    ok('a gap has no examples in it, and its question still belongs to it', n.gaps.includes('No benefits discussed.') && n.questions?.[0]?.gap === 'No benefits discussed.', JSON.stringify([n.gaps, n.questions]));
+    ok('the time between two recordings is not listed again: the page says that', !/Time passed/.test(all), JSON.stringify(n.gaps));
+    const filled = await go(draft({ examination: 'Upper left first molar: fractured palatal cusp, deep caries, tender to percussion. Radiograph shows radiolucency on palatal root.', sources: {} }), parts);
+    ok('where the examination was filled in, the x-ray finding stays in its own box only', filled.examination === 'Upper left first molar: fractured palatal cusp, deep caries, tender to percussion.' && /Radiolucency/.test(filled.radiographicFindings), filled.examination);
+    const surgical = await go(draft({ decision: 'Pt chose surgical extraction.', patientQuestions: null }), parts);
+    ok('a name nobody said goes from the draft before it is shown', surgical.decision === 'Pt chose extraction.', surgical.decision);
+    const spoken = await go(draft({ diagnoses: [{ tooth: 'upper left six', diagnosis: 'broken tooth; tender when tapped', notes: null, source: 'discussed', quotes: ['the upper left first molar that broke in November'] }], examination: null }), parts);
+    ok('what was told to the patient is not put in a box marked as dictated', spoken.examination === null && spoken.diagnoses?.[0]?.diagnosis === 'broken tooth; tender when tapped', JSON.stringify([spoken.examination, spoken.diagnoses]));
+  }
 
   // --- 2. referral red flags in the wrong shape are kept, or refused, never dropped ---
   ok('a red flag given as a string is one flag',
@@ -5346,6 +5414,12 @@ async function testSecondLook() {
   ok('a check says how many lines were gone back for, how many were added, and counts their tokens', !r.run || (r.run.again.added.length === 5 && r.run.again.refused.length === 0 && r.run.again.lines >= 5 && r.run.inputTokens === 10900 && r.run.outputTokens === 1580), JSON.stringify(r.res.body && (r.run || r.res.body.error)));
   process.env.DATA_RESIDENCY = was === undefined ? '' : was; if (was === undefined) delete process.env.DATA_RESIDENCY;
 
+  /* ---- a question is not gone back for where the answer is in the note (2 January 2027) ---- */
+  {
+    const asks = (speakers) => S2.linesToAsk({ medicalHistory: 'On warfarin since October.', speakers }, [{ speaker: 'S1', text: 'Any new tablets or medicines?' }, { speaker: 'S2', text: "I'm on warfarin now. Since October." }]).map((x) => x.text);
+    ok('a question is not gone back for where its answer is in the note, if it is known who asked', asks({ S1: 'clinician', S2: 'patient' }).length === 0 && asks({}).length === 1 && asks({ S1: 'patient', S2: 'clinician' }).length === 1, JSON.stringify([asks({ S1: 'clinician', S2: 'patient' }), asks({})]));
+  }
+
   /* ---- one fact, one box ---- */
   const tidy = (o) => W.withoutRepeats({ sources: {}, ...o });
   ok('an x-ray finding written under \u201cproposed\u201d as well is there once', tidy({ proposed: 'Removal of the upper tooth. Roots noted on x-ray to be close to the sinus floor.', radiographicFindings: 'Roots of the upper tooth close to the sinus floor.' }).proposed === 'Removal of the upper tooth.');
@@ -5415,7 +5489,7 @@ async function testSecondLook() {
       if ('checks' in c) missed.push(`${kind}, the right one: ${JSON.stringify(c)}`);
     }
     ok('in the summary, the sheet and the letter, a tooth nobody named is pointed at, as it is written there, and the right one is not', missed.length === 0, missed.join(' | '));
-    ok('the words of the letter are never changed', (await make('referral', 'Extraction of 36, next to 37.')).situation === 'Extraction of 36, next to 37.');
+    ok('the tooth in the letter is pointed at, and never changed', (await make('referral', 'Extraction of 36, next to 37.')).situation === 'Extraction of 36, next to 37.');
     ok('a tooth he has put in the note, or typed for the letter, is his', !('checks' in await make('referral', 'Extraction of 36 and 37.', { proposed: 'Extraction of 36 and 37.' })) && !('checks' in await make('referral', 'Extraction of 36 and 37.', undefined, '37 as well, please.')));
     const notTeeth = ['A 34-year-old, aged 45, seen on 14 January at 11:30.', 'BP 128/84, INR 2.4, HbA1c 48 mmol/mol.', 'Permanent in about 1 in 25, or 24%.', '12 cigarettes a day for 14 years; 21 units a week.', 'Healing takes 36 to 48 hours.', 'Sore for 12 or 14 days.', 'A 24\u201348 hour wait.', '\u00a335, or \u00a31,245.', 'Ibuprofen 32 mg. Opening 28 mm.'].filter((x) => T.teethOnlyIn(x, ['nothing'], 'this letter'));
     ok('ages, times, doses, chances, prices and readings are not teeth', notTeeth.length === 0, notTeeth.map((x) => `${x} -> ${T.teethOnlyIn(x, ['nothing'], 'this letter')}`).join(' | '));
@@ -5431,6 +5505,103 @@ async function testSecondLook() {
   const G = ['No dictation recorded; examination not captured.', 'Recording paused or ended before any examination.', 'No alternatives discussed.', 'Recording begins after the extraction; consent discussion not captured.', 'Consent discussion not captured: recording begins after the extraction.', 'No alternatives to drainage discussed.'];
   ok('a gap about a dictation or a pause that never was goes, and so does one that another already says', JSON.stringify(W.tidyGaps(G)) === JSON.stringify([G[2], G[3], G[5]]), JSON.stringify(W.tidyGaps(G)));
   ok('but not where there was one', W.tidyGaps(G, { dictated: true, paused: true }).includes(G[0]) && W.tidyGaps(G, { dictated: true, paused: true }).includes(G[1]));
+
+  /* ---- names, findings and what was not said: the check and the recording of 2 January 2027 ---- */
+  {
+  const named = (text, said, o = {}) => W.onlyNamesSaid({ sources: {}, proposed: text, ...o }, [].concat(said));
+  const PLAINLY = [
+    ['Recurrent infection (pericoronitis).', 'It keeps getting infected.', 'Recurrent infection.'],
+    ["Recurrent infections (pericoronitis implied by pt's account).", 'All those infections you have had.', 'Recurrent infections.'],
+    ['Recurrent infection, likely pericoronitis.', 'It keeps getting infected.', 'Recurrent infection.'],
+    ["Recurrent infections (pericoronitis implied by 'infections, which is what is bothering you').", 'All those infections, which is what is bothering you.', 'Recurrent infections.'],
+    // Two things in one aside, and only the first is a name.
+    ['Swelling (likely cellulitis, spreading towards the eye).', 'It is swollen and spreading up towards your eye.', 'Swelling (spreading towards the eye).'],
+    ['Recurrent pericoronitis of 38.', 'Each flare-up is a course of antibiotics, and it gets infected.', 'Recurrent flare-ups of 38.'],
+    ['Three episodes of pericoronitis.', 'That is three flare-ups.', 'Three episodes of flare-ups.'],
+    ['Peri-coronitis around 38.', 'It is infected again.', 'Infection around 38.'],
+    ['Bleeding on probing in several areas.', 'They bleed when I touch them.', 'Bleeding in several areas.'],
+    ['Plaque. BOP lower left.', 'There is a bit of blood there.', 'Plaque. Bleeding lower left.'],
+    ['Surgical extraction of 38.', 'I would take it out.', 'Extraction of 38.'], ['Plan: surgical XLA 38.', 'I would take it out.', 'Plan: XLA 38.'],
+    ['Tooth to be surgically removed.', 'I would take it out.', 'Tooth to be removed.'], ['- Surgical removal of 38', 'We take it out.', '- Removal of 38'],
+    ['Referral on the two-week-wait pathway.', 'I will send you on the urgent pathway.', 'Referral on the urgent pathway.'],
+    ['2WW referral today.', 'This one goes as urgent.', 'Urgent referral today.'], ['Urgent two-week-wait referral.', 'This one goes as urgent.', 'Urgent referral.']
+  ].map(([had, said, want]) => [had, want, named(had, said).proposed]).filter(([, want, got]) => got !== want);
+  ok('a name that nobody said goes back to the plain word that was', PLAINLY.length === 0, JSON.stringify(PLAINLY));
+  const HIS = [
+    ['Pericoronitis 38.', 'You have pericoronitis there.'], ['Pericoronitis 38.', 'It is a bit sore round there.'], ['Infection (pericoronitis).', 'That is a peri coronitis, an infection.'],
+    ['Bleeding on probing.', 'I will run the probe round. They bleed.'], ['BOP 30%.', 'They bleed in places.'], ['Bleeding on probing.', 'Your gums are fine.'],
+    ['Surgical extraction of 38.', 'We lift the gum back a little.'], ['Surgical extraction of 38.', 'Incision made, tooth divided and elevated.'], ['Surgical extraction of 38.', 'Small operation.'],
+    ['Non-surgical extraction.', 'I would take it out.'], ['Surgical fee \u00a3180.', 'It is a hundred and eighty.'], ['Two-week-wait referral.', 'It is the two-week wait.'], ['Two-week-wait referral.', 'I will refer you.'],
+    // A fact in the aside keeps it there, and the page points at the name.
+    ['Swelling (cellulitis spreading towards the eye).', 'It is swollen up towards your eye.'], ['Swelling (likely cellulitis spreading towards the eye).', 'It is swollen up towards your eye.'], ['Swelling (cellulitis confirmed by the hospital in May).', 'The hospital saw it in May.'],
+    // Doubt is never taken out: the note would be surer than anybody was.
+    ['No allergies (implied).', 'Nothing like that.'], ['Lichen planus (likely).', 'It is probably lichen planus.'], ['Ulcer (possibly from the denture).', 'It may be the denture.'], ['Decay, probably.', 'Probably decay.']
+  ].map(([had, said]) => [had, named(had, said).proposed]).filter(([had, got]) => got !== had);
+  ok('one that was said stays, so does one with no plain word to put for it, and so does every doubt', HIS.length === 0, JSON.stringify(HIS));
+  const rows = named('x', 'It keeps getting infected. I would take it out.', { proposed: null, teeth: ['38'], diagnoses: [{ tooth: '38', diagnosis: 'recurrent infection (pericoronitis)', notes: 'Pericoronitis twice.', quotes: ['pericoronitis'] }],
+    planItems: [{ treatment: 'surgical extraction' }], optionsOffered: [{ forWhat: '38 - pericoronitis', option: 'surgical removal' }], actions: [{ text: 'Book surgical extraction', quotes: [] }],
+    reasonForAttendance: 'Recurrent infection (pericoronitis).', sources: { reasonForAttendance: [{ start: 'Recurrent infection (pericoronitis', quotes: ['It keeps getting infected'] }] } });
+  ok('in every row as well, and in the words its source is found by; never in a quote',
+    JSON.stringify([rows.diagnoses[0].diagnosis, rows.diagnoses[0].notes, rows.planItems[0].treatment, rows.optionsOffered[0], rows.actions[0].text, rows.sources.reasonForAttendance[0].start, rows.diagnoses[0].quotes[0]]) ===
+    JSON.stringify(['recurrent infection', 'Infection twice.', 'extraction', { forWhat: '38 - infection', option: 'removal' }, 'Book extraction', 'Recurrent infection', 'pericoronitis']), JSON.stringify(rows));
+  ok('with no recording to go by, nothing is changed', named('Surgical extraction (pericoronitis).', []).proposed === 'Surgical extraction (pericoronitis).');
+  ok('a letter gets the plain word too, unless it is in the note he has corrected', await (async () => {
+    const make = async (note) => {
+      stubFetch(async () => answer(JSON.stringify({ situation: 'Please see this patient for surgical extraction of 36.' })));
+      const res = mockRes();
+      await X.default(mockReq({ body: { turns: [{ speaker: 'S1', text: 'The lower left six has to come out.', start: 1, end: 4 }], consultType: 'extraction-surgery', kind: 'referral', note, context: '' } }), res);
+      return res.body?.referral?.situation;
+    };
+    return (await make({ proposed: 'Extraction of 36.' })) === 'Please see this patient for extraction of 36.' && (await make({ proposed: 'Surgical extraction of 36.' })) === 'Please see this patient for surgical extraction of 36.';
+  })());
+
+  const dx = (diagnosis, o = {}) => ({ tooth: '26', diagnosis, notes: null, source: 'dictated', quotes: ['Deep caries. Tender to percussion.'], ...o });
+  const apart = (o, hadDictation = true) => W.findingsApart({ examination: null, radiographicFindings: null, sources: {}, ...o }, hadDictation);
+  const filled = apart({ diagnoses: [dx('deep caries; tender to percussion'), dx('grade 2 mobile', { tooth: '27', quotes: ['Grade two mobile.'] }), dx('caries', { tooth: '28' })] });
+  ok('findings in the diagnosis list go to an examination that was left empty, row by row, with their quotes',
+    filled.examination === '26: deep caries; tender to percussion.\n27: grade 2 mobile.' && JSON.stringify(filled.sources.examination) === JSON.stringify([{ start: '26: deep caries; tender to percussion.', quotes: ['Deep caries. Tender to percussion.'] }, { start: '27: grade 2 mobile.', quotes: ['Grade two mobile.'] }]),
+    JSON.stringify([filled.examination, filled.sources]));
+  ok('and the list keeps what the trouble is called, and no row that is a finding and nothing else', JSON.stringify(filled.diagnoses.map((r) => r.diagnosis)) === JSON.stringify(['deep caries', 'caries']), JSON.stringify(filled.diagnoses));
+  const has = apart({ examination: 'Tender to percussion.', diagnoses: [dx('caries; tender to percussion; grade 1 mobility'), dx('tender to percussion', { notes: 'Worse since Monday.' })] });
+  ok('an examination that was written is not touched, and a finding that is not in it stays in the list', has.examination === 'Tender to percussion.' && has.diagnoses[0].diagnosis === 'caries; grade 1 mobility' && has.diagnoses.length === 2, JSON.stringify(has));
+  const film = apart({ radiographicFindings: 'Radiolucency on the palatal root.', diagnoses: [dx('caries; radiolucency on palatal root')] });
+  ok('an x-ray finding that has its own box does not fill the examination', film.examination === null && film.diagnoses[0].diagnosis === 'caries', JSON.stringify(film));
+  const told = { diagnoses: [dx('tender to percussion', { source: 'discussed' })] };
+  ok('what the patient was told counts only where there was no dictation', apart(structuredClone(told)).examination === null && apart(structuredClone(told), false).examination === '26: tender to percussion.');
+
+  const numb = (treatmentToday, laLog = [{ agent: 'Articaine', strength: '4% with adrenaline 1 in 100,000', amount: '2.2ml', technique: 'buccal infiltration', site: null, batch: 'B4521', notes: null }]) => W.anaestheticOnce({ sources: {}, treatmentToday, laLog }).treatmentToday;
+  ok('the anaesthetic is in its table and not in the treatment box as well, however it is put', ['LA: 2.2 ml Articaine 4% with adrenaline 1 in 100,000, buccal infiltration, batch B4521.', 'Local anaesthetic given: articaine 4%, 2.2 ml.', 'Batch number B 4521.'].every((x) => numb(`Forceps extraction. ${x}`) === 'Forceps extraction.'),
+    ['LA: 2.2 ml Articaine 4% with adrenaline 1 in 100,000, buccal infiltration, batch B4521.', 'Local anaesthetic given: articaine 4%, 2.2 ml.', 'Batch number B 4521.'].map((x) => numb(`Forceps extraction. ${x}`)).join(' | '));
+  const LA = { 'another amount': 'Forceps extraction. Articaine 4%, 3.3 ml.', 'another batch': 'Forceps extraction. Batch number C 999.', 'another drug': 'Forceps extraction. Lidocaine 2.2 ml buccal infiltration.', 'something the table has not': 'Forceps extraction. Articaine 2.2 ml, aspirated twice.',
+    'the only thing in the box': 'Articaine 4% 2.2 ml buccal infiltration.', 'LA with no more said': 'Forceps extraction under LA.' };
+  const lostLA = Object.entries(LA).filter(([, x]) => numb(x) !== x).map(([k]) => k);
+  ok(`left where they are: ${Object.keys(LA).join('; ')}`, lostLA.length === 0 && numb('Extraction. Articaine 4% 2.2 ml buccal infiltration.', []) === 'Extraction. Articaine 4% 2.2 ml buccal infiltration.', lostLA.join('; '));
+
+  const absent = (o, ...said) => W.absencesApart({ gaps: [], sources: {}, ...o }, said);
+  const gone = absent({ alternatives: 'Crown. No treatment not discussed.', costs: 'Costs not discussed.', risks: 'Swelling. No mention of bleeding.', benefits: 'Benefits were not specifically mentioned during the appointment.' });
+  ok('that something was not discussed goes from the note to the list above it',
+    JSON.stringify([gone.alternatives, gone.costs, gone.risks, gone.benefits, gone.gaps]) === JSON.stringify(['Crown.', null, 'Swelling.', null, ['Leaving it alone was not mentioned as an option.', 'No mention of bleeding.', 'Benefits were not specifically mentioned during the appointment.', 'Costs not discussed.']]), JSON.stringify(gone));
+  const HOLDS = { medicalHistory: 'On warfarin. Dose not mentioned.', alternatives: 'Crown, cost not discussed.', proposed: 'Implant (length not mentioned).', decision: 'Pt said his wife was not mentioned.', risks: 'Blood pressure not raised.', informationGiven: 'Leaflet not given.' };
+  ok('a sentence that says anything else as well stays, and so does all that is known of the patient', Object.entries(HOLDS).every(([k, v]) => { const n = absent({ [k]: v }); return n[k] === v && !n.gaps.length; }), JSON.stringify(absent(HOLDS)));
+  ok('and so does one that somebody said', absent({ costs: 'Costs not discussed.' }, "We haven't talked about the costs yet.").costs === 'Costs not discussed.');
+
+  const EXAMPLES = [['No risks discussed \u2014 e.g. effect on abutment teeth, ridge resorption.', 'No risks discussed.'], ['No patient factors (e.g. medical history relevant to extraction) recorded.', 'No patient factors recorded.'],
+    ['No benefits discussed, for example less pain.', 'No benefits discussed.'], ['No costs given.', 'No costs given.'], ['Such as it is, no history.', 'Such as it is, no history.']].filter(([a, b]) => W.withoutExamples(a) !== b).map(([a]) => `${a} -> ${W.withoutExamples(a)}`);
+  ok('a gap says what is missing and gives no examples of it', EXAMPLES.length === 0, EXAMPLES.join(' | '));
+  const BETWEEN = 'Time passed between dictation and second recording; anything discussed in that interval is not captured.';
+  ok('the time between two recordings is listed only where the page does not say it', W.tidyGaps([BETWEEN], { dictated: true, parts: 2 }).length === 0 && W.tidyGaps([BETWEEN], { dictated: true }).length === 1);
+
+  {
+    const T = await import('../api/_teeth.mjs');
+    const read = (v) => T.teethIn(v).map((x) => x.tooth).join();
+    const LISTS = [['Options: (1) XLA of lower right first molar; (2) crown.', '46'], ['(1) lower right first molar out (2) crown', '46'], ['1. XLA of lower right first molar\n2. Crown\n3) Leave it', '46'], ['Two ways: 1. lower right six out; 2. crown.', '46'],
+      ['Upper left (6) to come out.', '26'], ['Upper left 6 and 7.', '26,27'], ['LR6. Crown.', '46'], ['upper right six (2 roots)', '16'],
+      ['Extraction of upper left six. Two sutures placed.', '26'], ['Upper left 6, 2 resorbable sutures.', '26'], ['Lower left six, 2.2 ml of 4% articaine.', '36'], ['Lower left six 4% articaine.', '36'], ['LL6. Three cartridges.', '36'],
+      // And still the ones they were.
+      ['lower left six, two and three', '36,32,33'], ['Upper left four five and six.', '24,25,26'], ['Upper left six. Seven. Eight.', '26,27,28'], ['upper left six and sutures placed', '26'], ['upper left six with two sutures', '26']].filter(([v, want]) => read(v) !== want).map(([v]) => `${v} -> ${read(v)}`);
+    ok('the numbers of a list are not teeth, and a tooth in brackets is', LISTS.length === 0, LISTS.join(' | '));
+  }
+  }
 }
 
 /* 13 December 2026: a section may have no heading. */

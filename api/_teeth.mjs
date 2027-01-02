@@ -30,19 +30,24 @@ const NAMES = [
 const NAME = NAMES.map(([n]) => n).join('|');
 const nameToDigit = (w) => (NAMES.find(([n]) => new RegExp(`^(?:${n})$`).test(w)) || [])[1];
 
-// "eight", "8", "eights": a tooth by number. Not when it counts something: "two weeks".
-const COUNTED = '(?! ?(?:percent|per cent|pounds?|pence|hundred|thousand|point|days?|weeks?|months?|years?|hours?|minutes?|mm|mils?|millimetres?|mg|milligrams?|visits?|times|out of|in (?:a|ten|\\d)|or \\w+ (?:days?|weeks?|months?|visits?)))';
+// "eight", "8", "eights": a tooth by number. Not when it counts something: "two weeks", or
+// "Extraction of upper left six. Two sutures placed.", which was the 6 and the 2.
+const COUNTED = '(?! ?(?:(?:(?:resorbable|absorbable|dissolving|dissolvable|vicryl|silk|interrupted|simple|small|more|further) ){0,2}(?:sutures?|stitch(?:es)?|cartridges?)|roots?|canals?|pieces?|(?:\\d+ )?(?:ml|mls|millilitres?)|percent|per cent|pounds?|pence|hundred|thousand|point|days?|weeks?|months?|years?|hours?|minutes?|mm|mils?|millimetres?|mg|milligrams?|visits?|times|out of|in (?:a|ten|\\d)|or \\w+ (?:days?|weeks?|months?|visits?)))';
 const NUMBER = `(?:two|three|four|five|six|seven|eight|[1-8])(?:s|es)?\\b${COUNTED}`;
 const SIDE_OF = '(?: hand)?(?: side)?';
 const JAWS = '(upper|top|lower|bottom)';
 const SIDES = '(left|right)';
 const FILL = '(?: (?:the|your|his|her|that|this|a|back|front|tooth|number|baby|milk|deciduous|permanent|adult)){0,3}';
 
-const clean = (v) => ` ${String(v == null ? '' : v).toLowerCase().replace(/[\u2018\u2019']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const clean = (v) => ` ${String(v == null ? '' : v).toLowerCase().replace(/[\u2018\u2019']/g, '').replace(/%/g, ' percent ').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 // The same, with a stop after "upper right, two": that is a BPE score being called, and
 // a name for a tooth only to somebody looking for any trace of one.
 const BREAK = ' stop ';
-const strict = (v) => clean(String(v == null ? '' : v).replace(/\b(left|right)( hand)?( side)?\s*[,.:;]/gi, `$1$2$3${BREAK}`));
+// And at the number of an item in a list: "(1) XLA of upper left first molar; (2) root canal"
+// was read as the first molar and the 2, and the dentist was asked to check a tooth 22 that
+// nobody had written (2 January 2027). "Upper left (6)" is a tooth.
+const strict = (v) => clean(String(v == null ? '' : v).replace(/\b(left|right)( hand)?( side)?\s*[,.:;]/gi, `$1$2$3${BREAK}`)
+  .replace(/(?<!\b(?:left|right) )\(\d\)|(^|\n|[;:.])\s*\d[.)](?=\s)/gi, `$1${BREAK}`));
 const fdi = (q, n) => (q && n ? `${q}${n}` : null);
 const quad = (jaw, side) => QUADRANT[JAW[jaw] + side[0]];
 const digitOf = (w) => { const x = String(w).trim().replace(/(?:es|s)$/, (m) => (w === 'six' ? m : '')); return DIGIT[x] || (/^[1-8]$/.test(x) ? Number(x) : nameToDigit(String(w).trim())); };
